@@ -1,0 +1,17 @@
+{
+  "_comment": "Add future components here. Each needs: root, language, include globs, and (for import resolution) package_prefix + source_dir. Roots that do not exist yet are skipped by `build`.",
+  "components": {
+    "mobile": {
+      "root": "cropsify",
+      "language": "dart",
+      "include": ["lib/**/*.dart", "test/**/*.dart", "*.dart"],
+      "package_prefix": "package:cropsify/",
+      "source_dir": "lib"
+    }
+  },
+  "_planned": {
+    "web-admin": { "root": "web-admin", "language": "ts", "include": ["src/**/*.ts", "src/**/*.tsx"] },
+    "backend":   { "root": "backend",   "language": "ts", "include": ["src/**/*.ts", "src/**/*.js"] },
+    "ml":        { "root": "ml",        "language": "python", "include": ["**/*.py"] }
+  }
+}

@@ -1,0 +1,10 @@
+# Generated repo-navigation index (rebuild: python tools/repo-index/repograph.py build)
+.repograph/
+
+# Dart tool package build state
+tools/repo-index/dart_extractor/.dart_tool/
+
+# Editor / OS
+.idea/
+.DS_Store
+*.iml
