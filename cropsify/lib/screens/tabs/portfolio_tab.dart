@@ -28,7 +28,7 @@ class _PortfolioTabState extends State<PortfolioTab> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
       children: [
-        const Kicker('Holdings'),
+        const Kicker('Holdings', track: .24),
         const SizedBox(height: 9),
         Text('Land portfolio', style: AppText.serif(size: 31, height: 1.16)),
         const SizedBox(height: 18),
@@ -37,7 +37,7 @@ class _PortfolioTabState extends State<PortfolioTab> {
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFCFC7B6)))),
           child: Row(
             children: [
-              const Icon(Icons.search, size: 18, color: Color(0xFFA7ADA2)),
+              const Icon(Icons.search, size: 16, color: Color(0xFFA7ADA2)),
               const SizedBox(width: 12),
               Expanded(
                 child: TextField(
@@ -55,20 +55,20 @@ class _PortfolioTabState extends State<PortfolioTab> {
           ),
         ),
         const SizedBox(height: 18),
-        SizedBox(
-          height: 30,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
             children: filters.map((f) {
               final on = f == filter;
+              // `gap:24px` — spacing sits between chips, not after the last.
               return Padding(
-                padding: const EdgeInsets.only(right: 24),
+                padding: EdgeInsets.only(right: f == filters.last ? 0 : 24),
                 child: InkWell(
                   onTap: () => setState(() => filter = f),
                   child: Container(
                     padding: const EdgeInsets.only(bottom: 7),
                     decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? AppColors.ink : Colors.transparent, width: 1.5))),
-                    child: Text(f.toUpperCase(), style: AppText.kicker(color: on ? AppColors.ink : AppColors.faint, size: 9.5)),
+                    child: Text(f.toUpperCase(), style: AppText.kicker(color: on ? AppColors.ink : AppColors.faint, size: 9.5, letterSpacing: .18)),
                   ),
                 ),
               );
@@ -116,16 +116,17 @@ class _ParcelCard extends StatelessWidget {
                       Text(parcel.name, style: AppText.serif(size: 23, height: 1.2)),
                       const SizedBox(height: 6),
                       Text('${parcel.loc.toUpperCase()} — ${parcel.crop.toUpperCase()}',
-                          style: AppText.kicker(size: 10.5, letterSpacing: .8)),
+                          style: AppText.kicker(size: 10.5, letterSpacing: .14)),
                     ],
                   ),
                 ),
+                const SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text('${parcel.acres}', style: AppText.serif(size: 24, color: AppColors.forest, height: 1)),
                     const SizedBox(height: 4),
-                    Text('ACRES', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8)),
+                    Text('ACRES', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8, letterSpacing: .16)),
                   ],
                 ),
               ],
@@ -133,13 +134,13 @@ class _ParcelCard extends StatelessWidget {
             const SizedBox(height: 16),
             Row(
               children: [
-                Text(parcel.status.label.toUpperCase(), style: AppText.kicker(color: parcel.status.color, size: 8.5)),
+                Text(parcel.status.label.toUpperCase(), style: AppText.kicker(color: parcel.status.color, size: 8.5, letterSpacing: .18)),
                 const SizedBox(width: 12),
-                Expanded(child: ProgressLine(pct: parcel.ndvi, color: parcel.status.color, track: const Color(0xFFE7E1D3))),
+                Expanded(child: ProgressLine(pct: parcel.ndvi, color: parcel.status.color, track: const Color(0xFFE7E1D3), thickness: 1)),
                 const SizedBox(width: 12),
                 Text(parcel.ndvi.toStringAsFixed(2), style: AppText.serif(size: 15, color: parcel.status.color)),
-                const SizedBox(width: 6),
-                Text('NDVI', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 7.5)),
+                const SizedBox(width: 12),
+                Text('NDVI', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 7.5, letterSpacing: .14)),
               ],
             ),
           ],

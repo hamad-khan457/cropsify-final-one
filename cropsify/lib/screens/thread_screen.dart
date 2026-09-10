@@ -15,6 +15,7 @@ class ThreadScreen extends StatefulWidget {
 class _ThreadScreenState extends State<ThreadScreen> {
   final input = TextEditingController();
   final scroll = ScrollController();
+  bool recording = false;
 
   @override
   void dispose() {
@@ -33,6 +34,27 @@ class _ThreadScreenState extends State<ThreadScreen> {
     });
   }
 
+  void _scrollToEnd() {
+    Future.delayed(const Duration(milliseconds: 60), () {
+      if (scroll.hasClients) {
+        scroll.animateTo(scroll.position.maxScrollExtent,
+            duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+      }
+    });
+  }
+
+  /// First tap arms recording, second tap sends the voice note — mirroring the
+  /// mock's single mic control.
+  void _toggleVoice() {
+    if (!recording) {
+      setState(() => recording = true);
+      return;
+    }
+    context.read<AppState>().sendThreadVoiceNote(widget.thread);
+    setState(() => recording = false);
+    _scrollToEnd();
+  }
+
   @override
   Widget build(BuildContext context) {
     context.watch<AppState>();
@@ -43,25 +65,18 @@ class _ThreadScreenState extends State<ThreadScreen> {
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
+              padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
               child: Row(
                 children: [
                   BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                  const SizedBox(width: 14),
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                    child: Center(child: Text(t.initials, style: AppText.serif(size: 14))),
-                  ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 13),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.name, style: AppText.serif(size: 19, height: 1.1)),
-                        const SizedBox(height: 2),
-                        Kicker(t.sub, size: 9),
+                        Text(t.name, style: AppText.serif(size: 20, height: 1.1)),
+                        const SizedBox(height: 3),
+                        Kicker(t.sub, size: 8.5, track: .14),
                       ],
                     ),
                   ),
@@ -72,7 +87,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
             Expanded(
               child: ListView.builder(
                 controller: scroll,
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 12),
+                padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
                 itemCount: t.messages.length,
                 itemBuilder: (context, i) {
                   final m = t.messages[i];
@@ -81,23 +96,20 @@ class _ThreadScreenState extends State<ThreadScreen> {
                     child: Align(
                       alignment: m.me ? Alignment.centerRight : Alignment.centerLeft,
                       child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
+                        // `max-width:80%` of the 22px-inset column.
+                        constraints: BoxConstraints(
+                            maxWidth: (MediaQuery.of(context).size.width - 44) * .8),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                          padding: m.voice
+                              ? const EdgeInsets.symmetric(horizontal: 14, vertical: 11)
+                              : const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
                           decoration: BoxDecoration(
                             color: m.me ? AppColors.forest : AppColors.card,
                             border: Border.all(color: m.me ? AppColors.forest : AppColors.line),
                             borderRadius: BorderRadius.circular(3),
                           ),
                           child: m.voice
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.graphic_eq, size: 16, color: m.me ? AppColors.cream : AppColors.forest),
-                                    const SizedBox(width: 10),
-                                    Text(m.dur, style: AppText.sans(size: 12.5, color: m.me ? AppColors.cream : AppColors.ink, weight: FontWeight.w600)),
-                                  ],
-                                )
+                              ? _VoiceNote(dur: m.dur, wave: m.me ? AppColors.cream : AppColors.brass, color: m.me ? AppColors.cream : AppColors.ink)
                               : Text(m.text, style: AppText.sans(size: 13.5, color: m.me ? AppColors.cream : AppColors.ink, weight: FontWeight.w400, height: 1.55)),
                         ),
                       ),
@@ -106,8 +118,28 @@ class _ThreadScreenState extends State<ThreadScreen> {
                 },
               ),
             ),
+            if (recording)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                decoration: const BoxDecoration(
+                  color: AppColors.clayWash,
+                  border: Border(top: BorderSide(color: Color(0xFFE4CFC8))),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.clay),
+                    ),
+                    const SizedBox(width: 10),
+                    Text('Recording… tap the mic to send',
+                        style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w600)),
+                  ],
+                ),
+              ),
             Container(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
               child: Row(
                 children: [
@@ -119,9 +151,24 @@ class _ThreadScreenState extends State<ThreadScreen> {
                       decoration: InputDecoration(
                         isDense: true,
                         border: InputBorder.none,
-                        hintText: 'Message…',
-                        hintStyle: AppText.sans(size: 13, color: AppColors.faint, weight: FontWeight.w400),
+                        hintText: 'Write a message…',
+                        hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  InkWell(
+                    onTap: _toggleVoice,
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: recording ? AppColors.clayWash : Colors.transparent,
+                        border: Border.all(color: recording ? AppColors.clay : AppColors.forest),
+                      ),
+                      child: Icon(Icons.mic_none,
+                          size: 16, color: recording ? AppColors.clay : AppColors.forest),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -131,7 +178,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
                       width: 40,
                       height: 40,
                       decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.forest),
-                      child: const Icon(Icons.arrow_forward, size: 16, color: AppColors.cream),
+                      child: const Icon(Icons.arrow_forward, size: 15, color: AppColors.cream),
                     ),
                   ),
                 ],
@@ -140,6 +187,44 @@ class _ThreadScreenState extends State<ThreadScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The play glyph, eight-bar waveform and duration inside a voice bubble.
+class _VoiceNote extends StatelessWidget {
+  final String dur;
+  final Color wave;
+  final Color color;
+  const _VoiceNote({required this.dur, required this.wave, required this.color});
+
+  static const _bars = [7.0, 14.0, 20.0, 11.0, 16.0, 8.0, 13.0, 6.0];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.play_arrow, size: 15, color: wave),
+        const SizedBox(width: 11),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < _bars.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2.5),
+              Container(
+                width: 2,
+                height: _bars[i],
+                decoration: BoxDecoration(color: wave, borderRadius: BorderRadius.circular(2)),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(width: 11),
+        Text(dur,
+            style: AppText.sans(
+                size: 11, color: color.withOpacity(.85), weight: FontWeight.w500)),
+      ],
     );
   }
 }

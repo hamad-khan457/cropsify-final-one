@@ -29,11 +29,12 @@ class ExpenseScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
                     child: Column(
                       children: [
-                        Text(expense.cat.toUpperCase(), style: AppText.kicker(color: AppColors.brass, size: 9)),
+                        Text(expense.cat.toUpperCase(),
+                            style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
                         const SizedBox(height: 8),
                         Text(expense.amountStr, style: AppText.serif(size: 40, height: 1)),
                         const SizedBox(height: 8),
@@ -65,7 +66,7 @@ class ExpenseScreen extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 18),
-                  Kicker('Receipt'),
+                  const Kicker('Receipt', size: 9, track: .2),
                   const SizedBox(height: 10),
                   Container(
                     height: 200,
@@ -98,10 +99,14 @@ class ExpenseScreen extends StatelessWidget {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
               child: Row(
                 children: [
+                  // `flex:1` against `flex:1.5` in the mock.
                   Expanded(
+                    flex: 2,
                     child: OutlineActionButton(
                       label: 'Reject',
                       height: 56,
+                      fontSize: 10,
+                      track: .2,
                       color: AppColors.clay,
                       borderColor: const Color(0xFFE4CFC8),
                       onTap: () {
@@ -113,10 +118,12 @@ class ExpenseScreen extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    flex: 2,
+                    flex: 3,
                     child: PrimaryButton(
                       label: 'Approve expense',
                       height: 56,
+                      fontSize: 10,
+                      track: .2,
                       onTap: () {
                         context.read<AppState>().approveExpense(expense);
                         showToast(context, 'Expense approved');
@@ -140,7 +147,7 @@ class ExpenseScreen extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Kicker(label, size: 9.5),
+          Kicker(label, size: 9.5, track: .16),
           Text(value, style: AppText.serif(size: 16)),
         ],
       ),

@@ -4,7 +4,6 @@ import '../data/sample_data.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'app_shell.dart';
 import 'logout_sheet.dart';
 import 'settings_detail_screen.dart';
 
@@ -27,7 +26,7 @@ class ProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
                 children: [
                   Container(
-                    padding: const EdgeInsets.only(bottom: 26),
+                    padding: const EdgeInsets.only(top: 14, bottom: 26),
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -41,52 +40,46 @@ class ProfileScreen extends StatelessWidget {
                         const SizedBox(height: 20),
                         Text(app.displayName, style: AppText.serif(size: 32, height: 1.1)),
                         const SizedBox(height: 9),
-                        Kicker('${app.roleLabel} — Multan'),
+                        Kicker(app.headerRole, size: 9.5, track: .2),
                         const SizedBox(height: 8),
                         Text('${app.displayName.toLowerCase().replaceAll(' ', '.')}@email.com', style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
                       ],
                     ),
                   ),
-                  ...SampleData.settingsRows.map((r) => InkWell(
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsDetailScreen(title: r.$1))),
+                  ...SampleData.settingsRows.map((r) {
+                    final isLang = r.$1 == 'Language';
+                    return InkWell(
+                        onTap: isLang
+                            ? app.toggleLang
+                            : () => Navigator.of(context)
+                                .push(MaterialPageRoute(builder: (_) => SettingsDetailScreen(title: r.$1))),
                         child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 17),
+                          padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 2),
                           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
                           child: Row(
                             children: [
                               Icon(r.$3, size: 17, color: AppColors.moss),
                               const SizedBox(width: 15),
                               Expanded(child: Text(r.$1, style: AppText.sans(size: 13, weight: FontWeight.w600))),
-                              Text(r.$2, style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
-                              const SizedBox(width: 6),
-                              const Icon(Icons.chevron_right, size: 15, color: Color(0xFFC3CBC4)),
+                              Text(isLang ? (app.lang == 'ur' ? 'اردو' : 'English') : r.$2,
+                                  style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
+                              const SizedBox(width: 15),
+                              const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),
                             ],
                           ),
                         ),
-                      )),
-                  const SizedBox(height: 26),
-                  OutlineActionButton(
-                    label: 'Switch role — demo',
-                    height: 52,
-                    color: AppColors.forest,
-                    icon: Icons.swap_horiz,
-                    onTap: () {
-                      context.read<AppState>().switchRole();
-                      Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const AppShell()),
-                        (route) => false,
                       );
-                    },
-                  ),
-                  const SizedBox(height: 12),
+                  }),
+                  const SizedBox(height: 26),
                   OutlineActionButton(
                     label: 'Sign out',
                     height: 52,
                     color: AppColors.clay,
+                    borderColor: AppColors.hair,
                     onTap: () => showLogoutSheet(context),
                   ),
                   const SizedBox(height: 18),
-                  Center(child: Text('CROPSIFY — VERSION 2.4', style: AppText.kicker(color: const Color(0xFFB6C0B8), size: 9.5))),
+                  Center(child: Text('CROPSIFY — VERSION 2.4', style: AppText.kicker(color: const Color(0xFFB6C0B8), size: 9.5, letterSpacing: .16))),
                 ],
               ),
             ),

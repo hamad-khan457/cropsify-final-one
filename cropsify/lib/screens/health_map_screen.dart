@@ -32,7 +32,7 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
                     children: [
                       Text('Crop-health map', style: AppText.serif(size: 22)),
                       const SizedBox(height: 3),
-                      Kicker('Green Acres — Bahawalpur'),
+                      const Kicker('Green Acres — Bahawalpur', size: 9, track: .16),
                     ],
                   ),
                 ],
@@ -48,6 +48,7 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
                     child: Row(
                       children: [
                         Expanded(child: _layerBtn('Vegetation', 'ndvi')),
+                        const SizedBox(width: 6),
                         Expanded(child: _layerBtn('Moisture', 'ndmi')),
                       ],
                     ),
@@ -72,13 +73,14 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
                       _legend('Mid', AppColors.amber),
                       _legend('Healthy', AppColors.moss),
                       const Spacer(),
-                      Text('SENTINEL-2 · 2H AGO', style: AppText.kicker(size: 8.5)),
+                      Text('SENTINEL-2 · 2H AGO', style: AppText.kicker(size: 8.5, letterSpacing: .1)),
                     ],
                   ),
                   const SizedBox(height: 22),
                   const SectionHeaderRowLite(title: 'Flagged anomalies'),
+                  const SizedBox(height: 4),
                   ...SampleData.anomalies.map((a) => Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
                         decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -87,7 +89,8 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(a.zone, style: AppText.serif(size: 18)),
-                                Text(a.sev.toUpperCase(), style: AppText.kicker(color: a.tone, size: 8.5)),
+                                Text(a.sev.toUpperCase(),
+                                    style: AppText.kicker(color: a.tone, size: 8.5, letterSpacing: .18)),
                               ],
                             ),
                             const SizedBox(height: 9),
@@ -112,7 +115,8 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
                               children: [
                                 const Icon(Icons.check_circle_outline, size: 12, color: AppColors.brassDeep),
                                 const SizedBox(width: 7),
-                                Text('Investigation task created', style: AppText.kicker(color: AppColors.brassDeep, size: 8.5)),
+                                Text('Investigation task created'.toUpperCase(),
+                                    style: AppText.kicker(color: AppColors.brassDeep, size: 8.5, letterSpacing: .16)),
                               ],
                             ),
                           ],
@@ -135,7 +139,8 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
         height: 38,
         color: on ? AppColors.forest : Colors.transparent,
         alignment: Alignment.center,
-        child: Text(label.toUpperCase(), style: AppText.kicker(color: on ? AppColors.cream : AppColors.muted, size: 9.5)),
+        child: Text(label.toUpperCase(),
+            style: AppText.kicker(color: on ? AppColors.cream : AppColors.muted, size: 9.5, letterSpacing: .14)),
       ),
     );
   }
@@ -146,8 +151,8 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
       child: Row(
         children: [
           Container(width: 12, height: 8, color: color),
-          const SizedBox(width: 6),
-          Text(label.toUpperCase(), style: AppText.kicker(size: 8.5)),
+          const SizedBox(width: 8),
+          Text(label.toUpperCase(), style: AppText.kicker(size: 8.5, letterSpacing: .1)),
         ],
       ),
     );

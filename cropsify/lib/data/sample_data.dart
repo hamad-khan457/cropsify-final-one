@@ -16,6 +16,12 @@ class SampleData {
     const Parcel(id: 'p4', name: 'Kot Addu Field', loc: 'Kot Addu', acres: 25, crop: 'Maize', soil: 'Loam', ndvi: 0.66, status: ParcelStatus.healthy),
   ];
 
+  /// The parcels this manager is responsible for, shown on their Today tab.
+  static const managerParcels = [
+    (name: 'Chak 12 North', crop: 'Wheat', acres: 45),
+    (name: 'Kot Addu Field', crop: 'Maize', acres: 25),
+  ];
+
   static final managers = <ManagerProfile>[
     const ManagerProfile(id: 'm1', name: 'Bilal Khan', loc: 'Multan', exp: 'Agronomy', rating: 4.8, parcels: 2, done: '48/52', overdue: 1, acc: '96%', assigned: true, initials: 'I'),
     const ManagerProfile(id: 'm2', name: 'Usman Ali', loc: 'Muzaffargarh', exp: 'Pest management', rating: 4.9, parcels: 1, done: '31/33', overdue: 0, acc: '99%', assigned: true, initials: 'II'),
@@ -41,6 +47,33 @@ class SampleData {
     ActivityEntry(who: 'Sana Iqbal', act: 'logged an expense of PKR 18,500 for diesel.', t: '1 hour ago', i: 'II'),
     ActivityEntry(who: 'Usman Ali', act: 'marked "Scout for pink bollworm" as done.', t: '2 hours ago', i: 'III'),
   ];
+
+  /// Which manager owns each parcel, and what they have recently done in it —
+  /// drives the "Manager" tab on parcel detail.
+  static const parcelManagerId = {
+    'Chak 12 North': 'm1',
+    'Kot Addu Field': 'm1',
+    'Riverside Block': 'm2',
+    'Green Acres': 'm3',
+  };
+
+  static const parcelActivity = {
+    'Chak 12 North': [
+      HistoryEntry(t: 'Applied nitrogen fertilizer', d: 'Aug 20 · proof submitted'),
+      HistoryEntry(t: 'Completed irrigation cycle', d: 'Aug 16'),
+    ],
+    'Green Acres': [
+      HistoryEntry(t: 'Investigating SE-zone water stress', d: 'Today · in progress'),
+      HistoryEntry(t: 'Logged diesel expense', d: 'Aug 19'),
+    ],
+    'Riverside Block': [
+      HistoryEntry(t: 'Scouted for pink bollworm', d: 'Today · proof submitted'),
+      HistoryEntry(t: 'Submitted labour expense', d: 'Aug 18'),
+    ],
+    'Kot Addu Field': [
+      HistoryEntry(t: 'Irrigated north section', d: 'Yesterday · done'),
+    ],
+  };
 
   static const parcelHistory = [
     HistoryEntry(t: 'Nitrogen fertilizer applied', d: 'Aug 20 · Bilal Khan'),
@@ -108,6 +141,14 @@ class SampleData {
     (type: 'Satellite', sev: 'High', title: 'Anomaly on Riverside Block', desc: 'NW corner · pest signature detected', icon: Icons.satellite_alt_outlined, tone: AppColors.clay),
     (type: 'Weather', sev: 'Medium', title: 'Heavy rain near Muzaffargarh', desc: 'Forecast in 48h · secure equipment', icon: Icons.water_drop_outlined, tone: AppColors.amber),
   ];
+
+  /// Headline health reading for the manager's Field tab.
+  static const managerFieldHealth = (
+    parcel: 'Chak 12 North',
+    ndvi: 0.72,
+    ndmi: 0.31,
+    note: 'Vegetation healthy · moisture adequate',
+  );
 
   // 5x6 NDVI-ish heat grid, mirrors the mock's baked-in cells.
   static const heatGrid = [
@@ -212,36 +253,50 @@ class SampleData {
       ];
 
   static const cropSchedules = {
-    'Sugarcane': [
-      ('Land preparation', 'Feb — early Mar', 'done'),
-      ('Sowing', 'Mar', 'done'),
-      ('Tillering', 'Apr — Jun', 'active'),
-      ('Grand growth', 'Jul — Oct', 'upcoming'),
-      ('Maturity & harvest', 'Nov — Jan', 'upcoming'),
-    ],
-    'Wheat': [
-      ('Land preparation', 'Oct', 'done'),
-      ('Sowing', 'Nov', 'active'),
-      ('Tillering', 'Dec — Jan', 'upcoming'),
-      ('Grain filling', 'Feb — Mar', 'upcoming'),
-      ('Harvest', 'Apr', 'upcoming'),
-    ],
-    'Cotton': [
-      ('Land preparation', 'Apr', 'done'),
-      ('Sowing', 'May', 'active'),
-      ('Squaring & flowering', 'Jun — Jul', 'upcoming'),
-      ('Boll development', 'Aug — Sep', 'upcoming'),
-      ('Picking', 'Oct — Dec', 'upcoming'),
-    ],
+    'Sugarcane': CropSchedule(duration: '12–13 months', harvest: 'Nov 2027', rows: [
+      ScheduleRow(date: 'Sep 15, 2026', stage: 'Land preparation', note: 'Deep ploughing, levelling, farmyard manure'),
+      ScheduleRow(date: 'Sep 28, 2026', stage: 'Sett planting', note: '3-bud setts · 75 cm rows · 40,000/acre'),
+      ScheduleRow(date: 'Oct 20, 2026', stage: 'First irrigation', note: 'Light irrigation after germination'),
+      ScheduleRow(date: 'Nov 25, 2026', stage: 'Nitrogen — 1st dose', note: 'Urea 1 bag/acre + inter-culturing'),
+      ScheduleRow(date: 'Feb 15, 2027', stage: 'Earthing up', note: '2nd nitrogen dose + weeding'),
+      ScheduleRow(date: 'Apr–Aug 2027', stage: 'Grand growth', note: 'Fortnightly irrigation, pest scouting'),
+      ScheduleRow(date: 'Nov 10, 2027', stage: 'Harvest', note: 'Cut at ground level · ~720 mnd/acre'),
+    ]),
+    'Wheat': CropSchedule(duration: '5 months', harvest: 'Apr 2027', rows: [
+      ScheduleRow(date: 'Nov 05, 2026', stage: 'Sowing', note: 'Seed rate 50 kg/acre · drill sowing'),
+      ScheduleRow(date: 'Nov 25, 2026', stage: 'First irrigation', note: 'Crown-root stage (21 days)'),
+      ScheduleRow(date: 'Dec 20, 2026', stage: 'Nitrogen top-dress', note: 'Urea 1 bag/acre before 2nd irrigation'),
+      ScheduleRow(date: 'Jan 18, 2027', stage: 'Tillering irrigation', note: 'Watch for rust & aphids'),
+      ScheduleRow(date: 'Feb 22, 2027', stage: 'Grain filling', note: 'Irrigation at booting & flowering'),
+      ScheduleRow(date: 'Apr 15, 2027', stage: 'Harvest', note: 'Combine at 12% moisture · ~52 mnd/acre'),
+    ]),
+    'Cotton': CropSchedule(duration: '6 months', harvest: 'Nov 2026', rows: [
+      ScheduleRow(date: 'May 15, 2026', stage: 'Sowing', note: 'BT seed · 4–5 kg/acre · 30 cm plants'),
+      ScheduleRow(date: 'Jun 05, 2026', stage: 'Thinning & 1st irrigation', note: 'One plant per hole'),
+      ScheduleRow(date: 'Jun 25, 2026', stage: 'Nitrogen — 1st dose', note: 'Urea + inter-culturing'),
+      ScheduleRow(date: 'Jul–Aug 2026', stage: 'Flowering & bolls', note: 'Pink bollworm scouting, weekly'),
+      ScheduleRow(date: 'Sep 10, 2026', stage: 'Boll development', note: 'Potassium spray, maintain moisture'),
+      ScheduleRow(date: 'Oct–Nov 2026', stage: 'Picking', note: '3–4 pickings · ~28 mnd/acre'),
+    ]),
   };
 
-  static List<(String, int)> parcelExpenseBreakdown(String parcelName) => [
-        ('Fertilizer', 220000),
-        ('Labour', 168000),
-        ('Fuel', 92000),
-        ('Irrigation', 74000),
-        ('Repairs', 66000),
-      ];
+
+  /// Ledger lines booked against a parcel, shown on its budget detail screen.
+  static const _parcelLedger = [
+    (cat: 'Fertilizer', title: 'Urea — 5 bags', amount: 42000, date: 'Aug 20', status: 'Approved', parcel: 'Chak 12 North'),
+    (cat: 'Labour', title: 'Sowing wages — 14 workers', amount: 112000, date: 'Aug 12', status: 'Approved', parcel: 'Chak 12 North'),
+    (cat: 'Seeds', title: 'Certified wheat seed', amount: 88000, date: 'Aug 02', status: 'Approved', parcel: 'Chak 12 North'),
+    (cat: 'Fuel', title: 'Diesel for tractor', amount: 18500, date: 'Aug 19', status: 'Pending', parcel: 'Green Acres'),
+    (cat: 'Irrigation', title: 'Canal water charges', amount: 34000, date: 'Aug 10', status: 'Approved', parcel: 'Green Acres'),
+    (cat: 'Repairs', title: 'Tube-well motor rewind', amount: 26000, date: 'Aug 07', status: 'Approved', parcel: 'Green Acres'),
+    (cat: 'Labour', title: 'Scouting wages', amount: 96000, date: 'Aug 18', status: 'Pending', parcel: 'Riverside Block'),
+    (cat: 'Seeds', title: 'Cotton seed — BT', amount: 64000, date: 'Jul 28', status: 'Approved', parcel: 'Riverside Block'),
+    (cat: 'Fertilizer', title: 'DAP — 3 bags', amount: 33000, date: 'Aug 05', status: 'Approved', parcel: 'Kot Addu Field'),
+  ];
+
+  static List<({String cat, String title, int amount, String date, String status, String parcel})>
+      parcelExpenses(String parcelName) =>
+          _parcelLedger.where((x) => x.parcel == parcelName).toList();
 
   // ---- Worker role ----
 
@@ -297,24 +352,23 @@ class SampleData {
         ),
       ];
 
+  // Dated rows with hour totals, matching the attendance list in the mock.
   static const attendance = [
-    AttendanceDay(day: 'Mon', hrs: '8.0', present: true),
-    AttendanceDay(day: 'Tue', hrs: '7.5', present: true),
-    AttendanceDay(day: 'Wed', hrs: '8.0', present: true),
-    AttendanceDay(day: 'Thu', hrs: '0', present: false),
-    AttendanceDay(day: 'Fri', hrs: '8.5', present: true),
-    AttendanceDay(day: 'Sat', hrs: '6.0', present: true),
-    AttendanceDay(day: 'Sun', hrs: '0', present: false),
+    AttendanceDay(day: 'Mon 25', hrs: '8h 10m', present: true),
+    AttendanceDay(day: 'Tue 26', hrs: '7h 50m', present: true),
+    AttendanceDay(day: 'Wed 27', hrs: '8h 05m', present: true),
+    AttendanceDay(day: 'Thu 28', hrs: '—', present: false),
+    AttendanceDay(day: 'Fri 29', hrs: '8h 20m', present: true),
   ];
 
   static const payments = [
-    PaymentEntry(labelEn: 'Weekly wage — Aug 12–18', labelUr: 'ہفتہ وار اجرت — 12–18 اگست', date: 'Aug 19', amount: 9800, credit: true),
-    PaymentEntry(labelEn: 'Overtime — irrigation repair', labelUr: 'اوور ٹائم — آبپاشی کی مرمت', date: 'Aug 16', amount: 1500, credit: true),
-    PaymentEntry(labelEn: 'Weekly wage — Aug 5–11', labelUr: 'ہفتہ وار اجرت — 5–11 اگست', date: 'Aug 12', amount: 9800, credit: true),
+    PaymentEntry(labelEn: 'Weekly wages', labelUr: 'ہفتہ وار اجرت', date: 'Aug 24', amount: 9800, credit: true),
+    PaymentEntry(labelEn: 'Cash advance', labelUr: 'پیشگی رقم', date: 'Aug 15', amount: 5000, credit: false),
+    PaymentEntry(labelEn: 'Weekly wages', labelUr: 'ہفتہ وار اجرت', date: 'Aug 17', amount: 8400, credit: true),
   ];
 
   static final threads = <ThreadInfo>[
-    ThreadInfo(id: 'th1', name: 'Bilal Khan', sub: 'Manager · Chak 12 North', initials: 'BK', messages: [
+    ThreadInfo(id: 'th1', name: 'Bilal Khan', sub: 'Manager · Chak 12 North', initials: 'BK', unread: 1, messages: [
       const ChatBubble(me: false, text: 'Fertilizer application is done, sending photos now.'),
       const ChatBubble(me: false, voice: true, dur: '0:18'),
       const ChatBubble(me: true, text: 'Received, looks good. Approved.'),
@@ -328,26 +382,6 @@ class SampleData {
     ]),
   ];
 
-  static const settingsDetail = {
-    'Notifications': [
-      ('Task updates', true),
-      ('Expense alerts', true),
-      ('Weather advisories', true),
-      ('Marketing', false),
-    ],
-    'Offline & sync': [
-      ('Auto sync on Wi-Fi', true),
-      ('Background sync', true),
-      ('Sync photos in full quality', false),
-    ],
-    'Security & devices': [
-      ('Biometric unlock', true),
-      ('Require PIN after 5 min', true),
-    ],
-    'Billing & plan': [
-      ('Auto-renew', true),
-    ],
-  };
 }
 
 class Lang {

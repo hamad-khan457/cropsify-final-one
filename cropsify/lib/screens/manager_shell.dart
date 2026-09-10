@@ -12,14 +12,8 @@ import 'tabs/manager_workers_tab.dart';
 import 'tabs/manager_ledger_tab.dart';
 import 'tabs/manager_field_tab.dart';
 
-class ManagerShell extends StatefulWidget {
+class ManagerShell extends StatelessWidget {
   const ManagerShell({super.key});
-  @override
-  State<ManagerShell> createState() => _ManagerShellState();
-}
-
-class _ManagerShellState extends State<ManagerShell> {
-  int tab = 0;
 
   static const _navItems = [
     (Icons.today_outlined, 'Today'),
@@ -32,6 +26,7 @@ class _ManagerShellState extends State<ManagerShell> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final tab = app.managerTab;
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
@@ -54,16 +49,20 @@ class _ManagerShellState extends State<ManagerShell> {
                       children: [
                         Text('Manager', style: AppText.kicker(size: 9)),
                         const SizedBox(height: 2),
-                        Text(app.displayName, style: AppText.serif(size: 20)),
+                        Text(app.displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.serif(size: 20)),
                       ],
                     ),
                   ),
-                  _iconBtn(Icons.auto_awesome_outlined, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
-                  const SizedBox(width: 10),
+                  // Mock order: advisor, messages, notifications, menu — all 14px apart.
+                  _iconBtn(Icons.auto_awesome_outlined, iconColor: AppColors.brass, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
+                  const SizedBox(width: 14),
+                  _iconBtn(Icons.mail_outline, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+                  const SizedBox(width: 14),
                   _iconBtn(Icons.notifications_none, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-                  const SizedBox(width: 10),
-                  _iconBtn(Icons.mail_outline, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 14),
                   _iconBtn(Icons.menu, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
                 ],
               ),
@@ -83,14 +82,14 @@ class _ManagerShellState extends State<ManagerShell> {
             ),
             Container(
               decoration: const BoxDecoration(color: AppColors.linen, border: Border(top: BorderSide(color: AppColors.line))),
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 24),
               child: Row(
                 children: List.generate(_navItems.length, (i) {
                   final on = tab == i;
                   final color = on ? AppColors.ink : const Color(0xFFA7ADA2);
                   return Expanded(
                     child: InkWell(
-                      onTap: () => setState(() => tab = i),
+                      onTap: () => app.setManagerTab(i),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Column(
@@ -112,7 +111,7 @@ class _ManagerShellState extends State<ManagerShell> {
     );
   }
 
-  Widget _iconBtn(IconData icon, {bool badge = false, VoidCallback? onTap}) {
+  Widget _iconBtn(IconData icon, {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {
     return SizedBox(
       width: 38,
       height: 38,
@@ -126,7 +125,7 @@ class _ManagerShellState extends State<ManagerShell> {
               side: const BorderSide(color: AppColors.line2),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
             ),
-            child: Icon(icon, size: 18, color: AppColors.ink),
+            child: Icon(icon, size: 17, color: iconColor),
           ),
           if (badge)
             Positioned(

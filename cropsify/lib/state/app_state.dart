@@ -14,7 +14,7 @@ class AppState extends ChangeNotifier {
   final bool showBriefing = true;
 
   /// 'landowner' | 'manager' | 'worker'
-  String role = 'landowner';
+  String role = 'worker';
 
   String get displayName => switch (role) {
         'manager' => managerName,
@@ -25,6 +25,13 @@ class AppState extends ChangeNotifier {
   String get roleLabel => switch (role) {
         'manager' => 'Manager',
         'worker' => 'Worker',
+        _ => 'Landowner',
+      };
+
+  /// The kicker above the name in the shell header and on the profile screen.
+  String get headerRole => switch (role) {
+        'manager' => 'Field manager · Multan',
+        'worker' => 'Field hand · Chak 12 North',
         _ => 'Landowner',
       };
 
@@ -56,6 +63,41 @@ class AppState extends ChangeNotifier {
 
   final List<TaskItem> tasks = SampleData.freshTasks();
   final List<ExpenseItem> expenses = SampleData.freshExpenses();
+
+  /// Which landowner tab the shell is showing. It lives here rather than in the
+  /// shell's own State so a notification can send the user straight to a tab.
+  int landownerTab = 0;
+
+  void setLandownerTab(int i) {
+    landownerTab = i;
+    notifyListeners();
+  }
+
+  /// Same for the manager and worker shells.
+  int managerTab = 0;
+  int workerTab = 0;
+
+  void setManagerTab(int i) {
+    managerTab = i;
+    notifyListeners();
+  }
+
+  void setWorkerTab(int i) {
+    workerTab = i;
+    notifyListeners();
+  }
+
+  /// Notifications are mutable so "Read all" can clear the unread dots.
+  final List<NotifItem> notifs = List.of(SampleData.notifs);
+
+  int get unreadNotifCount => notifs.where((n) => n.unread).length;
+
+  void markAllNotifsRead() {
+    for (var i = 0; i < notifs.length; i++) {
+      notifs[i] = notifs[i].copyWith(unread: false);
+    }
+    notifyListeners();
+  }
 
   int get reviewCount => tasks.where((t) => t.status == TaskStatus.pendingReview).length;
   int get pendingExpenseCount => expenses.where((x) => x.status == 'Pending').length;
@@ -135,6 +177,24 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateMgrExpense(ExpenseItem x, {required String cat, required String title, required int amount, required String parcel}) {
+    x.cat = cat;
+    x.title = title;
+    x.amount = amount;
+    x.parcel = parcel;
+    notifyListeners();
+  }
+
+  void deleteMgrExpense(ExpenseItem x) {
+    mgrExpenses.remove(x);
+    notifyListeners();
+  }
+
+  void deleteMgrTask(TaskItem t) {
+    mgrTasks.remove(t);
+    notifyListeners();
+  }
+
   void addWorker(Worker w) {
     workers.add(w);
     notifyListeners();
@@ -147,6 +207,10 @@ class AppState extends ChangeNotifier {
   final List<PaymentEntry> payments = List.of(SampleData.payments);
   bool workerCheckedIn = true;
   String workerSince = '06:52 AM';
+  final int workerWage = 1400;
+  final int workerDaysWorked = 24;
+
+  int get workerEarnedThisMonth => workerWage * workerDaysWorked;
 
   int get workerActiveCount => workerTasks.where((t) => t.status == TaskStatus.assigned || t.status == TaskStatus.inProgress).length;
   int get workerEarnedThisWeek => payments.fold(0, (sum, p) => sum + (p.credit ? p.amount : 0));
@@ -178,6 +242,11 @@ class AppState extends ChangeNotifier {
   void sendThreadMessage(ThreadInfo thread, String text) {
     if (text.trim().isEmpty) return;
     thread.messages.add(ChatBubble(me: true, text: text.trim()));
+    notifyListeners();
+  }
+
+  void sendThreadVoiceNote(ThreadInfo thread, {String dur = '0:04'}) {
+    thread.messages.add(ChatBubble(me: true, voice: true, dur: dur));
     notifyListeners();
   }
 

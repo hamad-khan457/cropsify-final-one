@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models.dart';
@@ -64,22 +66,23 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(t.status.label.toUpperCase(), style: AppText.kicker(color: t.status.color, size: 8.5)),
+                        Text(t.status.label.toUpperCase(),
+                            style: AppText.kicker(color: t.status.color, size: 8.5, letterSpacing: .18)),
                         const SizedBox(height: 9),
                         Text(t.title, style: AppText.serif(size: 26, height: 1.18)),
                         const SizedBox(height: 8),
-                        Kicker('${t.parcel} — ${t.mgr}', size: 10.5),
+                        Kicker('${t.parcel} — ${t.mgr}', size: 10.5, track: .13),
                       ],
                     ),
                   ),
                   const SizedBox(height: 18),
-                  Kicker('Photo proof'),
+                  const Kicker('Photo proof', size: 9, track: .2),
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Expanded(child: _photo(const Color(0xFF3A4E3E), t.gps)),
+                      Expanded(child: _photo(const Color(0xFF3A4E3E), t.gps, mirrored: false)),
                       const SizedBox(width: 8),
-                      Expanded(child: _photo(const Color(0xFF44583C), t.when)),
+                      Expanded(child: _photo(const Color(0xFF44583C), t.when, mirrored: true)),
                     ],
                   ),
                   Container(
@@ -96,14 +99,17 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                   ),
                   if (rejecting) ...[
                     const SizedBox(height: 18),
-                    Kicker('Rejection feedback (required)', color: AppColors.clay),
+                    const Kicker('Rejection feedback (required)', color: AppColors.clay, size: 9.5, track: .2),
                     const SizedBox(height: 8),
                     Container(
                       decoration: BoxDecoration(border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: BorderRadius.circular(3), color: AppColors.card),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                      height: 88,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       child: TextField(
                         controller: feedback,
-                        maxLines: 4,
+                        maxLines: null,
+                        expands: true,
+                        textAlignVertical: TextAlignVertical.top,
                         style: AppText.sans(size: 14, weight: FontWeight.w400),
                         decoration: InputDecoration(border: InputBorder.none, hintText: 'Explain what needs to be redone…', hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400)),
                       ),
@@ -120,15 +126,27 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
               child: Row(
                 children: [
+                  // `flex:1` against `flex:1.5` in the mock.
                   Expanded(
-                    child: OutlineActionButton(label: 'Reject', height: 56, color: AppColors.clay, borderColor: const Color(0xFFE4CFC8), onTap: () => setState(() => rejecting = true)),
+                    flex: 2,
+                    child: OutlineActionButton(
+                      label: 'Reject',
+                      height: 56,
+                      fontSize: 10,
+                      track: .2,
+                      color: AppColors.clay,
+                      borderColor: const Color(0xFFE4CFC8),
+                      onTap: () => setState(() => rejecting = true),
+                    ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    flex: 2,
+                    flex: 3,
                     child: PrimaryButton(
                       label: rejecting ? 'Confirm rejection' : 'Approve task',
                       height: 56,
+                      fontSize: 10,
+                      track: .2,
                       background: rejecting ? AppColors.clay : AppColors.forest,
                       onTap: rejecting ? _confirmReject : _approve,
                     ),
@@ -142,19 +160,53 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
     );
   }
 
-  Widget _photo(Color color, String caption) {
+  Widget _photo(Color color, String caption, {required bool mirrored}) {
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
         color: color,
-        alignment: Alignment.bottomLeft,
-        padding: const EdgeInsets.all(8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          decoration: BoxDecoration(border: Border.all(color: Colors.white.withOpacity(.4))),
-          child: Text(caption.isEmpty ? '—' : caption, style: AppText.sans(size: 8, color: AppColors.cream, weight: FontWeight.w400)),
+        child: CustomPaint(
+          painter: _HatchPainter(mirrored: mirrored),
+          child: Container(
+            alignment: Alignment.bottomLeft,
+            padding: const EdgeInsets.all(8),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFEDE7D6).withOpacity(.4))),
+              child: Text(caption.isEmpty ? '—' : caption,
+                  style: AppText.sans(
+                      size: 8, color: const Color(0xFFEDE7D6), weight: FontWeight.w400, letterSpacing: .4)),
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// `repeating-linear-gradient(±45deg, rgba(233,225,205,.12) 0 1px, transparent
+/// 1px 20px)` at .4 opacity — the faint weave over the proof photos.
+class _HatchPainter extends CustomPainter {
+  final bool mirrored;
+  _HatchPainter({required this.mirrored});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFFE9E1CD).withOpacity(.12 * .4)
+      ..strokeWidth = 1;
+    canvas.save();
+    canvas.clipRect(Offset.zero & size);
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate((mirrored ? -45 : 45) * math.pi / 180);
+    final reach = size.width + size.height;
+    for (var d = -reach; d < reach; d += 20) {
+      canvas.drawLine(Offset(-reach, d), Offset(reach, d), paint);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HatchPainter old) => old.mirrored != mirrored;
 }

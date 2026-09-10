@@ -33,7 +33,7 @@ class ManagersScreen extends StatelessWidget {
                     decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFCFC7B6)))),
                     child: Row(
                       children: [
-                        const Icon(Icons.search, size: 18, color: Color(0xFFA7ADA2)),
+                        const Icon(Icons.search, size: 16, color: Color(0xFFA7ADA2)),
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextField(
@@ -86,13 +86,14 @@ class _ManagerCard extends StatelessWidget {
                   children: [
                     Text(m.name, style: AppText.serif(size: 20, height: 1.1)),
                     const SizedBox(height: 4),
-                    Kicker('${m.loc} — ${m.exp}', size: 10.5),
+                    Kicker('${m.loc} — ${m.exp}', size: 10.5, track: .12),
                   ],
                 ),
               ),
               Text(
                 (m.assigned ? '${m.parcels} parcel${m.parcels > 1 ? 's' : ''}' : 'Available').toUpperCase(),
-                style: AppText.kicker(color: m.assigned ? AppColors.moss : AppColors.faint, size: 8.5),
+                style: AppText.kicker(
+                    color: m.assigned ? AppColors.moss : AppColors.faint, size: 8.5, letterSpacing: .14),
               ),
             ],
           ),
@@ -116,6 +117,8 @@ class _ManagerCard extends StatelessWidget {
                 ? OutlineActionButton(
                     label: 'View performance',
                     height: 44,
+                    fontSize: 9.5,
+                    track: .18,
                     color: AppColors.ink,
                     borderColor: AppColors.line2,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ManagerPerformanceScreen(manager: m))),
@@ -123,6 +126,8 @@ class _ManagerCard extends StatelessWidget {
                 : PrimaryButton(
                     label: 'Invite manager',
                     height: 44,
+                    fontSize: 9.5,
+                    track: .18,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => InviteManagerScreen(manager: m))),
                   ),
           ),
@@ -141,7 +146,7 @@ class _ManagerCard extends StatelessWidget {
           children: [
             Text(value, style: AppText.serif(size: 17, color: color)),
             const SizedBox(height: 3),
-            Kicker(label, size: 7.5),
+            Kicker(label, size: 7.5, track: .12, color: const Color(0xFFA7ADA2)),
           ],
         ),
       ),

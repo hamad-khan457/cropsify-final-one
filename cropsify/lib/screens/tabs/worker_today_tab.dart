@@ -7,113 +7,183 @@ import '../../widgets/common.dart';
 import '../worker_task_detail_screen.dart';
 
 class WorkerTodayTab extends StatelessWidget {
-  const WorkerTodayTab({super.key});
+  final VoidCallback? onViewAllTasks;
+  const WorkerTodayTab({super.key, this.onViewAllTasks});
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final rtl = app.lang == 'ur';
-    final active = app.workerTasks.where((t) => t.status == TaskStatus.assigned || t.status == TaskStatus.inProgress).toList();
+    final inShift = app.workerCheckedIn;
+    // Everything not yet signed off by the landowner.
+    final today = app.workerTasks.where((t) => t.status != TaskStatus.approved).take(3).toList();
+
+    // The mock keeps the same px size in both scripts, only swapping the face.
+    TextStyle display(double size) =>
+        rtl ? AppText.urdu(size: size, height: 2.1) : AppText.serif(size: size, height: 1.2);
+    TextStyle body(double size, {Color color = AppColors.muted}) =>
+        rtl ? AppText.urdu(size: size, color: color, height: 2) : AppText.sans(size: size, color: color, weight: FontWeight.w400);
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
         children: [
-          Kicker(rtl ? 'آج' : 'Today'),
-          const SizedBox(height: 9),
-          Text(rtl ? 'السلام علیکم، عمران' : 'Assalam-o-alaikum, Imran', style: rtl ? AppText.urdu(size: 26, height: 1.3) : AppText.serif(size: 31, height: 1.16)),
+          Text(rtl ? 'السلام علیکم، امران' : 'Assalam-o-alaikum, Imran', style: display(30)),
+          const SizedBox(height: 6),
+          Text(rtl ? 'کھیت مزدور · چک ۱۲ شمالی' : 'Field hand · Chak 12 North', style: body(11)),
           const SizedBox(height: 20),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-            decoration: BoxDecoration(color: app.workerCheckedIn ? AppColors.forest : AppColors.card, border: Border.all(color: app.workerCheckedIn ? AppColors.forest : AppColors.line2)),
+            padding: const EdgeInsets.all(22),
+            decoration: const BoxDecoration(color: AppColors.forest),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('GPS ATTENDANCE',
+                    style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .18)),
+                const SizedBox(height: 10),
+                Text(
+                  inShift
+                      ? (rtl ? 'حاضری لگ گئی' : 'Checked in')
+                      : (rtl ? 'آپ حاضر نہیں ہیں' : 'You are checked out'),
+                  style: rtl
+                      ? AppText.urdu(size: 24, color: AppColors.cream, height: 2.1)
+                      : AppText.serif(size: 24, color: AppColors.cream, height: 1.2),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF7FB08C)),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      inShift ? (rtl ? 'موقع پر · چک ۱۲ شمالی' : 'On-site · Chak 12 North') : '—',
+                      style: body(11, color: const Color(0xFFC7CFC3)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text('${rtl ? 'وقت' : 'Since'}: ${app.workerSince}',
+                    style: body(10.5, color: const Color(0xFF8F9C90))),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: Material(
+                    color: inShift ? AppColors.clay : AppColors.forest,
+                    borderRadius: BorderRadius.circular(3),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(3),
+                      onTap: () {
+                        context.read<AppState>().toggleCheckIn();
+                        showToast(
+                          context,
+                          context.read<AppState>().workerCheckedIn
+                              ? 'Checked in — GPS recorded'
+                              : 'Checked out',
+                        );
+                      },
+                      child: Center(
+                        child: Text(
+                          inShift
+                              ? (rtl ? 'چھٹی کریں' : 'Check out')
+                              : (rtl ? 'حاضری لگائیں' : 'Check in'),
+                          style: rtl
+                              ? AppText.urdu(size: 11, color: AppColors.cream, height: 1.4)
+                              : AppText.sans(
+                                  size: 11,
+                                  color: AppColors.cream,
+                                  weight: FontWeight.w600,
+                                  letterSpacing: 11 * .14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 28),
+          Container(
+            padding: const EdgeInsets.only(bottom: 12),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(rtl ? 'آج کے کام' : "Today's tasks", style: display(22)),
+                InkWell(
+                  onTap: onViewAllTasks,
+                  child: Text(
+                    rtl ? 'سب دیکھیں' : 'VIEW ALL',
+                    style: rtl
+                        ? AppText.urdu(size: 9, color: AppColors.brass, height: 1.4)
+                        : AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .14),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...today.map((t) => InkWell(
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => WorkerTaskDetailScreen(task: t))),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
+                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 9,
+                        height: 9,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: t.priority.color),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(rtl ? t.titleUr : t.titleEn, style: display(18)),
+                            const SizedBox(height: 3),
+                            Text('${rtl ? t.parcelUr : t.parcelEn} · ${t.status.label}',
+                                style: body(10, color: AppColors.faint)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      const Icon(Icons.chevron_right, size: 14, color: Color(0xFFC3CBC4)),
+                    ],
+                  ),
+                ),
+              )),
+          const SizedBox(height: 22),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+            decoration: const BoxDecoration(color: Color(0xFFEFEADF)),
             child: Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        (app.workerCheckedIn ? (rtl ? 'حاضر ہیں' : 'Checked in') : (rtl ? 'حاضر نہیں' : 'Not checked in')).toUpperCase(),
-                        style: AppText.kicker(color: app.workerCheckedIn ? AppColors.brass : AppColors.muted, size: 8.5),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        app.workerCheckedIn ? app.workerSince : (rtl ? 'کام شروع کرنے کے لیے حاضری لگائیں' : 'Check in to start your day'),
-                        style: rtl
-                            ? AppText.urdu(size: 15, color: app.workerCheckedIn ? AppColors.cream : AppColors.ink)
-                            : AppText.serif(size: 20, color: app.workerCheckedIn ? AppColors.cream : AppColors.ink),
-                      ),
-                    ],
-                  ),
-                ),
-                OutlinedButton(
-                  onPressed: () => context.read<AppState>().toggleCheckIn(),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: app.workerCheckedIn ? AppColors.brass : AppColors.forest),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  ),
-                  child: Text(
-                    (app.workerCheckedIn ? (rtl ? 'چیک آؤٹ' : 'Check out') : (rtl ? 'چیک ان' : 'Check in')).toUpperCase(),
-                    style: AppText.kicker(color: app.workerCheckedIn ? AppColors.brass : AppColors.forest, size: 9),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          Container(
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line))),
-            child: Row(
-              children: [
-                _stat('${active.length}', rtl ? 'جاری کام' : 'Active tasks'),
-                _stat(money(app.workerEarnedThisWeek), rtl ? 'اس ہفتے' : 'This week'),
-              ],
-            ),
-          ),
-          const SizedBox(height: 26),
-          SectionHeaderRow(title: rtl ? 'آج کے کام' : 'Today\'s tasks'),
-          ...active.map((t) => InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkerTaskDetailScreen(task: t))),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 2),
-                  decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Text(t.priority.label.toUpperCase(), style: AppText.kicker(color: t.priority.color, size: 8.5)),
-                          const SizedBox(width: 10),
-                          Text(t.status.label.toUpperCase(), style: AppText.kicker(color: t.status.color, size: 8.5)),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(rtl ? t.titleUr : t.titleEn, style: rtl ? AppText.urdu(size: 18) : AppText.serif(size: 21, height: 1.24)),
+                      Text(rtl ? 'اس ماہ کمائی' : 'EARNED THIS MONTH',
+                          style: rtl
+                              ? AppText.urdu(size: 9, color: AppColors.label, height: 1.4)
+                              : AppText.kicker(color: AppColors.label, size: 9, letterSpacing: .14)),
                       const SizedBox(height: 4),
-                      Text(rtl ? t.parcelUr : t.parcelEn, style: rtl ? AppText.urdu(size: 12, color: AppColors.muted) : AppText.kicker(size: 10)),
+                      Text('${app.workerDaysWorked} ${rtl ? 'دن کام' : 'days worked'}',
+                          style: body(10.5)),
                     ],
                   ),
                 ),
-              )),
+                Text(money(app.workerEarnedThisMonth),
+                    style: AppText.serif(size: 26, color: AppColors.forest)),
+              ],
+            ),
+          ),
         ],
-      ),
-    );
-  }
-
-  Widget _stat(String value, String label) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        alignment: Alignment.centerLeft,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value, style: AppText.serif(size: 24, color: AppColors.forest, height: 1)),
-            const SizedBox(height: 6),
-            Kicker(label, size: 8),
-          ],
-        ),
       ),
     );
   }

@@ -5,95 +5,144 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../manager_task_detail_screen.dart';
+import '../new_task_screen.dart';
 
-class ManagerTasksTab extends StatefulWidget {
+class ManagerTasksTab extends StatelessWidget {
   const ManagerTasksTab({super.key});
-  @override
-  State<ManagerTasksTab> createState() => _ManagerTasksTabState();
-}
-
-class _ManagerTasksTabState extends State<ManagerTasksTab> {
-  String filter = 'active';
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final tasks = app.mgrTasks.where((t) {
-      if (filter == 'submitted') return t.status == TaskStatus.submitted;
-      if (filter == 'active') return t.status == TaskStatus.assigned || t.status == TaskStatus.inProgress;
-      return t.status == TaskStatus.done;
-    }).toList();
+    final tasks = app.mgrTasks;
+    final open = tasks.where((t) => t.status != TaskStatus.done).length;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
       children: [
-        const Kicker('Operations'),
-        const SizedBox(height: 9),
-        Text('Tasks', style: AppText.serif(size: 31, height: 1.16)),
-        const SizedBox(height: 24),
-        Container(
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-          child: Row(
-            children: [
-              _tab('active', 'Active'),
-              const SizedBox(width: 26),
-              _tab('submitted', 'Submitted · ${app.mgrSubmittedCount}'),
-              const SizedBox(width: 26),
-              _tab('done', 'Closed'),
-            ],
-          ),
-        ),
-        if (tasks.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 64, horizontal: 20),
-            child: Column(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.checklist_outlined, size: 30, color: Color(0xFFC3CBC4)),
-                const SizedBox(height: 16),
-                Text('Nothing here', style: AppText.serif(size: 21, color: AppColors.muted)),
+                Kicker('$open open', track: .24),
+                const SizedBox(height: 9),
+                Text('Tasks', style: AppText.serif(size: 31, height: 1.16)),
               ],
             ),
-          ),
-        ...tasks.map((t) => InkWell(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ManagerTaskDetailScreen(task: t))),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 2),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(t.priority.label.toUpperCase(), style: AppText.kicker(color: t.priority.color, size: 8.5)),
-                        const SizedBox(width: 10),
-                        Container(width: 14, height: 1, color: AppColors.line2),
-                        const SizedBox(width: 10),
-                        Text(t.status.label.toUpperCase(), style: AppText.kicker(color: t.status.color, size: 8.5)),
-                      ],
-                    ),
-                    const SizedBox(height: 9),
-                    Text(t.title, style: AppText.serif(size: 22, height: 1.24)),
-                    const SizedBox(height: 7),
-                    Text('${t.parcel.toUpperCase()} — ${t.worker.toUpperCase()}', style: AppText.kicker(size: 10.5, letterSpacing: .7)),
-                    const SizedBox(height: 8),
-                    Text('${t.subtasks.where((s) => s.done).length}/${t.subtasks.length} subtasks complete',
-                        style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                  ],
-                ),
+            OutlinedButton(
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen())),
+              style: OutlinedButton.styleFrom(
+                side: const BorderSide(color: Color(0xFFCFC7B6)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               ),
-            )),
+              child: Text('New',
+                  style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ...tasks.map((t) => _TaskCard(task: t)),
       ],
     );
   }
+}
 
-  Widget _tab(String id, String label) {
-    final on = filter == id;
+class _TaskCard extends StatelessWidget {
+  final TaskItem task;
+  const _TaskCard({required this.task});
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = task.status == TaskStatus.done || task.status == TaskStatus.approved;
+    final done = task.subtasks.where((s) => s.done).length;
+
+    void openDetail() => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => ManagerTaskDetailScreen(task: task)));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 2),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: openDetail,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(task.priority.label.toUpperCase(),
+                        style: AppText.kicker(
+                            color: task.priority.color, size: 8.5, letterSpacing: .18)),
+                    const SizedBox(width: 10),
+                    Container(width: 14, height: 1, color: AppColors.line2),
+                    const SizedBox(width: 10),
+                    Text(task.status.label.toUpperCase(),
+                        style: AppText.kicker(
+                            color: task.status.color, size: 8.5, letterSpacing: .18)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(task.title, style: AppText.serif(size: 21, height: 1.22)),
+                const SizedBox(height: 9),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text('${task.parcel.toUpperCase()} — ${task.worker.toUpperCase()}',
+                          style: AppText.kicker(size: 10.5, letterSpacing: .12)),
+                    ),
+                    const SizedBox(width: 10),
+                    Text('$done/${task.subtasks.length} subtasks',
+                        style: AppText.sans(size: 10.5, color: AppColors.brass, weight: FontWeight.w400)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 13),
+          if (locked)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline, size: 12, color: AppColors.faint),
+                const SizedBox(width: 7),
+                Text('Completed — locked',
+                    style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16)),
+              ],
+            )
+          else
+            Row(
+              children: [
+                _action(Icons.edit_outlined, 'Edit', AppColors.brassDeep, openDetail),
+                const SizedBox(width: 20),
+                _action(Icons.delete_outline, 'Remove', AppColors.clay, () {
+                  context.read<AppState>().deleteMgrTask(task);
+                  showToast(context, 'Task removed');
+                }),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _action(IconData icon, String label, Color color, VoidCallback onTap) {
     return InkWell(
-      onTap: () => setState(() => filter = id),
-      child: Container(
-        padding: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? AppColors.ink : Colors.transparent, width: 1.5))),
-        child: Text(label.toUpperCase(), style: AppText.kicker(color: on ? AppColors.ink : AppColors.faint, size: 9.5)),
+      onTap: onTap,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 7),
+          Text(label.toUpperCase(),
+              style: AppText.kicker(color: color, size: 9, letterSpacing: .16)),
+        ],
       ),
     );
   }

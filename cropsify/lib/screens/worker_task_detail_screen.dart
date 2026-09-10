@@ -16,6 +16,13 @@ class WorkerTaskDetailScreen extends StatelessWidget {
     final title = rtl ? task.titleUr : task.titleEn;
     final parcel = rtl ? task.parcelUr : task.parcelEn;
     final ins = rtl ? task.insUr : task.insEn;
+    final hasFeedback = task.fbEn != null;
+
+    TextStyle display(double size) =>
+        rtl ? AppText.urdu(size: size, height: 2.1) : AppText.serif(size: size, height: 1.2);
+    TextStyle body(double size, Color color) => rtl
+        ? AppText.urdu(size: size, color: color, height: 2.1)
+        : AppText.sans(size: size, color: color, weight: FontWeight.w400, height: 1.2);
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -29,79 +36,170 @@ class WorkerTaskDetailScreen extends StatelessWidget {
                 child: Row(children: [
                   BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(task.status.label.toUpperCase(), style: AppText.kicker(color: task.status.color, size: 8.5)),
-                        const SizedBox(height: 3),
-                        Text(title, style: rtl ? AppText.urdu(size: 22) : AppText.serif(size: 22)),
-                      ],
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: app.toggleLang,
-                    style: OutlinedButton.styleFrom(
-                      side: const BorderSide(color: AppColors.line2),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    ),
-                    child: Icon(Icons.language, size: 14, color: AppColors.forest),
-                  ),
+                  Expanded(child: Text(rtl ? 'میرے کام' : 'My Tasks', style: display(22))),
                 ]),
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
                   children: [
                     Row(
                       children: [
-                        Text(task.priority.label.toUpperCase(), style: AppText.kicker(color: task.priority.color, size: 8.5)),
+                        Container(
+                          width: 9,
+                          height: 9,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: task.priority.color),
+                        ),
                         const SizedBox(width: 10),
-                        Container(width: 14, height: 1, color: AppColors.line2),
-                        const SizedBox(width: 10),
-                        Text(parcel.toUpperCase(), style: AppText.kicker(size: 8.5)),
+                        Text(task.status.label.toUpperCase(),
+                            style: AppText.kicker(color: task.status.color, size: 8.5, letterSpacing: .16)),
                       ],
                     ),
-                    const SizedBox(height: 22),
-                    Kicker(rtl ? 'ہدایات' : 'Instructions'),
                     const SizedBox(height: 10),
-                    Text(ins, style: rtl ? AppText.urdu(size: 16, height: 2.1) : AppText.sans(size: 14, weight: FontWeight.w400, height: 1.65)),
-                    if (task.fbEn != null) ...[
+                    Text(title, style: display(28)),
+                    const SizedBox(height: 8),
+                    Text(parcel,
+                        style: rtl
+                            ? AppText.urdu(size: 10.5, color: AppColors.faint, height: 2)
+                            : AppText.sans(
+                                size: 10.5,
+                                color: AppColors.faint,
+                                weight: FontWeight.w400,
+                                letterSpacing: 10.5 * .06)),
+                    const SizedBox(height: 22),
+                    Container(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      decoration:
+                          const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
+                      child: Text(rtl ? 'ہدایات' : 'Instructions', style: display(19)),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(ins, style: body(14, const Color(0xFF3A463D))),
+
+                    // In progress — the mock swaps the action row for a dashed
+                    // capture well; the submit button lives in the footer.
+                    if (task.status == TaskStatus.inProgress) ...[
                       const SizedBox(height: 22),
+                      CustomPaint(
+                        painter: const _DashedBorder(color: Color(0xFFC7BFAC)),
+                        child: Container(
+                          width: double.infinity,
+                          color: AppColors.card,
+                          padding: const EdgeInsets.all(26),
+                          child: Column(
+                            children: [
+                              const Icon(Icons.photo_camera_outlined, size: 30, color: AppColors.brass),
+                              const SizedBox(height: 12),
+                              Text(rtl ? 'تصویر شامل کریں' : 'Add photo',
+                                  textAlign: TextAlign.center, style: body(13, AppColors.muted)),
+                              const SizedBox(height: 8),
+                              Text(
+                                rtl
+                                    ? 'جی پی ایس اور وقت خودکار درج'
+                                    : 'GPS & TIME STAMPED AUTOMATICALLY',
+                                textAlign: TextAlign.center,
+                                style: rtl
+                                    ? AppText.urdu(size: 9, color: const Color(0xFFB0A891), height: 1.4)
+                                    : AppText.kicker(
+                                        color: const Color(0xFFB0A891), size: 9, letterSpacing: .14),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    if (task.status == TaskStatus.submitted) ...[
+                      const SizedBox(height: 22),
+                      _Banner(
+                        bg: const Color(0xFFF6EFDD),
+                        border: const Color(0xFFE6D6AE),
+                        icon: Icons.schedule,
+                        iconColor: AppColors.amber,
+                        text: rtl ? 'ثبوت بھیج دیا — جائزے کا انتظار' : 'Proof submitted — waiting for review',
+                        style: body(13, const Color(0xFF7A5A1A)),
+                      ),
+                    ],
+
+                    if (task.status == TaskStatus.approved) ...[
+                      const SizedBox(height: 22),
+                      _Banner(
+                        bg: const Color(0xFFE9F0E7),
+                        border: const Color(0xFFC6DBC2),
+                        icon: Icons.check,
+                        iconColor: AppColors.moss,
+                        text: rtl ? 'مالک نے منظور کر لیا' : 'Approved by landowner',
+                        style: body(13, const Color(0xFF2F4A38)),
+                      ),
+                    ],
+
+                    if (hasFeedback) ...[
+                      const SizedBox(height: 14),
                       Container(
                         padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(color: AppColors.brassWash, border: Border.all(color: AppColors.line2)),
+                        decoration: BoxDecoration(
+                            color: AppColors.card, border: Border.all(color: AppColors.line)),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Kicker(rtl ? 'رائے — ${task.fbBy}' : 'Feedback — ${task.fbBy}', color: AppColors.brassDeep),
-                            const SizedBox(height: 8),
-                            Text(rtl ? (task.fbUr ?? '') : (task.fbEn ?? ''), style: rtl ? AppText.urdu(size: 15) : AppText.sans(size: 13, weight: FontWeight.w400, height: 1.6)),
+                            Row(
+                              children: [
+                                const Icon(Icons.chat_bubble_outline, size: 15, color: AppColors.brass),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${rtl ? 'مینیجر کی رائے' : 'MANAGER FEEDBACK'} · ${task.fbBy}'
+                                        .toUpperCase(),
+                                    style: rtl
+                                        ? AppText.urdu(size: 9, color: AppColors.brassDeep, height: 1.4)
+                                        : AppText.kicker(
+                                            color: AppColors.brassDeep, size: 8.5, letterSpacing: .16),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Text(rtl ? (task.fbUr ?? '') : (task.fbEn ?? ''),
+                                style: body(14, const Color(0xFF3A463D))),
                           ],
                         ),
                       ),
                     ],
-                    const SizedBox(height: 26),
-                    if (task.status == TaskStatus.assigned)
-                      PrimaryButton(label: rtl ? 'کام شروع کریں' : 'Start task', height: 56, onTap: () {
-                        context.read<AppState>().startWorkerTask(task);
-                      }),
-                    if (task.status == TaskStatus.inProgress) ...[
-                      OutlineActionButton(label: rtl ? 'تصویر لیں' : 'Attach photo proof', height: 54, color: AppColors.forest, icon: Icons.add_a_photo_outlined, onTap: () {
-                        showToast(context, rtl ? 'تصویر منسلک ہو گئی' : 'Photo attached');
-                      }),
-                      const SizedBox(height: 8),
-                      PrimaryButton(label: rtl ? 'جمع کروائیں' : 'Submit for review', height: 56, onTap: () {
-                        context.read<AppState>().submitWorkerTask(task);
-                        Navigator.of(context).maybePop();
-                      }),
-                    ],
-                    if (task.status == TaskStatus.submitted)
-                      Text(rtl ? 'منیجر کے جائزے کا انتظار ہے۔' : 'Waiting for your manager to review this submission.',
-                          style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
                   ],
                 ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
+                decoration:
+                    const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+                child: switch (task.status) {
+                  TaskStatus.assigned => PrimaryButton(
+                      label: rtl ? 'کام شروع کریں' : 'Start task',
+                      height: 56,
+                      fontSize: 11,
+                      track: .14,
+                      onTap: () => context.read<AppState>().startWorkerTask(task),
+                    ),
+                  TaskStatus.inProgress => PrimaryButton(
+                      label: rtl ? 'تصویری ثبوت بھیجیں' : 'Submit photo proof',
+                      height: 56,
+                      fontSize: 11,
+                      track: .14,
+                      onTap: () {
+                        context.read<AppState>().submitWorkerTask(task);
+                        Navigator.of(context).maybePop();
+                      },
+                    ),
+                  _ => OutlineActionButton(
+                      label: '‹',
+                      height: 56,
+                      color: AppColors.muted,
+                      borderColor: AppColors.hair,
+                      fontSize: 11,
+                      track: .14,
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                },
               ),
             ],
           ),
@@ -109,4 +207,71 @@ class WorkerTaskDetailScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+class _Banner extends StatelessWidget {
+  final Color bg;
+  final Color border;
+  final IconData icon;
+  final Color iconColor;
+  final String text;
+  final TextStyle style;
+  const _Banner({
+    required this.bg,
+    required this.border,
+    required this.icon,
+    required this.iconColor,
+    required this.text,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: bg, border: Border.all(color: border)),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: iconColor),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: style)),
+        ],
+      ),
+    );
+  }
+}
+
+/// `border:1px dashed` has no Flutter equivalent, so the well's outline is
+/// stroked by hand.
+class _DashedBorder extends CustomPainter {
+  final Color color;
+  const _DashedBorder({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    const dash = 4.0, gap = 3.0;
+    void run(Offset from, Offset to) {
+      final total = (to - from).distance;
+      final dir = (to - from) / total;
+      var d = 0.0;
+      while (d < total) {
+        final end = (d + dash).clamp(0.0, total);
+        canvas.drawLine(from + dir * d, from + dir * end, paint);
+        d = end + gap;
+      }
+    }
+
+    final r = Offset.zero & size;
+    run(r.topLeft, r.topRight);
+    run(r.topRight, r.bottomRight);
+    run(r.bottomRight, r.bottomLeft);
+    run(r.bottomLeft, r.topLeft);
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder oldDelegate) => oldDelegate.color != color;
 }

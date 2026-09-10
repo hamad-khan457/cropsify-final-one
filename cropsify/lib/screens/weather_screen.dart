@@ -27,7 +27,17 @@ class WeatherScreen extends StatelessWidget {
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-                    decoration: BoxDecoration(color: AppColors.forest, borderRadius: BorderRadius.circular(2)),
+                    // `radial-gradient(circle at 84% 12%, rgba(169,140,75,.26),
+                    // transparent 54%)` at .5 opacity over the forest ground.
+                    decoration: BoxDecoration(
+                      color: AppColors.forest,
+                      gradient: RadialGradient(
+                        center: const Alignment(.68, -.76),
+                        radius: .9,
+                        colors: [AppColors.brass.withOpacity(.26 * .5), AppColors.forest],
+                        stops: const [0, 1],
+                      ),
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -38,14 +48,14 @@ class WeatherScreen extends StatelessWidget {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('MULTAN', style: AppText.kicker(color: AppColors.brass, size: 9)),
+                                Text('MULTAN', style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
                                 const SizedBox(height: 6),
                                 Text('34°', style: AppText.serif(size: 56, color: AppColors.cream, height: 1)),
                                 const SizedBox(height: 4),
                                 Text('Clear and dry', style: AppText.sans(size: 13, color: const Color(0xFFC7CFC3), weight: FontWeight.w400)),
                               ],
                             ),
-                            const Icon(Icons.wb_sunny_outlined, size: 38, color: AppColors.brass),
+                            const Icon(Icons.wb_sunny_outlined, size: 42, color: AppColors.brass),
                           ],
                         ),
                         const SizedBox(height: 20),
@@ -74,9 +84,10 @@ class WeatherScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('EXTREME WEATHER ALERT', style: AppText.kicker(color: AppColors.clay, size: 9.5)),
+                              Text('EXTREME WEATHER ALERT',
+                                  style: AppText.kicker(color: AppColors.clay, size: 9.5, letterSpacing: .16)),
                               const SizedBox(height: 5),
-                              Text('Heavy rain (~24mm) forecast for Muzaffargarh in 48h. Delay spraying and secure equipment.',
+                              Text('Heavy rain (≈24mm) forecast for Muzaffargarh in 48h. Delay spraying and secure equipment.',
                                   style: AppText.sans(size: 12, color: const Color(0xFF7A4A40), weight: FontWeight.w400, height: 1.55)),
                             ],
                           ),
@@ -86,11 +97,11 @@ class WeatherScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 22),
                   const SectionHeaderRowLite(title: 'Seven days'),
-                  SizedBox(
-                    height: 96,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                  const SizedBox(height: 4),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Row(
                       children: SampleData.forecast.map((f) {
                         final color = f.rain ? AppColors.slate : AppColors.ink;
                         return Container(
@@ -100,7 +111,7 @@ class WeatherScreen extends StatelessWidget {
                           decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
                           child: Column(
                             children: [
-                              Text(f.d.toUpperCase(), style: AppText.kicker(size: 9)),
+                              Text(f.d.toUpperCase(), style: AppText.kicker(size: 9, letterSpacing: .1)),
                               const SizedBox(height: 9),
                               Container(
                                 width: 5,
@@ -118,11 +129,12 @@ class WeatherScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
                     margin: const EdgeInsets.only(top: 14),
-                    decoration: BoxDecoration(color: AppColors.forest),
+                    decoration: const BoxDecoration(color: AppColors.forest),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('AI ADVISORY — WHEAT, TILLERING', style: AppText.kicker(color: AppColors.brass, size: 8.5)),
+                        Text('AI ADVISORY — WHEAT, TILLERING',
+                            style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .2)),
                         const SizedBox(height: 10),
                         Text(
                           'The ideal spray window is Saturday morning — low wind, no rain. Skip Thursday and Friday. Apply nitrogen top-dressing once the rain clears the topsoil.',

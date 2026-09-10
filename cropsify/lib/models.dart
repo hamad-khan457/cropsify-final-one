@@ -127,6 +127,7 @@ class TaskItem {
   final Priority priority;
   final String due;
   final String from;
+  final String details;
   String worker;
   final List<Subtask> subtasks;
   TaskItem({
@@ -141,6 +142,7 @@ class TaskItem {
     required this.priority,
     this.due = '',
     this.from = '',
+    this.details = '',
     this.worker = '',
     List<Subtask>? subtasks,
   }) : subtasks = subtasks ?? [];
@@ -148,11 +150,11 @@ class TaskItem {
 
 class ExpenseItem {
   final String id;
-  final String cat;
-  final String title;
-  final int amount;
+  String cat;
+  String title;
+  int amount;
   final String mgr;
-  final String parcel;
+  String parcel;
   final String date;
   final bool dup;
   String status;
@@ -200,6 +202,16 @@ class NotifItem {
     required this.icon,
     required this.tone,
   });
+
+  NotifItem copyWith({bool? unread}) => NotifItem(
+        title: title,
+        body: body,
+        time: time,
+        unread: unread ?? this.unread,
+        tag: tag,
+        icon: icon,
+        tone: tone,
+      );
 }
 
 class ChatMessage {
@@ -273,6 +285,23 @@ class ActivityEntry {
   final String t;
   final String i;
   const ActivityEntry({required this.who, required this.act, required this.t, required this.i});
+}
+
+/// One dated row of a crop's seasonal schedule.
+class ScheduleRow {
+  final String date;
+  final String stage;
+  final String note;
+  const ScheduleRow({required this.date, required this.stage, required this.note});
+}
+
+/// A crop's full season plan: how long the cycle runs, when it is harvested,
+/// and the dated stages in between.
+class CropSchedule {
+  final String duration;
+  final String harvest;
+  final List<ScheduleRow> rows;
+  const CropSchedule({required this.duration, required this.harvest, required this.rows});
 }
 
 class HistoryEntry {
@@ -365,5 +394,8 @@ class ThreadInfo {
   final String sub;
   final String initials;
   final List<ChatBubble> messages;
-  ThreadInfo({required this.id, required this.name, required this.sub, required this.initials, List<ChatBubble>? messages}) : messages = messages ?? [];
+
+  /// Unread count; drives the clay dot on the conversation list.
+  final int unread;
+  ThreadInfo({required this.id, required this.name, required this.sub, required this.initials, this.unread = 0, List<ChatBubble>? messages}) : messages = messages ?? [];
 }

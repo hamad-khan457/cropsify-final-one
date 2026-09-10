@@ -3,42 +3,64 @@ import 'package:provider/provider.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
-import '../../widgets/common.dart';
 
 class WorkerWalletTab extends StatelessWidget {
   const WorkerWalletTab({super.key});
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final rtl = app.lang == 'ur';
+
+    TextStyle display(double size) =>
+        rtl ? AppText.urdu(size: size, height: 2.1) : AppText.serif(size: size, height: 1.2);
+    TextStyle label(String text, double size) => rtl
+        ? AppText.urdu(size: size, color: AppColors.faint, height: 1.4)
+        : AppText.kicker(size: size, letterSpacing: .14);
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
         children: [
-          Kicker(rtl ? 'اجرت' : 'Earnings'),
-          const SizedBox(height: 9),
-          Text(rtl ? 'بٹوہ' : 'Wallet', style: rtl ? AppText.urdu(size: 26) : AppText.serif(size: 31, height: 1.16)),
+          Text(rtl ? 'بٹوہ' : 'Wallet', style: display(30)),
           const SizedBox(height: 20),
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 22),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line))),
+            padding: const EdgeInsets.all(22),
+            decoration: const BoxDecoration(color: AppColors.forest),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text((rtl ? 'اس ہفتے کمائی' : 'EARNED THIS WEEK').toUpperCase(), style: AppText.kicker(size: 8.5)),
-                const SizedBox(height: 10),
-                Text(money(app.workerEarnedThisWeek), style: AppText.serif(size: 40, color: AppColors.forest, height: 1)),
-                const SizedBox(height: 12),
-                Text('${money(1400)} ${rtl ? 'یومیہ اجرت' : 'daily wage'}', style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
+                Text(rtl ? 'اس ماہ کمائی' : 'EARNED THIS MONTH',
+                    style: rtl
+                        ? AppText.urdu(size: 9, color: AppColors.brass, height: 1.4)
+                        : AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .18)),
+                const SizedBox(height: 8),
+                Text(money(app.workerEarnedThisMonth),
+                    style: AppText.serif(size: 38, color: AppColors.cream, height: 1)),
               ],
             ),
           ),
-          const SizedBox(height: 26),
-          SectionHeaderRow(title: rtl ? 'حالیہ ادائیگیاں' : 'Recent payments'),
+          Container(
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _stat(rtl ? 'یومیہ اجرت' : 'DAILY WAGE', money(app.workerWage), label),
+                  _stat(rtl ? 'دن کام' : 'DAYS WORKED', '${app.workerDaysWorked}', label, left: true),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.only(bottom: 12),
+            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
+            child: Text(rtl ? 'حالیہ ادائیگیاں' : 'Recent payments', style: display(22)),
+          ),
           ...app.payments.map((p) => Container(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
                 decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
                 child: Row(
                   children: [
@@ -46,17 +68,43 @@ class WorkerWalletTab extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(rtl ? p.labelUr : p.labelEn, style: rtl ? AppText.urdu(size: 15) : AppText.sans(size: 13, weight: FontWeight.w600)),
-                          const SizedBox(height: 3),
-                          Text(p.date, style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+                          Text(rtl ? p.labelUr : p.labelEn, style: display(17)),
+                          const SizedBox(height: 4),
+                          Text(p.date.toUpperCase(),
+                              style: rtl
+                                  ? AppText.urdu(size: 9, color: const Color(0xFFA7ADA2), height: 1.4)
+                                  : AppText.kicker(
+                                      color: const Color(0xFFA7ADA2), size: 9, letterSpacing: .14)),
                         ],
                       ),
                     ),
-                    Text('${p.credit ? '+' : '-'}${money(p.amount)}', style: AppText.serif(size: 17, color: p.credit ? AppColors.moss : AppColors.clay)),
+                    const SizedBox(width: 12),
+                    Text('${p.credit ? '+' : '−'} ${money(p.amount)}',
+                        style: AppText.serif(
+                            size: 17, color: p.credit ? AppColors.moss : AppColors.clay)),
                   ],
                 ),
               )),
         ],
+      ),
+    );
+  }
+
+  Widget _stat(String title, String value, TextStyle Function(String, double) label,
+      {bool left = false}) {
+    return Expanded(
+      child: Container(
+        padding: EdgeInsets.fromLTRB(left ? 14 : 0, 18, 0, 18),
+        decoration:
+            left ? const BoxDecoration(border: Border(left: BorderSide(color: AppColors.line))) : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: label(title, 8)),
+            const SizedBox(height: 4),
+            Text(value, style: AppText.serif(size: 20)),
+          ],
+        ),
       ),
     );
   }

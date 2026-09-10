@@ -6,18 +6,26 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
+/// Records a field expense, or edits one that has not been approved yet.
 class AddExpenseScreen extends StatefulWidget {
-  const AddExpenseScreen({super.key});
+  final ExpenseItem? expense;
+  const AddExpenseScreen({super.key, this.expense});
   @override
   State<AddExpenseScreen> createState() => _AddExpenseScreenState();
 }
 
 class _AddExpenseScreenState extends State<AddExpenseScreen> {
-  final title = TextEditingController();
-  final amount = TextEditingController();
-  String cat = 'Fertilizer';
-  String? parcel;
-  static const cats = ['Fertilizer', 'Labour', 'Fuel', 'Repairs', 'Seeds', 'Irrigation'];
+  static const cats = ['Fertilizer', 'Fuel', 'Labour', 'Seeds', 'Repairs', 'Other'];
+
+  late final title = TextEditingController(text: widget.expense?.title ?? '');
+  late final amount = TextEditingController(
+      text: widget.expense == null ? '' : '${widget.expense!.amount}');
+  late String cat = widget.expense?.cat ?? cats.first;
+  late String parcel = widget.expense?.parcel ?? SampleData.managerParcels.first.name;
+  // An edited expense already has its receipt on file.
+  late bool receipt = widget.expense != null;
+
+  bool get _editing => widget.expense != null;
 
   @override
   void dispose() {
@@ -26,23 +34,35 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     super.dispose();
   }
 
-  void _add() {
-    if (title.text.trim().isEmpty || amount.text.trim().isEmpty || parcel == null) {
-      showToast(context, 'Fill in title, amount and parcel');
+  void _save() {
+    if (title.text.trim().isEmpty || amount.text.trim().isEmpty) {
+      showToast(context, 'Add a description and amount');
       return;
     }
-    context.read<AppState>().addMgrExpense(ExpenseItem(
-          id: 'e${DateTime.now().millisecondsSinceEpoch}',
-          cat: cat,
-          title: title.text.trim(),
-          amount: int.tryParse(amount.text.trim()) ?? 0,
-          mgr: 'You',
-          parcel: parcel!,
-          date: 'Today',
-          dup: false,
-          status: 'Pending',
-        ));
-    showToast(context, 'Expense logged');
+    if (!receipt) {
+      showToast(context, 'A receipt upload is required');
+      return;
+    }
+    final app = context.read<AppState>();
+    final value = int.tryParse(amount.text.trim()) ?? widget.expense?.amount ?? 0;
+    if (_editing) {
+      app.updateMgrExpense(widget.expense!,
+          cat: cat, title: title.text.trim(), amount: value, parcel: parcel);
+      showToast(context, 'Expense updated');
+    } else {
+      app.addMgrExpense(ExpenseItem(
+        id: 'me${DateTime.now().millisecondsSinceEpoch}',
+        cat: cat,
+        title: title.text.trim(),
+        amount: value,
+        mgr: 'You',
+        parcel: parcel,
+        date: 'Today',
+        dup: false,
+        status: 'Pending',
+      ));
+      showToast(context, 'Expense submitted for approval');
+    }
     Navigator.of(context).maybePop();
   }
 
@@ -53,12 +73,12 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            SubScreenHeader(title: 'Log expense'),
+            const SubScreenHeader(title: 'Record expense'),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+                padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
                 children: [
-                  FieldLabel('Category'),
+                  const FieldLabel('Category'),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
@@ -70,58 +90,59 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                           decoration: BoxDecoration(
-                            color: on ? AppColors.forest : Colors.transparent,
-                            border: Border.all(color: on ? AppColors.forest : AppColors.line2),
+                            color: on ? AppColors.brassWash : Colors.transparent,
+                            border: Border.all(color: on ? AppColors.brass : AppColors.line2),
                             borderRadius: BorderRadius.circular(3),
                           ),
-                          child: Text(c, style: AppText.sans(size: 12, color: on ? AppColors.cream : AppColors.ink, weight: FontWeight.w600)),
+                          child: Text(c,
+                              style: AppText.sans(
+                                  size: 12,
+                                  color: on ? AppColors.brassDeep : AppColors.muted,
+                                  weight: FontWeight.w600)),
                         ),
                       );
                     }).toList(),
                   ),
                   const SizedBox(height: 22),
-                  UnderlineField(label: 'Description', hint: 'e.g. Diesel for tractor', controller: title),
-                  const SizedBox(height: 24),
-                  UnderlineField(label: 'Amount (PKR)', hint: '18500', controller: amount, keyboardType: TextInputType.number),
-                  const SizedBox(height: 24),
-                  FieldLabel('Parcel'),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: SampleData.parcels.map((p) {
-                      final on = parcel == p.name;
-                      return InkWell(
-                        onTap: () => setState(() => parcel = p.name),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: on ? AppColors.forest : Colors.transparent,
-                            border: Border.all(color: on ? AppColors.forest : AppColors.line2),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                          child: Text(p.name, style: AppText.sans(size: 12, color: on ? AppColors.cream : AppColors.ink, weight: FontWeight.w600)),
-                        ),
-                      );
-                    }).toList(),
+                  UnderlineField(label: 'Description', hint: 'e.g. Urea — 5 bags', controller: title),
+                  const SizedBox(height: 22),
+                  UnderlineField(
+                    label: 'Amount (PKR)',
+                    hint: '42000',
+                    controller: amount,
+                    keyboardType: TextInputType.number,
                   ),
                   const SizedBox(height: 22),
-                  Kicker('Receipt'),
+                  const FieldLabel('Receipt (required)'),
                   const SizedBox(height: 10),
-                  Container(
-                    height: 140,
-                    decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line)),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.add_a_photo_outlined, size: 28, color: AppColors.brass),
-                        const SizedBox(height: 8),
-                        Text('Attach receipt photo', style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
-                      ],
+                  InkWell(
+                    onTap: () {
+                      setState(() => receipt = true);
+                      showToast(context, 'Receipt attached');
+                    },
+                    child: Container(
+                      height: 120,
+                      decoration: BoxDecoration(
+                        color: receipt ? AppColors.brassWash : AppColors.card,
+                        border: Border.all(color: receipt ? AppColors.brass : AppColors.line),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(receipt ? Icons.check : Icons.add_a_photo_outlined,
+                              size: 26, color: receipt ? AppColors.brassDeep : AppColors.brass),
+                          const SizedBox(height: 8),
+                          Text(receipt ? 'Receipt attached' : 'Upload receipt photo',
+                              style: AppText.sans(
+                                  size: 11.5,
+                                  color: receipt ? AppColors.brassDeep : AppColors.faint,
+                                  weight: FontWeight.w500)),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 30),
-                  PrimaryButton(label: 'Submit expense', height: 56, onTap: _add),
+                  const SizedBox(height: 28),
+                  PrimaryButton(label: 'Submit for approval', height: 56, onTap: _save),
                 ],
               ),
             ),

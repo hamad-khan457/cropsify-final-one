@@ -15,7 +15,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
 
   void _scan() {
     setState(() => phase = _Phase.scanning);
-    Future.delayed(const Duration(milliseconds: 1800), () {
+    Future.delayed(const Duration(milliseconds: 1600), () {
       if (mounted) setState(() => phase = _Phase.result);
     });
   }
@@ -27,7 +27,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            SubScreenHeader(title: 'Crop scan', subtitle: 'AI disease detection'),
+            const SubScreenHeader(title: 'Disease scan'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
@@ -35,65 +35,100 @@ class _CropScanScreenState extends State<CropScanScreen> {
                   AspectRatio(
                     aspectRatio: 1,
                     child: Container(
-                      decoration: BoxDecoration(color: const Color(0xFF2A3D30), border: Border.all(color: AppColors.line)),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2A3D30),
+                        border: Border.all(color: AppColors.line),
+                      ),
                       alignment: Alignment.center,
-                      child: phase == _Phase.scanning
-                          ? Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const SizedBox(
-                                  width: 30,
-                                  height: 30,
-                                  child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass),
-                                ),
-                                const SizedBox(height: 16),
-                                Text('Analysing leaf pattern…', style: AppText.kicker(color: AppColors.cream, size: 9.5)),
-                              ],
-                            )
-                          : Icon(
-                              phase == _Phase.result ? Icons.eco_outlined : Icons.center_focus_weak,
-                              size: 44,
-                              color: phase == _Phase.result ? AppColors.amber : AppColors.brass,
-                            ),
+                      child: Icon(
+                        phase == _Phase.result ? Icons.eco_outlined : Icons.center_focus_weak,
+                        size: 44,
+                        color: phase == _Phase.result ? AppColors.amber : AppColors.brass,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 20),
                   if (phase == _Phase.idle) ...[
-                    Text('Position the leaf or crop section in the frame, then capture to run AI disease detection.',
-                        style: AppText.sans(size: 13, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
+                    Text(
+                      'Point the camera at an affected leaf. The model diagnoses common wheat, cotton and sugarcane diseases and recommends treatment.',
+                      style: AppText.sans(size: 13, color: AppColors.muted, weight: FontWeight.w400, height: 1.6),
+                    ),
                     const SizedBox(height: 22),
-                    PrimaryButton(label: 'Capture & scan', height: 56, onTap: _scan),
+                    PrimaryButton(label: 'Capture & diagnose', height: 56, onTap: _scan),
                   ],
                   if (phase == _Phase.scanning)
-                    Text('Comparing against the regional disease model…', style: AppText.sans(size: 13, color: AppColors.muted, weight: FontWeight.w400)),
+                    Column(
+                      children: [
+                        const SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass),
+                        ),
+                        const SizedBox(height: 16),
+                        Text('Analysing leaf…', style: AppText.serif(size: 20)),
+                        const SizedBox(height: 6),
+                        Text('CNN model · on-device',
+                            style: AppText.sans(
+                                size: 11, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
+                      ],
+                    ),
                   if (phase == _Phase.result) ...[
                     Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line))),
+                      padding: const EdgeInsets.only(top: 18, bottom: 6),
+                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('MODERATE CONFIDENCE — 78%', style: AppText.kicker(color: AppColors.amber, size: 8.5)),
+                          Text('DETECTED — 92% CONFIDENCE',
+                              style: AppText.kicker(color: AppColors.clay, size: 8.5)),
                           const SizedBox(height: 8),
-                          Text('Early-stage leaf rust', style: AppText.serif(size: 26)),
-                          const SizedBox(height: 8),
-                          Text('Isolated to the lower canopy on the scanned rows. Not yet estate-wide.',
-                              style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
+                          Text('Leaf rust (Puccinia)', style: AppText.serif(size: 28, height: 1.1)),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    Kicker('Recommended action'),
-                    const SizedBox(height: 10),
-                    Text('Apply a targeted fungicide within 48 hours and re-scan the same rows in 5 days to confirm containment.',
-                        style: AppText.sans(size: 13, color: AppColors.moss, weight: FontWeight.w400, height: 1.6)),
-                    const SizedBox(height: 22),
-                    PrimaryButton(label: 'Create treatment task', height: 54, onTap: () {
-                      showToast(context, 'Treatment task created');
-                      Navigator.of(context).maybePop();
-                    }),
+                    Container(
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          top: BorderSide(color: AppColors.line),
+                          bottom: BorderSide(color: AppColors.line),
+                        ),
+                      ),
+                      child: RichText(
+                        text: TextSpan(
+                          style: AppText.sans(
+                              size: 13, color: AppColors.moss, weight: FontWeight.w400, height: 1.62),
+                          children: [
+                            TextSpan(
+                              text: 'Recommended — ',
+                              style: AppText.sans(size: 13, color: AppColors.ink, weight: FontWeight.w700),
+                            ),
+                            const TextSpan(
+                              text:
+                                  "apply a propiconazole-based fungicide within 48h. Avoid spraying before Thursday's forecast rain; the Saturday morning window is ideal.",
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    PrimaryButton(
+                      label: 'Create treatment task',
+                      height: 54,
+                      onTap: () {
+                        showToast(context, 'Treatment task created');
+                        Navigator.of(context).maybePop();
+                      },
+                    ),
                     const SizedBox(height: 8),
-                    OutlineActionButton(label: 'Scan another section', height: 52, color: AppColors.forest, onTap: () => setState(() => phase = _Phase.idle)),
+                    OutlineActionButton(
+                      label: 'Scan again',
+                      height: 52,
+                      color: AppColors.forest,
+                      borderColor: const Color(0xFFCFC7B6),
+                      onTap: _scan,
+                    ),
                   ],
                 ],
               ),

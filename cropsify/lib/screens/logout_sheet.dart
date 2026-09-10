@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
@@ -31,14 +33,16 @@ class _LogoutSheet extends StatelessWidget {
     }
 
     return SafeArea(
+      bottom: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(26, 30, 26, 24),
+        // mock: padding:30px 26px 40px — the 40px also covers the home indicator.
+        padding: EdgeInsets.fromLTRB(26, 30, 26, math.max(40, MediaQuery.of(context).padding.bottom + 16)),
         decoration: const BoxDecoration(color: AppColors.linen),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Kicker('Session', color: AppColors.brass),
+            const Kicker('Session', color: AppColors.brass, size: 9.5, track: .2),
             const SizedBox(height: 8),
             Text('Sign out?', style: AppText.serif(size: 28)),
             Container(
@@ -80,8 +84,10 @@ class _LogoutSheet extends StatelessWidget {
               height: 54,
               color: AppColors.clay,
               borderColor: const Color(0xFFE4CFC8),
+              track: .24,
               onTap: () => doLogout('Signed out of all devices'),
             ),
+            const SizedBox(height: 4),
             SizedBox(
               width: double.infinity,
               height: 48,

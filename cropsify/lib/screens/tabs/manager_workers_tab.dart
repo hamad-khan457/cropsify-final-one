@@ -8,48 +8,36 @@ import '../worker_detail_screen.dart';
 
 class ManagerWorkersTab extends StatelessWidget {
   const ManagerWorkersTab({super.key});
+
   @override
   Widget build(BuildContext context) {
-    final workers = context.watch<AppState>().workers;
+    final app = context.watch<AppState>();
+    final workers = app.workers;
+    final present = workers.where((w) => w.present).length;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Kicker('Roster'),
-                const SizedBox(height: 9),
-                Text('Workers', style: AppText.serif(size: 31, height: 1.16)),
-              ],
-            ),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddWorkerScreen())),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFFCFC7B6)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              ),
-              child: Text('Add', style: AppText.kicker(color: AppColors.forest, size: 9)),
-            ),
-          ],
-        ),
-        const SizedBox(height: 22),
+        Kicker('$present of ${workers.length} present', track: .24),
+        const SizedBox(height: 9),
+        Text('Worker roster', style: AppText.serif(size: 31, height: 1.16)),
+        const SizedBox(height: 14),
         ...workers.map((w) => InkWell(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WorkerDetailScreen(worker: w))),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => WorkerDetailScreen(worker: w))),
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 18),
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
                 decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
                 child: Row(
                   children: [
                     Container(
-                      width: 46,
-                      height: 46,
-                      decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: w.present ? AppColors.moss : AppColors.line2)),
-                      child: Center(child: Text(w.initials, style: AppText.serif(size: 15))),
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.brass),
+                      ),
+                      child: Center(child: Text(w.initials, style: AppText.serif(size: 13))),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -58,22 +46,37 @@ class ManagerWorkersTab extends StatelessWidget {
                         children: [
                           Text(w.name, style: AppText.serif(size: 19, height: 1.1)),
                           const SizedBox(height: 4),
-                          Kicker('${w.role} — ${w.present ? w.gps : 'Not checked in'}', size: 10),
+                          Kicker('${w.role} — ${w.gps}', size: 10, track: .1),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 10),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(w.rating > 0 ? w.rating.toStringAsFixed(1) : '—', style: AppText.serif(size: 17, color: AppColors.brass)),
+                        Text(w.present ? 'PRESENT' : 'ABSENT',
+                            style: AppText.kicker(
+                                color: w.present ? AppColors.moss : AppColors.faint,
+                                size: 8.5,
+                                letterSpacing: .14)),
                         const SizedBox(height: 3),
-                        Text(w.present ? 'ON-SITE' : 'OFF', style: AppText.kicker(color: w.present ? AppColors.moss : AppColors.faint, size: 7.5)),
+                        Text(w.checkIn,
+                            style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
                       ],
                     ),
                   ],
                 ),
               ),
             )),
+        const SizedBox(height: 22),
+        OutlineActionButton(
+          label: 'Register worker',
+          height: 54,
+          icon: Icons.add,
+          color: AppColors.forest,
+          borderColor: const Color(0xFFCFC7B6),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddWorkerScreen())),
+        ),
       ],
     );
   }

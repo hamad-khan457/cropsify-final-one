@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 import 'messages_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -18,29 +21,23 @@ class LandownerShell extends StatefulWidget {
 }
 
 class _LandownerShellState extends State<LandownerShell> {
-  int tab = 0;
-
   static const _navItems = [
-    (Icons.landscape_outlined, 'Estate'),
+    (Icons.home_outlined, 'Home'),
     (Icons.layers_outlined, 'Land'),
     (Icons.task_alt_outlined, 'Tasks'),
     (Icons.account_balance_wallet_outlined, 'Ledger'),
     (Icons.auto_awesome_outlined, 'Advisor'),
   ];
 
-  String _greeting() {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
-
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    // The selected tab lives in AppState so a notification can jump to one.
+    final tab = app.landownerTab;
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             Padding(
@@ -58,16 +55,18 @@ class _LandownerShellState extends State<LandownerShell> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_greeting(), style: AppText.kicker(size: 9)),
+                        Kicker(app.headerRole, size: 9),
                         const SizedBox(height: 2),
-                        Text(app.displayName, style: AppText.serif(size: 20)),
+                        Text(app.displayName, style: AppText.serif(size: 20, height: 1.2)),
                       ],
                     ),
                   ),
-                  _iconBtn(Icons.notifications_none, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-                  const SizedBox(width: 10),
-                  _iconBtn(Icons.mail_outline, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
-                  const SizedBox(width: 10),
+                  _iconBtn(Icons.mail_outline, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+                  const SizedBox(width: 14),
+                  _iconBtn(Icons.notifications_none,
+                      badge: app.unreadNotifCount > 0,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+                  const SizedBox(width: 14),
                   _iconBtn(Icons.menu, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
                 ],
               ),
@@ -87,21 +86,23 @@ class _LandownerShellState extends State<LandownerShell> {
             ),
             Container(
               decoration: const BoxDecoration(color: AppColors.linen, border: Border(top: BorderSide(color: AppColors.line))),
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+              // The mock reserves 24px under the bar for the home indicator; on
+              // hardware with a real inset we honour whichever is larger.
+              padding: EdgeInsets.fromLTRB(8, 10, 8, math.max(24, MediaQuery.of(context).padding.bottom)),
               child: Row(
                 children: List.generate(_navItems.length, (i) {
                   final on = tab == i;
                   final color = on ? AppColors.ink : const Color(0xFFA7ADA2);
                   return Expanded(
                     child: InkWell(
-                      onTap: () => setState(() => tab = i),
+                      onTap: () => app.setLandownerTab(i),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Column(
                           children: [
                             Icon(_navItems[i].$1, size: 19, color: color),
                             const SizedBox(height: 7),
-                            Text(_navItems[i].$2, style: AppText.sans(size: 8.5, color: color, weight: FontWeight.w600, letterSpacing: 1.2)),
+                            Text(_navItems[i].$2.toUpperCase(), style: AppText.kicker(color: color, size: 8.5, letterSpacing: .14)),
                           ],
                         ),
                       ),

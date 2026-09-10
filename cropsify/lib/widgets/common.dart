@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import '../theme.dart';
 
@@ -7,10 +9,13 @@ class Kicker extends StatelessWidget {
   final String text;
   final Color color;
   final double size;
-  const Kicker(this.text, {super.key, this.color = AppColors.faint, this.size = 9});
+
+  /// Tracking in `em`, written exactly as the mock does (`letter-spacing:.24em`).
+  final double track;
+  const Kicker(this.text, {super.key, this.color = AppColors.faint, this.size = 9, this.track = .22});
   @override
   Widget build(BuildContext context) {
-    return Text(text.toUpperCase(), style: AppText.kicker(color: color, size: size));
+    return Text(text.toUpperCase(), style: AppText.kicker(color: color, size: size, letterSpacing: track));
   }
 }
 
@@ -21,6 +26,15 @@ class PrimaryButton extends StatelessWidget {
   final Color background;
   final Color foreground;
   final double height;
+
+  /// Tracking in `em`. Filled buttons are .24em in the mock; a handful run .22em.
+  final double track;
+
+  /// Label size; 10.5px on full-width buttons, 10px on the paired action rows.
+  final double fontSize;
+
+  /// Optional 14px glyph before the label, 11px away from it (mock spacing).
+  final IconData? icon;
   const PrimaryButton({
     super.key,
     required this.label,
@@ -29,6 +43,9 @@ class PrimaryButton extends StatelessWidget {
     this.background = AppColors.forest,
     this.foreground = AppColors.cream,
     this.height = 56,
+    this.track = .24,
+    this.fontSize = 10.5,
+    this.icon,
   });
   @override
   Widget build(BuildContext context) {
@@ -53,9 +70,13 @@ class PrimaryButton extends StatelessWidget {
                   ),
                   const SizedBox(width: 12),
                 ],
+                if (!loading && icon != null) ...[
+                  Icon(icon, size: 14, color: foreground),
+                  const SizedBox(width: 11),
+                ],
                 Text(
                   label.toUpperCase(),
-                  style: AppText.sans(size: 10.5, color: foreground, weight: FontWeight.w600, letterSpacing: 2.52),
+                  style: AppText.sans(size: fontSize, color: foreground, weight: FontWeight.w600, letterSpacing: fontSize * track),
                 ),
               ],
             ),
@@ -73,14 +94,22 @@ class OutlineActionButton extends StatelessWidget {
   final Color borderColor;
   final double height;
   final IconData? icon;
+
+  /// Tracking in `em`; outline buttons are .22em throughout the mock.
+  final double track;
+
+  /// Label size; 10.5px on full-width buttons, 10px on the paired action rows.
+  final double fontSize;
   const OutlineActionButton({
     super.key,
     required this.label,
     required this.onTap,
     this.color = AppColors.ink,
-    this.borderColor = AppColors.line2,
+    this.borderColor = AppColors.hair,
     this.height = 54,
     this.icon,
+    this.track = .22,
+    this.fontSize = 10.5,
   });
   @override
   Widget build(BuildContext context) {
@@ -97,8 +126,8 @@ class OutlineActionButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 10)],
-            Text(label.toUpperCase(), style: AppText.sans(size: 10.5, color: color, weight: FontWeight.w600, letterSpacing: 2.52)),
+            if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 11)],
+            Text(label.toUpperCase(), style: AppText.sans(size: fontSize, color: color, weight: FontWeight.w600, letterSpacing: fontSize * track)),
           ],
         ),
       ),
@@ -151,7 +180,7 @@ class SubScreenHeader extends StatelessWidget {
                 Text(title, style: AppText.serif(size: 22)),
                 if (subtitle != null) ...[
                   const SizedBox(height: 3),
-                  Kicker(subtitle!),
+                  Kicker(subtitle!, size: 9, track: .16),
                 ],
               ],
             ),
@@ -198,7 +227,10 @@ class ProgressLine extends StatelessWidget {
 class SectionHeaderRow extends StatelessWidget {
   final String title;
   final Widget? trailing;
-  const SectionHeaderRow({super.key, required this.title, this.trailing});
+
+  /// Section headings are serif 22 nearly everywhere; a few run at 20.
+  final double titleSize;
+  const SectionHeaderRow({super.key, required this.title, this.trailing, this.titleSize = 22});
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -208,7 +240,7 @@ class SectionHeaderRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: AppText.serif(size: 22)),
+          Text(title, style: AppText.serif(size: titleSize)),
           if (trailing != null) trailing!,
         ],
       ),
@@ -275,4 +307,65 @@ class UnderlineField extends StatelessWidget {
       ],
     );
   }
+}
+
+/// `border:1px dashed <color>` — Flutter has no dashed `BoxBorder`, so the rule
+/// is stroked by hand around the child's bounds.
+class DashedBox extends StatelessWidget {
+  final Widget child;
+  final Color color;
+  final Color? background;
+  final EdgeInsets padding;
+  final double radius;
+  const DashedBox({
+    super.key,
+    required this.child,
+    this.color = AppColors.hair,
+    this.background,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _DashedBorderPainter(color, radius),
+      child: Container(
+        padding: padding,
+        color: background,
+        child: child,
+      ),
+    );
+  }
+}
+
+class _DashedBorderPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+  _DashedBorderPainter(this.color, this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(.5, .5, size.width - 1, size.height - 1),
+        Radius.circular(radius),
+      ));
+    // Chrome's default dash pattern for a 1px rule.
+    const dash = 3.0, gap = 3.0;
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, math.min(d + dash, metric.length)), paint);
+        d += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorderPainter old) => old.color != color || old.radius != radius;
 }

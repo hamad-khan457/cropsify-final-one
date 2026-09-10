@@ -11,24 +11,21 @@ import 'tabs/worker_tasks_tab.dart';
 import 'tabs/worker_attendance_tab.dart';
 import 'tabs/worker_wallet_tab.dart';
 
-class WorkerShell extends StatefulWidget {
+class WorkerShell extends StatelessWidget {
   const WorkerShell({super.key});
-  @override
-  State<WorkerShell> createState() => _WorkerShellState();
-}
-
-class _WorkerShellState extends State<WorkerShell> {
-  int tab = 0;
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final rtl = app.lang == 'ur';
+    // Messages is the fifth nav item in the mock; it pushes a screen rather
+    // than switching tabs, so it owns no index in the IndexedStack.
     final navItems = [
-      (Icons.today_outlined, rtl ? 'آج' : 'Today'),
+      (Icons.home_outlined, rtl ? 'آج' : 'Today'),
       (Icons.task_alt_outlined, rtl ? 'کام' : 'Tasks'),
-      (Icons.event_available_outlined, rtl ? 'حاضری' : 'Attend'),
+      (Icons.schedule_outlined, rtl ? 'حاضری' : 'Attend'),
       (Icons.account_balance_wallet_outlined, rtl ? 'بٹوہ' : 'Wallet'),
+      (Icons.chat_bubble_outline, rtl ? 'پیغامات' : 'Messages'),
     ];
 
     return Scaffold(
@@ -53,49 +50,74 @@ class _WorkerShellState extends State<WorkerShell> {
                       children: [
                         Text(rtl ? 'ورکر' : 'Worker', style: AppText.kicker(size: 9)),
                         const SizedBox(height: 2),
-                        Text(app.displayName, style: AppText.serif(size: 20)),
+                        Text(app.displayName,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.serif(size: 20)),
                       ],
                     ),
                   ),
-                  _iconBtn(Icons.support_agent_outlined, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
-                  const SizedBox(width: 10),
-                  _iconBtn(Icons.notifications_none, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-                  const SizedBox(width: 10),
-                  _iconBtn(Icons.mail_outline, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
-                  const SizedBox(width: 10),
-                  _iconBtn(Icons.menu, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
+                  // Mock order: advisor, language, notifications, menu — 14px apart.
+                  _iconBtn(Icons.auto_awesome_outlined,
+                      iconColor: AppColors.brass,
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
+                  const SizedBox(width: 14),
+                  _LangButton(label: rtl ? 'EN' : 'اردو', rtl: rtl, onTap: app.toggleLang),
+                  const SizedBox(width: 14),
+                  _iconBtn(Icons.notifications_none,
+                      badge: true,
+                      onTap: () => Navigator.of(context)
+                          .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+                  const SizedBox(width: 14),
+                  _iconBtn(Icons.menu,
+                      onTap: () =>
+                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
                 ],
               ),
             ),
             const Divider(height: 1, color: AppColors.line),
             Expanded(
               child: IndexedStack(
-                index: tab,
-                children: const [
-                  WorkerTodayTab(),
-                  WorkerTasksTab(),
-                  WorkerAttendanceTab(),
-                  WorkerWalletTab(),
+                index: app.workerTab,
+                children: [
+                  WorkerTodayTab(onViewAllTasks: () => app.setWorkerTab(1)),
+                  const WorkerTasksTab(),
+                  const WorkerAttendanceTab(),
+                  const WorkerWalletTab(),
                 ],
               ),
             ),
             Container(
-              decoration: const BoxDecoration(color: AppColors.linen, border: Border(top: BorderSide(color: AppColors.line))),
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+              decoration: const BoxDecoration(
+                  color: AppColors.linen, border: Border(top: BorderSide(color: AppColors.line))),
+              padding: const EdgeInsets.fromLTRB(8, 10, 8, 24),
               child: Row(
                 children: List.generate(navItems.length, (i) {
-                  final on = tab == i;
+                  final isMessages = i == 4;
+                  final on = !isMessages && app.workerTab == i;
                   final color = on ? AppColors.ink : const Color(0xFFA7ADA2);
                   return Expanded(
                     child: InkWell(
-                      onTap: () => setState(() => tab = i),
+                      onTap: () => isMessages
+                          ? Navigator.of(context)
+                              .push(MaterialPageRoute(builder: (_) => const MessagesScreen()))
+                          : app.setWorkerTab(i),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: Column(
                           children: [
                             Icon(navItems[i].$1, size: 19, color: color),
                             const SizedBox(height: 7),
-                            Text(navItems[i].$2, style: rtl ? AppText.urdu(size: 10, color: color) : AppText.sans(size: 8.5, color: color, weight: FontWeight.w600, letterSpacing: 1.2)),
+                            Text(
+                              rtl ? navItems[i].$2 : navItems[i].$2.toUpperCase(),
+                              maxLines: 1,
+                              style: rtl
+                                  ? AppText.urdu(size: 9.5, color: color, height: 1.4)
+                                  : AppText.sans(
+                                      size: 8.5,
+                                      color: color,
+                                      weight: FontWeight.w600,
+                                      letterSpacing: 8.5 * .14),
+                            ),
                           ],
                         ),
                       ),
@@ -110,7 +132,8 @@ class _WorkerShellState extends State<WorkerShell> {
     );
   }
 
-  Widget _iconBtn(IconData icon, {bool badge = false, VoidCallback? onTap}) {
+  Widget _iconBtn(IconData icon,
+      {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {
     return SizedBox(
       width: 38,
       height: 38,
@@ -124,15 +147,54 @@ class _WorkerShellState extends State<WorkerShell> {
               side: const BorderSide(color: AppColors.line2),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
             ),
-            child: Icon(icon, size: 18, color: AppColors.ink),
+            child: Icon(icon, size: 17, color: iconColor),
           ),
           if (badge)
             Positioned(
               top: 7,
               right: 8,
-              child: Container(width: 5, height: 5, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.clay)),
+              child: Container(
+                  width: 5,
+                  height: 5,
+                  decoration:
+                      const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF9A4B3C))),
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The worker-only language pill: a 38px-high outlined button carrying a globe
+/// glyph and the language it would switch to.
+class _LangButton extends StatelessWidget {
+  final String label;
+  final bool rtl;
+  final VoidCallback onTap;
+  const _LangButton({required this.label, required this.rtl, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 38,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          side: const BorderSide(color: AppColors.line2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.language, size: 14, color: AppColors.forest),
+            const SizedBox(width: 6),
+            Text(label,
+                style: rtl
+                    ? AppText.sans(size: 9.5, weight: FontWeight.w600, letterSpacing: 9.5 * .08)
+                    : AppText.urdu(size: 9.5, height: 1.4)),
+          ],
+        ),
       ),
     );
   }

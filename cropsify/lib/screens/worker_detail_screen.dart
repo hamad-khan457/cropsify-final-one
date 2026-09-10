@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import '../data/sample_data.dart';
 import '../models.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'thread_screen.dart';
 
 class WorkerDetailScreen extends StatefulWidget {
   final Worker worker;
@@ -14,7 +12,9 @@ class WorkerDetailScreen extends StatefulWidget {
 
 class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
   final feedback = TextEditingController();
-  int rating = 5;
+
+  /// Last ten working days, GPS-verified.
+  static const _attendance = [true, true, true, false, true, true, true, true, true, true];
 
   @override
   void dispose() {
@@ -30,84 +30,117 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            SubScreenHeader(title: w.name, subtitle: '${w.role} — ${w.gps}'),
+            const SubScreenHeader(title: 'Worker'),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
                 children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration:
+                            BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
+                        child: Center(child: Text(w.initials, style: AppText.serif(size: 16))),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(w.name, style: AppText.serif(size: 24, height: 1.15)),
+                            const SizedBox(height: 4),
+                            Kicker('${w.role} — ${w.gps}', size: 9.5),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
                   Container(
-                    padding: const EdgeInsets.symmetric(vertical: 20),
-                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line))),
+                    decoration: const BoxDecoration(
+                      border:
+                          Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line)),
+                    ),
                     child: Row(
                       children: [
-                        _stat(w.rating.toStringAsFixed(1), 'Rating', AppColors.brass, right: true),
-                        _stat('${w.days}', 'Days worked', AppColors.ink, right: true),
+                        _stat(w.rating > 0 ? w.rating.toStringAsFixed(1) : '—', 'Rating', AppColors.brass,
+                            right: true),
+                        _stat('${w.days}', 'Days', AppColors.ink, right: true),
                         _stat(money(w.wage), 'Daily wage', AppColors.moss),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 22),
-                  const Kicker('This week'),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: SampleData.attendance
-                        .map((a) => Expanded(
-                              child: Column(
-                                children: [
-                                  Container(
-                                    height: 40,
-                                    margin: const EdgeInsets.symmetric(horizontal: 2),
-                                    color: a.present ? AppColors.moss : const Color(0xFFE7E1D3),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(a.day.toUpperCase(), style: AppText.kicker(size: 7.5)),
-                                ],
-                              ),
-                            ))
-                        .toList(),
-                  ),
-                  const SizedBox(height: 26),
-                  const Kicker('Rate this worker'),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: List.generate(5, (i) {
-                      final on = i < rating;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: InkWell(
-                          onTap: () => setState(() => rating = i + 1),
-                          child: Icon(on ? Icons.star : Icons.star_border, size: 24, color: AppColors.brass),
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 18),
-                  FieldLabel('Feedback'),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 16),
                   Container(
-                    decoration: BoxDecoration(border: Border.all(color: AppColors.line2), borderRadius: BorderRadius.circular(3), color: AppColors.card),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                    child: TextField(
-                      controller: feedback,
-                      maxLines: 4,
-                      style: AppText.sans(size: 14, weight: FontWeight.w400),
-                      decoration: InputDecoration(border: InputBorder.none, hintText: 'How did this worker perform…', hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400)),
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+                    decoration: const BoxDecoration(color: AppColors.forest),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('EARNED THIS MONTH',
+                                  style: AppText.kicker(color: AppColors.brass, size: 8.5)),
+                              const SizedBox(height: 4),
+                              Text('${w.days} verified days',
+                                  style: AppText.sans(
+                                      size: 11, color: const Color(0xFFC7CFC3), weight: FontWeight.w400)),
+                            ],
+                          ),
+                        ),
+                        Text(money(w.wage * w.days),
+                            style: AppText.serif(size: 26, color: AppColors.cream)),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 22),
-                  PrimaryButton(label: 'Save rating', height: 54, onTap: () {
-                    showToast(context, 'Rating saved');
-                    Navigator.of(context).maybePop();
-                  }),
-                  const SizedBox(height: 8),
-                  OutlineActionButton(
-                    label: 'Message ${w.name.split(' ').first}',
-                    height: 52,
-                    color: AppColors.forest,
-                    icon: Icons.chat_bubble_outline,
+                  const SectionHeaderRow(title: 'Attendance'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: Row(
+                      children: _attendance
+                          .map((present) => Expanded(
+                                child: Container(
+                                  height: 34,
+                                  margin: const EdgeInsets.only(right: 5),
+                                  color: present ? AppColors.moss : const Color(0xFFE4CFC8),
+                                ),
+                              ))
+                          .toList(),
+                    ),
+                  ),
+                  const Kicker('Last 10 working days · GPS-verified', size: 8.5),
+                  const SizedBox(height: 24),
+                  const SectionHeaderRow(title: 'Feedback'),
+                  const SizedBox(height: 14),
+                  Container(
+                    decoration: BoxDecoration(
+                      border: Border.all(color: const Color(0xFFCFC7B6)),
+                      borderRadius: BorderRadius.circular(3),
+                      color: AppColors.card,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: TextField(
+                      controller: feedback,
+                      maxLines: 3,
+                      style: AppText.sans(size: 14, weight: FontWeight.w400),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        hintText: 'Note performance, coaching, or training needs…',
+                        hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  PrimaryButton(
+                    label: 'Save feedback',
+                    height: 54,
                     onTap: () {
-                      final thread = SampleData.threads.firstWhere((t) => t.name == w.name, orElse: () => SampleData.threads.first);
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(thread: thread)));
+                      showToast(context, 'Feedback saved for ${w.name}');
+                      Navigator.of(context).maybePop();
                     },
                   ),
                 ],
@@ -122,13 +155,13 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
   Widget _stat(String value, String label, Color color, {bool right = false}) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 16),
         decoration: right ? const BoxDecoration(border: Border(right: BorderSide(color: AppColors.line))) : null,
         alignment: Alignment.center,
         child: Column(
           children: [
-            Text(value, style: AppText.serif(size: 20, color: color)),
-            const SizedBox(height: 4),
+            Text(value, style: AppText.serif(size: 22, color: color)),
+            const SizedBox(height: 5),
             Kicker(label, size: 8),
           ],
         ),

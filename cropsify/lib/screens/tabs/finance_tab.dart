@@ -19,7 +19,7 @@ class FinanceTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
       children: [
-        const Kicker('Season 2026'),
+        const Kicker('Season 2026', track: .24),
         const SizedBox(height: 9),
         Text('Ledger', style: AppText.serif(size: 31, height: 1.16)),
         const SizedBox(height: 20),
@@ -29,7 +29,7 @@ class FinanceTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('COMMITTED OF PKR 2.4M', style: AppText.kicker(size: 8.5)),
+              Text('COMMITTED OF PKR 2.4M', style: AppText.kicker(size: 8.5, letterSpacing: .18)),
               const SizedBox(height: 10),
               Text(money(1632000), style: AppText.serif(size: 42, color: AppColors.forest, height: 1)),
               const SizedBox(height: 18),
@@ -61,8 +61,8 @@ class FinanceTab extends StatelessWidget {
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('INPUTS', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8)),
-                        Text('5', style: AppText.serif(size: 22)),
+                        Text('INPUTS', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8, letterSpacing: .16)),
+                        Text('5', style: AppText.serif(size: 22, height: 1.1)),
                       ],
                     ),
                   ],
@@ -79,7 +79,7 @@ class FinanceTab extends StatelessWidget {
                               children: [
                                 Container(width: 14, height: 2, color: d.color),
                                 const SizedBox(width: 10),
-                                Expanded(child: Text(d.label.toUpperCase(), style: AppText.kicker(color: AppColors.moss, size: 10.5, letterSpacing: .5))),
+                                Expanded(child: Text(d.label.toUpperCase(), style: AppText.kicker(color: AppColors.moss, size: 10.5, letterSpacing: .1))),
                                 Text('${d.pct}%', style: AppText.serif(size: 15)),
                               ],
                             ),
@@ -113,6 +113,8 @@ class FinanceTab extends StatelessWidget {
                       Expanded(child: ProgressLine(pct: b.pct / 100, color: b.color, track: const Color(0xFFE7E1D3), thickness: 1.5)),
                       const SizedBox(width: 12),
                       Text('${b.pct}%', style: AppText.serif(size: 14, color: b.color)),
+                      const SizedBox(width: 12),
+                      const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),
                     ],
                   ),
                 ],
@@ -155,25 +157,26 @@ class _ExpenseCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(expense.cat.toUpperCase(), style: AppText.kicker(color: AppColors.brass, size: 8.5)),
+                  Text(expense.cat.toUpperCase(), style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .18)),
                   const SizedBox(height: 6),
                   Text(expense.title, style: AppText.serif(size: 20, height: 1.26)),
                   const SizedBox(height: 4),
-                  Text('${expense.mgr} · ${expense.date}', style: AppText.sans(size: 11, color: const Color(0xFF9AA095), weight: FontWeight.w400)),
+                  Text('${expense.mgr} — ${expense.date}', style: AppText.sans(size: 11, color: const Color(0xFF9AA095), weight: FontWeight.w400)),
                   if (expense.dup) ...[
                     const SizedBox(height: 9),
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.warning_amber_outlined, size: 13, color: AppColors.clay),
+                        const Icon(Icons.warning_amber_outlined, size: 12, color: AppColors.clay),
                         const SizedBox(width: 7),
-                        Text('Possible duplicate', style: AppText.kicker(color: AppColors.clay, size: 8.5)),
+                        Text('POSSIBLE DUPLICATE', style: AppText.kicker(color: AppColors.clay, size: 8.5, letterSpacing: .16)),
                       ],
                     ),
                   ],
                 ],
               ),
             ),
+            const SizedBox(width: 12),
             Text(expense.amountStr, style: AppText.serif(size: 19)),
           ],
         ),
@@ -187,7 +190,8 @@ class _DonutPainter extends CustomPainter {
   _DonutPainter(this.slices);
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = Rect.fromLTWH(3.5, 3.5, size.width - 7, size.height - 7);
+    // `<circle cx=59 cy=59 r=52 stroke-width=7>` — the ring sits 7px in.
+    final rect = Rect.fromLTWH(7, 7, size.width - 14, size.height - 14);
     final track = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 7
