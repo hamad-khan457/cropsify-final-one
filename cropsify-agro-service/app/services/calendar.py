@@ -1,0 +1,108 @@
+"""Crop-calendar helpers: month-window maths and FAO stage projection."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from app.data_loader import Store
+
+STAGE_ORDER = ("initial", "development", "mid_season", "late_season")
+
+STAGE_DESCRIPTIONS = {
+    "initial": "Germination and early seedling growth; ground cover under ~10%.",
+    "development": "Rapid canopy expansion up to effective full cover.",
+    "mid_season": "Full cover through flowering and grain/fruit fill; peak water use.",
+    "late_season": "Senescence, ripening and dry-down to harvest.",
+}
+
+
+def _point_index(month: int, fortnight: int) -> int:
+    """Map (month, fortnight) onto 0..23 so windows can be compared as ranges."""
+    return (month - 1) * 2 + (fortnight - 1)
+
+
+def window_contains_month(window: dict, month: int) -> bool:
+    """Does a sowing/harvest window overlap the given calendar month?
+
+    Windows may wrap the year end (e.g. October -> February).
+    """
+    start = _point_index(window["start"]["month"], window["start"]["fortnight"])
+    end = _point_index(window["end"]["month"], window["end"]["fortnight"])
+    month_start, month_end = _point_index(month, 1), _point_index(month, 2)
+
+    if start <= end:
+        return not (month_end < start or month_start > end)
+    # wrapped window: it covers [start, 23] and [0, end]
+    return (month_end >= start) or (month_start <= end)
+
+
+def months_in_window(window: dict) -> list[int]:
+    start_m, end_m = window["start"]["month"], window["end"]["month"]
+    if start_m <= end_m:
+        return list(range(start_m, end_m + 1))
+    return list(range(start_m, 13)) + list(range(1, end_m + 1))
+
+
+def entries_for_month(store: Store, month: int, *, province: str | None = None,
+                      phase: str = "sowing") -> list[dict]:
+    """Calendar entries whose sowing (or harvest) window covers `month`."""
+    if phase not in ("sowing", "harvest"):
+        raise ValueError("phase must be 'sowing' or 'harvest'")
+    out = []
+    for entry in store.calendar:
+        if province and entry["province"] != province:
+            continue
+        if window_contains_month(entry[phase], month):
+            out.append(entry)
+    return out
+
+
+def project_cycle(crop: dict, sowing_date: date) -> dict:
+    """Lay the crop's FAO stage lengths onto real dates from a sowing date."""
+    stages = []
+    cursor = sowing_date
+    kc = crop["kc"]
+    kc_by_stage = {
+        "initial": kc["initial"],
+        "development": None,          # Kc rises linearly across development
+        "mid_season": kc["mid"],
+        "late_season": None,          # Kc falls linearly to kc_end
+    }
+
+    total = 0
+    for name in STAGE_ORDER:
+        days = crop["stage_days"][name]["typical"]
+        total += days
+        end = cursor + timedelta(days=days - 1)
+        stages.append({
+            "stage": name,
+            "start_date": cursor.isoformat(),
+            "end_date": end.isoformat(),
+            "days": days,
+            "kc": kc_by_stage[name],
+            "description": STAGE_DESCRIPTIONS[name],
+        })
+        cursor = end + timedelta(days=1)
+
+    return {
+        "crop_id": crop["id"],
+        "crop_name": crop["name_en"],
+        "sowing_date": sowing_date.isoformat(),
+        "harvest_date": (sowing_date + timedelta(days=total - 1)).isoformat(),
+        "total_days": total,
+        "stages": stages,
+        "water_requirement_mm": crop["water_requirement_mm"],
+    }
+
+
+def best_calendar_entry(store: Store, crop_id: str, province: str | None,
+                        season: str | None = None) -> dict | None:
+    """Pick the calendar row that best matches a province/season, if any."""
+    matches = store.calendar_for(crop_id, province=province, season=season)
+    if not matches and province:
+        matches = store.calendar_for(crop_id, season=season)
+    if not matches:
+        matches = store.calendar_for(crop_id)
+    if not matches:
+        return None
+    matches.sort(key=lambda e: (e["confidence"] != "high", e.get("variant") is not None))
+    return matches[0]

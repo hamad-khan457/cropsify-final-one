@@ -2,7 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
+import '../data/models/registration_draft.dart';
 import '../state/app_state.dart';
+import 'change_email_screen.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'app_shell.dart';
@@ -10,7 +13,18 @@ import 'app_shell.dart';
 class OtpScreen extends StatefulWidget {
   final String target;
   final String role;
-  const OtpScreen({super.key, required this.target, this.role = 'Landowner'});
+
+  /// The submitted sign-up details. Present only when this screen was reached
+  /// from registration -- changing the address means re-submitting them, so
+  /// without a draft there is nothing to change and the option is hidden.
+  final RegistrationDraft? draft;
+
+  const OtpScreen({
+    super.key,
+    required this.target,
+    this.role = 'Landowner',
+    this.draft,
+  });
   @override
   State<OtpScreen> createState() => _OtpScreenState();
 }
@@ -19,11 +33,31 @@ class _OtpScreenState extends State<OtpScreen> {
   final codes = List.filled(6, '');
   final controllers = List.generate(6, (_) => TextEditingController());
   final nodes = List.generate(6, (_) => FocusNode());
-  int timer = 180;
+  /// Mirrors OTP_EXPIRES_MINUTES on the server (2 minutes).
+  static const _window = 120;
+
+  /// Total codes a user may receive per window: the automatic one at sign-up
+  /// plus OTP_MAX_RESEND_ATTEMPTS on the server.
+  static const _maxSends = 3;
+
+  int timer = _window;
   String? err;
-  int resends = 0;
+
+  /// Codes issued so far. Registration already sent one before this screen
+  /// opened, so it starts at 1 rather than 0.
+  int sends = 1;
   String note = '';
+  bool loading = false;
   Timer? _t;
+
+  /// The code was burned by too many wrong guesses. It cannot be used again
+  /// even though its clock may still be running, so the countdown is stopped
+  /// and only a resend can move things forward.
+  bool exhausted = false;
+
+  /// Editable copies -- the address can change without leaving this screen.
+  late String target = widget.target;
+  late RegistrationDraft? draft = widget.draft;
 
   @override
   void initState() {
@@ -59,6 +93,7 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   void _onChanged(int i, String v) {
+    if (exhausted) return; // dead code: nothing to type until a resend
     setState(() {
       codes[i] = v;
       err = null;
@@ -66,16 +101,67 @@ class _OtpScreenState extends State<OtpScreen> {
     if (v.isNotEmpty && i < 5) nodes[i + 1].requestFocus();
   }
 
-  void _resend() {
-    if (timer > 0) return;
-    if (resends >= 3) {
-      setState(() => note = 'Maximum resend attempts reached. Try again later.');
-      return;
-    }
+  Future<void> _resend() async {
+    if (timer > 0 || loading) return;
     setState(() {
-      timer = 180;
-      resends++;
-      note = 'A new code has been sent — attempt $resends of 3.';
+      loading = true;
+      err = null;
+    });
+    try {
+      await context.read<AppState>().resendOtp(target);
+      if (!mounted) return;
+      setState(() {
+        timer = _window;
+        sends++;
+        exhausted = false;
+        err = null;
+        note = sends >= _maxSends
+            ? 'A new code has been sent — this was your last one for now.'
+            : 'A new code has been sent — $sends of $_maxSends.';
+        for (final c in controllers) {
+          c.clear();
+        }
+        codes.setAll(0, List.filled(6, ''));
+      });
+      _startTimer();
+    } on AppException catch (e) {
+      // The server owns the resend cap (OTP_MAX_RESEND_ATTEMPTS), so surface
+      // its message rather than counting locally. This is a failure, so it
+      // belongs in `err` -- leaving it as a note reads like a new code arrived,
+      // and the timer must stay stopped rather than implying a fresh window.
+      if (mounted) {
+        setState(() {
+          err = e.statusCode == 429
+              ? '${e.message} The code was not resent — wait a moment and try again.'
+              : e.message;
+          note = '';
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => err = 'Unexpected error: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  /// Opens the dedicated change-email page. On success the new address is
+  /// already registered and a fresh code is out, so this screen just retargets
+  /// itself rather than sending the user back through the form.
+  Future<void> _changeEmail() async {
+    final current = draft;
+    if (current == null) return;
+    final updated = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ChangeEmailScreen(draft: current)),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      target = updated;
+      draft = current.withEmail(updated);
+      exhausted = false;
+      err = null;
+      note = 'A new code has been sent to $updated.';
+      timer = _window;
+      sends = 1;
       for (final c in controllers) {
         c.clear();
       }
@@ -84,22 +170,59 @@ class _OtpScreenState extends State<OtpScreen> {
     _startTimer();
   }
 
-  void _verify() {
+  Future<void> _verify() async {
     final code = codes.join();
     if (code.length < 6) {
       setState(() => err = 'Please enter all six digits.');
       return;
     }
-    if (code != '123456') {
-      setState(() => err = 'That code is incorrect. Check and try again.');
-      return;
+
+    setState(() {
+      err = null;
+      loading = true;
+    });
+
+    try {
+      // Verifying also signs the user in -- the backend returns a token pair,
+      // and AppState takes the role from the server, not from widget.role.
+      await context.read<AppState>().verifyOtp(email: target, otp: code);
+      if (!mounted) return;
+      showToast(context, 'Account verified — welcome to Cropsify');
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const AppShell()),
+        (route) => false,
+      );
+    } on AppException catch (e) {
+      if (!mounted) return;
+      final left = e.details['attemptsRemaining'] as int?;
+      setState(() {
+        err = e.message;
+        if (e.code == 'OTP_ATTEMPTS_EXCEEDED') {
+          // The code is dead. Stop the clock and drop the countdown note --
+          // leaving "1 attempt(s) remaining" beside this message contradicts it.
+          exhausted = true;
+          note = '';
+          timer = 0;
+          _t?.cancel();
+          for (final c in controllers) {
+            c.clear();
+          }
+          codes.setAll(0, List.filled(6, ''));
+        } else {
+          note = left != null && left > 0 ? '$left attempt(s) remaining.' : '';
+          // Clear the boxes so the next attempt is typed fresh rather than
+          // edited over a rejected code.
+          for (final c in controllers) {
+            c.clear();
+          }
+          codes.setAll(0, List.filled(6, ''));
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => err = 'Unexpected error: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
     }
-    context.read<AppState>().setRole(widget.role.toLowerCase());
-    showToast(context, 'Account verified — welcome to Cropsify');
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const AppShell()),
-      (route) => false,
-    );
   }
 
   @override
@@ -120,7 +243,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 children: [
                   Kicker('Verification', color: AppColors.brass, size: 9.5),
                   const SizedBox(height: 10),
-                  Text('Confirm your number', style: AppText.serif(size: 34, height: 1.12)),
+                  Text('Confirm your email', style: AppText.serif(size: 34, height: 1.12)),
                   const SizedBox(height: 12),
                   Text.rich(
                     TextSpan(
@@ -128,7 +251,7 @@ class _OtpScreenState extends State<OtpScreen> {
                       children: [
                         const TextSpan(text: 'A six-digit code was sent to '),
                         TextSpan(
-                          text: widget.target.isEmpty ? '03xx-xxxxxxx' : widget.target,
+                          text: target.isEmpty ? 'you@email.com' : target,
                           style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600),
                         ),
                       ],
@@ -179,20 +302,41 @@ class _OtpScreenState extends State<OtpScreen> {
                         child: Text.rich(
                           TextSpan(
                             style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400),
-                            children: [
-                              const TextSpan(text: 'Expires in '),
-                              TextSpan(text: _mmss(timer), style: AppText.serif(size: 16, color: timer < 30 ? AppColors.clay : AppColors.ink)),
-                            ],
+                            children: exhausted
+                                ? [
+                                    TextSpan(
+                                        text: 'Code cancelled',
+                                        style: AppText.sans(
+                                            size: 12.5,
+                                            color: AppColors.clay,
+                                            weight: FontWeight.w600)),
+                                  ]
+                                : [
+                                    const TextSpan(text: 'Expires in '),
+                                    TextSpan(
+                                        text: _mmss(timer),
+                                        style: AppText.serif(
+                                            size: 16,
+                                            color: timer < 30 ? AppColors.clay : AppColors.ink)),
+                                  ],
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       TextButton(
-                        onPressed: timer > 0 ? null : _resend,
+                        onPressed: (timer > 0 && !exhausted) || loading || sends >= _maxSends
+                            ? null
+                            : _resend,
                         child: Text(
-                          timer > 0 ? 'Resend code' : 'Resend now',
-                          style: AppText.kicker(color: timer > 0 ? const Color(0xFFB6BBB0) : AppColors.brass, size: 9.5),
+                          sends >= _maxSends
+                              ? 'No codes left'
+                              : (timer > 0 && !exhausted ? 'Resend code' : 'Resend now'),
+                          style: AppText.kicker(
+                              color: (timer > 0 && !exhausted) || sends >= _maxSends
+                                  ? const Color(0xFFB6BBB0)
+                                  : AppColors.brass,
+                              size: 9.5),
                         ),
                       ),
                     ],
@@ -201,6 +345,37 @@ class _OtpScreenState extends State<OtpScreen> {
                     const SizedBox(height: 10),
                     Text(note, style: AppText.sans(size: 11.5, color: AppColors.amber, weight: FontWeight.w400)),
                   ],
+                  if (draft != null) ...[
+                    const SizedBox(height: 20),
+                    const ThinDivider(color: AppColors.line2),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Wrong address? The code goes to your email, so it '
+                            'has to be right.',
+                            style: AppText.sans(
+                                size: 12,
+                                color: AppColors.muted,
+                                weight: FontWeight.w400,
+                                height: 1.5),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        TextButton(
+                          onPressed: loading ? null : _changeEmail,
+                          style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
+                          child: Text('Change email',
+                              style: AppText.sans(
+                                  size: 12.5,
+                                  color: AppColors.brass,
+                                  weight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -208,9 +383,17 @@ class _OtpScreenState extends State<OtpScreen> {
               padding: const EdgeInsets.fromLTRB(34, 24, 34, 46),
               child: Column(
                 children: [
-                  PrimaryButton(label: 'Verify and continue', onTap: _verify, background: complete ? AppColors.forest : const Color(0xFF8C9A8F)),
-                  const SizedBox(height: 16),
-                  Text('Demo code — 123456', style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
+                  PrimaryButton(
+                    label: loading
+                        ? 'Verifying'
+                        : (exhausted ? 'Request a new code' : 'Verify and continue'),
+                    loading: loading,
+                    // A burned code can never succeed, so stop offering to try.
+                    onTap: loading || exhausted ? null : _verify,
+                    background: complete && !exhausted
+                        ? AppColors.forest
+                        : const Color(0xFF8C9A8F),
+                  ),
                 ],
               ),
             ),

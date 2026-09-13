@@ -1,10 +1,23 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
+
+import '../data/api/app_exception.dart';
+import '../data/models/parcel_model.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
 enum _DrawPhase { place, connect }
+
+/// A place the map can jump to: a label and where it is.
+typedef _Place = (String, LatLng);
 
 class AddParcelScreen extends StatefulWidget {
   const AddParcelScreen({super.key});
@@ -15,62 +28,70 @@ class AddParcelScreen extends StatefulWidget {
 class _AddParcelScreenState extends State<AddParcelScreen> {
   static const soilOptions = ['Loam', 'Clay loam', 'Sandy loam', 'Silt'];
   static const irrOptions = ['Canal', 'Tube-well', 'Rain-fed', 'Drip'];
-  static const places = [
-    'Multan District, Punjab',
-    'Bahawalpur, Punjab',
-    'Muzaffargarh, Punjab',
-    'Kot Addu, Punjab',
-    'Lodhran, Punjab',
-    'Vehari, Punjab',
-    'Rahim Yar Khan, Punjab',
-    'Dera Ghazi Khan, Punjab',
+
+  /// Offline quick-picks; anything else goes through place search.
+  static const places = <_Place>[
+    ('Multan District, Punjab', LatLng(30.1575, 71.5249)),
+    ('Bahawalpur, Punjab', LatLng(29.3956, 71.6836)),
+    ('Muzaffargarh, Punjab', LatLng(30.0703, 71.1933)),
+    ('Kot Addu, Punjab', LatLng(30.4700, 70.9660)),
+    ('Lodhran, Punjab', LatLng(29.5339, 71.6324)),
+    ('Vehari, Punjab', LatLng(30.0445, 72.3556)),
+    ('Rahim Yar Khan, Punjab', LatLng(28.4202, 70.2952)),
+    ('Dera Ghazi Khan, Punjab', LatLng(30.0561, 70.6348)),
   ];
+
+  /// ESRI World Imagery: satellite tiles with no API key (same as the previous app).
+  static const _imageryUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  static const _labelsUrl =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+  static const _userAgentPackage = 'com.cropsify.cropsify';
 
   int step = 1;
 
   // Boundary drawing: points are dropped first, then joined in order.
-  final points = <Offset>[];
+  final _map = MapController();
+  final points = <LatLng>[];
   final connectOrder = <int>[];
   _DrawPhase phase = _DrawPhase.place;
   bool closed = false;
+  int? _dragging;
 
   String placeName = 'Multan District, Punjab';
   final placeQuery = TextEditingController();
+  List<_Place> _searchResults = const [];
+  bool _searching = false;
+  bool _locating = false;
 
   final name = TextEditingController();
+  final location = TextEditingController();
   final ph = TextEditingController();
   final npk = TextEditingController();
   String soil = 'Loam';
   String irrigation = 'Canal';
+  String? _nameError, _phError, _npkError;
+  bool _saving = false;
 
   @override
   void dispose() {
     placeQuery.dispose();
     name.dispose();
+    location.dispose();
     ph.dispose();
     npk.dispose();
     super.dispose();
   }
 
-  List<Offset> get _orderedPoints =>
+  List<LatLng> get _orderedPoints =>
       connectOrder.where((i) => i < points.length).map((i) => points[i]).toList();
 
-  double get area {
-    final pts = closed ? _orderedPoints : points;
-    if (!closed || pts.length < 3) return 0;
-    double a = 0;
-    for (var i = 0; i < pts.length; i++) {
-      final p1 = pts[i];
-      final p2 = pts[(i + 1) % pts.length];
-      a += p1.dx * p2.dy - p2.dx * p1.dy;
-    }
-    return a.abs() / 2 * 0.0016;
-  }
+  double get area => closed ? polygonAcres(_orderedPoints) : 0;
 
   bool get canConnect => points.length >= 3 && phase == _DrawPhase.place;
 
   String get mapHint => closed
-      ? 'Boundary complete — save below or reset to redo.'
+      ? 'Boundary complete — drag a dot to adjust, or reset to redo.'
       : phase == _DrawPhase.connect
           ? 'Tap dots in order to join them. Tap the first dot again to close the boundary.'
           : 'Tap the satellite map to drop boundary points around the field.';
@@ -81,36 +102,110 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
           ? 'Step 2 — connect'
           : 'Step 1 — place';
 
-  void _pickPlace(String value) {
+  // ---- Place search / location ----
+
+  void _pickPlace(_Place place) {
+    final (label, at) = place;
+    FocusScope.of(context).unfocus();
     setState(() {
-      placeName = value;
+      placeName = label.split(',').take(2).join(',').trim();
       placeQuery.clear();
+      _searchResults = const [];
       points.clear();
       connectOrder.clear();
       phase = _DrawPhase.place;
       closed = false;
     });
-    showToast(context, 'Centred on ${value.split(',').first}');
+    _map.move(at, 15);
+    showToast(context, 'Centred on ${label.split(',').first}');
   }
 
-  void _tapMap(Offset local) {
-    if (closed) return;
-    if (phase == _DrawPhase.place) {
-      setState(() => points.add(local));
-      return;
+  /// OpenStreetMap Nominatim geocoding, restricted to Pakistan.
+  Future<void> _searchPlaces() async {
+    final q = placeQuery.text.trim();
+    if (q.isEmpty || _searching) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _searching = true);
+    try {
+      final uri = Uri.https('nominatim.openstreetmap.org', '/search', {
+        'q': q,
+        'format': 'jsonv2',
+        'limit': '5',
+        'countrycodes': 'pk',
+      });
+      final res = await http
+          .get(uri, headers: {'User-Agent': 'Cropsify/1.0 ($_userAgentPackage)'})
+          .timeout(const Duration(seconds: 12));
+      final data = jsonDecode(res.body) as List;
+      final found = <_Place>[
+        for (final r in data.whereType<Map>())
+          if (double.tryParse('${r['lat']}') != null && double.tryParse('${r['lon']}') != null)
+            ('${r['display_name']}', LatLng(double.parse('${r['lat']}'), double.parse('${r['lon']}'))),
+      ];
+      if (!mounted) return;
+      setState(() => _searchResults = found);
+      if (found.isEmpty) showToast(context, 'No places found for "$q"');
+    } catch (_) {
+      if (mounted) showToast(context, 'Place search failed — check your connection');
+    } finally {
+      if (mounted) setState(() => _searching = false);
     }
-    // Connect phase: find the dot under the tap.
-    for (var i = 0; i < points.length; i++) {
-      if ((points[i] - local).distance > 18) continue;
-      if (connectOrder.isNotEmpty && i == connectOrder.first && connectOrder.length >= 3) {
-        setState(() => closed = true);
-        showToast(context, 'Boundary closed — ready to save');
+  }
+
+  Future<void> _goToMyLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (mounted) showToast(context, 'Turn on location services to use your position');
         return;
       }
-      if (connectOrder.contains(i)) return;
-      setState(() => connectOrder.add(i));
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (mounted) showToast(context, 'Location permission is needed to find you');
+        return;
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      if (!mounted) return;
+      setState(() => placeName = 'My location');
+      _map.move(LatLng(pos.latitude, pos.longitude), 17);
+    } catch (_) {
+      if (mounted) showToast(context, 'Could not get your location');
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  // ---- Drawing ----
+
+  void _tapMap(LatLng at) {
+    if (closed || phase != _DrawPhase.place || _dragging != null) return;
+    setState(() => points.add(at));
+  }
+
+  void _tapDot(int i) {
+    if (closed || phase != _DrawPhase.connect) return;
+    if (connectOrder.isNotEmpty && i == connectOrder.first && connectOrder.length >= 3) {
+      setState(() => closed = true);
+      showToast(context, 'Boundary closed — ready to save');
       return;
     }
+    if (connectOrder.contains(i)) return;
+    setState(() => connectOrder.add(i));
+  }
+
+  /// Moves a dot by a screen-space delta. Screen and projected pixels differ
+  /// only by a translation, so the delta applies directly.
+  void _dragDot(int i, Offset delta) {
+    final cam = _map.camera;
+    final p = cam.project(points[i]);
+    setState(() => points[i] = cam.unproject(math.Point(p.x + delta.dx, p.y + delta.dy)));
   }
 
   void _startConnect() => setState(() {
@@ -118,10 +213,25 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
         connectOrder.clear();
       });
 
+  void _joinInOrder() {
+    setState(() {
+      connectOrder
+        ..clear()
+        ..addAll(List.generate(points.length, (i) => i));
+      closed = true;
+    });
+    showToast(context, 'Boundary closed — ready to save');
+  }
+
   void _undo() => setState(() {
         if (phase == _DrawPhase.connect) {
-          if (connectOrder.isNotEmpty) connectOrder.removeLast();
-          closed = false;
+          if (closed) {
+            closed = false;
+          } else if (connectOrder.isNotEmpty) {
+            connectOrder.removeLast();
+          } else {
+            phase = _DrawPhase.place;
+          }
         } else if (points.isNotEmpty) {
           points.removeLast();
         }
@@ -134,26 +244,85 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
         closed = false;
       });
 
+  // ---- Flow ----
+
+  bool _validateDetails() {
+    final n = name.text.trim();
+    final phText = ph.text.trim();
+    final phValue = double.tryParse(phText);
+    setState(() {
+      _nameError = n.isEmpty
+          ? 'Give the parcel a name'
+          : n.length > 100
+              ? 'Keep the name under 100 characters'
+              : null;
+      _phError = phText.isNotEmpty && (phValue == null || phValue < 0 || phValue > 14)
+          ? 'pH must be between 0 and 14'
+          : null;
+      _npkError = npk.text.trim().isNotEmpty && parseNpk(npk.text) == null
+          ? 'Use N-P-K, e.g. 120-60-60'
+          : null;
+    });
+    return _nameError == null && _phError == null && _npkError == null;
+  }
+
   void _next() {
     if (step == 1) {
       if (!closed) {
         showToast(context, 'Close the boundary before continuing');
         return;
       }
-      setState(() => step = 2);
-    } else if (step == 2) {
-      if (name.text.trim().isEmpty) {
-        showToast(context, 'Give the parcel a name');
+      if (area < 0.1) {
+        showToast(context, 'The boundary is too small — zoom in and mark the whole field');
         return;
       }
+      if (area > 10000) {
+        showToast(context, 'The boundary is over 10,000 acres — check the points');
+        return;
+      }
+      if (location.text.trim().isEmpty && placeName != 'My location') location.text = placeName;
+      setState(() => step = 2);
+    } else if (step == 2) {
+      if (!_validateDetails()) return;
+      FocusScope.of(context).unfocus();
       setState(() => step = 3);
     } else {
+      _save();
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final state = context.read<AppState>();
+    final nutrients = parseNpk(npk.text);
+    setState(() => _saving = true);
+    try {
+      await state.registerParcel(
+        name: name.text.trim(),
+        location: location.text.trim(),
+        areaAcres: area,
+        soilType: ParcelModel.soilCodes[soil],
+        phLevel: double.tryParse(ph.text.trim()),
+        nitrogen: nutrients?.n,
+        phosphorus: nutrients?.p,
+        potassium: nutrients?.k,
+        irrigation: ParcelModel.irrigationCodes[irrigation],
+        coordinates: _orderedPoints,
+      );
+      if (!mounted) return;
       showToast(context, 'Parcel registered and activated');
-      Navigator.of(context).popUntil((r) => r.isFirst);
+      Navigator.of(context).pop();
+    } on AppException catch (e) {
+      if (!mounted) return;
+      final fieldMessage = e.fieldErrors?.map((f) => f['message']).whereType<String>().firstOrNull;
+      showToast(context, fieldMessage ?? e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
   void _back() {
+    if (_saving) return;
     if (step > 1) {
       setState(() => step--);
     } else {
@@ -165,6 +334,8 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.paper,
+      // The map step keeps its size when the search keyboard opens.
+      resizeToAvoidBottomInset: step != 1,
       body: SafeArea(
         child: Column(
           children: [
@@ -201,14 +372,18 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-                children: [
-                  if (step == 1) ..._step1(),
-                  if (step == 2) ..._step2(),
-                  if (step == 3) ..._step3(),
-                ],
-              ),
+              child: step == 1
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
+                      child: _step1(),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                      children: [
+                        if (step == 2) ..._step2(),
+                        if (step == 3) ..._step3(),
+                      ],
+                    ),
             ),
             Container(
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
@@ -216,7 +391,11 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
                 color: AppColors.paper,
                 border: Border(top: BorderSide(color: AppColors.line)),
               ),
-              child: PrimaryButton(label: step == 3 ? 'Save and activate' : 'Continue', onTap: _next),
+              child: PrimaryButton(
+                label: step == 3 ? 'Save and activate' : 'Continue',
+                loading: _saving,
+                onTap: _saving ? null : _next,
+              ),
             ),
           ],
         ),
@@ -226,151 +405,298 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
 
   // ---- Step 1: locate and draw ----
 
-  List<Widget> _step1() {
+  Widget _step1() {
     final q = placeQuery.text.trim().toLowerCase();
-    final suggestions =
-        q.isEmpty ? <String>[] : places.where((p) => p.toLowerCase().contains(q)).toList();
+    final suggestions = _searchResults.isNotEmpty
+        ? _searchResults
+        : q.isEmpty
+            ? const <_Place>[]
+            : places.where((p) => p.$1.toLowerCase().contains(q)).toList();
 
-    return [
-      // `border:1px solid hair;background:card;border-radius:3px;padding:0 12px;height:44px`
-      Container(
-        height: 44,
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          border: Border.all(color: AppColors.hair),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.search, size: 16, color: AppColors.label),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: placeQuery,
-                onChanged: (_) => setState(() {}),
-                style: AppText.sans(size: 13.5, weight: FontWeight.w400),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: 'Search a place — Multan, Bahawalpur…',
-                  hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // `border:1px solid hair;background:card;border-radius:3px;padding:0 12px;height:44px`
+        Container(
+          height: 44,
+          padding: const EdgeInsets.only(left: 12),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            border: Border.all(color: AppColors.hair),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.search, size: 16, color: AppColors.label),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: placeQuery,
+                  textInputAction: TextInputAction.search,
+                  onChanged: (_) => setState(() => _searchResults = const []),
+                  onSubmitted: (_) => _searchPlaces(),
+                  style: AppText.sans(size: 13.5, weight: FontWeight.w400),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    border: InputBorder.none,
+                    hintText: 'Search a village, town or district…',
+                    hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-      if (suggestions.isNotEmpty) ...[
-        const SizedBox(height: 2),
-        Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFFDF8),
-            border: Border.all(color: AppColors.hair),
-            boxShadow: [
-              BoxShadow(color: AppColors.forest.withOpacity(.12), blurRadius: 24, offset: const Offset(0, 12)),
+              if (_searching)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14),
+                  child: SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 1.6, color: AppColors.brass),
+                  ),
+                )
+              else if (q.isNotEmpty)
+                IconButton(
+                  onPressed: _searchPlaces,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.arrow_forward, size: 16, color: AppColors.forest),
+                ),
             ],
           ),
-          child: Column(
-            children: suggestions
-                .map((p) => InkWell(
-                      onTap: () => _pickPlace(p),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        decoration: const BoxDecoration(
-                            border: Border(bottom: BorderSide(color: Color(0xFFEDE7D6)))),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.place_outlined, size: 14, color: AppColors.brass),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(p, style: AppText.sans(size: 13, weight: FontWeight.w500)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ))
-                .toList(),
+        ),
+        const SizedBox(height: 12),
+        Text(mapHint,
+            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+        const SizedBox(height: 10),
+        Expanded(
+          child: Container(
+            clipBehavior: Clip.hardEdge,
+            decoration: BoxDecoration(color: const Color(0xFF3A5140), border: Border.all(color: AppColors.line)),
+            child: Stack(
+              children: [
+                _satelliteMap(),
+                Positioned(
+                  top: 12,
+                  left: 12,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 190),
+                    child: _mapChip('🛰 $placeName'),
+                  ),
+                ),
+                Positioned(top: 12, right: 12, child: _phaseChip(phaseBadge)),
+                Positioned(bottom: 12, left: 12, child: _mapChip('${points.length} points')),
+                Positioned(
+                  bottom: 6,
+                  right: 58,
+                  child: Text('Imagery © Esri',
+                      style: AppText.sans(size: 8, color: const Color(0xCCEDE7D6), weight: FontWeight.w500)),
+                ),
+                Positioned(bottom: 10, right: 10, child: _locateButton()),
+                if (suggestions.isNotEmpty)
+                  Positioned(top: 0, left: 0, right: 0, child: _suggestionList(suggestions)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            if (canConnect) ...[
+              Expanded(child: _smallBtn('Connect the dots →', _startConnect, accent: true)),
+              const SizedBox(width: 8),
+            ] else if (phase == _DrawPhase.connect && !closed && points.length >= 3) ...[
+              Expanded(child: _smallBtn('Join in order', _joinInOrder, accent: true)),
+              const SizedBox(width: 8),
+            ] else
+              const Spacer(),
+            _smallBtn('Undo', _undo),
+            const SizedBox(width: 8),
+            _smallBtn('Reset', _reset),
+          ],
+        ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 2),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Kicker('Calculated area', size: 8.5, track: .18),
+                  const SizedBox(height: 2),
+                  Text.rich(TextSpan(
+                    children: [
+                      TextSpan(
+                          text: area.toStringAsFixed(area < 10 ? 2 : 1),
+                          style: AppText.serif(size: 28, color: AppColors.forest)),
+                      TextSpan(
+                          text: ' acres',
+                          style: AppText.sans(size: 14, color: AppColors.muted, weight: FontWeight.w400)),
+                    ],
+                  )),
+                ],
+              ),
+              if (closed)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(border: Border.all(color: const Color(0xFFB6C7B4))),
+                  child: Text('✓ Boundary closed'.toUpperCase(),
+                      style: AppText.kicker(size: 8.5, color: AppColors.moss, letterSpacing: .16)),
+                ),
+            ],
           ),
         ),
       ],
-      const SizedBox(height: 12),
-      Text(mapHint,
-          style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-      const SizedBox(height: 10),
-      GestureDetector(
-        onTapUp: (d) => _tapMap(d.localPosition),
-        child: Container(
-          height: 280,
-          width: double.infinity,
-          clipBehavior: Clip.hardEdge,
-          decoration: BoxDecoration(color: const Color(0xFF3A5140), border: Border.all(color: AppColors.line)),
-          child: Stack(
-            children: [
-              CustomPaint(
-                size: Size.infinite,
-                painter: _PolyPainter(
-                  points: points,
-                  order: connectOrder,
-                  ordered: _orderedPoints,
-                  closed: closed,
-                  connecting: phase == _DrawPhase.connect,
+    );
+  }
+
+  Widget _satelliteMap() {
+    final ordered = _orderedPoints;
+    return FlutterMap(
+      mapController: _map,
+      options: MapOptions(
+        initialCenter: places.first.$2,
+        initialZoom: 13,
+        minZoom: 4,
+        maxZoom: 19,
+        interactionOptions: InteractionOptions(
+          flags: _dragging != null ? InteractiveFlag.none : InteractiveFlag.all & ~InteractiveFlag.rotate,
+        ),
+        onTap: (_, at) => _tapMap(at),
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: _imageryUrl,
+          userAgentPackageName: _userAgentPackage,
+          maxNativeZoom: 17,
+          maxZoom: 19,
+        ),
+        TileLayer(
+          urlTemplate: _labelsUrl,
+          userAgentPackageName: _userAgentPackage,
+          maxNativeZoom: 17,
+          maxZoom: 19,
+        ),
+        if (closed && ordered.length >= 3)
+          PolygonLayer(polygons: [
+            Polygon(
+              points: ordered,
+              color: AppColors.brass.withOpacity(.32),
+              borderColor: AppColors.cream,
+              borderStrokeWidth: 1.8,
+            ),
+          ])
+        else if (ordered.length >= 2)
+          PolylineLayer(polylines: [
+            Polyline(
+              points: ordered,
+              color: AppColors.cream,
+              strokeWidth: 1.6,
+              // flutter_map 7 asserts on segments.length, so this cannot be const.
+              pattern: StrokePattern.dashed(segments: const [4, 3]),
+            ),
+          ]),
+        MarkerLayer(
+          markers: [
+            for (var i = 0; i < points.length; i++)
+              Marker(
+                point: points[i],
+                width: 34,
+                height: 34,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _tapDot(i),
+                  onPanStart: (_) => setState(() => _dragging = i),
+                  onPanUpdate: (d) => _dragDot(i, d.delta),
+                  onPanEnd: (_) => setState(() => _dragging = null),
+                  onPanCancel: () => setState(() => _dragging = null),
+                  child: Center(child: _dot(i)),
                 ),
               ),
-              Positioned(top: 12, left: 12, child: _mapChip('🛰 $placeName')),
-              Positioned(top: 12, right: 12, child: _phaseChip(phaseBadge)),
-              Positioned(bottom: 12, left: 12, child: _mapChip('${points.length} points')),
-            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _dot(int i) {
+    final isHead = connectOrder.isNotEmpty && connectOrder.first == i;
+    final fill = isHead && !closed
+        ? AppColors.brass
+        : connectOrder.contains(i)
+            ? const Color(0xFF7FA88A)
+            : AppColors.cream;
+    final size = (isHead && phase == _DrawPhase.connect && !closed) || _dragging == i ? 16.0 : 12.0;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: fill,
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.forest, width: 1.6),
+      ),
+    );
+  }
+
+  Widget _suggestionList(List<_Place> suggestions) {
+    return Container(
+      constraints: const BoxConstraints(maxHeight: 220),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFDF8),
+        border: Border.all(color: AppColors.hair),
+        boxShadow: [
+          BoxShadow(color: AppColors.forest.withOpacity(.12), blurRadius: 24, offset: const Offset(0, 12)),
+        ],
+      ),
+      child: ListView(
+        padding: EdgeInsets.zero,
+        shrinkWrap: true,
+        children: suggestions
+            .map((p) => InkWell(
+                  onTap: () => _pickPlace(p),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration:
+                        const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDE7D6)))),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.place_outlined, size: 14, color: AppColors.brass),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(p.$1,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.sans(size: 13, weight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ))
+            .toList(),
+      ),
+    );
+  }
+
+  Widget _locateButton() {
+    return Material(
+      color: AppColors.cream,
+      borderRadius: BorderRadius.circular(3),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(3),
+        onTap: _goToMyLocation,
+        child: SizedBox(
+          width: 38,
+          height: 38,
+          child: Center(
+            child: _locating
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(strokeWidth: 1.6, color: AppColors.forest),
+                  )
+                : const Icon(Icons.my_location, size: 17, color: AppColors.forest),
           ),
         ),
       ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          if (canConnect) ...[
-            Expanded(child: _smallBtn('Connect the dots →', _startConnect, accent: true)),
-            const SizedBox(width: 8),
-          ],
-          _smallBtn('Undo', _undo),
-          const SizedBox(width: 8),
-          _smallBtn('Reset', _reset),
-        ],
-      ),
-      Container(
-        padding: const EdgeInsets.fromLTRB(0, 18, 0, 4),
-        margin: const EdgeInsets.only(top: 6),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Kicker('Calculated area', size: 8.5, track: .18),
-                const SizedBox(height: 4),
-                Text.rich(TextSpan(
-                  children: [
-                    TextSpan(
-                        text: area.toStringAsFixed(1),
-                        style: AppText.serif(size: 32, color: AppColors.forest)),
-                    TextSpan(
-                        text: ' acres',
-                        style: AppText.sans(size: 14, color: AppColors.muted, weight: FontWeight.w400)),
-                  ],
-                )),
-              ],
-            ),
-            if (closed)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(border: Border.all(color: const Color(0xFFB6C7B4))),
-                child: Text('✓ Boundary saved'.toUpperCase(),
-                    style: AppText.kicker(size: 8.5, color: AppColors.moss, letterSpacing: .16)),
-              ),
-          ],
-        ),
-      ),
-    ];
+    );
   }
 
   /// `background:rgba(22,40,30,.55);padding:5px 10px` — the map overlay chips.
@@ -379,6 +705,8 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       color: AppColors.forest.withOpacity(.55),
       child: Text(text.toUpperCase(),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: AppText.kicker(size: 8.5, color: const Color(0xFFEDE7D6), letterSpacing: .16)),
     );
   }
@@ -432,19 +760,36 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
 
   List<Widget> _step2() {
     return [
-      UnderlineField(label: 'Parcel name', hint: 'e.g. Chak 45 South', controller: name),
+      UnderlineField(
+        label: 'Parcel name',
+        hint: 'e.g. Chak 45 South',
+        controller: name,
+        error: _nameError,
+        onChanged: (_) {
+          if (_nameError != null) setState(() => _nameError = null);
+        },
+      ),
+      const SizedBox(height: 22),
+      UnderlineField(label: 'Location / village', hint: 'e.g. Chak 45, Multan', controller: location),
       const SizedBox(height: 22),
       const FieldLabel('Soil type'),
       const SizedBox(height: 10),
       _chips(soilOptions, soil, (v) => setState(() => soil = v)),
       const SizedBox(height: 22),
       Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
               child: UnderlineField(
-                  label: 'Soil pH', hint: '7.2', controller: ph, keyboardType: TextInputType.number)),
+                  label: 'Soil pH',
+                  hint: '7.2',
+                  controller: ph,
+                  error: _phError,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true))),
           const SizedBox(width: 16),
-          Expanded(child: UnderlineField(label: 'NPK kg/ac', hint: '120-60-60', controller: npk)),
+          Expanded(
+              child: UnderlineField(
+                  label: 'NPK kg/ac', hint: '120-60-60', controller: npk, error: _npkError)),
         ],
       ),
       const SizedBox(height: 22),
@@ -479,6 +824,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   // ---- Step 3: confirm ----
 
   List<Widget> _step3() {
+    String orDash(String s) => s.trim().isEmpty ? '—' : s.trim();
     return [
       Padding(
         padding: const EdgeInsets.only(top: 6, bottom: 4),
@@ -498,9 +844,13 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
         decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
         child: Column(
           children: [
-            _reviewRow('Name', name.text.isEmpty ? '—' : name.text),
-            _reviewRow('Area', '${area.toStringAsFixed(1)} acres'),
+            _reviewRow('Name', orDash(name.text)),
+            _reviewRow('Location', orDash(location.text)),
+            _reviewRow('Area', '${area.toStringAsFixed(2)} acres'),
+            _reviewRow('Boundary', '${_orderedPoints.length} GPS points'),
             _reviewRow('Soil', soil),
+            _reviewRow('Soil pH', orDash(ph.text)),
+            _reviewRow('NPK kg/ac', orDash(npk.text)),
             _reviewRow('Irrigation', irrigation),
           ],
         ),
@@ -516,127 +866,16 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Kicker(label, size: 9.5, track: .16),
-          Text(value, style: AppText.serif(size: 16)),
+          const SizedBox(width: 16),
+          Flexible(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.serif(size: 16)),
+          ),
         ],
       ),
     );
   }
-}
-
-class _PolyPainter extends CustomPainter {
-  final List<Offset> points;
-  final List<int> order;
-  final List<Offset> ordered;
-  final bool closed;
-  final bool connecting;
-  _PolyPainter({
-    required this.points,
-    required this.order,
-    required this.ordered,
-    required this.closed,
-    required this.connecting,
-  });
-
-  /// The mock's five hard-edged `radial-gradient` blobs, as
-  /// `(cx%, cy%, radius% of the farthest corner, colour)`.
-  static const _blobs = <(double, double, double, int)>[
-    (.22, .30, .14, 0xFF4E6B4A),
-    (.68, .22, .12, 0xFF5B7A4E),
-    (.40, .68, .16, 0xFF6B5B3A),
-    (.82, .74, .15, 0xFF41573C),
-    (.12, .82, .12, 0xFF5E7B50),
-  ];
-
-  void _paintTerrain(Canvas canvas, Size size) {
-    for (final (fx, fy, fr, colour) in _blobs) {
-      final c = Offset(size.width * fx, size.height * fy);
-      // CSS sizes a `circle` gradient to its farthest corner.
-      final far = [
-        (c - Offset.zero).distance,
-        (c - Offset(size.width, 0)).distance,
-        (c - Offset(0, size.height)).distance,
-        (c - Offset(size.width, size.height)).distance,
-      ].reduce(math.max);
-      canvas.drawCircle(c, far * fr, Paint()..color = Color(colour));
-    }
-    // Two diagonal hatches at 58deg / -38deg, then a 34px white grid.
-    _hatch(canvas, size, 58, 20, const Color(0xFF141E14).withOpacity(.5 * .35));
-    _hatch(canvas, size, -38, 26, const Color(0xFF141E14).withOpacity(.4 * .35));
-    final grid = Paint()
-      ..color = Colors.white.withOpacity(.15 * .25)
-      ..strokeWidth = 1;
-    for (var y = 0.0; y < size.height; y += 34) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    for (var x = 0.0; x < size.width; x += 34) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
-    }
-  }
-
-  void _hatch(Canvas canvas, Size size, double degrees, double step, Color colour) {
-    final paint = Paint()
-      ..color = colour
-      ..strokeWidth = 1;
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    canvas.translate(size.width / 2, size.height / 2);
-    canvas.rotate(degrees * math.pi / 180);
-    final reach = size.width + size.height;
-    for (var d = -reach; d < reach; d += step) {
-      canvas.drawLine(Offset(-reach, d), Offset(reach, d), paint);
-    }
-    canvas.restore();
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    _paintTerrain(canvas, size);
-    if (closed && ordered.length >= 3) {
-      canvas.drawPath(
-        Path()..addPolygon(ordered, true),
-        Paint()..color = AppColors.brass.withOpacity(.32),
-      );
-      canvas.drawPath(
-        Path()..addPolygon(ordered, true),
-        Paint()
-          ..color = AppColors.cream
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8,
-      );
-    } else if (ordered.length >= 2) {
-      // `stroke-dasharray="4 3"` on the in-progress polyline.
-      final stroke = Paint()
-        ..color = AppColors.cream
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6;
-      for (final metric in (Path()..addPolygon(ordered, false)).computeMetrics()) {
-        var d = 0.0;
-        while (d < metric.length) {
-          canvas.drawPath(metric.extractPath(d, math.min(d + 4, metric.length)), stroke);
-          d += 7;
-        }
-      }
-    }
-    for (var i = 0; i < points.length; i++) {
-      final isHead = order.isNotEmpty && order.first == i;
-      final fill = isHead && !closed
-          ? AppColors.brass
-          : order.contains(i)
-              ? const Color(0xFF7FA88A)
-              : AppColors.cream;
-      final radius = isHead && connecting && !closed ? 7.0 : 5.0;
-      canvas.drawCircle(points[i], radius, Paint()..color = fill);
-      canvas.drawCircle(
-        points[i],
-        radius,
-        Paint()
-          ..color = AppColors.forest
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.6,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PolyPainter oldDelegate) => true;
 }

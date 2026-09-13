@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Satellite tiles, place search and the API all need the network in release too. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- "My location" on the parcel boundary map. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <application
         android:label="cropsify"
         android:name="${applicationName}"

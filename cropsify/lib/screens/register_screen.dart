@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
+import '../data/models/registration_draft.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
+import '../validators.dart';
 import '../widgets/common.dart';
 import 'otp_screen.dart';
 
@@ -19,6 +24,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final confirm = TextEditingController();
   String role = 'Landowner';
   final Map<String, String> errs = {};
+  bool loading = false;
 
   static const roles = [
     ('Landowner', 'Own and oversee farmland remotely', 'I'),
@@ -35,7 +41,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     cnic.value = TextEditingValue(text: out, selection: TextSelection.collapsed(offset: out.length));
   }
 
-  void _next() {
+  Future<void> _next() async {
     final e = <String, String>{};
     if (step == 1) {
       if (name.text.trim().isEmpty) e['name'] = 'Full name is required.';
@@ -44,12 +50,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       } else if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text)) {
         e['email'] = 'Enter a valid email address.';
       }
-      if (phone.text.trim().isEmpty) e['phone'] = 'Phone number is required.';
-      if (cnic.text.trim().isEmpty) {
-        e['cnic'] = 'CNIC is required.';
-      } else if (!RegExp(r'^\d{5}-\d{7}-\d$').hasMatch(cnic.text)) {
-        e['cnic'] = 'Format must be XXXXX-XXXXXXX-X.';
-      }
+      final phoneErr = Validators.phone(phone.text);
+      if (phoneErr != null) e['phone'] = phoneErr;
+      final cnicErr = Validators.cnic(cnic.text);
+      if (cnicErr != null) e['cnic'] = cnicErr;
       if (e.isNotEmpty) {
         setState(() => errs..clear()..addAll(e));
         return;
@@ -59,21 +63,92 @@ class _RegisterScreenState extends State<RegisterScreen> {
         step = 2;
       });
     } else {
-      if (pass.text.isEmpty) {
-        e['pass'] = 'Password is required.';
-      } else if (pass.text.length < 8) {
-        e['pass'] = 'Use at least 8 characters.';
-      }
-      if (confirm.text.isEmpty) {
-        e['confirm'] = 'Please confirm your password.';
-      } else if (confirm.text != pass.text) {
-        e['confirm'] = 'Passwords do not match.';
-      }
+      final passErr = Validators.password(pass.text);
+      if (passErr != null) e['pass'] = passErr;
+      final confirmErr = Validators.confirmPassword(confirm.text, pass.text);
+      if (confirmErr != null) e['confirm'] = confirmErr;
       if (e.isNotEmpty) {
         setState(() => errs..clear()..addAll(e));
         return;
       }
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => OtpScreen(target: phone.text, role: role)));
+
+      setState(() {
+        errs.clear();
+        loading = true;
+      });
+
+      try {
+        // Returns the normalised email the pending registration is keyed on --
+        // the OTP screen must use that, not the raw text the user typed.
+        final normalised = await context.read<AppState>().registerAccount(
+              fullName: name.text,
+              email: email.text,
+              phone: phone.text,
+              cnic: cnic.text,
+              password: pass.text,
+              role: role,
+            );
+        if (!mounted) return;
+        // The draft travels with the user so the address can be corrected from
+        // the OTP screen without coming back through this form.
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => OtpScreen(
+              target: normalised,
+              role: role,
+              draft: RegistrationDraft(
+                fullName: name.text.trim(),
+                email: normalised,
+                phone: phone.text,
+                cnic: cnic.text,
+                password: pass.text,
+                role: role,
+              ),
+            ),
+          ),
+        );
+      } on AppException catch (ex) {
+        if (!mounted) return;
+        setState(() {
+          // Map the server's per-field errors back onto the two-step form,
+          // stepping back to page one when the offending field lives there.
+          final mapped = <String, String>{};
+          for (final fe in ex.fieldErrors ?? const <Map<String, String>>[]) {
+            final key = switch (fe['field']) {
+              'fullName' => 'name',
+              'email' => 'email',
+              'phone' => 'phone',
+              'cnic' => 'cnic',
+              'password' => 'pass',
+              _ => null,
+            };
+            if (key != null) mapped[key] = fe['message'] ?? 'Invalid value.';
+          }
+          if (mapped.isEmpty) {
+            // A duplicate (409) carries no field errors -- just a sentence.
+            // Put it on the field it actually names, and go back to the step
+            // that field lives on, or the user cannot fix it.
+            final m = ex.message.toLowerCase();
+            if (m.contains('email')) {
+              mapped['email'] = ex.message;
+            } else if (m.contains('phone')) {
+              mapped['phone'] = ex.message;
+            } else if (m.contains('cnic')) {
+              mapped['cnic'] = ex.message;
+            } else {
+              mapped['pass'] = ex.message;
+            }
+          }
+          errs
+            ..clear()
+            ..addAll(mapped);
+          if (mapped.keys.any((k) => k != 'pass' && k != 'confirm')) step = 1;
+        });
+      } catch (ex) {
+        if (mounted) setState(() => errs..clear()..addAll({'pass': 'Unexpected error: $ex'}));
+      } finally {
+        if (mounted) setState(() => loading = false);
+      }
     }
   }
 
@@ -134,7 +209,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 children: [
                   if (step == 1) ..._step1() else ..._step2(),
                   const SizedBox(height: 34),
-                  PrimaryButton(label: step == 1 ? 'Continue' : 'Create account', onTap: _next),
+                  PrimaryButton(
+                    label: step == 1
+                        ? 'Continue'
+                        : (loading ? 'Creating account' : 'Create account'),
+                    loading: loading,
+                    onTap: loading ? null : _next,
+                  ),
                   const SizedBox(height: 18),
                   Center(
                     child: Text.rich(
@@ -213,7 +294,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }),
       const SizedBox(height: 24),
-      UnderlineField(label: 'Password', hint: 'Minimum 8 characters', controller: pass, obscure: true, error: errs['pass']),
+      UnderlineField(label: 'Password', hint: '8+ chars, a capital and a number', controller: pass, obscure: true, error: errs['pass']),
       const SizedBox(height: 24),
       UnderlineField(label: 'Confirm password', hint: 'Re-enter password', controller: confirm, obscure: true, error: errs['confirm']),
     ];

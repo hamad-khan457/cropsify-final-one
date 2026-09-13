@@ -1,0 +1,150 @@
+import '../api/api_config.dart';
+import '../api/api_service.dart';
+import '../api/token_storage.dart';
+import '../models/auth_user.dart';
+
+/// Wraps the /auth endpoints and owns token persistence.
+///
+/// Payload shaping lives here so screens never have to remember backend
+/// quirks — chiefly that `otpType` must be sent as `email_verification`, and
+/// that the *normalised* email returned by /register is the key every
+/// subsequent OTP call must use.
+class AuthRepository {
+  final ApiService _api;
+  AuthRepository([ApiService? api]) : _api = api ?? ApiService();
+
+  /// Sign-up OTPs are always email verification. The backend defaults to this
+  /// now, but sending it explicitly keeps the client correct against older builds.
+  static const _otpTypeRegistration = 'email_verification';
+
+  /// Starts a sign-up. Returns the **normalised** email the backend stored —
+  /// validators lowercase it and strip Gmail dots, so the OTP screen must use
+  /// this value rather than what the user typed.
+  Future<String> register({
+    required String fullName,
+    required String email,
+    required String phone,
+    required String cnic,
+    required String password,
+    required String role,
+  }) async {
+    final res = await _api.post(ApiConfig.register, {
+      'fullName': fullName.trim(),
+      'email': email.trim(),
+      // The backend normalises these too; doing it here means the user sees a
+      // validation error only when the value is genuinely wrong.
+      'phone': normalizePhone(phone),
+      'cnic': cnic.trim(),
+      'password': password,
+      'role': role.toLowerCase(),
+    });
+    final data = res['data'] as Map<String, dynamic>? ?? const {};
+    return (data['email'] as String?) ?? email.trim().toLowerCase();
+  }
+
+  /// Verifies a sign-up OTP. On success the backend auto-logs the user in, so
+  /// this returns a full session and no separate login call is needed.
+  Future<AuthSession> verifyOtp({required String email, required String otp}) async {
+    final res = await _api.post(ApiConfig.verifyOtp, {
+      'email': email.trim(),
+      'otp': otp.trim(),
+      'otpType': _otpTypeRegistration,
+    });
+    final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
+    await _persist(session);
+    return session;
+  }
+
+  Future<void> resendOtp(String email) => _api.post(ApiConfig.resendOtp, {
+        'email': email.trim(),
+        'otpType': _otpTypeRegistration,
+      });
+
+  /// [identifier] may be an email or a phone number — the backend picks the
+  /// lookup based on whether it contains '@'.
+  Future<AuthSession> login({
+    required String identifier,
+    required String password,
+  }) async {
+    final id = identifier.trim();
+    final res = await _api.post(ApiConfig.login, {
+      'identifier': id.contains('@') ? id.toLowerCase() : normalizePhone(id),
+      'password': password,
+    });
+    final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
+    await _persist(session);
+    return session;
+  }
+
+  /// Emails a single-use reset link pointing at FRONTEND_URL/reset-password.
+  /// The new password is chosen on that page, so the app's job ends here.
+  Future<void> forgotPassword(String email) =>
+      _api.post(ApiConfig.forgotPassword, {'email': email.trim()});
+
+  Future<void> resetPasswordWithOtp({
+    required String email,
+    required String otp,
+    required String newPassword,
+  }) =>
+      _api.post(ApiConfig.resetPasswordOtp, {
+        'email': email.trim(),
+        'otp': otp.trim(),
+        'newPassword': newPassword,
+      });
+
+  /// Revokes the refresh token server-side, then clears local storage.
+  /// Local state is cleared even if the network call fails — the user asked to
+  /// be signed out, and leaving tokens behind would be worse than a stale row.
+  Future<void> logout({bool allDevices = false}) async {
+    final refresh = await TokenStorage.getRefreshToken();
+    try {
+      if (refresh != null && refresh.isNotEmpty) {
+        await _api.authPost(ApiConfig.logout, {
+          'refreshToken': refresh,
+          'logoutAll': allDevices,
+        });
+      }
+    } catch (_) {
+      // Offline, or the token was already revoked. Fall through to the wipe.
+    } finally {
+      await TokenStorage.clear();
+    }
+  }
+
+  /// Restores a session from the keystore on cold start. Returns null when
+  /// there is nothing stored or the refresh token is no longer accepted.
+  Future<AuthUser?> restoreSession() async {
+    if (!await TokenStorage.hasSession) return null;
+    try {
+      final res = await _api.authGet(ApiConfig.me);
+      final data = res['data'] as Map<String, dynamic>;
+      final profile = (data['profile'] ?? data['user'] ?? data) as Map<String, dynamic>;
+      final user = AuthUser.fromJson(profile);
+      await TokenStorage.saveUserMeta(id: user.id, role: user.role, name: user.fullName);
+      return user;
+    } catch (_) {
+      // A dead refresh token has already been cleared by ApiService; anything
+      // else (offline) simply means we cannot confirm the session right now.
+      return null;
+    }
+  }
+
+  Future<void> _persist(AuthSession s) async {
+    await TokenStorage.saveTokens(
+      accessToken: s.accessToken,
+      refreshToken: s.refreshToken,
+    );
+    await TokenStorage.saveUserMeta(
+      id: s.user.id,
+      role: s.user.role,
+      name: s.user.fullName,
+    );
+  }
+
+  /// "0300-1234567", "0300 1234567" and "+92 300 1234567" all mean 03001234567.
+  static String normalizePhone(String value) {
+    var digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.startsWith('92')) digits = '0${digits.substring(2)}';
+    return digits;
+  }
+}

@@ -1,0 +1,2809 @@
+{
+  "meta": {
+    "dataset": "zone_crop_suitability",
+    "version": "1.0.0",
+    "description": "Zone x crop suitability screen, derived from the zone layers and crops.json.",
+    "generated_by": "scripts/build_suitability.py",
+    "scoring": "See the module docstring in scripts/build_suitability.py.",
+    "row_count": 185
+  },
+  "suitability": [
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "rice_coarse",
+      "crop_name": "Rice (coarse / IRRI type)",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (clay) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (clay) is one texture class off this crop's preference (loam, clay loam, silt loam)",
+        "zone winter min (10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (clay) is one texture class off this crop's preference (sandy loam, loam, clay loam)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 0.45,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (clay) is well outside this crop's preferred textures (sandy loam, loam, sandy)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.3,
+      "rating": "not_recommended",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (clay) is well outside this crop's preferred textures (sandy loam, loam)",
+        "zone summer max (40 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "chilli",
+      "crop_name": "Chilli / Pepper",
+      "season": "both",
+      "score": 0.15,
+      "rating": "not_recommended",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (clay) is well outside this crop's preferred textures (sandy loam, loam)",
+        "zone summer max (40 C) exceeds the crop's tolerance",
+        "zone winter min (10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (clay) is well outside this crop's preferred textures (sandy loam, loam, silt loam)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-I",
+      "zone_name": "Indus Delta",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.45,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (clay) is well outside this crop's preferred textures (loam, sandy loam)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "rice_coarse",
+      "crop_name": "Rice (coarse / IRRI type)",
+      "season": "kharif",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (silty clay loam) is a preferred texture",
+        "zone summer max (45 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (silty clay loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (silty clay loam) is a preferred texture",
+        "zone summer max (45 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (silty clay loam) is a preferred texture",
+        "zone summer max (45 C) exceeds the crop's tolerance",
+        "zone winter min (6 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silty clay loam) is well outside this crop's preferred textures (sandy loam, loam, sandy)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silty clay loam) is one texture class off this crop's preference (sandy loam, loam, silt loam)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "chilli",
+      "crop_name": "Chilli / Pepper",
+      "season": "both",
+      "score": 0.25,
+      "rating": "not_recommended",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silty clay loam) is well outside this crop's preferred textures (sandy loam, loam)",
+        "zone summer max (45 C) exceeds the crop's tolerance",
+        "zone winter min (6 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.25,
+      "rating": "not_recommended",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silty clay loam) is well outside this crop's preferred textures (sandy loam, loam)",
+        "zone summer max (45 C) exceeds the crop's tolerance",
+        "zone winter min (6 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "sunflower",
+      "crop_name": "Sunflower",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silty clay loam) is a preferred texture",
+        "zone summer max (45 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silty clay loam) is a preferred texture",
+        "zone summer max (45 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-II",
+      "zone_name": "Southern Irrigated Plain",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.45,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silty clay loam) is well outside this crop's preferred textures (sandy, sandy loam, loamy sand)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.85,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sand) is a preferred texture",
+        "water requirement (350 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.3,
+      "rating": "not_recommended",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is well outside this crop's preferred textures (loam, sandy loam, clay loam)",
+        "water requirement (450 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sand) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 0.6,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sand) is well outside this crop's preferred textures (loam, clay loam, sandy loam)",
+        "water requirement (450 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone winter min (2 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.4,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is well outside this crop's preferred textures (sandy loam, loam)",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "groundnut",
+      "crop_name": "Groundnut / Peanut",
+      "season": "kharif",
+      "score": 0.4,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is one texture class off this crop's preference (sandy loam, loamy sand, loam)",
+        "water requirement (500 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.45,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is well outside this crop's preferred textures (loam, sandy loam, clay loam)",
+        "water requirement (300 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-III",
+      "zone_name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.45,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is well outside this crop's preferred textures (loam, sandy loam)",
+        "water requirement (350 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "rice_basmati",
+      "crop_name": "Rice (Basmati, fine)",
+      "season": "kharif",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance",
+        "zone winter min (4 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance",
+        "zone winter min (4 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance",
+        "zone winter min (4 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "berseem",
+      "crop_name": "Berseem (Egyptian clover, fodder)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "sunflower",
+      "crop_name": "Sunflower",
+      "season": "both",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance",
+        "zone winter min (4 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "chilli",
+      "crop_name": "Chilli / Pepper",
+      "season": "both",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance",
+        "zone winter min (4 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "soybean",
+      "crop_name": "Soybean",
+      "season": "both",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (44 C) exceeds the crop's tolerance",
+        "zone winter min (4 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IV",
+      "zone_name": "Northern Irrigated Plain",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (1 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "groundnut",
+      "crop_name": "Groundnut / Peanut",
+      "season": "kharif",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (42 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (1 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "lentil",
+      "crop_name": "Lentil / Masoor",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (1 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (42 C) exceeds the crop's tolerance",
+        "zone winter min (1 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is one texture class off this crop's preference (sandy, sandy loam, loamy sand)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (1 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-V",
+      "zone_name": "Barani (Rainfed) Lands",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (1 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VI",
+      "zone_name": "Wet Mountains",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (silt loam) is a preferred texture",
+        "zone winter min (-2 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VI",
+      "zone_name": "Wet Mountains",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (silt loam) is one texture class off this crop's preference (loam, clay loam, sandy loam)",
+        "zone winter min (-2 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VI",
+      "zone_name": "Wet Mountains",
+      "crop_id": "rice_coarse",
+      "crop_name": "Rice (coarse / IRRI type)",
+      "season": "kharif",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silt loam) is one texture class off this crop's preference (clay, clay loam, loam)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VI",
+      "zone_name": "Wet Mountains",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (silt loam) is a preferred texture",
+        "zone summer max (32 C) exceeds the crop's tolerance",
+        "zone winter min (-2 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VI",
+      "zone_name": "Wet Mountains",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silt loam) is one texture class off this crop's preference (sandy loam, loam)",
+        "zone winter min (-2 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VI",
+      "zone_name": "Wet Mountains",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silt loam) is one texture class off this crop's preference (loam, sandy loam)",
+        "zone winter min (-2 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VI",
+      "zone_name": "Wet Mountains",
+      "crop_id": "berseem",
+      "crop_name": "Berseem (Egyptian clover, fodder)",
+      "season": "rabi",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (silt loam) is one texture class off this crop's preference (loam, clay loam)",
+        "zone winter min (-2 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VII",
+      "zone_name": "Northern Dry Mountains",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.7,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (clay) is well outside this crop's preferred textures (loam, silt loam, sandy loam)",
+        "zone winter min (-10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VII",
+      "zone_name": "Northern Dry Mountains",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (clay) is one texture class off this crop's preference (loam, clay loam, sandy loam)",
+        "zone winter min (-10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VII",
+      "zone_name": "Northern Dry Mountains",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.6,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (clay) is well outside this crop's preferred textures (loam, sandy loam)",
+        "zone winter min (-10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VII",
+      "zone_name": "Northern Dry Mountains",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (clay) is well outside this crop's preferred textures (sandy loam, loam, silt loam)",
+        "zone summer max (33 C) exceeds the crop's tolerance",
+        "zone winter min (-10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VII",
+      "zone_name": "Northern Dry Mountains",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.4,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (clay) is well outside this crop's preferred textures (sandy loam, loam, silt loam)",
+        "zone winter min (-10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VII",
+      "zone_name": "Northern Dry Mountains",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.3,
+      "rating": "not_recommended",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (clay) is well outside this crop's preferred textures (sandy loam, loam)",
+        "zone winter min (-10 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.5,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "lentil",
+      "crop_name": "Lentil / Masoor",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (-8 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-VIII",
+      "zone_name": "Western Dry Mountains",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IX",
+      "zone_name": "Dry Western Plateau",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (450 mm) exceeds zone rainfall (200 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IX",
+      "zone_name": "Dry Western Plateau",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.85,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (350 mm) exceeds zone rainfall (200 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (48 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IX",
+      "zone_name": "Dry Western Plateau",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (450 mm) exceeds zone rainfall (200 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (48 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IX",
+      "zone_name": "Dry Western Plateau",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (350 mm) exceeds zone rainfall (200 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IX",
+      "zone_name": "Dry Western Plateau",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.4,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (400 mm) exceeds zone rainfall (200 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (48 C) exceeds the crop's tolerance",
+        "zone winter min (4 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IX",
+      "zone_name": "Dry Western Plateau",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (250 mm) exceeds zone rainfall (200 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (48 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-IX",
+      "zone_name": "Dry Western Plateau",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.7,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (350 mm) exceeds zone rainfall (200 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-X",
+      "zone_name": "Sulaiman Piedmont",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (450 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-X",
+      "zone_name": "Sulaiman Piedmont",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-X",
+      "zone_name": "Sulaiman Piedmont",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.85,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (350 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-X",
+      "zone_name": "Sulaiman Piedmont",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (450 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-X",
+      "zone_name": "Sulaiman Piedmont",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (700 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-X",
+      "zone_name": "Sulaiman Piedmont",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "zone summer max (47 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "national",
+      "zone_id": "AEZ-X",
+      "zone_name": "Sulaiman Piedmont",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.7,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "water requirement (300 mm) exceeds zone rainfall (250 mm) and the zone has only partial irrigation (karez / rod-kohi / tubewell / canal fringe)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-I",
+      "zone_name": "Cholistan desert",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sand) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-I",
+      "zone_name": "Cholistan desert",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is well outside this crop's preferred textures (loam, sandy loam, clay loam)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-I",
+      "zone_name": "Cholistan desert",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sand) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-I",
+      "zone_name": "Cholistan desert",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is well outside this crop's preferred textures (sandy loam, loam)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-I",
+      "zone_name": "Cholistan desert",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 0.55,
+      "rating": "marginal",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sand) is well outside this crop's preferred textures (loam, clay loam, sandy loam)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-II",
+      "zone_name": "Arid irrigated",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-II",
+      "zone_name": "Arid irrigated",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-II",
+      "zone_name": "Arid irrigated",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-II",
+      "zone_name": "Arid irrigated",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-II",
+      "zone_name": "Arid irrigated",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sunflower",
+      "crop_name": "Sunflower",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (39 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-II",
+      "zone_name": "Arid irrigated",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-II",
+      "zone_name": "Arid irrigated",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is one texture class off this crop's preference (loam, clay loam, silt loam)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sunflower",
+      "crop_name": "Sunflower",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "zone summer max (39 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "chilli",
+      "crop_name": "Chilli / Pepper",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "zone summer max (39 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-III",
+      "zone_name": "Cotton-sugarcane",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IV",
+      "zone_name": "Rod-i-Kohi",
+      "parent_national_zone": "AEZ-X",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IV",
+      "zone_name": "Rod-i-Kohi",
+      "parent_national_zone": "AEZ-X",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IV",
+      "zone_name": "Rod-i-Kohi",
+      "parent_national_zone": "AEZ-X",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IV",
+      "zone_name": "Rod-i-Kohi",
+      "parent_national_zone": "AEZ-X",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IV",
+      "zone_name": "Rod-i-Kohi",
+      "parent_national_zone": "AEZ-X",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IV",
+      "zone_name": "Rod-i-Kohi",
+      "parent_national_zone": "AEZ-X",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-V",
+      "zone_name": "Semi-desert irrigated",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-V",
+      "zone_name": "Semi-desert irrigated",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-V",
+      "zone_name": "Semi-desert irrigated",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-V",
+      "zone_name": "Semi-desert irrigated",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "sunflower",
+      "crop_name": "Sunflower",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (39 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-V",
+      "zone_name": "Semi-desert irrigated",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-V",
+      "zone_name": "Semi-desert irrigated",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is one texture class off this crop's preference (sandy, sandy loam, loamy sand)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-V",
+      "zone_name": "Semi-desert irrigated",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is one texture class off this crop's preference (loam, clay loam, silt loam)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "berseem",
+      "crop_name": "Berseem (Egyptian clover, fodder)",
+      "season": "rabi",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is one texture class off this crop's preference (loam, clay loam)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VI",
+      "zone_name": "Mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VII",
+      "zone_name": "Cotton mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "cotton",
+      "crop_name": "Cotton",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VII",
+      "zone_name": "Cotton mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VII",
+      "zone_name": "Cotton mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VII",
+      "zone_name": "Cotton mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sunflower",
+      "crop_name": "Sunflower",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VII",
+      "zone_name": "Cotton mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VII",
+      "zone_name": "Cotton mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VII",
+      "zone_name": "Cotton mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "chilli",
+      "crop_name": "Chilli / Pepper",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "berseem",
+      "crop_name": "Berseem (Egyptian clover, fodder)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "onion",
+      "crop_name": "Onion (dry)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (38 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-VIII",
+      "zone_name": "Maize-wheat mix cropping",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "soybean",
+      "crop_name": "Soybean",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IX",
+      "zone_name": "Thal-Gram crop",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IX",
+      "zone_name": "Thal-Gram crop",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IX",
+      "zone_name": "Thal-Gram crop",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IX",
+      "zone_name": "Thal-Gram crop",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IX",
+      "zone_name": "Thal-Gram crop",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IX",
+      "zone_name": "Thal-Gram crop",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "groundnut",
+      "crop_name": "Groundnut / Peanut",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-IX",
+      "zone_name": "Thal-Gram crop",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-X",
+      "zone_name": "Rice-wheat",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "rice_basmati",
+      "crop_name": "Rice (Basmati, fine)",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-X",
+      "zone_name": "Rice-wheat",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-X",
+      "zone_name": "Rice-wheat",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-X",
+      "zone_name": "Rice-wheat",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "berseem",
+      "crop_name": "Berseem (Egyptian clover, fodder)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-X",
+      "zone_name": "Rice-wheat",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (37 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-X",
+      "zone_name": "Rice-wheat",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-X",
+      "zone_name": "Rice-wheat",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XI",
+      "zone_name": "Thal zone 2",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XI",
+      "zone_name": "Thal zone 2",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XI",
+      "zone_name": "Thal zone 2",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "groundnut",
+      "crop_name": "Groundnut / Peanut",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XI",
+      "zone_name": "Thal zone 2",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XI",
+      "zone_name": "Thal zone 2",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XI",
+      "zone_name": "Thal zone 2",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "mungbean",
+      "crop_name": "Mungbean / Moong",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XI",
+      "zone_name": "Thal zone 2",
+      "parent_national_zone": "AEZ-III",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (sandy loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XII",
+      "zone_name": "Rice zone",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "rice_basmati",
+      "crop_name": "Rice (Basmati, fine)",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XII",
+      "zone_name": "Rice zone",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XII",
+      "zone_name": "Rice zone",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "sugarcane",
+      "crop_name": "Sugarcane",
+      "season": "annual",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XII",
+      "zone_name": "Rice zone",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XII",
+      "zone_name": "Rice zone",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "berseem",
+      "crop_name": "Berseem (Egyptian clover, fodder)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XII",
+      "zone_name": "Rice zone",
+      "parent_national_zone": "AEZ-IV",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (36 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "groundnut",
+      "crop_name": "Groundnut / Peanut",
+      "season": "kharif",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "chickpea",
+      "crop_name": "Chickpea / Gram",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "lentil",
+      "crop_name": "Lentil / Masoor",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "sorghum",
+      "crop_name": "Sorghum / Jowar",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "pearl_millet",
+      "crop_name": "Pearl Millet / Bajra",
+      "season": "kharif",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is one texture class off this crop's preference (sandy, sandy loam, loamy sand)"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "mustard_rapeseed",
+      "crop_name": "Mustard / Rapeseed (Sarson, Raya)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIII",
+      "zone_name": "Groundnut - medium rainfall",
+      "parent_national_zone": "AEZ-V",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIV",
+      "zone_name": "High rainfall",
+      "parent_national_zone": "AEZ-VI",
+      "crop_id": "maize",
+      "crop_name": "Maize (grain)",
+      "season": "both",
+      "score": 0.95,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture",
+        "zone winter min (9 C) falls below the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIV",
+      "zone_name": "High rainfall",
+      "parent_national_zone": "AEZ-VI",
+      "crop_id": "wheat",
+      "crop_name": "Wheat",
+      "season": "rabi",
+      "score": 1.0,
+      "rating": "primary",
+      "reasons": [
+        "listed as a dominant crop of the zone",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIV",
+      "zone_name": "High rainfall",
+      "parent_national_zone": "AEZ-VI",
+      "crop_id": "potato",
+      "crop_name": "Potato",
+      "season": "both",
+      "score": 0.65,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture",
+        "zone summer max (33 C) exceeds the crop's tolerance"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIV",
+      "zone_name": "High rainfall",
+      "parent_national_zone": "AEZ-VI",
+      "crop_id": "tomato",
+      "crop_name": "Tomato",
+      "season": "both",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIV",
+      "zone_name": "High rainfall",
+      "parent_national_zone": "AEZ-VI",
+      "crop_id": "berseem",
+      "crop_name": "Berseem (Egyptian clover, fodder)",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIV",
+      "zone_name": "High rainfall",
+      "parent_national_zone": "AEZ-VI",
+      "crop_id": "groundnut",
+      "crop_name": "Groundnut / Peanut",
+      "season": "kharif",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    },
+    {
+      "zone_layer": "punjab",
+      "zone_id": "PB-XIV",
+      "zone_name": "High rainfall",
+      "parent_national_zone": "AEZ-VI",
+      "crop_id": "barley",
+      "crop_name": "Barley",
+      "season": "rabi",
+      "score": 0.8,
+      "rating": "suitable",
+      "reasons": [
+        "listed among the zone's suitable crops",
+        "zone soil (loam) is a preferred texture"
+      ]
+    }
+  ]
+}

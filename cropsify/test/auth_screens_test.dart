@@ -69,25 +69,35 @@ void main() {
     expect(find.text('Landowner'), findsOneWidget);
   });
 
-  testWidgets('OTP rejects a wrong code', (tester) async {
-    await _pump(tester, const OtpScreen(target: '0300-1234567'));
-    expect(find.text('Confirm your number'), findsOneWidget);
-    for (var i = 0; i < 6; i++) {
+  // A complete code is now checked by the server, so this covers the local
+  // guard only: an incomplete code must never reach the network.
+  testWidgets('OTP requires all six digits', (tester) async {
+    await _pump(tester, const OtpScreen(target: 'ahmed@email.com'));
+    expect(find.text('Confirm your email'), findsOneWidget);
+
+    for (var i = 0; i < 3; i++) {
       await tester.enterText(find.byType(TextField).at(i), '9');
       await tester.pump();
     }
     await tester.tap(find.text('VERIFY AND CONTINUE'));
     await tester.pump();
-    expect(find.text('That code is incorrect. Check and try again.'), findsOneWidget);
+    expect(find.text('Please enter all six digits.'), findsOneWidget);
   });
 
-  testWidgets('Forgot password moves to the sent state', (tester) async {
+  // Submitting a valid address now calls the API, so this asserts only the
+  // client-side validation -- the network path is covered by backend tests.
+  testWidgets('Forgot password validates the email field', (tester) async {
     await _pump(tester, const ForgotScreen());
     expect(find.text('Reset password'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'ahmed@email.com');
+    expect(find.text('SEND RESET LINK'), findsOneWidget);
+
     await tester.tap(find.text('SEND RESET LINK'));
-    await tester.pumpAndSettle();
-    expect(find.text('Check your inbox'), findsOneWidget);
-    expect(find.text('BACK TO SIGN IN'), findsOneWidget);
+    await tester.pump();
+    expect(find.text('Email is required.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'not-an-email');
+    await tester.tap(find.text('SEND RESET LINK'));
+    await tester.pump();
+    expect(find.text('Enter a valid email address.'), findsOneWidget);
   });
 }

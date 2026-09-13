@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
+import '../validators.dart';
 import '../widgets/common.dart';
 
 class ForgotScreen extends StatefulWidget {
@@ -12,24 +16,48 @@ class _ForgotScreenState extends State<ForgotScreen> {
   final email = TextEditingController();
   String? err;
   bool sent = false;
+  bool loading = false;
 
-  void _action() {
+  /// The address the code actually went to -- shown in the confirmation and
+  /// handed to the reset screen, so a later edit of the field cannot desync it.
+  String target = '';
+
+  Future<void> _action() async {
     if (sent) {
+      // The new password is chosen on the page the emailed link opens, so
+      // there is nothing further to do in the app.
       Navigator.of(context).maybePop();
       return;
     }
-    if (email.text.trim().isEmpty) {
-      setState(() => err = 'Email is required.');
+
+    final emailErr = Validators.email(email.text);
+    if (emailErr != null) {
+      setState(() => err = emailErr);
       return;
     }
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email.text)) {
-      setState(() => err = 'Enter a valid email address.');
-      return;
-    }
+
     setState(() {
       err = null;
-      sent = true;
+      loading = true;
     });
+
+    try {
+      final address = email.text.trim().toLowerCase();
+      await context.read<AppState>().forgotPassword(address);
+      if (!mounted) return;
+      // The backend answers the same way whether or not the address exists, so
+      // there is nothing here to distinguish -- always show the sent state.
+      setState(() {
+        target = address;
+        sent = true;
+      });
+    } on AppException catch (e) {
+      if (mounted) setState(() => err = e.message);
+    } catch (e) {
+      if (mounted) setState(() => err = 'Unexpected error: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   @override
@@ -69,9 +97,11 @@ class _ForgotScreenState extends State<ForgotScreen> {
                             TextSpan(
                               style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.65),
                               children: [
-                                const TextSpan(text: 'A reset link is on its way to '),
-                                TextSpan(text: email.text, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-                                const TextSpan(text: '. It expires in 30 minutes.'),
+                                const TextSpan(text: 'A password reset link is on its way to '),
+                                TextSpan(text: target, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
+                                const TextSpan(
+                                    text: '. Open it to choose a new password — the link '
+                                        'works once and expires in 30 minutes.'),
                               ],
                             ),
                           ),
@@ -94,7 +124,13 @@ class _ForgotScreenState extends State<ForgotScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(34, 24, 34, 46),
-              child: PrimaryButton(label: sent ? 'Back to sign in' : 'Send reset link', onTap: _action),
+              child: PrimaryButton(
+                label: sent
+                    ? 'Back to sign in'
+                    : (loading ? 'Sending' : 'Send reset link'),
+                loading: loading,
+                onTap: loading ? null : _action,
+              ),
             ),
           ],
         ),

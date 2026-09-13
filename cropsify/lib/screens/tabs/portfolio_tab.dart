@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../data/sample_data.dart';
+import 'package:provider/provider.dart';
+import '../../data/api/app_exception.dart';
+import '../../state/app_state.dart';
 import '../../models.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -18,8 +20,27 @@ class _PortfolioTabState extends State<PortfolioTab> {
   static const filters = ['All', 'Wheat', 'Cotton', 'Stressed'];
 
   @override
+  void initState() {
+    super.initState();
+    // Signed-in landowners see their saved parcels; sample data otherwise.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final state = context.read<AppState>();
+    if (!state.isAuthenticated || state.myParcels != null) return;
+    try {
+      await state.loadParcels();
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.message);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final parcels = SampleData.parcels.where((p) {
+    final state = context.watch<AppState>();
+    final loading = state.parcelsLoading && state.myParcels == null;
+    final parcels = state.parcels.where((p) {
       final matchesFilter = filter == 'All' || p.crop == filter || (filter == 'Stressed' && p.status == ParcelStatus.stressed);
       final matchesQuery = query.isEmpty || p.name.toLowerCase().contains(query.toLowerCase()) || p.loc.toLowerCase().contains(query.toLowerCase());
       return matchesFilter && matchesQuery;
@@ -75,12 +96,24 @@ class _PortfolioTabState extends State<PortfolioTab> {
             }).toList(),
           ),
         ),
-        ...parcels.map((p) => _ParcelCard(parcel: p)),
-        if (parcels.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 44),
-            child: Center(child: Text('No parcels match.', style: AppText.sans(size: 12.5, color: AppColors.faint))),
-          ),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 44),
+            child: Center(
+              child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 1.6, color: AppColors.brass)),
+            ),
+          )
+        else ...[
+          ...parcels.map((p) => _ParcelCard(parcel: p)),
+          if (parcels.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 44),
+              child: Center(
+                child: Text(state.myParcels?.isEmpty ?? false ? 'No parcels registered yet.' : 'No parcels match.',
+                    style: AppText.sans(size: 12.5, color: AppColors.faint)),
+              ),
+            ),
+        ],
         const SizedBox(height: 24),
         OutlineActionButton(
           label: 'Register a parcel',

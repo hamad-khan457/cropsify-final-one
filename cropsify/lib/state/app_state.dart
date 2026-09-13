@@ -1,4 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import '../data/api/api_service.dart';
+import '../data/models/auth_user.dart';
+import '../data/models/parcel_model.dart';
+import '../data/repositories/auth_repository.dart';
+import '../data/repositories/parcel_repository.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
 
@@ -8,15 +14,46 @@ import '../models.dart';
 /// (form fields, step wizards, tab toggles) lives in that screen's own
 /// State instead.
 class AppState extends ChangeNotifier {
+  AppState({AuthRepository? auth, ParcelRepository? parcels})
+      : _auth = auth ?? AuthRepository(),
+        _parcels = parcels ?? ParcelRepository() {
+    // A refresh token rejected mid-flight means the session is gone; drop it
+    // here so every listening screen reacts at once. Constructing AppState
+    // must stay free of I/O -- widget tests build it with no platform channels.
+    ApiService().onSessionExpired = _clearSession;
+  }
+
+  final AuthRepository _auth;
+  final ParcelRepository _parcels;
+
   final String ownerName = 'Ahmed Raza';
   final String managerName = 'Bilal Khan';
   final String workerName = 'Imran Shah';
   final bool showBriefing = true;
 
+  // ── Authentication ──────────────────────────────────────────────────────────
+
+  /// The signed-in account, or null before sign-in / after sign-out.
+  AuthUser? user;
+
+  /// Null until [restoreSession] has run; then true or false. Splash waits on
+  /// this rather than guessing, so a returning user never sees the login screen
+  /// flash before their session is confirmed.
+  bool? _sessionRestored;
+  bool get sessionChecked => _sessionRestored != null;
+  bool get isAuthenticated => user != null;
+
   /// 'landowner' | 'manager' | 'worker'
+  ///
+  /// Kept non-nullable because 33 screens switch on it. It only carries meaning
+  /// once [user] is set -- route on [isAuthenticated], never on this alone.
   String role = 'worker';
 
-  String get displayName => switch (role) {
+  /// Real name once signed in, sample data otherwise, so the existing screens
+  /// keep rendering unchanged before the API layer is wired into them.
+  String get displayName =>
+      user?.fullName ??
+      switch (role) {
         'manager' => managerName,
         'worker' => workerName,
         _ => ownerName,
@@ -46,6 +83,82 @@ class AppState extends ChangeNotifier {
   void setRole(String r) {
     role = r;
     _resetChatGreeting();
+    notifyListeners();
+  }
+
+  // ── Auth actions ────────────────────────────────────────────────────────────
+  //
+  // Each throws AppException on failure so the calling screen decides what to
+  // render; AppState only holds the resulting session.
+
+  /// Cold-start session restore. Safe to call more than once.
+  Future<void> restoreSession() async {
+    final restored = await _auth.restoreSession();
+    if (restored != null) {
+      _applyUser(restored);
+    } else {
+      user = null;
+    }
+    _sessionRestored = true;
+    notifyListeners();
+  }
+
+  Future<AuthUser> signIn({required String identifier, required String password}) async {
+    final session = await _auth.login(identifier: identifier, password: password);
+    _applyUser(session.user);
+    notifyListeners();
+    return session.user;
+  }
+
+  /// Begins a sign-up. Returns the normalised email to carry into the OTP
+  /// screen -- the backend lowercases it and strips Gmail dots, and the pending
+  /// registration is keyed on that value, not on what was typed.
+  Future<String> registerAccount({
+    required String fullName,
+    required String email,
+    required String phone,
+    required String cnic,
+    required String password,
+    required String role,
+  }) =>
+      _auth.register(
+        fullName: fullName,
+        email: email,
+        phone: phone,
+        cnic: cnic,
+        password: password,
+        role: role,
+      );
+
+  /// Verifying a sign-up OTP also signs the user in -- the backend returns a
+  /// token pair, so there is no separate login step.
+  Future<AuthUser> verifyOtp({required String email, required String otp}) async {
+    final session = await _auth.verifyOtp(email: email, otp: otp);
+    _applyUser(session.user);
+    notifyListeners();
+    return session.user;
+  }
+
+  Future<void> resendOtp(String email) => _auth.resendOtp(email);
+
+  Future<void> forgotPassword(String email) => _auth.forgotPassword(email);
+
+  Future<void> signOut({bool allDevices = false}) async {
+    await _auth.logout(allDevices: allDevices);
+    _clearSession();
+  }
+
+  void _applyUser(AuthUser u) {
+    user = u;
+    // Admins have no mobile shell of their own; landowner is the closest fit.
+    role = u.role == 'admin' ? 'landowner' : u.role;
+    _resetChatGreeting();
+  }
+
+  void _clearSession() {
+    user = null;
+    myParcels = null;
+    _sessionRestored = true;
     notifyListeners();
   }
 
@@ -122,8 +235,55 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void addParcel() {
+  /// Parcels saved on the backend for the signed-in landowner. Null until
+  /// [loadParcels] has succeeded once, so screens can fall back to sample data.
+  List<ParcelModel>? myParcels;
+  bool parcelsLoading = false;
+
+  /// Server parcels once loaded, sample parcels before sign-in / first load.
+  List<Parcel> get parcels => myParcels?.map((p) => p.toParcel()).toList() ?? SampleData.parcels;
+
+  Future<void> loadParcels() async {
+    if (!isAuthenticated || parcelsLoading) return;
+    parcelsLoading = true;
     notifyListeners();
+    try {
+      myParcels = await _parcels.getMyParcels();
+    } finally {
+      parcelsLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Saves a parcel to the backend and prepends it to [myParcels].
+  /// Throws AppException on failure.
+  Future<ParcelModel> registerParcel({
+    required String name,
+    String? location,
+    required double areaAcres,
+    String? soilType,
+    double? phLevel,
+    double? nitrogen,
+    double? phosphorus,
+    double? potassium,
+    String? irrigation,
+    required List<LatLng> coordinates,
+  }) async {
+    final parcel = await _parcels.createParcel(
+      name: name,
+      location: location,
+      areaAcres: areaAcres,
+      soilType: soilType,
+      phLevel: phLevel,
+      nitrogen: nitrogen,
+      phosphorus: phosphorus,
+      potassium: potassium,
+      irrigation: irrigation,
+      coordinates: coordinates,
+    );
+    myParcels = [parcel, ...?myParcels];
+    notifyListeners();
+    return parcel;
   }
 
   void addTask(TaskItem t) {

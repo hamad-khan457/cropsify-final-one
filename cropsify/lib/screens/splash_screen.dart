@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/marks.dart';
+import 'app_shell.dart';
 import 'onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -16,12 +19,25 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   void initState() {
     super.initState();
     _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2100))..forward();
-    Future.delayed(const Duration(milliseconds: 2400), () {
-      if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-      );
-    });
+    _boot();
+  }
+
+  /// Restores a stored session while the logo animation plays, so a returning
+  /// user goes straight to their shell instead of flashing the login screen.
+  /// The animation still runs its full length -- whichever finishes last wins.
+  Future<void> _boot() async {
+    final app = context.read<AppState>();
+    final results = await Future.wait([
+      app.restoreSession().then((_) => null),
+      Future<void>.delayed(const Duration(milliseconds: 2400)).then((_) => null),
+    ]).then((_) => app.isAuthenticated);
+
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => results ? const AppShell() : const OnboardingScreen(),
+      ),
+    );
   }
 
   @override

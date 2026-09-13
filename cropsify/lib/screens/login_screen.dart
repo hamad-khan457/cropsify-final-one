@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/marks.dart';
 import 'register_screen.dart';
 import 'forgot_screen.dart';
+import 'otp_screen.dart';
 import 'app_shell.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -18,10 +22,13 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _err;
   bool _loading = false;
   bool _remember = true;
-  // Mirrors the mock's lock-out state — shown after repeated failed attempts.
-  final bool _locked = false;
 
-  void _doLogin() {
+  /// Driven by the backend's ACCOUNT_LOCKED code, not by counting locally —
+  /// the lock lives server-side and survives a reinstall.
+  bool _locked = false;
+  int? _lockMinutes;
+
+  Future<void> _doLogin() async {
     if (_phone.text.trim().isEmpty || _pass.text.trim().isEmpty) {
       setState(() => _err = 'Enter both your phone or email and your password.');
       return;
@@ -30,13 +37,44 @@ class _LoginScreenState extends State<LoginScreen> {
       _err = null;
       _loading = true;
     });
-    Future.delayed(const Duration(milliseconds: 1000), () {
+
+    try {
+      await context.read<AppState>().signIn(
+            identifier: _phone.text,
+            password: _pass.text,
+          );
       if (!mounted) return;
+      // AppShell reads the role that signIn just set, so this lands in the
+      // right shell for whoever signed in.
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const AppShell()),
         (route) => false,
       );
-    });
+    } on AppException catch (e) {
+      if (!mounted) return;
+
+      // Never verified their email — send them back to finish, rather than
+      // leaving them stuck on a credentials error they cannot fix.
+      if (e.needsVerification && e.email != null) {
+        setState(() => _loading = false);
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => OtpScreen(target: e.email!)),
+        );
+        return;
+      }
+
+      setState(() {
+        _locked = e.isLocked;
+        _lockMinutes = e.lockedMinutes;
+        _err = e.isLocked ? null : e.message;
+      });
+    } catch (e) {
+      // Anything not already normalised by the API layer -- surfacing it beats
+      // a button that appears to do nothing.
+      if (mounted) setState(() => _err = 'Unexpected error: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -87,7 +125,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           Text('ACCOUNT LOCKED', style: AppText.kicker(color: AppColors.clay, size: 9.5, letterSpacing: .2)),
                           const SizedBox(height: 6),
-                          Text('Too many failed attempts. Try again in 15 minutes or reset your password.',
+                          Text(
+                              'Too many failed attempts. Try again in ${_lockMinutes ?? 15} minutes or reset your password.',
                               style: AppText.sans(size: 12.5, color: const Color(0xFF7A4A40), weight: FontWeight.w400, height: 1.5)),
                         ],
                       ),
@@ -156,14 +195,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     height: 54,
                     borderColor: AppColors.hair,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
-                  ),
-                  const SizedBox(height: 24),
-                  Center(
-                    child: Text(
-                      'Demo — sign in with any details to enter as landowner',
-                      textAlign: TextAlign.center,
-                      style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400, height: 1.6),
-                    ),
                   ),
                 ],
               ),

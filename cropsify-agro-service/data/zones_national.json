@@ -1,0 +1,633 @@
+{
+  "meta": {
+    "dataset": "zones_national",
+    "version": "1.0.0",
+    "description": "The ten agro-ecological zones of Pakistan (PARC classification, as carried in the FAO GAEZ 'Agro-ecological zones of Pakistan' layer). Layer 1 of the layered zone model.",
+    "primary_sources": [
+      "PARC, Agro-ecological Regions of Pakistan (1980, updated 2019)",
+      "FAO GAEZ v4 - Agro-ecological zones of Pakistan"
+    ],
+    "notes": "District lists use present-day district names. Several districts straddle two zones; the split is recorded in districts.json rather than here."
+  },
+  "zones": [
+    {
+      "id": "AEZ-I",
+      "number": 1,
+      "name": "Indus Delta",
+      "provinces": [
+        "Sindh"
+      ],
+      "districts": [
+        "Thatta",
+        "Sujawal",
+        "Badin",
+        "Hyderabad",
+        "Tando Muhammad Khan",
+        "Karachi South"
+      ],
+      "annual_rainfall_mm": {
+        "min": 125,
+        "max": 250
+      },
+      "climate": "Tropical coastal; hot humid summers, mild winters",
+      "temperature_c": {
+        "summer_max": 40,
+        "winter_min": 10
+      },
+      "dominant_soils": [
+        "clayey alluvium",
+        "silty clay",
+        "saline-sodic patches"
+      ],
+      "irrigation": "Canal irrigated from the Indus, tail-end supply; sea-water intrusion in the lower delta",
+      "constraints": [
+        "salinity",
+        "waterlogging",
+        "sea-water intrusion",
+        "cyclone risk"
+      ],
+      "suitable_crops": [
+        "rice_coarse",
+        "sugarcane",
+        "cotton",
+        "chickpea",
+        "tomato",
+        "chilli",
+        "onion",
+        "barley"
+      ],
+      "dominant_crops": [
+        "rice_coarse",
+        "sugarcane",
+        "cotton"
+      ],
+      "assured_irrigation": "full"
+    },
+    {
+      "id": "AEZ-II",
+      "number": 2,
+      "name": "Southern Irrigated Plain",
+      "provinces": [
+        "Sindh",
+        "Punjab",
+        "Balochistan"
+      ],
+      "districts": [
+        "Sukkur",
+        "Khairpur",
+        "Larkana",
+        "Shikarpur",
+        "Jacobabad",
+        "Kashmore",
+        "Ghotki",
+        "Naushahro Feroze",
+        "Shaheed Benazirabad",
+        "Sanghar",
+        "Matiari",
+        "Dadu",
+        "Jamshoro",
+        "Qambar Shahdadkot",
+        "Rahim Yar Khan",
+        "Sibi"
+      ],
+      "annual_rainfall_mm": {
+        "min": 125,
+        "max": 250
+      },
+      "climate": "Sub-tropical continental arid; very hot summers, mild winters",
+      "temperature_c": {
+        "summer_max": 45,
+        "winter_min": 6
+      },
+      "dominant_soils": [
+        "silty clay loam",
+        "silt loam",
+        "loam (Indus alluvium)"
+      ],
+      "irrigation": "Fully canal irrigated (Guddu, Sukkur, Kotri barrages)",
+      "constraints": [
+        "salinity",
+        "waterlogging",
+        "extreme heat"
+      ],
+      "suitable_crops": [
+        "rice_coarse",
+        "wheat",
+        "cotton",
+        "sugarcane",
+        "chickpea",
+        "onion",
+        "chilli",
+        "tomato",
+        "sunflower",
+        "sorghum",
+        "pearl_millet"
+      ],
+      "dominant_crops": [
+        "rice_coarse",
+        "wheat",
+        "cotton",
+        "sugarcane"
+      ],
+      "assured_irrigation": "full"
+    },
+    {
+      "id": "AEZ-III",
+      "number": 3,
+      "name": "Sandy Desert (Thal, Cholistan, Tharparkar)",
+      "provinces": [
+        "Punjab",
+        "Sindh"
+      ],
+      "districts": [
+        "Bhakkar",
+        "Layyah",
+        "Khushab",
+        "Mianwali",
+        "Muzaffargarh",
+        "Bahawalnagar",
+        "Bahawalpur",
+        "Rahim Yar Khan",
+        "Tharparkar",
+        "Umerkot",
+        "Mirpur Khas",
+        "Sanghar"
+      ],
+      "annual_rainfall_mm": {
+        "min": 125,
+        "max": 250
+      },
+      "climate": "Arid to extremely arid; very hot summers, cold winters, high diurnal range",
+      "temperature_c": {
+        "summer_max": 47,
+        "winter_min": 2
+      },
+      "dominant_soils": [
+        "sandy",
+        "loamy sand",
+        "sandy loam"
+      ],
+      "irrigation": "Mixed - Thal canal command plus large rainfed/tubewell area; Cholistan and Thar largely rainfed",
+      "constraints": [
+        "very low and erratic rainfall",
+        "low water-holding capacity",
+        "wind erosion",
+        "sand dunes"
+      ],
+      "suitable_crops": [
+        "pearl_millet",
+        "sorghum",
+        "chickpea",
+        "wheat",
+        "mungbean",
+        "groundnut",
+        "mustard_rapeseed",
+        "barley"
+      ],
+      "dominant_crops": [
+        "chickpea",
+        "pearl_millet",
+        "wheat"
+      ],
+      "assured_irrigation": "partial"
+    },
+    {
+      "id": "AEZ-IV",
+      "number": 4,
+      "name": "Northern Irrigated Plain",
+      "provinces": [
+        "Punjab",
+        "Khyber Pakhtunkhwa"
+      ],
+      "districts": [
+        "Lahore",
+        "Kasur",
+        "Sheikhupura",
+        "Nankana Sahib",
+        "Faisalabad",
+        "Toba Tek Singh",
+        "Jhang",
+        "Chiniot",
+        "Sargodha",
+        "Gujranwala",
+        "Sialkot",
+        "Narowal",
+        "Gujrat",
+        "Mandi Bahauddin",
+        "Hafizabad",
+        "Okara",
+        "Sahiwal",
+        "Pakpattan",
+        "Vehari",
+        "Khanewal",
+        "Multan",
+        "Lodhran",
+        "Bahawalpur",
+        "Muzaffargarh",
+        "Dera Ghazi Khan",
+        "Peshawar",
+        "Mardan",
+        "Charsadda",
+        "Nowshera",
+        "Swabi"
+      ],
+      "annual_rainfall_mm": {
+        "min": 125,
+        "max": 500
+      },
+      "climate": "Semi-arid sub-tropical continental; hot summers, cool winters",
+      "temperature_c": {
+        "summer_max": 44,
+        "winter_min": 4
+      },
+      "dominant_soils": [
+        "loam",
+        "silt loam",
+        "clay loam",
+        "sandy loam"
+      ],
+      "irrigation": "Canal plus tubewell; the most intensively irrigated tract in the country",
+      "constraints": [
+        "groundwater depletion",
+        "secondary salinity",
+        "smog and heat stress at grain filling"
+      ],
+      "suitable_crops": [
+        "wheat",
+        "rice_basmati",
+        "cotton",
+        "sugarcane",
+        "maize",
+        "potato",
+        "onion",
+        "tomato",
+        "berseem",
+        "sunflower",
+        "mungbean",
+        "chilli",
+        "soybean",
+        "mustard_rapeseed"
+      ],
+      "dominant_crops": [
+        "wheat",
+        "rice_basmati",
+        "cotton",
+        "sugarcane",
+        "maize"
+      ],
+      "assured_irrigation": "full"
+    },
+    {
+      "id": "AEZ-V",
+      "number": 5,
+      "name": "Barani (Rainfed) Lands",
+      "provinces": [
+        "Punjab",
+        "Khyber Pakhtunkhwa"
+      ],
+      "districts": [
+        "Rawalpindi",
+        "Attock",
+        "Chakwal",
+        "Jhelum",
+        "Talagang",
+        "Mianwali",
+        "Islamabad",
+        "Dera Ismail Khan",
+        "Bannu",
+        "Lakki Marwat",
+        "Karak"
+      ],
+      "annual_rainfall_mm": {
+        "min": 200,
+        "max": 1000
+      },
+      "climate": "Sub-humid to semi-arid; hot summers, cold winters; monsoon-dominated rainfall",
+      "temperature_c": {
+        "summer_max": 42,
+        "winter_min": 1
+      },
+      "dominant_soils": [
+        "loam",
+        "silt loam",
+        "loess"
+      ],
+      "irrigation": "Predominantly rainfed with small tubewell and dug-well pockets",
+      "constraints": [
+        "rainfall variability",
+        "soil erosion on slopes",
+        "shallow soils",
+        "no assured irrigation"
+      ],
+      "suitable_crops": [
+        "wheat",
+        "groundnut",
+        "chickpea",
+        "lentil",
+        "maize",
+        "sorghum",
+        "pearl_millet",
+        "mustard_rapeseed",
+        "barley"
+      ],
+      "dominant_crops": [
+        "wheat",
+        "groundnut",
+        "chickpea"
+      ],
+      "assured_irrigation": "none"
+    },
+    {
+      "id": "AEZ-VI",
+      "number": 6,
+      "name": "Wet Mountains",
+      "provinces": [
+        "Khyber Pakhtunkhwa",
+        "Punjab",
+        "Azad Jammu & Kashmir"
+      ],
+      "districts": [
+        "Abbottabad",
+        "Mansehra",
+        "Haripur",
+        "Battagram",
+        "Murree",
+        "Muzaffarabad",
+        "Poonch",
+        "Bagh"
+      ],
+      "annual_rainfall_mm": {
+        "min": 1000,
+        "max": 1500
+      },
+      "climate": "Humid sub-tropical to temperate mountain; mild summers, cold snowy winters",
+      "temperature_c": {
+        "summer_max": 32,
+        "winter_min": -2
+      },
+      "dominant_soils": [
+        "silt loam",
+        "loam",
+        "shallow stony soils"
+      ],
+      "irrigation": "Rainfed with stream/channel irrigation in valley bottoms",
+      "constraints": [
+        "steep slopes and terracing",
+        "short growing window at altitude",
+        "frost",
+        "erosion"
+      ],
+      "suitable_crops": [
+        "maize",
+        "wheat",
+        "rice_coarse",
+        "potato",
+        "tomato",
+        "barley",
+        "berseem"
+      ],
+      "dominant_crops": [
+        "maize",
+        "wheat",
+        "potato"
+      ],
+      "assured_irrigation": "none"
+    },
+    {
+      "id": "AEZ-VII",
+      "number": 7,
+      "name": "Northern Dry Mountains",
+      "provinces": [
+        "Khyber Pakhtunkhwa",
+        "Gilgit-Baltistan"
+      ],
+      "districts": [
+        "Chitral",
+        "Upper Dir",
+        "Lower Dir",
+        "Swat",
+        "Shangla",
+        "Malakand",
+        "Buner",
+        "Mohmand",
+        "Khyber",
+        "Gilgit",
+        "Skardu",
+        "Hunza",
+        "Ghizer",
+        "Astore",
+        "Diamer"
+      ],
+      "annual_rainfall_mm": {
+        "min": 300,
+        "max": 1000
+      },
+      "climate": "Dry temperate to cold desert at altitude; cool summers, severe winters",
+      "temperature_c": {
+        "summer_max": 33,
+        "winter_min": -10
+      },
+      "dominant_soils": [
+        "deep clayey valley soils",
+        "stony colluvium"
+      ],
+      "irrigation": "Glacier- and snow-melt channel irrigation (kuhls)",
+      "constraints": [
+        "very short growing season",
+        "frost",
+        "altitude",
+        "tiny fragmented holdings"
+      ],
+      "suitable_crops": [
+        "maize",
+        "wheat",
+        "barley",
+        "potato",
+        "onion",
+        "tomato"
+      ],
+      "dominant_crops": [
+        "maize",
+        "wheat",
+        "barley",
+        "potato"
+      ],
+      "assured_irrigation": "partial"
+    },
+    {
+      "id": "AEZ-VIII",
+      "number": 8,
+      "name": "Western Dry Mountains",
+      "provinces": [
+        "Balochistan",
+        "Khyber Pakhtunkhwa"
+      ],
+      "districts": [
+        "Quetta",
+        "Pishin",
+        "Killa Abdullah",
+        "Killa Saifullah",
+        "Zhob",
+        "Loralai",
+        "Ziarat",
+        "Mastung",
+        "Kalat",
+        "Khuzdar",
+        "Sibi",
+        "Harnai",
+        "North Waziristan",
+        "South Waziristan",
+        "Kohat",
+        "Kurram",
+        "Orakzai"
+      ],
+      "annual_rainfall_mm": {
+        "min": 125,
+        "max": 500
+      },
+      "climate": "Dry temperate highland; mild summers, very cold winters",
+      "temperature_c": {
+        "summer_max": 38,
+        "winter_min": -8
+      },
+      "dominant_soils": [
+        "deep loam valley fill",
+        "shallow calcareous soils"
+      ],
+      "irrigation": "Karez, springs and deep tubewells; severe groundwater over-draft around Quetta and Pishin",
+      "constraints": [
+        "groundwater depletion",
+        "frost",
+        "drought",
+        "limited arable valley floor"
+      ],
+      "suitable_crops": [
+        "wheat",
+        "maize",
+        "barley",
+        "potato",
+        "onion",
+        "tomato",
+        "chickpea",
+        "lentil",
+        "mungbean"
+      ],
+      "dominant_crops": [
+        "wheat",
+        "onion",
+        "potato"
+      ],
+      "assured_irrigation": "partial"
+    },
+    {
+      "id": "AEZ-IX",
+      "number": 9,
+      "name": "Dry Western Plateau",
+      "provinces": [
+        "Balochistan",
+        "Sindh"
+      ],
+      "districts": [
+        "Kharan",
+        "Chagai",
+        "Washuk",
+        "Panjgur",
+        "Kech (Turbat)",
+        "Gwadar",
+        "Awaran",
+        "Lasbela",
+        "Karachi West",
+        "Dadu"
+      ],
+      "annual_rainfall_mm": {
+        "min": 50,
+        "max": 200
+      },
+      "climate": "Arid tropical/sub-tropical desert; extreme aridity, very hot summers",
+      "temperature_c": {
+        "summer_max": 48,
+        "winter_min": 4
+      },
+      "dominant_soils": [
+        "calcareous sandy loam",
+        "gravelly desert soils"
+      ],
+      "irrigation": "Flood (sailaba/rod-kohi), karez, tubewell; large date-palm area in Makran",
+      "constraints": [
+        "extreme water scarcity",
+        "high evaporative demand",
+        "salinity"
+      ],
+      "suitable_crops": [
+        "wheat",
+        "pearl_millet",
+        "sorghum",
+        "onion",
+        "tomato",
+        "mungbean",
+        "barley"
+      ],
+      "dominant_crops": [
+        "wheat",
+        "pearl_millet",
+        "onion"
+      ],
+      "assured_irrigation": "partial"
+    },
+    {
+      "id": "AEZ-X",
+      "number": 10,
+      "name": "Sulaiman Piedmont",
+      "provinces": [
+        "Punjab",
+        "Khyber Pakhtunkhwa",
+        "Balochistan"
+      ],
+      "districts": [
+        "Dera Ghazi Khan",
+        "Rajanpur",
+        "Taunsa",
+        "Dera Ismail Khan",
+        "Tank",
+        "Barkhan",
+        "Musakhel",
+        "Kohlu"
+      ],
+      "annual_rainfall_mm": {
+        "min": 125,
+        "max": 250
+      },
+      "climate": "Hot arid piedmont; very hot summers, mild winters",
+      "temperature_c": {
+        "summer_max": 47,
+        "winter_min": 5
+      },
+      "dominant_soils": [
+        "sandy loam",
+        "loam on piedmont fans",
+        "gravelly torrent deposits"
+      ],
+      "irrigation": "Rod-kohi (hill-torrent spate) irrigation plus canal at the fringe",
+      "constraints": [
+        "unreliable hill-torrent flows",
+        "flash-flood damage",
+        "low rainfall"
+      ],
+      "suitable_crops": [
+        "wheat",
+        "chickpea",
+        "pearl_millet",
+        "sorghum",
+        "cotton",
+        "mungbean",
+        "mustard_rapeseed"
+      ],
+      "dominant_crops": [
+        "wheat",
+        "chickpea",
+        "pearl_millet"
+      ],
+      "assured_irrigation": "partial"
+    }
+  ]
+}

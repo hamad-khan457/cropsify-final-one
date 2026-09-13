@@ -1,5 +1,5 @@
 {
-  "_comment": "Add future components here. Each needs: root, language, include globs, and (for import resolution) package_prefix + source_dir. Roots that do not exist yet are skipped by `build`.",
+  "_comment": "Add future components here. Each needs: root, language, include globs, and (for import resolution) package_prefix + source_dir. Roots that do not exist yet are skipped by `build`. NOTE: run_extractor only handles 'dart' -- moving an entry out of _planned before its extractor is wired makes `build` fail.",
   "components": {
     "mobile": {
       "root": "cropsify",
@@ -10,8 +10,25 @@
     }
   },
   "_planned": {
-    "web-admin": { "root": "web-admin", "language": "ts", "include": ["src/**/*.ts", "src/**/*.tsx"] },
-    "backend":   { "root": "backend",   "language": "ts", "include": ["src/**/*.ts", "src/**/*.js"] },
-    "ml":        { "root": "ml",        "language": "python", "include": ["**/*.py"] }
+    "backend": {
+      "root": "backend",
+      "language": "js",
+      "include": ["src/**/*.js", "migrations/**/*.sql", "*.js"],
+      "source_dir": "src",
+      "_note": "Express 4 / PostgreSQL. Layered modules: routes -> controller -> service -> repository -> validators, under src/modules/<name>/. Needs a JS extractor."
+    },
+    "web": {
+      "root": "web",
+      "language": "js",
+      "include": ["src/**/*.js", "src/**/*.jsx"],
+      "source_dir": "src",
+      "_note": "Vite + React + Tailwind admin panel, talks to the same /api/v1. Needs a JS extractor."
+    },
+    "ml": {
+      "root": "ml",
+      "language": "none",
+      "include": [],
+      "_note": "Model artifacts only -- no service. Inference runs on-device via tflite_flutter; the backend's scan module just records what the phone computed. Nothing here to index."
+    }
   }
 }

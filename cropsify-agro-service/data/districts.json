@@ -1,0 +1,1606 @@
+{
+  "meta": {
+    "dataset": "districts",
+    "version": "1.0.0",
+    "description": "District -> agro-ecological zone lookup, generated from zones_national.json and zones_punjab.json.",
+    "generated_by": "scripts/build_districts.py",
+    "centroid_note": "Centroids are district-headquarters coordinates used for nearest-district lat/lon resolution. Replace with PostGIS polygon lookup for production accuracy.",
+    "district_count": 124
+  },
+  "districts": [
+    {
+      "name": "Thatta",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-I"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 24.7461,
+        "lon": 67.9243
+      }
+    },
+    {
+      "name": "Sujawal",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-I"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 24.605,
+        "lon": 68.075
+      }
+    },
+    {
+      "name": "Badin",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-I"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 24.656,
+        "lon": 68.837
+      }
+    },
+    {
+      "name": "Hyderabad",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-I"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.396,
+        "lon": 68.3778
+      }
+    },
+    {
+      "name": "Tando Muhammad Khan",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-I"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.1229,
+        "lon": 68.5378
+      }
+    },
+    {
+      "name": "Karachi South",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-I"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 24.85,
+        "lon": 67.02
+      }
+    },
+    {
+      "name": "Sukkur",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 27.7052,
+        "lon": 68.8574
+      }
+    },
+    {
+      "name": "Khairpur",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 27.5295,
+        "lon": 68.7592
+      }
+    },
+    {
+      "name": "Larkana",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 27.559,
+        "lon": 68.212
+      }
+    },
+    {
+      "name": "Shikarpur",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 27.9556,
+        "lon": 68.6382
+      }
+    },
+    {
+      "name": "Jacobabad",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 28.2769,
+        "lon": 68.4514
+      }
+    },
+    {
+      "name": "Kashmore",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 28.434,
+        "lon": 69.582
+      }
+    },
+    {
+      "name": "Ghotki",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 28.004,
+        "lon": 69.316
+      }
+    },
+    {
+      "name": "Naushahro Feroze",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 26.84,
+        "lon": 68.123
+      }
+    },
+    {
+      "name": "Shaheed Benazirabad",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 26.2442,
+        "lon": 68.41
+      }
+    },
+    {
+      "name": "Sanghar",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II",
+        "AEZ-III"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 26.046,
+        "lon": 68.949
+      }
+    },
+    {
+      "name": "Matiari",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.5969,
+        "lon": 68.4456
+      }
+    },
+    {
+      "name": "Dadu",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II",
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 26.73,
+        "lon": 67.7767
+      }
+    },
+    {
+      "name": "Jamshoro",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.43,
+        "lon": 68.28
+      }
+    },
+    {
+      "name": "Qambar Shahdadkot",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-II"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 27.585,
+        "lon": 68.0
+      }
+    },
+    {
+      "name": "Rahim Yar Khan",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-II",
+        "AEZ-III",
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-I",
+        "PB-II",
+        "PB-III"
+      ],
+      "centroid": {
+        "lat": 28.4202,
+        "lon": 70.2952
+      }
+    },
+    {
+      "name": "Sibi",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-II",
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 29.543,
+        "lon": 67.877
+      }
+    },
+    {
+      "name": "Bhakkar",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III"
+      ],
+      "punjab_zones": [
+        "PB-V",
+        "PB-IX"
+      ],
+      "centroid": {
+        "lat": 31.625,
+        "lon": 71.0654
+      }
+    },
+    {
+      "name": "Layyah",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III"
+      ],
+      "punjab_zones": [
+        "PB-V",
+        "PB-IX"
+      ],
+      "centroid": {
+        "lat": 30.9693,
+        "lon": 70.9428
+      }
+    },
+    {
+      "name": "Khushab",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III"
+      ],
+      "punjab_zones": [
+        "PB-IX",
+        "PB-XI"
+      ],
+      "centroid": {
+        "lat": 32.2966,
+        "lon": 72.3529
+      }
+    },
+    {
+      "name": "Mianwali",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III",
+        "AEZ-V"
+      ],
+      "punjab_zones": [
+        "PB-IX",
+        "PB-XI"
+      ],
+      "centroid": {
+        "lat": 32.5839,
+        "lon": 71.537
+      }
+    },
+    {
+      "name": "Muzaffargarh",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III",
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-III",
+        "PB-V"
+      ],
+      "centroid": {
+        "lat": 30.0736,
+        "lon": 71.1805
+      }
+    },
+    {
+      "name": "Bahawalnagar",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III",
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-I",
+        "PB-II",
+        "PB-VII"
+      ],
+      "centroid": {
+        "lat": 29.9939,
+        "lon": 73.2536
+      }
+    },
+    {
+      "name": "Bahawalpur",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III",
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-I",
+        "PB-II"
+      ],
+      "centroid": {
+        "lat": 29.3956,
+        "lon": 71.6836
+      }
+    },
+    {
+      "name": "Tharparkar",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 24.75,
+        "lon": 70.18
+      }
+    },
+    {
+      "name": "Umerkot",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.3614,
+        "lon": 69.736
+      }
+    },
+    {
+      "name": "Mirpur Khas",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-III"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.5276,
+        "lon": 69.0122
+      }
+    },
+    {
+      "name": "Lahore",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-X"
+      ],
+      "centroid": {
+        "lat": 31.5497,
+        "lon": 74.3436
+      }
+    },
+    {
+      "name": "Kasur",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-VIII"
+      ],
+      "centroid": {
+        "lat": 31.1187,
+        "lon": 74.4504
+      }
+    },
+    {
+      "name": "Sheikhupura",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-X"
+      ],
+      "centroid": {
+        "lat": 31.7131,
+        "lon": 73.9783
+      }
+    },
+    {
+      "name": "Nankana Sahib",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-X"
+      ],
+      "centroid": {
+        "lat": 31.4504,
+        "lon": 73.7076
+      }
+    },
+    {
+      "name": "Faisalabad",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-VI",
+        "PB-VIII"
+      ],
+      "centroid": {
+        "lat": 31.418,
+        "lon": 73.079
+      }
+    },
+    {
+      "name": "Toba Tek Singh",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-VI"
+      ],
+      "centroid": {
+        "lat": 30.9709,
+        "lon": 72.4826
+      }
+    },
+    {
+      "name": "Jhang",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 31.2781,
+        "lon": 72.3317
+      }
+    },
+    {
+      "name": "Chiniot",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 31.7202,
+        "lon": 72.9785
+      }
+    },
+    {
+      "name": "Sargodha",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV",
+        "AEZ-III"
+      ],
+      "punjab_zones": [
+        "PB-XI"
+      ],
+      "centroid": {
+        "lat": 32.0836,
+        "lon": 72.6711
+      }
+    },
+    {
+      "name": "Gujranwala",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-XII"
+      ],
+      "centroid": {
+        "lat": 32.1877,
+        "lon": 74.1945
+      }
+    },
+    {
+      "name": "Sialkot",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-XII"
+      ],
+      "centroid": {
+        "lat": 32.4927,
+        "lon": 74.5319
+      }
+    },
+    {
+      "name": "Narowal",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-XII"
+      ],
+      "centroid": {
+        "lat": 32.1015,
+        "lon": 74.873
+      }
+    },
+    {
+      "name": "Gujrat",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-XII"
+      ],
+      "centroid": {
+        "lat": 32.5731,
+        "lon": 74.0789
+      }
+    },
+    {
+      "name": "Mandi Bahauddin",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-X"
+      ],
+      "centroid": {
+        "lat": 32.5861,
+        "lon": 73.4914
+      }
+    },
+    {
+      "name": "Hafizabad",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-X",
+        "PB-XII"
+      ],
+      "centroid": {
+        "lat": 32.0712,
+        "lon": 73.6881
+      }
+    },
+    {
+      "name": "Okara",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-VIII"
+      ],
+      "centroid": {
+        "lat": 30.8138,
+        "lon": 73.4534
+      }
+    },
+    {
+      "name": "Sahiwal",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-VI",
+        "PB-VII",
+        "PB-VIII"
+      ],
+      "centroid": {
+        "lat": 30.6682,
+        "lon": 73.1114
+      }
+    },
+    {
+      "name": "Pakpattan",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-VI"
+      ],
+      "centroid": {
+        "lat": 30.3431,
+        "lon": 73.3857
+      }
+    },
+    {
+      "name": "Vehari",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-VII"
+      ],
+      "centroid": {
+        "lat": 30.0331,
+        "lon": 72.3489
+      }
+    },
+    {
+      "name": "Khanewal",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-III",
+        "PB-VII"
+      ],
+      "centroid": {
+        "lat": 30.3017,
+        "lon": 71.9321
+      }
+    },
+    {
+      "name": "Multan",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-III"
+      ],
+      "centroid": {
+        "lat": 30.1575,
+        "lon": 71.5249
+      }
+    },
+    {
+      "name": "Lodhran",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [
+        "PB-III"
+      ],
+      "centroid": {
+        "lat": 29.5467,
+        "lon": 71.6276
+      }
+    },
+    {
+      "name": "Dera Ghazi Khan",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-IV",
+        "AEZ-X"
+      ],
+      "punjab_zones": [
+        "PB-IV"
+      ],
+      "centroid": {
+        "lat": 30.0489,
+        "lon": 70.6403
+      }
+    },
+    {
+      "name": "Peshawar",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.0151,
+        "lon": 71.5249
+      }
+    },
+    {
+      "name": "Mardan",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.1989,
+        "lon": 72.0231
+      }
+    },
+    {
+      "name": "Charsadda",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.1453,
+        "lon": 71.7308
+      }
+    },
+    {
+      "name": "Nowshera",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.0153,
+        "lon": 71.9747
+      }
+    },
+    {
+      "name": "Swabi",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-IV"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.1202,
+        "lon": 72.47
+      }
+    },
+    {
+      "name": "Rawalpindi",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-V",
+        "AEZ-VI"
+      ],
+      "punjab_zones": [
+        "PB-XIII",
+        "PB-XIV"
+      ],
+      "centroid": {
+        "lat": 33.5651,
+        "lon": 73.0169
+      }
+    },
+    {
+      "name": "Attock",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-V",
+        "AEZ-VI"
+      ],
+      "punjab_zones": [
+        "PB-XIII",
+        "PB-XIV"
+      ],
+      "centroid": {
+        "lat": 33.766,
+        "lon": 72.36
+      }
+    },
+    {
+      "name": "Chakwal",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-V"
+      ],
+      "punjab_zones": [
+        "PB-XIII"
+      ],
+      "centroid": {
+        "lat": 32.9328,
+        "lon": 72.863
+      }
+    },
+    {
+      "name": "Jhelum",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-V"
+      ],
+      "punjab_zones": [
+        "PB-XIII"
+      ],
+      "centroid": {
+        "lat": 32.9328,
+        "lon": 73.7276
+      }
+    },
+    {
+      "name": "Talagang",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-V"
+      ],
+      "punjab_zones": [
+        "PB-XIII"
+      ],
+      "centroid": {
+        "lat": 32.928,
+        "lon": 72.415
+      }
+    },
+    {
+      "name": "Islamabad",
+      "province": "Islamabad Capital Territory",
+      "national_zones": [
+        "AEZ-V",
+        "AEZ-VI"
+      ],
+      "punjab_zones": [
+        "PB-XIV"
+      ],
+      "centroid": {
+        "lat": 33.6844,
+        "lon": 73.0479
+      }
+    },
+    {
+      "name": "Dera Ismail Khan",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-V",
+        "AEZ-X"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 31.8313,
+        "lon": 70.9017
+      }
+    },
+    {
+      "name": "Bannu",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-V"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 32.9889,
+        "lon": 70.6056
+      }
+    },
+    {
+      "name": "Lakki Marwat",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-V"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 32.607,
+        "lon": 70.911
+      }
+    },
+    {
+      "name": "Karak",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-V"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.117,
+        "lon": 71.093
+      }
+    },
+    {
+      "name": "Abbottabad",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.1688,
+        "lon": 73.2215
+      }
+    },
+    {
+      "name": "Mansehra",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.33,
+        "lon": 73.1968
+      }
+    },
+    {
+      "name": "Haripur",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.9946,
+        "lon": 72.9337
+      }
+    },
+    {
+      "name": "Battagram",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.677,
+        "lon": 73.023
+      }
+    },
+    {
+      "name": "Murree",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.907,
+        "lon": 73.3943
+      }
+    },
+    {
+      "name": "Muzaffarabad",
+      "province": "Azad Jammu & Kashmir",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.37,
+        "lon": 73.4711
+      }
+    },
+    {
+      "name": "Poonch",
+      "province": "Azad Jammu & Kashmir",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.85,
+        "lon": 73.75
+      }
+    },
+    {
+      "name": "Bagh",
+      "province": "Azad Jammu & Kashmir",
+      "national_zones": [
+        "AEZ-VI"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.98,
+        "lon": 73.77
+      }
+    },
+    {
+      "name": "Chitral",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 35.8518,
+        "lon": 71.7864
+      }
+    },
+    {
+      "name": "Upper Dir",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 35.208,
+        "lon": 71.876
+      }
+    },
+    {
+      "name": "Lower Dir",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.907,
+        "lon": 71.874
+      }
+    },
+    {
+      "name": "Swat",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.7717,
+        "lon": 72.36
+      }
+    },
+    {
+      "name": "Shangla",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.88,
+        "lon": 72.66
+      }
+    },
+    {
+      "name": "Malakand",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.567,
+        "lon": 71.933
+      }
+    },
+    {
+      "name": "Buner",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.44,
+        "lon": 72.47
+      }
+    },
+    {
+      "name": "Mohmand",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.46,
+        "lon": 71.43
+      }
+    },
+    {
+      "name": "Khyber",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 34.05,
+        "lon": 71.3
+      }
+    },
+    {
+      "name": "Gilgit",
+      "province": "Gilgit-Baltistan",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 35.9208,
+        "lon": 74.3082
+      }
+    },
+    {
+      "name": "Skardu",
+      "province": "Gilgit-Baltistan",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 35.2971,
+        "lon": 75.6333
+      }
+    },
+    {
+      "name": "Hunza",
+      "province": "Gilgit-Baltistan",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 36.3167,
+        "lon": 74.65
+      }
+    },
+    {
+      "name": "Ghizer",
+      "province": "Gilgit-Baltistan",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 36.17,
+        "lon": 73.38
+      }
+    },
+    {
+      "name": "Astore",
+      "province": "Gilgit-Baltistan",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 35.369,
+        "lon": 74.858
+      }
+    },
+    {
+      "name": "Diamer",
+      "province": "Gilgit-Baltistan",
+      "national_zones": [
+        "AEZ-VII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 35.44,
+        "lon": 73.9
+      }
+    },
+    {
+      "name": "Quetta",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.1798,
+        "lon": 66.975
+      }
+    },
+    {
+      "name": "Pishin",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.583,
+        "lon": 66.995
+      }
+    },
+    {
+      "name": "Killa Abdullah",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.72,
+        "lon": 66.63
+      }
+    },
+    {
+      "name": "Killa Saifullah",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.705,
+        "lon": 68.36
+      }
+    },
+    {
+      "name": "Zhob",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 31.341,
+        "lon": 69.449
+      }
+    },
+    {
+      "name": "Loralai",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.37,
+        "lon": 68.597
+      }
+    },
+    {
+      "name": "Ziarat",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.382,
+        "lon": 67.726
+      }
+    },
+    {
+      "name": "Mastung",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 29.799,
+        "lon": 66.845
+      }
+    },
+    {
+      "name": "Kalat",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 29.026,
+        "lon": 66.59
+      }
+    },
+    {
+      "name": "Khuzdar",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 27.812,
+        "lon": 66.61
+      }
+    },
+    {
+      "name": "Harnai",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.1,
+        "lon": 67.94
+      }
+    },
+    {
+      "name": "North Waziristan",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 32.95,
+        "lon": 70.05
+      }
+    },
+    {
+      "name": "South Waziristan",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 32.3,
+        "lon": 69.6
+      }
+    },
+    {
+      "name": "Kohat",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.5869,
+        "lon": 71.4414
+      }
+    },
+    {
+      "name": "Kurram",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.86,
+        "lon": 70.1
+      }
+    },
+    {
+      "name": "Orakzai",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-VIII"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 33.75,
+        "lon": 70.95
+      }
+    },
+    {
+      "name": "Kharan",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 28.584,
+        "lon": 65.415
+      }
+    },
+    {
+      "name": "Chagai",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 29.35,
+        "lon": 64.7
+      }
+    },
+    {
+      "name": "Washuk",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 27.83,
+        "lon": 65.2
+      }
+    },
+    {
+      "name": "Panjgur",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 26.97,
+        "lon": 64.09
+      }
+    },
+    {
+      "name": "Kech (Turbat)",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 26.003,
+        "lon": 63.044
+      }
+    },
+    {
+      "name": "Gwadar",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.1264,
+        "lon": 62.3225
+      }
+    },
+    {
+      "name": "Awaran",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 26.456,
+        "lon": 65.232
+      }
+    },
+    {
+      "name": "Lasbela",
+      "province": "Balochistan",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 25.86,
+        "lon": 66.62
+      }
+    },
+    {
+      "name": "Karachi West",
+      "province": "Sindh",
+      "national_zones": [
+        "AEZ-IX"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 24.93,
+        "lon": 66.98
+      }
+    },
+    {
+      "name": "Rajanpur",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-X"
+      ],
+      "punjab_zones": [
+        "PB-IV"
+      ],
+      "centroid": {
+        "lat": 29.1044,
+        "lon": 70.3301
+      }
+    },
+    {
+      "name": "Taunsa",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-X"
+      ],
+      "punjab_zones": [
+        "PB-IV"
+      ],
+      "centroid": {
+        "lat": 30.705,
+        "lon": 70.65
+      }
+    },
+    {
+      "name": "Tank",
+      "province": "Khyber Pakhtunkhwa",
+      "national_zones": [
+        "AEZ-X"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 32.217,
+        "lon": 70.383
+      }
+    },
+    {
+      "name": "Barkhan",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-X"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 29.897,
+        "lon": 69.525
+      }
+    },
+    {
+      "name": "Musakhel",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-X"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 30.85,
+        "lon": 69.82
+      }
+    },
+    {
+      "name": "Kohlu",
+      "province": "Punjab",
+      "national_zones": [
+        "AEZ-X"
+      ],
+      "punjab_zones": [],
+      "centroid": {
+        "lat": 29.895,
+        "lon": 69.25
+      }
+    }
+  ]
+}

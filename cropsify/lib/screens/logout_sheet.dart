@@ -23,13 +23,23 @@ class _LogoutSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
     final ownerName = app.displayName;
-    void doLogout(String msg) {
+    // Navigator and messenger are captured up front: the sheet's own context is
+    // gone once it pops, so neither can be looked up after the await.
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(context);
+
+    Future<void> doLogout(String msg, {bool allDevices = false}) async {
       Navigator.of(context).pop();
-      Navigator.of(context).pushAndRemoveUntil(
+      // signOut revokes the refresh token server-side and always clears local
+      // state, even when the network call fails.
+      await app.signOut(allDevices: allDevices);
+      navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
         (route) => false,
       );
-      showToast(context, msg);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Center(child: Text(msg))));
     }
 
     return SafeArea(
@@ -85,7 +95,7 @@ class _LogoutSheet extends StatelessWidget {
               color: AppColors.clay,
               borderColor: const Color(0xFFE4CFC8),
               track: .24,
-              onTap: () => doLogout('Signed out of all devices'),
+              onTap: () => doLogout('Signed out of all devices', allDevices: true),
             ),
             const SizedBox(height: 4),
             SizedBox(

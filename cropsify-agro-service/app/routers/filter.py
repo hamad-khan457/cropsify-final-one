@@ -1,0 +1,48 @@
+"""The filter endpoint: parcel in, ranked shortlist of feasible crops out."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.data_loader import Store, get_store
+from app.models import FilterRequest, FilterResponse, Season
+from app.services import filters
+
+router = APIRouter(tags=["filter"])
+
+
+@router.post("/filter", response_model=FilterResponse,
+             summary="Filter crops for a parcel (full request body)")
+def filter_crops(req: FilterRequest, store: Store = Depends(get_store)):
+    if not (req.district or req.zone_id or (req.lat is not None and req.lon is not None)):
+        raise HTTPException(422, "supply one of: district, zone_id, or lat+lon")
+    try:
+        return filters.run(store, req)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/filter", response_model=FilterResponse,
+            summary="Filter crops for a parcel (query-string form)")
+def filter_crops_get(
+    district: str | None = Query(None),
+    lat: float | None = Query(None, ge=23.0, le=37.5),
+    lon: float | None = Query(None, ge=60.0, le=78.0),
+    zone_id: str | None = Query(None),
+    season: Season | None = Query(None),
+    sowing_month: int | None = Query(None, ge=1, le=12),
+    max_duration_days: int | None = Query(None, ge=1),
+    min_score: float = Query(0.4, ge=0.0, le=1.0),
+    soil_texture: str | None = Query(None),
+    soil_ph: float | None = Query(None, ge=0.0, le=14.0),
+    soil_ec_ds_m: float | None = Query(None, ge=0.0),
+    available_water_mm: float | None = Query(None, ge=0.0),
+    limit: int = Query(15, ge=1, le=100),
+    store: Store = Depends(get_store),
+):
+    req = FilterRequest(
+        district=district, lat=lat, lon=lon, zone_id=zone_id, season=season,
+        sowing_month=sowing_month, max_duration_days=max_duration_days,
+        min_score=min_score, soil_texture=soil_texture, soil_ph=soil_ph,
+        soil_ec_ds_m=soil_ec_ds_m, available_water_mm=available_water_mm, limit=limit,
+    )
+    return filter_crops(req, store)
