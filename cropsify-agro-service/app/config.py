@@ -5,20 +5,25 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = Path(os.getenv("CROPSIFY_DATA_DIR", BASE_DIR / "data"))
 
 SERVICE_NAME = "cropsify-agro-service"
 SERVICE_VERSION = "1.0.0"
 API_PREFIX = "/api/v1"
 
-# Comma-separated list, or "*" for any origin.
-CORS_ORIGINS = [o.strip() for o in os.getenv("CROPSIFY_CORS_ORIGINS", "*").split(",") if o.strip()]
+# PostgreSQL holding the knowledge base, e.g. postgresql+psycopg://agro_kb:pass@host:5432/cropsify_db
+# (a bare postgresql:// URL works too). Required - there is no file fallback.
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 
-DATA_FILES = {
-    "crops": "crops.json",
-    "zones_national": "zones_national.json",
-    "zones_punjab": "zones_punjab.json",
-    "districts": "districts.json",
-    "crop_calendar": "crop_calendar.json",
-    "zone_crop_suitability": "zone_crop_suitability.json",
-}
+# Schema holding the knowledge-base tables; set as search_path on every connection.
+DATABASE_SCHEMA = os.getenv("DATABASE_SCHEMA", "agro_kb")
+
+# How long a loaded Store is served before it is re-read from the database.
+CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "600"))
+
+# Shared secret the Node gateway sends as X-Service-Token on /api/v1/admin calls.
+# Empty disables the admin API entirely.
+ADMIN_SERVICE_TOKEN = os.getenv("ADMIN_SERVICE_TOKEN", "")
+
+# Comma-separated allowlist. Empty by default: the only caller is the Node gateway,
+# server-to-server on a private network, and that needs no CORS.
+CORS_ORIGINS = [o.strip() for o in os.getenv("CROPSIFY_CORS_ORIGINS", "").split(",") if o.strip()]

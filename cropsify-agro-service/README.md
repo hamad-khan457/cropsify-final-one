@@ -33,6 +33,18 @@ pip install -r requirements-dev.txt
 pytest -q          # 45 tests: dataset integrity, window maths, every endpoint
 ```
 
+### Reaching the database on the Cropsify development machine
+
+The knowledge base lives in schema `agro_kb` of the platform's `cropsify_db` container, through its own `agro_kb` role (credentials in the gitignored `.env`; see `.env.example`).
+
+On this machine a **native Windows PostgreSQL 18 service owns IPv4 `localhost:5432`**. Anything on the host pointed at port 5432 — `psql`, a GUI client, this service, Alembic, the seed script — reaches that Windows instance, **not** `cropsify_db`, and fails with a misleading "password authentication failed". The root `docker-compose.yml` therefore also publishes `cropsify_db` on **host port 5433**; use it from the host:
+
+```
+DATABASE_URL=postgresql+psycopg://agro_kb:<password>@127.0.0.1:5433/cropsify_db
+```
+
+Inside the compose network the database is still `postgres:5432`.
+
 ---
 
 ## The main call
@@ -193,6 +205,8 @@ Salinity is worth a look — ask for Bhakkar at EC 7 dS/m and barley (threshold 
 5. **21 crops, not the full 45** from your AEZ norms table. FAO stage-length data exists cleanly for these; extending the list means accepting gaps in the FAO columns.
 
 6. **Fruit and perennial crops are out of scope.** The PMD sheets cover mango, banana, date, guava, apple, apricot, citrus, grapes, olive, pistachio — none are in `crops.json`, because the FAO annual-crop stage model does not describe them. Add them as a separate perennial schema when the planner needs orchards.
+
+7. **`zone_crops.zone_id` and `zone_districts.zone_id` have no foreign key.** The id points into `national_zones` *or* `punjab_zones`, selected by `zone_layer`, and PostgreSQL cannot declare a foreign key to one of two tables. `CHECK (zone_layer IN ('national','punjab'))` constrains the layer only. The id itself is checked by the loader, which refuses to serve a knowledge base whose link rows name a zone that does not exist in that layer — so a bad id is caught on the next load rather than at insert time, and admin writes must validate it before inserting.
 
 ---
 

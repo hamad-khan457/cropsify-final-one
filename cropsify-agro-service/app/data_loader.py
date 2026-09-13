@@ -1,14 +1,24 @@
-"""Loads every JSON dataset once at startup and validates cross-references."""
+"""Loads every dataset from PostgreSQL and validates cross-references.
+
+PostgreSQL is the source of truth: seeded once from data/*.json by
+scripts/seed_from_json.py, edited through the admin API after that. The Store
+shape and its lookups are unchanged from the JSON-file version, so every router
+and service reads exactly the dicts it read before.
+"""
 from __future__ import annotations
 
-import json
 import logging
+from collections import defaultdict
 from dataclasses import dataclass, field
-from functools import lru_cache
-from pathlib import Path
+from functools import cached_property, lru_cache
 from typing import Any
 
-from app.config import DATA_DIR, DATA_FILES
+from sqlalchemy import select
+from sqlalchemy.engine import Connection
+
+from app import tables as t
+from app.db import get_engine
+from app.services import suitability as suitability_svc
 
 log = logging.getLogger(__name__)
 
@@ -24,10 +34,24 @@ class Store:
     punjab_zones: dict[str, dict] = field(default_factory=dict)
     districts: dict[str, dict] = field(default_factory=dict)
     calendar: list[dict] = field(default_factory=list)
-    suitability: list[dict] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
 
     # ---------------- lookups ----------------
+
+    @cached_property
+    def _suitability_by_zone(self) -> dict[str, list[dict]]:
+        # Scored on first use, then kept for the life of this Store - once per load.
+        # A reload builds a new Store, so edited crops and zones are always rescored.
+        by_zone = {zone_id: suitability_svc.rows_for_zone(zone, "national", self.crops)
+                   for zone_id, zone in self.national_zones.items()}
+        by_zone.update({zone_id: suitability_svc.rows_for_zone(zone, "punjab", self.crops)
+                        for zone_id, zone in self.punjab_zones.items()})
+        return by_zone
+
+    @cached_property
+    def suitability(self) -> list[dict]:
+        """Every zone x crop score, national zones first; computed once per load."""
+        return [row for rows in self._suitability_by_zone.values() for row in rows]
 
     def zone(self, zone_id: str) -> dict | None:
         return self.national_zones.get(zone_id) or self.punjab_zones.get(zone_id)
@@ -52,7 +76,7 @@ class Store:
         return out
 
     def suitability_for_zone(self, zone_id: str) -> list[dict]:
-        return [r for r in self.suitability if r["zone_id"] == zone_id]
+        return self._suitability_by_zone.get(zone_id, [])
 
     def counts(self) -> dict[str, int]:
         return {
@@ -65,11 +89,211 @@ class Store:
         }
 
 
-def _read(name: str) -> dict:
-    path: Path = DATA_DIR / DATA_FILES[name]
-    if not path.exists():
-        raise DataIntegrityError(f"missing dataset file: {path}")
-    return json.loads(path.read_text(encoding="utf-8"))
+# JSONB stores object keys in its own order. These are the orders the datasets
+# were published with, restored on the way out so responses are unchanged.
+RANGE = ("min", "max")
+RANGE3 = ("min", "typical", "max")
+STAGE_KEYS = ("initial", "development", "mid_season", "late_season")
+KC_KEYS = ("initial", "mid", "end")
+CROP_TEMPERATURE_KEYS = ("base", "optimum_min", "optimum_max", "absolute_min", "absolute_max")
+NATIONAL_TEMPERATURE_KEYS = ("summer_max", "winter_min")
+PUNJAB_TEMPERATURE_KEYS = ("kharif_max", "rabi_max", "rabi_min")
+META_DATASETS = ("crops", "zones_national", "zones_punjab", "districts", "crop_calendar",
+                 "zone_crop_suitability")
+
+
+def _ordered(obj: dict | None, keys: tuple[str, ...]) -> dict | None:
+    """`obj` with `keys` first, in that order, and any other keys after them."""
+    if obj is None:
+        return None
+    out = {k: obj[k] for k in keys if k in obj}
+    out.update((k, v) for k, v in obj.items() if k not in out)
+    return out
+
+
+def _soil_texture(mix: dict[str, float], dominant: str) -> dict[str, float]:
+    """Largest share first; an even split lists the zone's dominant soil first."""
+    return dict(sorted(mix.items(), key=lambda kv: (-kv[1], kv[0] != dominant)))
+
+
+def derive_district_zones(national: list[dict],
+                          punjab: list[dict]) -> dict[str, dict[str, list[str]]]:
+    """District name -> its zone ids, districts in first-appearance order.
+
+    The rule scripts/build_districts.py used: a district sits in every zone that
+    lists it, and a Punjab sub-zone also places it in its parent national zone.
+    """
+    out: dict[str, dict[str, list[str]]] = {}
+    for zone in national:
+        for name in zone["districts"]:
+            ids = out.setdefault(name, {"national_zones": [], "punjab_zones": []})["national_zones"]
+            if zone["id"] not in ids:
+                ids.append(zone["id"])
+    for zone in punjab:
+        for name in zone["districts"]:
+            rec = out.setdefault(name, {"national_zones": [], "punjab_zones": []})
+            if zone["id"] not in rec["punjab_zones"]:
+                rec["punjab_zones"].append(zone["id"])
+            if zone["parent_national_zone"] not in rec["national_zones"]:
+                rec["national_zones"].append(zone["parent_national_zone"])
+    return out
+
+
+def _crop(r) -> dict:
+    crop = {
+        "id": r["id"],
+        "name_en": r["name_en"],
+        "name_ur": r["name_ur"],
+        "scientific_name": r["scientific_name"],
+        "category": r["category"],
+        "season": r["season"],
+        "perennial": r["perennial"],
+        "stage_days": {stage: _ordered(rng, RANGE3)
+                       for stage, rng in _ordered(r["stage_days"], STAGE_KEYS).items()},
+        "total_growing_period_days": _ordered(r["total_growing_period_days"], RANGE3),
+        "kc": _ordered(r["kc"], KC_KEYS),
+        "rooting_depth_m": _ordered(r["rooting_depth_m"], RANGE),
+        "depletion_fraction_p": r["depletion_fraction_p"],
+        "water_requirement_mm": _ordered(r["water_requirement_mm"], RANGE),
+        "yield_response_factor_ky": r["yield_response_factor_ky"],
+        "temperature_c": _ordered(r["temperature_c"], CROP_TEMPERATURE_KEYS),
+        "soil_ph": _ordered(r["soil_ph"], RANGE),
+        "soil_texture_preferred": list(r["soil_texture_preferred"]),
+        "salinity_threshold_ec_ds_m": r["salinity_threshold_ec_ds_m"],
+    }
+    if r["notes"] is not None:
+        crop["notes"] = r["notes"]
+    crop["sources"] = list(r["sources"])
+    return crop
+
+
+def _window(r, phase: str) -> dict:
+    return {
+        "start": {"month": r[f"{phase}_start_month"], "fortnight": r[f"{phase}_start_fortnight"]},
+        "end": {"month": r[f"{phase}_end_month"], "fortnight": r[f"{phase}_end_fortnight"]},
+        "label": r[f"{phase}_label"],
+    }
+
+
+def _calendar_entry(r) -> dict:
+    return {
+        "crop_id": r["crop_id"],
+        "province": r["province"],
+        "season": r["season"],
+        "variant": r["variant"],
+        "sowing": _window(r, "sowing"),
+        "growth": {"start_month": r["growth_start_month"], "end_month": r["growth_end_month"]},
+        "harvest": _window(r, "harvest"),
+        "source": r["source"],
+        "confidence": r["confidence"],
+    }
+
+
+def _load(conn: Connection) -> Store:
+    rows = lambda stmt: conn.execute(stmt).mappings().all()  # noqa: E731
+
+    zone_districts: dict[tuple[str, str], list[str]] = defaultdict(list)
+    for r in rows(select(t.zone_districts).order_by(t.zone_districts.c.position,
+                                                    t.zone_districts.c.district_name)):
+        zone_districts[(r["zone_layer"], r["zone_id"])].append(r["district_name"])
+
+    suitable: dict[tuple[str, str], list[str]] = defaultdict(list)
+    dominant_ranked: dict[tuple[str, str], list[tuple[int, str]]] = defaultdict(list)
+    for r in rows(select(t.zone_crops).order_by(t.zone_crops.c.position, t.zone_crops.c.crop_id)):
+        key = (r["zone_layer"], r["zone_id"])
+        suitable[key].append(r["crop_id"])
+        if r["is_dominant"]:
+            dominant_ranked[key].append((r["dominant_position"], r["crop_id"]))
+    dominant = {key: [crop_id for _, crop_id in sorted(ranked)]
+                for key, ranked in dominant_ranked.items()}
+
+    national: dict[str, dict] = {}
+    for r in rows(select(t.national_zones).order_by(t.national_zones.c.number)):
+        key = ("national", r["id"])
+        national[r["id"]] = {
+            "id": r["id"],
+            "number": r["number"],
+            "name": r["name"],
+            "provinces": list(r["provinces"]),
+            "districts": zone_districts.get(key, []),
+            "annual_rainfall_mm": _ordered(r["annual_rainfall_mm"], RANGE),
+            "climate": r["climate"],
+            "temperature_c": _ordered(r["temperature_c"], NATIONAL_TEMPERATURE_KEYS),
+            "dominant_soils": list(r["dominant_soils"]),
+            "irrigation": r["irrigation"],
+            "constraints": list(r["constraints"]),
+            "suitable_crops": suitable.get(key, []),
+            "dominant_crops": dominant.get(key, []),
+            "assured_irrigation": r["assured_irrigation"],
+        }
+
+    punjab: dict[str, dict] = {}
+    for r in rows(select(t.punjab_zones).order_by(t.punjab_zones.c.number)):
+        key = ("punjab", r["id"])
+        zone = {
+            "id": r["id"],
+            "number": r["number"],
+            "roman": r["roman"],
+            "name": r["name"],
+            "parent_national_zone": r["parent_national_zone"],
+            "districts": zone_districts.get(key, []),
+            "district_assignment": r["district_assignment"],
+            "annual_rainfall_mm": r["annual_rainfall_mm"],
+            "rainfall_reported_as_published": r["rainfall_reported_as_published"],
+            "temperature_c": _ordered(r["temperature_c"], PUNJAB_TEMPERATURE_KEYS),
+            "soil_texture": _soil_texture(r["soil_texture"], r["dominant_soil"]),
+            "dominant_soil": r["dominant_soil"],
+        }
+        if r["electrical_conductivity_ds_m"] is not None:
+            zone["electrical_conductivity_ds_m"] = _ordered(r["electrical_conductivity_ds_m"], RANGE)
+        zone["suitable_crops"] = suitable.get(key, [])
+        zone["dominant_crops"] = dominant.get(key, [])
+        punjab[r["id"]] = zone
+
+    known = {("national", z) for z in national} | {("punjab", z) for z in punjab}
+    orphans = sorted(k for k in set(zone_districts) | set(suitable) if k not in known)
+    if orphans:
+        raise DataIntegrityError(
+            "zone_districts / zone_crops reference unknown zones: "
+            + ", ".join(f"{layer}:{zone_id}" for layer, zone_id in orphans))
+
+    district_rows = {r["name"]: r for r in rows(select(t.districts).order_by(t.districts.c.name))}
+    derived = derive_district_zones(list(national.values()), list(punjab.values()))
+    districts: dict[str, dict] = {}
+    for name in list(derived) + [n for n in district_rows if n not in derived]:
+        r = district_rows[name]
+        zones = derived.get(name, {"national_zones": [], "punjab_zones": []})
+        districts[name.casefold()] = {
+            "name": r["name"],
+            "province": r["province"],
+            "national_zones": zones["national_zones"],
+            "punjab_zones": zones["punjab_zones"],
+            "centroid": {"lat": r["lat"], "lon": r["lon"]},
+        }
+
+    calendar = [_calendar_entry(r) for r in rows(
+        select(t.crop_calendar).where(t.crop_calendar.c.valid_to.is_(None))
+        .order_by(t.crop_calendar.c.id))]
+
+    crops = {r["id"]: _crop(r) for r in rows(select(t.crops).order_by(t.crops.c.id))}
+    if not crops:
+        raise DataIntegrityError(
+            "the knowledge base is empty - run `alembic upgrade head` and "
+            "`python scripts/seed_from_json.py`")
+
+    meta_rows = {r["dataset"]: r["meta"] for r in rows(select(t.dataset_meta))}
+    missing_meta = [name for name in META_DATASETS if name not in meta_rows]
+    if missing_meta:
+        raise DataIntegrityError(f"dataset_meta is missing: {', '.join(missing_meta)}")
+
+    return Store(
+        crops=crops,
+        national_zones=national,
+        punjab_zones=punjab,
+        districts=districts,
+        calendar=calendar,
+        meta={name: meta_rows[name] for name in META_DATASETS},
+    )
 
 
 def _validate(store: Store) -> None:
@@ -93,17 +317,11 @@ def _validate(store: Store) -> None:
         if entry["crop_id"] not in store.crops:
             problems.append(f"calendar entry references unknown crop '{entry['crop_id']}'")
 
-    for row in store.suitability:
-        if row["crop_id"] not in store.crops:
-            problems.append(f"suitability row references unknown crop '{row['crop_id']}'")
-        if store.zone(row["zone_id"]) is None:
-            problems.append(f"suitability row references unknown zone '{row['zone_id']}'")
-
     known_districts = {d["name"] for d in store.districts.values()}
     for zone_id, zone in {**store.national_zones, **store.punjab_zones}.items():
         for name in zone.get("districts", []):
             if name not in known_districts:
-                problems.append(f"{zone_id} references district '{name}' missing from districts.json")
+                problems.append(f"{zone_id} references unknown district '{name}'")
 
     if problems:
         raise DataIntegrityError(
@@ -112,29 +330,10 @@ def _validate(store: Store) -> None:
 
 @lru_cache(maxsize=1)
 def get_store() -> Store:
-    crops_doc = _read("crops")
-    national_doc = _read("zones_national")
-    punjab_doc = _read("zones_punjab")
-    districts_doc = _read("districts")
-    calendar_doc = _read("crop_calendar")
-    suitability_doc = _read("zone_crop_suitability")
-
-    store = Store(
-        crops={c["id"]: c for c in crops_doc["crops"]},
-        national_zones={z["id"]: z for z in national_doc["zones"]},
-        punjab_zones={z["id"]: z for z in punjab_doc["zones"]},
-        districts={d["name"].casefold(): d for d in districts_doc["districts"]},
-        calendar=calendar_doc["entries"],
-        suitability=suitability_doc["suitability"],
-        meta={
-            "crops": crops_doc["meta"],
-            "zones_national": national_doc["meta"],
-            "zones_punjab": punjab_doc["meta"],
-            "districts": districts_doc["meta"],
-            "crop_calendar": calendar_doc["meta"],
-            "zone_crop_suitability": suitability_doc["meta"],
-        },
-    )
+    # One snapshot for every query, so a concurrent admin write can never hand
+    # the loader half of an edit.
+    with get_engine().connect().execution_options(isolation_level="REPEATABLE READ") as conn:
+        store = _load(conn)
     _validate(store)
     log.info("loaded datasets: %s", store.counts())
     return store

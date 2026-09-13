@@ -13,6 +13,10 @@ services:
       - pgdata:/var/lib/postgresql/data
     ports:
       - "5432:5432"
+      # Second host port for host-side tools. On the main dev machine a native Windows
+      # PostgreSQL 18 service owns IPv4 localhost:5432, so host connections to 5432 never
+      # reach this container. See cropsify-agro-service/README.md.
+      - "5433:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-cropsify_user} -d ${DB_NAME:-cropsify}"]
       interval: 5s
