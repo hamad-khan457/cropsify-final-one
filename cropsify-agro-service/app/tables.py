@@ -80,6 +80,21 @@ crops = Table(
     CheckConstraint(SOIL_PH_CHECK, name="soil_ph_range"),
 )
 
+# Previous versions of crops, written by a trigger (migration 0002) on UPDATE and
+# DELETE. crops.id stays the live row; a version was current on [valid_from, valid_to).
+# Append-only, like kb_audit.
+crops_history = Table(
+    "crops_history", metadata,
+    Column("history_id", BigInteger, Identity(always=True), primary_key=True),
+    *(Column(c.name, c.type, nullable=c.nullable) for c in crops.columns),
+    Column("valid_from", Date, nullable=False),
+    Column("valid_to", Date, nullable=False),
+    Column("operation", Text, nullable=False),
+    Column("recorded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("operation IN ('UPDATE', 'DELETE')", name="operation"),
+    Index("ix_crops_history_id_valid_to", "id", "valid_to"),
+)
+
 national_zones = Table(
     "national_zones", metadata,
     Column("id", Text, primary_key=True),
@@ -171,9 +186,14 @@ crop_calendar = Table(
     Column("confidence", Text, nullable=False),
     Column("valid_from", Date, nullable=False),
     Column("valid_to", Date),
+    # Every version of one entry shares the first version's id (a trigger fills it in
+    # on insert); the partial unique index allows one current version per lineage.
+    Column("lineage_id", Integer, ForeignKey("crop_calendar.id"), nullable=False),
     *(CheckConstraint(f"{c} BETWEEN 1 AND 12", name=f"{c}_range") for c in MONTH_COLUMNS),
     *(CheckConstraint(f"{c} IN (1, 2)", name=f"{c}_range") for c in FORTNIGHT_COLUMNS),
     Index("ix_crop_calendar_crop_id", "crop_id"),
+    Index("uq_crop_calendar_current_lineage", "lineage_id", unique=True,
+          postgresql_where=text("valid_to IS NULL")),
 )
 
 # Append-only (a trigger in the migration rejects UPDATE, DELETE and TRUNCATE).

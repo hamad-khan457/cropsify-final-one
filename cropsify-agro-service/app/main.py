@@ -1,6 +1,6 @@
 """Cropsify agro-zone & crop-cycle service.
 
-A read-only reference API that answers, for any parcel in Pakistan:
+A reference API that answers, for any parcel in Pakistan:
   - which agro-ecological zone(s) it sits in (national AEZ + Punjab sub-zone)
   - which crops are feasible there, and why
   - when each of those crops is sown, grown and harvested in that province
@@ -8,6 +8,9 @@ A read-only reference API that answers, for any parcel in Pakistan:
 
 It is stage 1 of the Cropsify crop planner: the feasibility screen that hands a
 short list to the yield/revenue ranking step.
+
+The reference data lives in PostgreSQL. The /admin endpoints - protected by a
+service token and called only by the Node gateway - edit it with an audit trail.
 """
 from __future__ import annotations
 
@@ -21,7 +24,7 @@ from fastapi.responses import RedirectResponse
 from app.config import API_PREFIX, CORS_ORIGINS, SERVICE_NAME, SERVICE_VERSION
 from app.data_loader import DataIntegrityError, get_store
 from app.models import HealthResponse
-from app.routers import calendar, crops, filter as filter_router, zones
+from app.routers import admin, calendar, crops, filter as filter_router, zones
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(SERVICE_NAME)
@@ -56,6 +59,7 @@ app.include_router(zones.router, prefix=API_PREFIX)
 app.include_router(crops.router, prefix=API_PREFIX)
 app.include_router(calendar.router, prefix=API_PREFIX)
 app.include_router(filter_router.router, prefix=API_PREFIX)
+app.include_router(admin.router, prefix=API_PREFIX)
 
 
 @app.get("/", include_in_schema=False)

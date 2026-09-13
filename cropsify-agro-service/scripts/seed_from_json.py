@@ -40,8 +40,8 @@ DATASET_FILES = {
     "zone_crop_suitability": "zone_crop_suitability.json",
 }
 
-GUARDED_TABLES = (t.dataset_meta, t.crops, t.national_zones, t.punjab_zones, t.districts,
-                  t.zone_districts, t.zone_crops, t.crop_calendar, t.kb_audit)
+GUARDED_TABLES = (t.dataset_meta, t.crops, t.crops_history, t.national_zones, t.punjab_zones,
+                  t.districts, t.zone_districts, t.zone_crops, t.crop_calendar, t.kb_audit)
 
 CROP_KEYS = {c.name for c in t.crops.columns}
 NATIONAL_KEYS = {c.name for c in t.national_zones.columns} | {"districts", "suitable_crops", "dominant_crops"}

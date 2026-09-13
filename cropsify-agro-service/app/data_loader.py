@@ -271,9 +271,10 @@ def _load(conn: Connection) -> Store:
             "centroid": {"lat": r["lat"], "lon": r["lon"]},
         }
 
+    # Ordered by lineage, so an edited entry keeps its place in the list.
     calendar = [_calendar_entry(r) for r in rows(
         select(t.crop_calendar).where(t.crop_calendar.c.valid_to.is_(None))
-        .order_by(t.crop_calendar.c.id))]
+        .order_by(t.crop_calendar.c.lineage_id))]
 
     crops = {r["id"]: _crop(r) for r in rows(select(t.crops).order_by(t.crops.c.id))}
     if not crops:

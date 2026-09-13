@@ -30,8 +30,11 @@ Tests:
 
 ```bash
 pip install -r requirements-dev.txt
-pytest -q          # 45 tests: dataset integrity, window maths, every endpoint
+pytest -q          # test_api.py: 45 read tests against DATABASE_SCHEMA
+                   # test_admin.py: the admin write path, against its own schema
 ```
+
+`tests/test_admin.py` resets, migrates and seeds a throwaway schema (`agro_kb_test`, override with `AGRO_KB_TEST_SCHEMA`) so writes never touch the live knowledge base. Create it once as a superuser: `CREATE SCHEMA agro_kb_test AUTHORIZATION agro_kb;`
 
 ### Reaching the database on the Cropsify development machine
 
@@ -206,7 +209,7 @@ Salinity is worth a look — ask for Bhakkar at EC 7 dS/m and barley (threshold 
 
 6. **Fruit and perennial crops are out of scope.** The PMD sheets cover mango, banana, date, guava, apple, apricot, citrus, grapes, olive, pistachio — none are in `crops.json`, because the FAO annual-crop stage model does not describe them. Add them as a separate perennial schema when the planner needs orchards.
 
-7. **`zone_crops.zone_id` and `zone_districts.zone_id` have no foreign key.** The id points into `national_zones` *or* `punjab_zones`, selected by `zone_layer`, and PostgreSQL cannot declare a foreign key to one of two tables. `CHECK (zone_layer IN ('national','punjab'))` constrains the layer only. The id itself is checked by the loader, which refuses to serve a knowledge base whose link rows name a zone that does not exist in that layer — so a bad id is caught on the next load rather than at insert time, and admin writes must validate it before inserting.
+7. **`zone_crops.zone_id` and `zone_districts.zone_id` have no foreign key.** The id points into `national_zones` *or* `punjab_zones`, selected by `zone_layer`, and PostgreSQL cannot declare a foreign key to one of two tables. `CHECK (zone_layer IN ('national','punjab'))` constrains the layer only. The id itself is checked by the loader, which refuses to serve a knowledge base whose link rows name a zone that does not exist in that layer — and the admin write endpoints reject an id that is not a zone of the stated layer before inserting. A row written any other way is only caught on the next load.
 
 ---
 
