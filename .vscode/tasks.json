@@ -1,0 +1,14 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // Makes 127.0.0.1:5000 on the USB-connected phone reach the backend on this PC.
+            "label": "adb reverse backend port",
+            "type": "process",
+            "command": "${env:LOCALAPPDATA}\\Android\\Sdk\\platform-tools\\adb.exe",
+            "args": ["reverse", "tcp:5000", "tcp:5000"],
+            "presentation": { "reveal": "silent" },
+            "problemMatcher": []
+        }
+    ]
+}

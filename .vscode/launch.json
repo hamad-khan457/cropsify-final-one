@@ -1,0 +1,34 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            // Real phone on a USB cable. adb forwards the phone's port 5000 to this PC,
+            // so it works on any Wi-Fi and survives the PC's IP changing.
+            "name": "Cropsify - phone (USB)",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "cropsify",
+            "program": "lib/main.dart",
+            "preLaunchTask": "adb reverse backend port",
+            "toolArgs": ["--dart-define=BACKEND_HOST=127.0.0.1"]
+        },
+        {
+            // Real phone on the same Wi-Fi, no cable. Update the IP when the PC's changes
+            // (PowerShell: ipconfig, Wi-Fi adapter's IPv4 address).
+            "name": "Cropsify - phone (Wi-Fi)",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "cropsify",
+            "program": "lib/main.dart",
+            "toolArgs": ["--dart-define=BACKEND_HOST=10.113.94.114"]
+        },
+        {
+            // Android emulator: the app's default 10.0.2.2 already reaches this PC.
+            "name": "Cropsify - emulator",
+            "type": "dart",
+            "request": "launch",
+            "cwd": "cropsify",
+            "program": "lib/main.dart"
+        }
+    ]
+}
