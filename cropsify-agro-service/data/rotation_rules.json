@@ -1,0 +1,343 @@
+{
+  "meta": {
+    "dataset": "rotation_rules",
+    "status": "STARTER SET - not yet checked against PARC guidance",
+    "description": "Previous crop -> next crop rules for the stage-1 screen. blocked removes the crop when it matches last season's crop; discouraged costs 0.15 of suitability; beneficial adds 0.05. Rules against older seasons weigh half. Edit through the admin panel (Knowledge base -> Rotation rules).",
+    "verdicts": [
+      "blocked",
+      "discouraged",
+      "beneficial"
+    ]
+  },
+  "rules": [
+    {
+      "previous_crop_id": "rice_basmati",
+      "next_crop_id": "rice_basmati",
+      "verdict": "blocked",
+      "reason": "rice straight after rice, with no rabi crop between, keeps the soil puddled and carries stem borer and blast into the next crop",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "rice_basmati",
+      "next_crop_id": "rice_coarse",
+      "verdict": "blocked",
+      "reason": "rice straight after rice, with no rabi crop between, keeps the soil puddled and carries stem borer and blast into the next crop",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "rice_coarse",
+      "next_crop_id": "rice_basmati",
+      "verdict": "blocked",
+      "reason": "rice straight after rice, with no rabi crop between, keeps the soil puddled and carries stem borer and blast into the next crop",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "rice_coarse",
+      "next_crop_id": "rice_coarse",
+      "verdict": "blocked",
+      "reason": "rice straight after rice, with no rabi crop between, keeps the soil puddled and carries stem borer and blast into the next crop",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "cotton",
+      "next_crop_id": "cotton",
+      "verdict": "blocked",
+      "reason": "cotton straight after cotton carries pink bollworm and cotton leaf curl virus into the next crop",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "potato",
+      "next_crop_id": "potato",
+      "verdict": "blocked",
+      "reason": "back-to-back potato builds up soil-borne disease (black scurf, common scab) and cyst nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "wheat",
+      "next_crop_id": "wheat",
+      "verdict": "discouraged",
+      "reason": "wheat after wheat raises disease carry-over (rusts, Karnal bunt) and Phalaris weed pressure",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "maize",
+      "next_crop_id": "maize",
+      "verdict": "discouraged",
+      "reason": "continuous maize builds up stem borer and fall armyworm pressure",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "onion",
+      "next_crop_id": "onion",
+      "verdict": "discouraged",
+      "reason": "onion after onion builds up purple blotch and thrips",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "potato",
+      "next_crop_id": "tomato",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "potato",
+      "next_crop_id": "chilli",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "tomato",
+      "next_crop_id": "potato",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "tomato",
+      "next_crop_id": "tomato",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "tomato",
+      "next_crop_id": "chilli",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chilli",
+      "next_crop_id": "potato",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chilli",
+      "next_crop_id": "tomato",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chilli",
+      "next_crop_id": "chilli",
+      "verdict": "discouraged",
+      "reason": "same family (Solanaceae) - shared pests and diseases such as late blight, whitefly-borne viruses and root-knot nematode",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chickpea",
+      "next_crop_id": "wheat",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chickpea",
+      "next_crop_id": "maize",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chickpea",
+      "next_crop_id": "rice_basmati",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chickpea",
+      "next_crop_id": "rice_coarse",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "chickpea",
+      "next_crop_id": "cotton",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "lentil",
+      "next_crop_id": "wheat",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "lentil",
+      "next_crop_id": "maize",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "lentil",
+      "next_crop_id": "rice_basmati",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "lentil",
+      "next_crop_id": "rice_coarse",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "lentil",
+      "next_crop_id": "cotton",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "mungbean",
+      "next_crop_id": "wheat",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "mungbean",
+      "next_crop_id": "maize",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "mungbean",
+      "next_crop_id": "rice_basmati",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "mungbean",
+      "next_crop_id": "rice_coarse",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "mungbean",
+      "next_crop_id": "cotton",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "berseem",
+      "next_crop_id": "wheat",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "berseem",
+      "next_crop_id": "maize",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "berseem",
+      "next_crop_id": "rice_basmati",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "berseem",
+      "next_crop_id": "rice_coarse",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "berseem",
+      "next_crop_id": "cotton",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "soybean",
+      "next_crop_id": "wheat",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "soybean",
+      "next_crop_id": "maize",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "soybean",
+      "next_crop_id": "rice_basmati",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "soybean",
+      "next_crop_id": "rice_coarse",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "soybean",
+      "next_crop_id": "cotton",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "groundnut",
+      "next_crop_id": "wheat",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "groundnut",
+      "next_crop_id": "maize",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "groundnut",
+      "next_crop_id": "rice_basmati",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "groundnut",
+      "next_crop_id": "rice_coarse",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    },
+    {
+      "previous_crop_id": "groundnut",
+      "next_crop_id": "cotton",
+      "verdict": "beneficial",
+      "reason": "a legume before a cereal or cotton leaves residual nitrogen and breaks cereal disease cycles",
+      "source": "Starter rule drafted for Cropsify - verify against PARC crop rotation guidance"
+    }
+  ]
+}

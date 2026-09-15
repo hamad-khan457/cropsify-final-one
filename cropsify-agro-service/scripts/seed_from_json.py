@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import date
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,7 +29,7 @@ from app.db import get_engine  # noqa: E402
 
 # Seeded calendar rows are the baseline version: valid for any as_of date
 # earlier than the first admin edit.
-SEED_VALID_FROM = date(2000, 1, 1)
+SEED_VALID_FROM = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
 DATASET_FILES = {
     "crops": "crops.json",
@@ -41,7 +41,11 @@ DATASET_FILES = {
 }
 
 GUARDED_TABLES = (t.dataset_meta, t.crops, t.crops_history, t.national_zones, t.punjab_zones,
-                  t.districts, t.zone_districts, t.zone_crops, t.crop_calendar, t.kb_audit)
+                  t.districts, t.zone_districts, t.zone_crops, t.crop_calendar, t.kb_audit,
+                  t.rotation_rules)
+
+# Loaded when present; not a provenance dataset (no dataset_meta row).
+ROTATION_RULES_FILE = "rotation_rules.json"
 
 CROP_KEYS = {c.name for c in t.crops.columns}
 NATIONAL_KEYS = {c.name for c in t.national_zones.columns} | {"districts", "suitable_crops", "dominant_crops"}
@@ -53,6 +57,10 @@ CALENDAR_KEYS = {"crop_id", "province", "season", "variant", "sowing", "growth",
 
 class SeedRefused(RuntimeError):
     """The seed would lose data or overwrite the database; nothing was written."""
+
+
+class AlreadySeeded(SeedRefused):
+    """The tables already hold rows - the one refusal --if-empty treats as success."""
 
 
 def _unknown_keys(kind: str, records: list[dict], known: set[str], key: str) -> list[str]:
@@ -163,10 +171,23 @@ def _calendar_row(e: dict) -> dict:
     }
 
 
+def _rotation_rules(data_dir: Path, crop_ids: set[str]) -> list[dict]:
+    path = data_dir / ROTATION_RULES_FILE
+    if not path.exists():
+        return []
+    rules = json.loads(path.read_text(encoding="utf-8"))["rules"]
+    unknown = sorted({r[key] for r in rules for key in ("previous_crop_id", "next_crop_id")}
+                     - crop_ids)
+    if unknown:
+        raise SeedRefused(f"{ROTATION_RULES_FILE} names unknown crops: {', '.join(unknown)}")
+    return rules
+
+
 def seed(data_dir: Path) -> dict[str, int]:
     docs = {name: json.loads((data_dir / file).read_text(encoding="utf-8"))
             for name, file in DATASET_FILES.items()}
     _check_documents(docs)
+    rotation_rules = _rotation_rules(data_dir, {c["id"] for c in docs["crops"]["crops"]})
 
     national = docs["zones_national"]["zones"]
     punjab = docs["zones_punjab"]["zones"]
@@ -196,6 +217,7 @@ def seed(data_dir: Path) -> dict[str, int]:
                        for layer, zones in layers for z in zones
                        for pos, crop_id in enumerate(z["suitable_crops"])],
         t.crop_calendar: [_calendar_row(e) for e in docs["crop_calendar"]["entries"]],
+        **({t.rotation_rules: rotation_rules} if rotation_rules else {}),
     }
 
     with engine.begin() as conn:
@@ -206,7 +228,7 @@ def seed(data_dir: Path) -> dict[str, int]:
         populated = {tbl.name: n for tbl in GUARDED_TABLES
                      if (n := conn.scalar(select(func.count()).select_from(tbl)))}
         if populated:
-            raise SeedRefused(
+            raise AlreadySeeded(
                 "the knowledge base already holds rows ("
                 + ", ".join(f"{name}={n}" for name, n in populated.items())
                 + "). PostgreSQL is the source of truth after the first seed; "
@@ -220,9 +242,18 @@ def seed(data_dir: Path) -> dict[str, int]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Seed the agro knowledge base from data/*.json.")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
+    parser.add_argument("--if-empty", action="store_true",
+                        help="exit 0 instead of 1 when the knowledge base is already seeded "
+                             "(container start-up)")
     args = parser.parse_args(argv)
     try:
         counts = seed(args.data_dir)
+    except AlreadySeeded as exc:
+        if args.if_empty:
+            print("knowledge base already seeded - nothing to do")
+            return 0
+        print(f"seed refused: {exc}", file=sys.stderr)
+        return 1
     except SeedRefused as exc:
         print(f"seed refused: {exc}", file=sys.stderr)
         return 1

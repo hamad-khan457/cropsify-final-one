@@ -4,6 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 const NAV = [
   { to: '/',        icon: GridIcon,     label: 'Dashboard' },
   { to: '/users',   icon: UsersIcon,    label: 'Users' },
+  { section: 'Crop recommendation' },
+  { to: '/crop-pipeline',  icon: PipelineIcon, label: 'Pipeline & models' },
+  { to: '/training-data',  icon: TableIcon,    label: 'Training data' },
+  { to: '/market-prices',  icon: PriceIcon,    label: 'Market prices' },
+  { to: '/knowledge-base', icon: BookIcon,     label: 'Knowledge base' },
+  { section: 'Account' },
   { to: '/profile', icon: ProfileIcon,  label: 'My Profile' },
 ];
 
@@ -41,7 +47,11 @@ export default function Sidebar({ open, onClose }) {
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV.map(({ to, icon: Icon, label }) => (
+          {NAV.map(({ to, icon: Icon, label, section }) => section ? (
+            <p key={section} className="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-primary-400">
+              {section}
+            </p>
+          ) : (
             <NavLink
               key={to}
               to={to}
@@ -104,6 +114,34 @@ function ProfileIcon({ className }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+    </svg>
+  );
+}
+function PipelineIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h4v4H4zM16 6h4v4h-4zM10 14h4v4h-4zM8 8h8M6 10v2a2 2 0 002 2h2m8-4v2a2 2 0 01-2 2h-2" />
+    </svg>
+  );
+}
+function TableIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 5h18v14H3zM3 10h18M3 15h18M9 5v14" />
+    </svg>
+  );
+}
+function PriceIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M7 3h5a2 2 0 011.41.59l7 7a2 2 0 010 2.82l-5 5a2 2 0 01-2.82 0l-7-7A2 2 0 015 10V5a2 2 0 012-2z" />
+    </svg>
+  );
+}
+function BookIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.25C10.5 5 8.5 4.5 6 4.5c-1 0-2 .1-3 .4v13c1-.3 2-.4 3-.4 2.5 0 4.5.5 6 1.75m0-13c1.5-1.25 3.5-1.75 6-1.75 1 0 2 .1 3 .4v13c-1-.3-2-.4-3-.4-2.5 0-4.5.5-6 1.75m0-13v13" />
     </svg>
   );
 }

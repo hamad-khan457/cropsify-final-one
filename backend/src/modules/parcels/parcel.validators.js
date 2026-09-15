@@ -19,6 +19,9 @@ const createParcelValidator = [
   body('phLevel').optional()
     .isFloat({ min: 0, max: 14 }).withMessage('pH must be 0–14'),
 
+  body('soilEcDsM').optional()
+    .isFloat({ min: 0, max: 100 }).withMessage('Soil salinity (EC) must be 0–100 dS/m'),
+
   body('nitrogen').optional()
     .isFloat({ min: 0 }).withMessage('Nitrogen (N) must be a positive number'),
 

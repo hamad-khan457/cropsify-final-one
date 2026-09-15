@@ -90,6 +90,9 @@ class CropUpsert(_Strict):
     salinity_threshold_ec_ds_m: float | None = None
     notes: str | None = None
     sources: list[str] = []
+    active: bool | None = Field(
+        None, description="false retires the crop: hidden from current reads, kept for history "
+                          "and as_of reads. Omit to keep the current value (new crops are active).")
 
     @model_validator(mode="after")
     def _stages_sum_to_total(self) -> CropUpsert:
@@ -195,8 +198,21 @@ class DistrictWrite(AdminRequest):
     district: DistrictUpsert
 
 
+class RotationRuleUpsert(_Strict):
+    previous_crop_id: str
+    next_crop_id: str
+    verdict: Literal["blocked", "discouraged", "beneficial"]
+    reason: str = Field(min_length=1, max_length=1000,
+                        description="Shown to the farmer, e.g. 'rice straight after rice carries stem borer'.")
+    source: str = Field(min_length=1, max_length=500)
+
+
+class RotationRuleWrite(AdminRequest):
+    rule: RotationRuleUpsert
+
+
 class AdminWriteResult(BaseModel):
-    action: Literal["create", "update", "delete", "restore"]
+    action: Literal["create", "update", "delete", "restore", "import", "train", "activate"]
     table: str
     record_id: str
     audit_id: int

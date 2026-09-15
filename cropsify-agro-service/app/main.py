@@ -24,7 +24,8 @@ from fastapi.responses import RedirectResponse
 from app.config import API_PREFIX, CORS_ORIGINS, SERVICE_NAME, SERVICE_VERSION
 from app.data_loader import DataIntegrityError, get_store
 from app.models import HealthResponse
-from app.routers import admin, calendar, crops, filter as filter_router, zones
+from app.routers import (admin, admin_training, calendar, crops, filter as filter_router,
+                         recommend, zones)
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(SERVICE_NAME)
@@ -59,7 +60,9 @@ app.include_router(zones.router, prefix=API_PREFIX)
 app.include_router(crops.router, prefix=API_PREFIX)
 app.include_router(calendar.router, prefix=API_PREFIX)
 app.include_router(filter_router.router, prefix=API_PREFIX)
+app.include_router(recommend.router, prefix=API_PREFIX)
 app.include_router(admin.router, prefix=API_PREFIX)
+app.include_router(admin_training.router, prefix=API_PREFIX)
 
 
 @app.get("/", include_in_schema=False)

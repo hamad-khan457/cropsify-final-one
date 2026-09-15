@@ -1,23 +1,112 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
+import '../data/models/crop_recommendation.dart';
+import '../data/repositories/recommendation_repository.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'seasonal_calendar_screen.dart';
 
+/// AI crop plan for one parcel.
+///
+/// A signed-in landowner's own parcel gets a live plan from the recommendation
+/// pipeline (`POST /recommendations`). Before sign-in, or for a sample parcel,
+/// the design's sample plan is shown so the flow can still be walked through.
 class CropPlanScreen extends StatefulWidget {
   final Parcel? parcel;
-  const CropPlanScreen({super.key, this.parcel});
+  final RecommendationRepository? repository;
+  const CropPlanScreen({super.key, this.parcel, this.repository});
   @override
   State<CropPlanScreen> createState() => _CropPlanScreenState();
 }
 
 class _CropPlanScreenState extends State<CropPlanScreen> {
+  late final RecommendationRepository _repo = widget.repository ?? RecommendationRepository();
+
+  /// Crop id for a live plan, crop name for the sample plan.
   String? selectedCrop;
+  late final bool _live;
+  late final bool _landowner;
+  CropRecommendation? _plan;
+  String? _error;
+  bool _loading = false;
+  bool _accepting = false;
+
+  Parcel get _parcel =>
+      widget.parcel ??
+      SampleData.parcels.firstWhere((e) => e.name == 'Green Acres', orElse: () => SampleData.parcels.first);
+
+  @override
+  void initState() {
+    super.initState();
+    final app = context.read<AppState>();
+    _landowner = app.role == 'landowner';
+    _live = app.isAuthenticated && (app.myParcels?.any((m) => m.id == _parcel.id) ?? false);
+    if (_live && _landowner) {
+      _loading = true;
+      _fetch();
+    }
+  }
+
+  Future<void> _reload() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    await _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final plan = await _repo.recommend(parcelId: _parcel.id);
+      if (!mounted) return;
+      setState(() {
+        _plan = plan;
+        selectedCrop = plan.acceptedCropId;
+      });
+    } on AppException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  List<_PlanView> get _options => _plan != null
+      ? _plan!.crops.map(_PlanView.live).toList()
+      : SampleData.cropPlan.map(_PlanView.sample).toList();
+
+  Future<void> _accept(_PlanView option) async {
+    final plan = _plan;
+    if (plan != null) {
+      setState(() => _accepting = true);
+      try {
+        await _repo.accept(plan.id, option.key);
+        if (!mounted) return;
+        // The parcel's active crop changed on the server.
+        context.read<AppState>().loadParcels();
+      } on AppException catch (e) {
+        if (mounted) showToast(context, e.message);
+        return;
+      } finally {
+        if (mounted) setState(() => _accepting = false);
+      }
+    }
+    if (!mounted) return;
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: option.crop, parcel: _parcel)));
+  }
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.parcel ?? SampleData.parcels.firstWhere((e) => e.name == 'Green Acres', orElse: () => SampleData.parcels.first);
+    final p = _parcel;
+    final plan = _plan;
+    final options = _options;
+    final selected = options.where((o) => o.key == selectedCrop).firstOrNull;
+    final ready = !_loading && _error == null && (_landowner || !_live);
+
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
@@ -29,13 +118,15 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
                 children: [
                   BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 14),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('AI crop plan', style: AppText.serif(size: 22)),
-                      const SizedBox(height: 3),
-                      Kicker('${p.name} — ${p.acres} ac — ${p.soil}', size: 9, track: .16),
-                    ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('AI crop plan', style: AppText.serif(size: 22)),
+                        const SizedBox(height: 3),
+                        Kicker('${p.name} — ${p.acres} ac — ${p.soil}', size: 9, track: .16),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -44,33 +135,62 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
                 children: [
-                  Text('Three recommendations, ranked by suitability, this season\'s market prices and projected profit.',
+                  Text(
+                      plan == null
+                          ? 'Three recommendations, ranked by suitability, this season\'s market prices and projected profit.'
+                          : 'Ranked for ${plan.place.isEmpty ? 'this parcel' : plan.place}'
+                              '${plan.season == null ? '' : ' (${plan.season})'} by zone suitability, '
+                              'expected yield, current market prices and projected profit.',
                       style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+                  for (final warning in (plan?.warnings ?? const <String>[]).take(2))
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(warning,
+                          style: AppText.sans(size: 11, color: AppColors.amber, weight: FontWeight.w400, height: 1.5)),
+                    ),
                   const SizedBox(height: 8),
-                  ...SampleData.cropPlan.map((plan) => _PlanCard(
-                        p: plan,
-                        selected: selectedCrop == plan.crop,
-                        onTap: () => setState(() => selectedCrop = plan.crop),
-                      )),
-                  const SizedBox(height: 18),
-                  PrimaryButton(
-                      label: selectedCrop == null
-                          ? 'Accept plan — build calendar'
-                          : 'Accept $selectedCrop — build calendar',
-                      height: 54,
-                      onTap: () {
-                    if (selectedCrop == null) {
-                      showToast(context, 'Choose one of the crop plans above first');
-                      return;
-                    }
-                    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: selectedCrop!, parcel: p)));
-                  }),
-                  const SizedBox(height: 8),
-                  OutlineActionButton(
-                      label: 'Compare all crops',
-                      height: 52,
-                      color: AppColors.forest,
-                      onTap: () => showToast(context, 'Opening full crop comparison…')),
+                  if (_live && !_landowner)
+                    const _Notice(message: 'Crop recommendations are available to landowners only.')
+                  else if (_loading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 56),
+                      child: Center(child: CircularProgressIndicator(color: AppColors.forest, strokeWidth: 2)),
+                    )
+                  else if (_error != null)
+                    _Notice(message: _error!, onRetry: _reload)
+                  else if (options.isEmpty)
+                    _Notice(
+                        message: 'No crop fits this parcel for the coming season. '
+                            'Check its location, soil and pH, or try again next season.',
+                        onRetry: _reload)
+                  else
+                    ...options.map((option) => _PlanCard(
+                          p: option,
+                          selected: selectedCrop == option.key,
+                          onTap: () => setState(() => selectedCrop = option.key),
+                        )),
+                  if (ready && options.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    PrimaryButton(
+                        label: selected == null
+                            ? 'Accept plan — build calendar'
+                            : 'Accept ${selected.crop} — build calendar',
+                        height: 54,
+                        loading: _accepting,
+                        onTap: () {
+                          if (selected == null) {
+                            showToast(context, 'Choose one of the crop plans above first');
+                            return;
+                          }
+                          _accept(selected);
+                        }),
+                    const SizedBox(height: 8),
+                    OutlineActionButton(
+                        label: 'Compare all crops',
+                        height: 52,
+                        color: AppColors.forest,
+                        onTap: () => showToast(context, 'Opening full crop comparison…')),
+                  ],
                 ],
               ),
             ),
@@ -81,8 +201,90 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
   }
 }
 
+/// What one plan card shows — built from the live pipeline or the sample plan.
+class _PlanView {
+  final String key;
+  final String numeral;
+  final String crop;
+  final String price;
+  final String cost;
+  final String yld;
+  final String profit;
+  final int match;
+  final String? note;
+
+  const _PlanView({
+    required this.key,
+    required this.numeral,
+    required this.crop,
+    required this.price,
+    required this.cost,
+    required this.yld,
+    required this.profit,
+    required this.match,
+    this.note,
+  });
+
+  factory _PlanView.sample(CropPlanOption p) => _PlanView(
+        key: p.crop,
+        numeral: p.num,
+        crop: p.crop,
+        price: p.price,
+        cost: money(p.cost),
+        yld: p.yld,
+        profit: money(p.profit),
+        match: p.match,
+      );
+
+  factory _PlanView.live(RecommendedCrop c) {
+    // Whole-parcel figures when the parcel has an area, otherwise per acre.
+    final perAcre = c.parcelProfit == null;
+    final unit = perAcre ? ' /ac' : '';
+    final maunds = c.maundsPerAcre;
+    return _PlanView(
+      key: c.cropId,
+      numeral: c.numeral,
+      crop: c.cropName,
+      price: c.pricePer40kg == null ? 'No current market price' : '${money(c.pricePer40kg!.round())} / 40kg',
+      cost: c.isCosted ? '${_signedMoney(c.parcelInputCost ?? c.inputCostPerAcre!.round())}$unit' : '—',
+      yld: maunds == null ? '—' : '${maunds.toStringAsFixed(maunds < 100 ? 1 : 0)} mnd/ac',
+      profit: c.isCosted ? '${_signedMoney(c.parcelProfit ?? c.profitPerAcre!)}$unit' : '—',
+      match: c.matchPercent,
+      note: c.isCosted
+          ? (c.penalties.isNotEmpty ? c.penalties.first : c.reasons.firstOrNull)
+          : 'Not costed yet — needs ${c.missing.join(' and ')}',
+    );
+  }
+
+  static String _signedMoney(int n) => n < 0 ? '−${money(-n)}' : money(n);
+}
+
+class _Notice extends StatelessWidget {
+  final String message;
+  final VoidCallback? onRetry;
+  const _Notice({required this.message, this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Column(
+        children: [
+          Text(message,
+              textAlign: TextAlign.center,
+              style: AppText.sans(size: 13, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
+          if (onRetry != null) ...[
+            const SizedBox(height: 16),
+            OutlineActionButton(label: 'Try again', height: 46, color: AppColors.forest, onTap: onRetry),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _PlanCard extends StatelessWidget {
-  final CropPlanOption p;
+  final _PlanView p;
   final bool selected;
   final VoidCallback onTap;
   const _PlanCard({required this.p, required this.selected, required this.onTap});
@@ -105,15 +307,17 @@ class _PlanCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(p.num,
-                        style: AppText.serif(size: 15, color: selected ? AppColors.brass : AppColors.faint)),
-                    const SizedBox(width: 12),
-                    Text(p.crop, style: AppText.serif(size: 26)),
-                  ],
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(p.numeral,
+                          style: AppText.serif(size: 15, color: selected ? AppColors.brass : AppColors.faint)),
+                      const SizedBox(width: 12),
+                      Flexible(child: Text(p.crop, style: AppText.serif(size: 26), overflow: TextOverflow.ellipsis)),
+                    ],
+                  ),
                 ),
                 Row(
                   children: [
@@ -149,12 +353,17 @@ class _PlanCard extends StatelessWidget {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line), bottom: BorderSide(color: AppColors.line))),
               child: Row(
                 children: [
-                  Expanded(child: _stat('Input cost', money(p.cost), AppColors.clay, right: true)),
+                  Expanded(child: _stat('Input cost', p.cost, AppColors.clay, right: true)),
                   Expanded(child: _stat('Yield', p.yld, AppColors.ink, right: true, indent: true)),
-                  Expanded(child: _stat('Profit', money(p.profit), AppColors.moss, indent: true)),
+                  Expanded(child: _stat('Profit', p.profit, AppColors.moss, indent: true)),
                 ],
               ),
             ),
+            if (p.note != null) ...[
+              const SizedBox(height: 10),
+              Text(p.note!,
+                  style: AppText.sans(size: 11.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
+            ],
           ],
         ),
       ),
@@ -171,7 +380,11 @@ class _PlanCard extends StatelessWidget {
         children: [
           Kicker(label, size: 8, track: .14),
           const SizedBox(height: 4),
-          Text(value, style: AppText.serif(size: 17, color: color)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: AppText.serif(size: 17, color: color)),
+          ),
         ],
       ),
     );

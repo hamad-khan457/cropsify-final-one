@@ -19,7 +19,8 @@ function errorHandler(err, req, res, next) {
   }
 
   const statusCode = err.statusCode || 500;
-  const message = statusCode < 500 ? err.message : 'Internal server error';
+  // `expose` marks a 5xx message written for users (e.g. "service unavailable").
+  const message = statusCode < 500 || err.expose ? err.message : 'Internal server error';
   // Never leak internals on a 5xx -- details are only meaningful for 4xx.
   const details = statusCode < 500 ? err.details || null : null;
   return error(res, message, statusCode, null, details);

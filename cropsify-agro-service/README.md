@@ -7,7 +7,16 @@ A standalone FastAPI microservice that answers, for any parcel in Pakistan:
 - **when each crop is sown, grown and harvested** in that province — from the PMD crop calendars
 - **how long each growth stage runs** — FAO-56 stage lengths, projectable onto real dates
 
-This is **stage 1 of the Cropsify crop planner**: the feasibility filter that hands a short list to the yield → revenue ranking step. It holds no model and makes no predictions — it is reference data plus a transparent rule screen.
+It is the **Cropsify crop recommendation microservice**. `POST /api/v1/recommend` runs the whole pipeline in one call:
+
+| Stage | What happens | Where |
+|---|---|---|
+| 1. Feasibility screen | zone + parcel soil, pH, salinity, water, sowing calendar → scored shortlist with reasons | `app/services/filters.py` (`/filter` on its own) |
+| 2. Yield model | expected kg/acre from the **active trained model**, cut by the FAO-33 water-stress response | `app/services/yield_model.py` |
+| 3. Economics | yield × market price per 40 kg − input cost per acre (+ whole-parcel totals) | `app/services/economics.py` |
+| 4. Ranking | `w × suitability + (1 − w) × profit / best profit` → the top crops | `app/services/recommend.py` |
+
+Only the Node gateway calls it. The gateway lets **landowners only** ask for recommendations, and **admins only** reach the `/admin` API that edits the knowledge base, the yield **training data** and market prices, and trains / activates yield models.
 
 ---
 
@@ -32,7 +41,11 @@ Tests:
 pip install -r requirements-dev.txt
 pytest -q          # test_api.py: 45 read tests against DATABASE_SCHEMA
                    # test_admin.py: the admin write path, against its own schema
+                   # test_pipeline.py: /recommend and the training-data admin API, same test schema
+                   # test_yield_model.py: the yield model and FAO-33 factor, no database
 ```
+
+A fresh database needs, in order: `alembic upgrade head`, `python scripts/seed_from_json.py`, `python scripts/seed_training_data.py`. Both seed scripts refuse to run over existing rows; `--if-empty` turns that refusal into a no-op (the Docker image runs all three on start).
 
 `tests/test_admin.py` resets, migrates and seeds a throwaway schema (`agro_kb_test`, override with `AGRO_KB_TEST_SCHEMA`) so writes never touch the live knowledge base. Create it once as a superuser: `CREATE SCHEMA agro_kb_test AUTHORIZATION agro_kb;`
 
@@ -115,6 +128,58 @@ Response shape:
 
 ---
 
+## The recommendation pipeline
+
+```bash
+curl -X POST localhost:8000/api/v1/recommend \
+  -H 'content-type: application/json' -H "X-Service-Token: $RECOMMEND_SERVICE_TOKEN" \
+  -d '{"district": "Okara", "season": "rabi", "soil_texture": "loam", "soil_ph": 7.8,
+       "area_acres": 12, "limit": 3}'
+```
+
+Takes every `/filter` field plus `area_acres`, `limit` (default 3), `shortlist_size` (15), `suitability_weight` (0.5) and `target_year`. A `district` the knowledge base does not know falls back to `lat`/`lon` when both are given. Each recommendation carries `rank`, `match_percent`, `suitability` (score, rating, reasons, penalties), `calendar`, `yield_estimate` (kg and maunds per acre, the level it drew on, observation counts, water-stress factor), `economics` (price, cost, revenue, profit per acre and for the parcel) and `missing` — what the pipeline lacked to cost a crop (no training data, no current price). Uncosted crops rank after every costed one. `pipeline` names the model version and price date, so the caller can store exactly what produced the plan.
+
+### Stage 1: from parcel to shortlist
+
+- **One zone is scored.** The parcel is placed in a district — by name, else by the centroid of its `boundary` polygon or by `lat`/`lon` (nearest district headquarters). The national AEZ is found first, then the Punjab sub-zones: if the district has a sub-zone, **the sub-zone is scored** (it is the finer layer); otherwise its AEZ is. A district listed in several zones of that layer is scored in the zone whose centroid (the mean of its districts' centroids) is nearest the parcel — never simply the one that scores highest — and `zone_selection.alternatives` names the others. Boundary corners nearer another district appear in `resolution.other_districts`.
+- **Nothing disappears silently.** Season, cycle length (`max_duration_days`), `sowing_within_days`, a rotation rule that blocks the crop, and `min_score` each move a crop into `excluded` with its reason.
+- **Sowing month is a penalty, not a filter.** Inside the calendar window: nothing. Up to a month outside: −0.10. Further: −0.25. Only a crop with no sowing window in the requested season is excluded.
+- **Sowing soon.** `sowing_within_days` keeps crops whose sowing window is open at some point in the next N days (from `reference_date`, default today). The gateway sends 60 whenever the landowner names no season, instead of guessing one.
+- **Water is estimated when it is not measured.** `available_water_mm` wins. Otherwise `irrigation`: `canal` is treated as assured; `tubewell`, `drip` and `sprinkler` get zone annual rainfall + `TUBEWELL_WATER_SHARE` (default 50%) of each crop's minimum need; `rainfed` gets zone rainfall alone. The usual shortfall penalty applies, worded as an estimate, and `water_basis` says which basis was used. Zone rainfall is an annual figure, so for one season it is an upper bound. (The yield stage's FAO-33 factor still uses only a measured `available_water_mm`.)
+- **Rotation.** `previous_crops` — most recent first, crop ids or names ("Gram" finds chickpea, "Rice" both rice crops) — is checked against `rotation_rules`: `blocked` removes the crop when it follows last season's crop, `discouraged` costs 0.15, `beneficial` adds 0.05, and rules against older seasons weigh half. The table ships with a **starter set of 47 rules not yet checked against PARC guidance** (`data/rotation_rules.json`); admins edit it at `/admin/rotation-rules`, served after a reload. The gateway sends the parcel's current crop and its recorded crop history.
+- **NPK is deliberately not a feasibility input.** A nutrient deficit is a reason to budget fertiliser, not to reject a crop; the parcel's N, P and K are kept for the costing stage.
+- **Zone crop lists are load-bearing.** A crop missing from a zone's list is never considered there. `GET /admin/zones/coverage` lists, per zone, the active crops it leaves out.
+
+### The yield model
+
+`yield_observations` is the training data: reported yields (kg/acre) per crop and year, nationally, for a province or for a district. The model is **partial pooling over national → province → district plus a per-crop linear trend**: a district with many observations is trusted near its own average, one with a single observation is pulled back towards its province, and a province towards the nation (weight `n / (n + k)`). Training picks `k` by cross-validation (leave-one-out up to 300 rows, 10-fold above) and stores the fitted parameters with MAE, RMSE, MAPE, R² and the improvement over a crop-mean baseline in `yield_models`. A trained model is a JSONB row, so replicas share it with no model files. Exactly one model is active; switching back to an older one is a rollback.
+
+Then the parcel's water: when `available_water_mm` is below the crop's minimum need, yield is scaled by FAO-33, `Ya/Ym = 1 − Ky (1 − ETa/ETm)`, using each crop's `yield_response_factor_ky`.
+
+### The starter data is a placeholder
+
+`data/yield_observations.json` and `data/market_prices.json` hold **one indicative national figure per crop** so the pipeline runs end to end on a fresh install. They are **not verified statistics** — every row says so in its `source`. Replace them in the admin panel with district and province yields (Crop Reporting Service Punjab, Pakistan Bureau of Statistics) and current prices and costs (AMIS, market committees), then train. With one row per crop the model cannot cross-validate and every estimate carries a low-evidence note.
+
+### Admin API for the pipeline
+
+All under `/api/v1/admin/training`, same `X-Service-Token` and `admin_user_id` contract as the knowledge-base admin API, every write audited in `kb_audit` (new actions `import`, `train`, `activate`).
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/summary` | Observations and price coverage per crop, the active model, whether the data changed since it was trained |
+| `GET` / `POST` | `/yields` | List (`?crop_id=&province=national\|<province>&district=&year=&active=`) / add an observation |
+| `POST` | `/yields/import` | Add up to 5000 observations, all or nothing |
+| `PUT` / `DELETE` | `/yields/{id}` | Edit (`active: false` keeps a row out of training) / delete |
+| `GET` / `POST` | `/prices` | List / add a price (`province` null = national; latest `effective_from` ≤ today wins, a provincial price beats the national one) |
+| `PUT` / `DELETE` | `/prices/{id}` | Edit / delete a price |
+| `GET` | `/models`, `/models/{id}` | Model versions with metrics; one with its parameters |
+| `POST` | `/models` | Train on the active observations (`activate`, default true) |
+| `POST` | `/models/{id}/activate` | Serve recommendations with that model |
+
+Also `GET /api/v1/admin/calendar` (current calendar rows, flat, with ids), `GET /api/v1/admin/audit` (the audit log, newest first), `GET /api/v1/admin/zones/coverage` (active crops each zone's list leaves out) and `GET`/`POST /api/v1/admin/rotation-rules`, `PUT`/`DELETE /api/v1/admin/rotation-rules/{id}`. Training data, prices and models are read per request — a write is live at once; knowledge-base edits still need `POST /admin/reload` or the cache TTL.
+
+---
+
 ## Endpoints
 
 | Method | Path | What it does |
@@ -133,6 +198,7 @@ Response shape:
 | `GET`  | `/api/v1/crops/{crop_id}/cycle?sowing_date=` | FAO stages projected onto real dates |
 | `GET`  | `/api/v1/calendar` | Calendar entries; `?province=`, `?crop_id=`, `?season=` |
 | `GET`  | `/api/v1/calendar/month/{month}` | What to sow (or harvest) this month; `?province=`, `?phase=` |
+| `POST` | `/api/v1/recommend` | **The pipeline.** Parcel in, ranked and costed crops out (`RECOMMEND_SERVICE_TOKEN`) |
 
 ---
 
@@ -197,7 +263,7 @@ Salinity is worth a look — ask for Bhakkar at EC 7 dS/m and barley (threshold 
 
 ## Known limits — read before the demo
 
-1. **District → Punjab zone mapping is indicative.** CA6938EN delineates its zones on a raster and publishes no district lookup table. The lists in `zones_punjab.json` were derived from the zone names, the report's regional references (Cholistan, Thal, Potohar, Rod-e-Kohi) and Punjab's conventional cropping regions. Every record carries `district_assignment: "indicative"`. Replace with a polygon lookup when you can get the FAO shapefile — that is the single biggest accuracy win available here.
+1. **District → Punjab zone mapping is indicative.** CA6938EN delineates its zones on a raster and publishes no district lookup table. The lists in `zones_punjab.json` were derived from the zone names, the report's regional references (Cholistan, Thal, Potohar, Rod-e-Kohi) and Punjab's conventional cropping regions. Every record carries `district_assignment: "indicative"`. Replace with a polygon lookup when you can get the FAO shapefile — that is the single biggest accuracy win available here. Twelve districts are still listed in two or three sub-zones (`KNOWN_PUNJAB_OVERLAPS` in `tests/test_zone_integrity.py` — shrink-only, and a test fails on any new overlap); the screen scores the nearest. Migration 0006 corrected PB-XIV, which had parent AEZ-VI (no shared district) and duplicated PB-XIII's Rawalpindi and Attock: PB-XIV is now Murree + Islamabad under AEZ-V.
 
 2. **lat/lon resolution is nearest-district-headquarters, not point-in-polygon.** Good enough to route a parcel; a parcel near a district boundary can land in the neighbouring zone. Every lat/lon response carries a `warning` saying so. This is the natural place to swap in your PostGIS layer — `app/services/zones.py` is the only file that would change.
 
@@ -215,16 +281,19 @@ Salinity is worth a look — ask for Bhakkar at EC 7 dS/m and barley (threshold 
 
 ## Wiring it into Cropsify
 
-The Node/Express backend calls this over HTTP; nothing here touches your database.
+The Node/Express backend is the only caller. It owns user authentication and roles and holds two service tokens: `AGRO_RECOMMEND_TOKEN` for `/recommend` (landowners) and `AGRO_ADMIN_TOKEN` for `/admin/*` (admins). In `docker-compose.yml` this service has no host port.
+
+- `POST /api/v1/recommendations` (landowner) — loads the landowner's parcel, maps its soil type, pH, area, district (from `location`) and boundary centroid onto a `/recommend` request, and stores the full result in `crop_recommendations` so later edits never rewrite an issued plan. `POST /api/v1/recommendations/:id/accept` makes the chosen crop the parcel's active crop.
+- `/api/v1/admin/agro/*` (admin) — forwards to this service's `/admin/*`, stamping `admin_user_id` from the verified JWT; `/api/v1/admin/agro/kb/*` forwards knowledge-base reads. The React admin panel's Pipeline & models, Training data, Market prices and Knowledge base pages use it.
 
 ```
-Flutter app → Node/Express → POST /api/v1/filter → shortlist of 3-15 crops
+Flutter app (landowner) → Node gateway (JWT + role) → POST /api/v1/recommend
                                    ↓
-                          yield model → × market price → top 3 by revenue
+                          feasibility screen → yield model → × market price → ranked top crops
 ```
 
 The soil fields (`soil_texture`, `soil_ph`, `soil_ec_ds_m`) map straight onto the lab-report values the farmer types in or photographs, so the filter gets sharper exactly as the farmer gives you more.
 
-Point `CROPSIFY_DATA_DIR` at a different folder to swap the datasets without touching code. `CROPSIFY_CORS_ORIGINS` takes a comma-separated allowlist (defaults to `*` — tighten it before anything public).
+Environment: `DATABASE_URL`, `DATABASE_SCHEMA` (default `agro_kb`), `CACHE_TTL_SECONDS` (knowledge-base cache, default 600), `RECOMMEND_SERVICE_TOKEN` and `ADMIN_SERVICE_TOKEN` (an empty token disables its endpoints), `CROPSIFY_CORS_ORIGINS` (empty by default — server-to-server calls need no CORS).
 
-The whole service is read-only and loads into memory at startup, so it scales horizontally with no coordination.
+The knowledge base is cached per process (TTL); training data, prices and models are read per request, and a trained model is a database row — so the service scales horizontally, with the one caveat that a knowledge-base reload reaches only the replica that received it (the others catch up within the TTL).

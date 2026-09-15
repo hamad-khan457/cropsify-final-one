@@ -1,4 +1,4 @@
-"""The admin write path: authentication, validation, audit trail and versioning.
+"""The admin write path: authentication, validation, audit trail, versioning, cache.
 
 Runs against a throwaway copy of the knowledge base in its own schema
 (AGRO_KB_TEST_SCHEMA, default agro_kb_test), reset, migrated and seeded at the
@@ -10,6 +10,8 @@ Create the schema once as a superuser:
 from __future__ import annotations
 
 import os
+import time
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -17,11 +19,12 @@ from alembic import command
 from alembic.config import Config
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, text
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import DBAPIError
 
 from app import config, data_loader, db
 from app import tables as t
+from app.data_loader import DataIntegrityError
 from app.main import app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +35,7 @@ ADMIN = "admin-42"
 API = "/api/v1"
 CALENDAR_FIELDS = [c.name for c in t.crop_calendar.columns
                    if c.name not in ("id", "lineage_id", "valid_from", "valid_to")]
+RECENT = timedelta(minutes=5)
 
 
 # --------------------------------------------------------------------------- #
@@ -43,7 +47,7 @@ def _clear_caches() -> None:
         db.get_engine().dispose()
     db.get_engine.cache_clear()
     db.get_session_factory.cache_clear()
-    data_loader.get_store.cache_clear()
+    data_loader.clear_store_cache()
 
 
 def _reset_schema(engine) -> None:
@@ -104,9 +108,15 @@ def audit_rows_since(kb, audit_id: int) -> list:
                             .order_by(t.kb_audit.c.id)).all()
 
 
-def db_today(kb):
+def db_now(kb):
     with kb.connect() as conn:
-        return conn.scalar(select(func.current_date()))
+        return conn.scalar(select(func.clock_timestamp()))
+
+
+def reload(client) -> dict:
+    r = client.post(f"{API}/admin/reload", headers=AUTH)
+    assert r.status_code == 200, r.text
+    return r.json()
 
 
 def crop_body(client, crop_id: str = "wheat", **changes) -> dict:
@@ -140,16 +150,17 @@ def set_path(body: dict, path: tuple, value) -> dict:
 # Authentication
 # --------------------------------------------------------------------------- #
 
-WRITE_ENDPOINTS = [
+ADMIN_ENDPOINTS = [
     ("POST", "/admin/crops"), ("PUT", "/admin/crops/wheat"), ("DELETE", "/admin/crops/wheat"),
     ("POST", "/admin/calendar"), ("PUT", "/admin/calendar/1"), ("DELETE", "/admin/calendar/1"),
     ("PUT", "/admin/zones/PB-VIII/crops"), ("PUT", "/admin/districts/Okara"),
+    ("POST", "/admin/reload"),
 ]
 
 
 @pytest.mark.parametrize("headers", [{}, {"X-Service-Token": "wrong"}, {"X-Service-Token": ""}],
                          ids=["missing", "wrong", "empty"])
-@pytest.mark.parametrize("method,path", WRITE_ENDPOINTS)
+@pytest.mark.parametrize("method,path", ADMIN_ENDPOINTS)
 def test_admin_endpoints_require_the_service_token(client, kb, method, path, headers):
     """401 comes before body validation, and nothing is written or audited."""
     before = last_audit_id(kb)
@@ -275,6 +286,7 @@ def test_crop_lifecycle_is_audited_and_versioned(client, kb):
     r = client.post(f"{API}/admin/crops", headers=AUTH, json=body)
     assert r.status_code == 201, r.text
     assert r.json()["action"] == "create" and r.json()["record"]["id"] == "barley_test"
+    assert r.json()["record"]["active"] is True
 
     old_min = body["crop"]["water_requirement_mm"]["min"]
     body["crop"]["water_requirement_mm"]["min"] = old_min + 50
@@ -297,12 +309,15 @@ def test_crop_lifecycle_is_audited_and_versioned(client, kb):
     assert change.after["water_requirement_mm"]["min"] == old_min + 50
     assert removal.before["id"] == "barley_test" and removal.after is None
 
-    today = db_today(kb)
+    now = db_now(kb)
     with kb.connect() as conn:
         history = conn.execute(select(t.crops_history).where(t.crops_history.c.id == "barley_test")
                                .order_by(t.crops_history.c.history_id)).all()
         assert conn.scalar(select(t.crops.c.id).where(t.crops.c.id == "barley_test")) is None
-    assert [(h.operation, h.valid_to) for h in history] == [("UPDATE", today), ("DELETE", today)]
+    assert [h.operation for h in history] == ["UPDATE", "DELETE"]
+    assert history[0].valid_to == history[1].valid_from      # consecutive versions share a boundary
+    assert history[0].valid_from < history[0].valid_to < history[1].valid_to <= now
+    assert now - RECENT < history[0].valid_to
     assert history[0].water_requirement_mm["min"] == old_min
     assert history[1].water_requirement_mm["min"] == old_min + 50
 
@@ -311,7 +326,7 @@ def test_deleting_a_referenced_crop_is_refused_atomically(client, kb):
     before = last_audit_id(kb)
     r = client.request("DELETE", f"{API}/admin/crops/wheat", headers=AUTH,
                        json={"admin_user_id": ADMIN})
-    assert r.status_code == 409 and "still referenced" in r.text
+    assert r.status_code == 409 and "still referenced" in r.text and "retire it instead" in r.text
     assert last_audit_id(kb) == before
     with kb.connect() as conn:
         assert conn.scalar(select(t.crops.c.id).where(t.crops.c.id == "wheat")) == "wheat"
@@ -333,13 +348,16 @@ def test_calendar_edit_closes_the_previous_version(client, kb):
     new = r.json()["record"]
     assert new["id"] != old.id and new["lineage_id"] == old.lineage_id
 
-    today = db_today(kb)
+    now = db_now(kb)
     cal = t.crop_calendar
     with kb.connect() as conn:
         versions = conn.execute(select(cal).where(cal.c.lineage_id == old.lineage_id)
                                 .order_by(cal.c.id)).all()
-    assert [(v.id, v.valid_to) for v in versions] == [(old.id, today), (new["id"], None)]
-    assert versions[1].valid_from == today and versions[1].sowing_start_month == 11
+    assert [v.id for v in versions] == [old.id, new["id"]]
+    closed, opened = versions
+    assert closed.valid_to == opened.valid_from and opened.valid_to is None
+    assert now - RECENT < closed.valid_to <= now
+    assert opened.sowing_start_month == 11
 
     [audit] = audit_rows_since(kb, start)
     assert (audit.action, audit.table_name, audit.record_id) == ("update", "crop_calendar",
@@ -353,7 +371,7 @@ def test_calendar_edit_closes_the_previous_version(client, kb):
     assert last_audit_id(kb) == audit.id
 
     # Written rows round-trip through the loader, and the entry keeps its place.
-    data_loader.reload_store()
+    reload(client)
     listing = client.get(f"{API}/calendar").json()
     edited = listing[position]
     assert (edited["crop_id"], edited["province"], edited["variant"]) == ("wheat", "Punjab", old.variant)
@@ -380,13 +398,77 @@ def test_calendar_entry_create_and_retire(client, kb):
     cal = t.crop_calendar
     with kb.connect() as conn:
         retired = conn.execute(select(cal).where(cal.c.id == created["id"])).one()
-    assert retired.valid_to == db_today(kb)
+    assert retired.valid_from < retired.valid_to <= db_now(kb)
     assert [(a.action, a.record_id) for a in audit_rows_since(kb, start)] == [
         ("create", str(created["id"])), ("delete", str(created["id"]))]
 
-    data_loader.reload_store()
+    reload(client)
     variants = {e["variant"] for e in client.get(f"{API}/calendar", params={"province": "Sindh"}).json()}
     assert "admin test variant" not in variants
+
+
+def test_two_edits_in_the_same_second_are_distinct_versions(client, kb):
+    """timestamptz versions: back-to-back edits never collapse into a zero-length version."""
+    cal = t.crop_calendar
+    with kb.connect() as conn:
+        base = conn.execute(select(cal).where(cal.c.valid_to.is_(None),
+                                              cal.c.crop_id.notin_(["wheat", "barley"]))
+                            .order_by(cal.c.lineage_id)).first()
+    first = client.put(f"{API}/admin/calendar/{base.id}", headers=AUTH,
+                       json=calendar_body(base, sowing_label="same-second edit 1"))
+    second = client.put(f"{API}/admin/calendar/{first.json()['record']['id']}", headers=AUTH,
+                        json=calendar_body(base, sowing_label="same-second edit 2"))
+    assert first.status_code == 200 and second.status_code == 200, (first.text, second.text)
+
+    crop_id = next(c["id"] for c in reversed(client.get(f"{API}/crops").json())
+                   if c["id"] not in {"wheat", "barley"})
+    body = crop_body(client, crop_id)
+    original_notes = body["crop"]["notes"]
+    edits = []
+    for note in ("same-second note 1", "same-second note 2"):
+        body["crop"]["notes"] = note
+        edits.append(client.put(f"{API}/admin/crops/{crop_id}", headers=AUTH, json=body))
+    assert all(r.status_code == 200 for r in edits), [r.text for r in edits]
+
+    with kb.connect() as conn:
+        # Calendar: the lineage now has three versions with shared, strictly ordered boundaries.
+        versions = conn.execute(select(cal).where(cal.c.lineage_id == base.lineage_id)
+                                .order_by(cal.c.valid_from)).all()
+        assert [v.sowing_label for v in versions] == [
+            base.sowing_label, "same-second edit 1", "same-second edit 2"]
+        t1, t2 = versions[1].valid_from, versions[2].valid_from
+        assert versions[0].valid_to == t1 and versions[1].valid_to == t2 and versions[2].valid_to is None
+        assert t1 < t2 and t2 - t1 < timedelta(seconds=1)
+
+        def label_at(instant):
+            return conn.scalars(select(cal.c.sowing_label).where(
+                cal.c.lineage_id == base.lineage_id, cal.c.valid_from <= instant,
+                or_(cal.c.valid_to.is_(None), cal.c.valid_to > instant))).all()
+
+        assert label_at(t1 - timedelta(microseconds=1)) == [base.sowing_label]
+        assert label_at(t1) == ["same-second edit 1"]
+        assert label_at(t2 - timedelta(microseconds=1)) == ["same-second edit 1"]
+        assert label_at(t2) == ["same-second edit 2"]
+
+        # Crops: history first, falling back to the live row.
+        h = t.crops_history
+        history = conn.execute(select(h).where(h.c.id == crop_id).order_by(h.c.history_id)).all()
+        assert [row.notes for row in history[-2:]] == [original_notes, "same-second note 1"]
+        c1, c2 = history[-2].valid_to, history[-1].valid_to
+        assert history[-1].valid_from == c1 and c1 < c2 and c2 - c1 < timedelta(seconds=1)
+
+        def notes_at(instant):
+            past = conn.execute(select(h.c.notes).where(h.c.id == crop_id, h.c.valid_from <= instant,
+                                                        h.c.valid_to > instant)
+                                .order_by(h.c.history_id.desc()).limit(1)).first()
+            if past is not None:
+                return past.notes
+            return conn.scalar(select(t.crops.c.notes).where(t.crops.c.id == crop_id))
+
+        assert notes_at(c1 - timedelta(microseconds=1)) == original_notes
+        assert notes_at(c1) == "same-second note 1"
+        assert notes_at(c2 - timedelta(microseconds=1)) == "same-second note 1"
+        assert notes_at(c2) == "same-second note 2"
 
 
 def test_replacing_a_zone_crop_list(client, kb):
@@ -406,7 +488,7 @@ def test_replacing_a_zone_crop_list(client, kb):
     assert audit.before["suitable_crops"] == zone["suitable_crops"]
     assert audit.before["dominant_crops"] == zone["dominant_crops"]
 
-    data_loader.reload_store()
+    reload(client)
     reloaded = client.get(f"{API}/zones/PB-VIII").json()
     assert (reloaded["suitable_crops"], reloaded["dominant_crops"]) == (suitable, dominant)
     scores = {row["crop_id"]: row for row in client.get(f"{API}/zones/PB-VIII/crops").json()}
@@ -439,7 +521,7 @@ def test_reassigning_and_creating_districts(client, kb):
     assert "PB-VIII" in audits[0].before["punjab_zones"]
     assert audits[1].before is None
 
-    data_loader.reload_store()
+    reload(client)
     okara = client.get(f"{API}/zones/resolve", params={"district": "Okara"}).json()
     assert [z["id"] for z in okara["punjab_zones"]] == ["PB-X"]
     assert [z["id"] for z in okara["national_zones"]] == [parent]
@@ -447,6 +529,143 @@ def test_reassigning_and_creating_districts(client, kb):
     assert testabad["province"] == "Punjab"
     assert [z["id"] for z in testabad["punjab_zones"]] == ["PB-VIII"]
 
+
+# --------------------------------------------------------------------------- #
+# Retiring crops
+# --------------------------------------------------------------------------- #
+
+def test_retiring_a_crop_hides_it_from_current_reads(client, kb):
+    reload(client)
+    hits = client.post(f"{API}/filter", json={"district": "Multan", "min_score": 0.0,
+                                              "limit": 100}).json()["results"]
+    crop_id = next(h["crop_id"] for h in hits
+                   if h["crop_id"] not in {"wheat", "barley"} and h["calendar"])
+    body = crop_body(client, crop_id)
+    start = last_audit_id(kb)
+
+    body["crop"]["active"] = False
+    r = client.put(f"{API}/admin/crops/{crop_id}", headers=AUTH, json=body)
+    assert r.status_code == 200, r.text
+    assert r.json()["record"]["active"] is False
+    [audit] = audit_rows_since(kb, start)
+    assert audit.before["active"] is True and audit.after["active"] is False
+
+    reload(client)
+    assert crop_id not in {c["id"] for c in client.get(f"{API}/crops").json()}
+    assert client.get(f"{API}/crops/{crop_id}").status_code == 404
+    hits = client.post(f"{API}/filter", json={"district": "Multan", "min_score": 0.0,
+                                              "limit": 100}).json()["results"]
+    assert crop_id not in {h["crop_id"] for h in hits}
+    assert crop_id not in {e["crop_id"] for e in client.get(f"{API}/calendar").json()}
+    assert all(crop_id not in z["suitable_crops"]
+               for layer in client.get(f"{API}/zones").json().values() for z in layer)
+
+    # Still in the database: the row, its zone lists, its calendar history and its versions.
+    with kb.connect() as conn:
+        assert conn.scalar(select(t.crops.c.active).where(t.crops.c.id == crop_id)) is False
+        assert conn.scalar(select(func.count()).select_from(t.zone_crops)
+                           .where(t.zone_crops.c.crop_id == crop_id)) > 0
+        assert conn.scalar(select(func.count()).select_from(t.crop_calendar)
+                           .where(t.crop_calendar.c.crop_id == crop_id)) > 0
+        last_version = conn.execute(select(t.crops_history).where(t.crops_history.c.id == crop_id)
+                                    .order_by(t.crops_history.c.history_id.desc())).first()
+        assert last_version.active is True
+    r = client.request("DELETE", f"{API}/admin/crops/{crop_id}", headers=AUTH,
+                       json={"admin_user_id": ADMIN})
+    assert r.status_code == 409
+
+    # Omitting `active` on an edit keeps the crop retired; true brings it back.
+    body["crop"].pop("active")
+    body["crop"]["name_en"] += " (edited while retired)"
+    r = client.put(f"{API}/admin/crops/{crop_id}", headers=AUTH, json=body)
+    assert r.status_code == 200 and r.json()["record"]["active"] is False
+    body["crop"]["active"] = True
+    assert client.put(f"{API}/admin/crops/{crop_id}", headers=AUTH, json=body).status_code == 200
+    reload(client)
+    assert crop_id in {c["id"] for c in client.get(f"{API}/crops").json()}
+    hits = client.post(f"{API}/filter", json={"district": "Multan", "min_score": 0.0,
+                                              "limit": 100}).json()["results"]
+    assert crop_id in {h["crop_id"] for h in hits}
+
+
+# --------------------------------------------------------------------------- #
+# The TTL cache and POST /admin/reload
+# --------------------------------------------------------------------------- #
+
+def test_a_write_is_served_after_reload_not_before(client, kb):
+    """Acceptance: change wheat's sowing window, and /filter reflects it after reload."""
+    reload(client)
+    query = {"season": "rabi", "sowing_month": 11}
+    district = next(d["name"] for d in client.get(f"{API}/zones/districts",
+                                                  params={"province": "Punjab"}).json()
+                    if "wheat" in {h["crop_id"] for h in client.post(
+                        f"{API}/filter", json={"district": d["name"], **query}).json()["results"]})
+
+    cal = t.crop_calendar
+    with kb.connect() as conn:
+        punjab_wheat = conn.execute(select(cal).where(cal.c.crop_id == "wheat",
+                                                      cal.c.province == "Punjab",
+                                                      cal.c.valid_to.is_(None))).all()
+    for row in punjab_wheat:
+        r = client.put(f"{API}/admin/calendar/{row.id}", headers=AUTH, json=calendar_body(
+            row, sowing_start_month=2, sowing_start_fortnight=1,
+            sowing_end_month=3, sowing_end_fortnight=2, sowing_label="February to March (test)"))
+        assert r.status_code == 200, r.text
+
+    def wheat() -> dict | None:
+        results = client.post(f"{API}/filter", json={"district": district, **query,
+                                                      "min_score": 0.0}).json()["results"]
+        return next((h for h in results if h["crop_id"] == "wheat"), None)
+
+    before = wheat()
+    assert before and not any("sowing outside" in p for p in before["penalties"]), \
+        "the cached Store should still hold the old window before reload"
+    body = reload(client)
+    assert body["status"] == "reloaded" and body["datasets"]["crops"] >= 21
+    # November is now more than a month from the February-March window: penalised, not removed.
+    after = wheat()
+    assert after["score"] == pytest.approx(max(0.0, before["score"] - 0.25))
+    assert any("sowing outside the recommended window" in p for p in after["penalties"])
+
+
+def test_store_is_reread_once_the_ttl_expires(client, kb, monkeypatch):
+    fake_now = [1_000_000.0]
+    monkeypatch.setattr(config, "CACHE_TTL_SECONDS", 600)
+    monkeypatch.setattr(data_loader, "_clock", lambda: fake_now[0])
+    reload(client)
+
+    body = crop_body(client, "barley")
+    new_name = body["crop"]["name_en"] + " (ttl test)"
+    body["crop"]["name_en"] = new_name
+    assert client.put(f"{API}/admin/crops/barley", headers=AUTH, json=body).status_code == 200
+
+    fake_now[0] += 599
+    assert client.get(f"{API}/crops/barley").json()["name_en"] != new_name
+    fake_now[0] += 2
+    assert client.get(f"{API}/crops/barley").json()["name_en"] == new_name
+
+
+def test_a_failed_reload_keeps_serving_the_previous_load(client, kb, monkeypatch):
+    reload(client)
+    before = client.get(f"{API}/crops").json()
+
+    def broken_load(conn):
+        raise DataIntegrityError("simulated bad data")
+
+    monkeypatch.setattr(data_loader, "_load", broken_load)
+    r = client.post(f"{API}/admin/reload", headers=AUTH)
+    assert r.status_code == 503 and "previous load" in r.text
+    assert client.get(f"{API}/crops").json() == before
+
+    # A TTL-expiry re-read that fails keeps serving the previous load too.
+    monkeypatch.setattr(data_loader, "_clock", lambda: time.monotonic() + 10_000_000)
+    assert client.get(f"{API}/crops").status_code == 200
+    assert client.get(f"{API}/crops").json() == before
+
+
+# --------------------------------------------------------------------------- #
+# Append-only tables
+# --------------------------------------------------------------------------- #
 
 @pytest.mark.parametrize("table", ["kb_audit", "crops_history"])
 @pytest.mark.parametrize("statement", ["UPDATE {table} SET recorded_at = now()",

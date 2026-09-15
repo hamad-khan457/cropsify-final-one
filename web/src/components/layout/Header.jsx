@@ -3,6 +3,10 @@ import { useLocation } from 'react-router-dom';
 const TITLES = {
   '/':        'Dashboard',
   '/users':   'User Management',
+  '/crop-pipeline':  'Crop Recommendation Pipeline',
+  '/training-data':  'Yield Training Data',
+  '/market-prices':  'Market Prices',
+  '/knowledge-base': 'Agro Knowledge Base',
   '/profile': 'My Profile',
 };
 

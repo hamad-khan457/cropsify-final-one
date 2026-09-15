@@ -2,7 +2,7 @@ const { query } = require('../../config/database');
 
 async function findAllByOwner(ownerId) {
   const { rows } = await query(
-    `SELECT id, name, location, area_acres, soil_type, ph_level,
+    `SELECT id, name, location, area_acres, soil_type, ph_level, soil_ec_ds_m,
             nitrogen, phosphorus, potassium, irrigation,
             coordinates, active_crop, ndvi_score, is_active, created_at
      FROM parcels WHERE owner_id = $1 AND is_active = TRUE
@@ -28,15 +28,15 @@ async function findByIdAndOwner(id, ownerId) {
   return rows[0] || null;
 }
 
-async function create({ ownerId, name, location, areaAcres, soilType, phLevel,
+async function create({ ownerId, name, location, areaAcres, soilType, phLevel, soilEcDsM,
                         nitrogen, phosphorus, potassium, irrigation, coordinates }) {
   const { rows } = await query(
     `INSERT INTO parcels
-       (owner_id, name, location, area_acres, soil_type, ph_level,
+       (owner_id, name, location, area_acres, soil_type, ph_level, soil_ec_ds_m,
         nitrogen, phosphorus, potassium, irrigation, coordinates)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      RETURNING *`,
-    [ownerId, name, location, areaAcres, soilType, phLevel,
+    [ownerId, name, location, areaAcres, soilType, phLevel, soilEcDsM ?? null,
      nitrogen, phosphorus, potassium, irrigation,
      JSON.stringify(coordinates)],
   );
@@ -44,7 +44,7 @@ async function create({ ownerId, name, location, areaAcres, soilType, phLevel,
 }
 
 async function update(id, ownerId, fields) {
-  const allowed = ['name','location','area_acres','soil_type','ph_level',
+  const allowed = ['name','location','area_acres','soil_type','ph_level','soil_ec_ds_m',
                    'nitrogen','phosphorus','potassium','irrigation',
                    'coordinates','active_crop'];
   const sets = [];

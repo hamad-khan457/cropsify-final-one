@@ -59,4 +59,8 @@ class ApiConfig {
   // ── Scan ────────────────────────────────────────────────────────────────────
   static String get scanPredict => '$base/scan/predict';
   static String get scanHistory => '$base/scan/history';
+
+  // ── Crop recommendations (landowners) ───────────────────────────────────────
+  static String get recommendations                => '$base/recommendations';
+  static String recommendationAccept(String id)    => '$base/recommendations/$id/accept';
 }

@@ -35,6 +35,40 @@ def window_contains_month(window: dict, month: int) -> bool:
     return (month_end >= start) or (month_start <= end)
 
 
+def sowing_gap_fortnights(window: dict, month: int) -> int:
+    """0 when the window touches the month, else the fortnights strictly between them.
+
+    Measured round the year, so December is one fortnight from a window opening mid-January.
+    """
+    if window_contains_month(window, month):
+        return 0
+    start = _point_index(window["start"]["month"], window["start"]["fortnight"])
+    end = _point_index(window["end"]["month"], window["end"]["fortnight"])
+    month_start, month_end = _point_index(month, 1), _point_index(month, 2)
+    ahead = (start - month_end) % 24     # the window opens after the month
+    behind = (month_start - end) % 24    # the window closed before the month
+    return min(ahead, behind) - 1
+
+
+def fortnight_of(day: date) -> int:
+    return _point_index(day.month, 1 if day.day <= 15 else 2)
+
+
+def _span(start: int, end: int) -> set[int]:
+    """Fortnight indices from start to end inclusive, wrapping the year end."""
+    return {(start + i) % 24 for i in range((end - start) % 24 + 1)}
+
+
+def window_open_within(window: dict, start: date, days: int) -> bool:
+    """Is the window open at some point between `start` and `days` days later?"""
+    if days >= 365:
+        return True
+    upcoming = _span(fortnight_of(start), fortnight_of(start + timedelta(days=days)))
+    open_ = _span(_point_index(window["start"]["month"], window["start"]["fortnight"]),
+                  _point_index(window["end"]["month"], window["end"]["fortnight"]))
+    return bool(upcoming & open_)
+
+
 def months_in_window(window: dict) -> list[int]:
     start_m, end_m = window["start"]["month"], window["end"]["month"]
     if start_m <= end_m:

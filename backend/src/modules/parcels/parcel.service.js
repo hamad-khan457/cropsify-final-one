@@ -11,7 +11,7 @@ async function getParcelById(id, ownerId) {
 }
 
 async function registerParcel(ownerId, body) {
-  const { name, location, areaAcres, soilType, phLevel,
+  const { name, location, areaAcres, soilType, phLevel, soilEcDsM,
           nitrogen, phosphorus, potassium, irrigation, coordinates } = body;
 
   if (coordinates && coordinates.length < 3) {
@@ -22,7 +22,7 @@ async function registerParcel(ownerId, body) {
   }
 
   return repo.create({
-    ownerId, name, location, areaAcres, soilType, phLevel,
+    ownerId, name, location, areaAcres, soilType, phLevel, soilEcDsM,
     nitrogen, phosphorus, potassium, irrigation,
     coordinates: coordinates || [],
   });

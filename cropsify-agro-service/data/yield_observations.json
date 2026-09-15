@@ -1,0 +1,202 @@
+{
+  "meta": {
+    "dataset": "yield_observations",
+    "status": "PLACEHOLDER - not verified statistics",
+    "description": "Starter training data for the Cropsify yield model: one national yield per crop so the recommendation pipeline works on a fresh install. Replace through the admin panel with district / province yields from the Crop Reporting Service (Punjab), the Pakistan Bureau of Statistics or AMIS, then retrain.",
+    "units": {
+      "yield_kg_per_acre": "kg per acre (1 maund = 40 kg)"
+    },
+    "levels": "province null = national figure; district_name requires province"
+  },
+  "observations": [
+    {
+      "crop_id": "wheat",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 1200,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 1400,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "paddy"
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 1900,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "paddy"
+    },
+    {
+      "crop_id": "maize",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 2400,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 750,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "seed cotton (phutti)"
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 27000,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "stripped cane"
+    },
+    {
+      "crop_id": "chickpea",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 280,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 250,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 260,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 450,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 650,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 550,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "pods in shell"
+    },
+    {
+      "crop_id": "potato",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 9500,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 7300,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 4300,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 750,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "dry chilli"
+    },
+    {
+      "crop_id": "sorghum",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 280,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "grain only"
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 380,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "grain only"
+    },
+    {
+      "crop_id": "barley",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 350,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "soybean",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 400,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": null,
+      "district_name": null,
+      "year": 2024,
+      "yield_kg_per_acre": 28000,
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "green fodder, all cuts"
+    }
+  ]
+}

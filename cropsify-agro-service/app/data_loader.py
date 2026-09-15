@@ -4,18 +4,28 @@ PostgreSQL is the source of truth: seeded once from data/*.json by
 scripts/seed_from_json.py, edited through the admin API after that. The Store
 shape and its lookups are unchanged from the JSON-file version, so every router
 and service reads exactly the dicts it read before.
+
+Only active crops are loaded. A retired crop - with its zone-list rows and its
+calendar entries - stays in the database for history and as_of reads, but out
+of every current read.
+
+A loaded Store is served for CACHE_TTL_SECONDS and then re-read; reload_store()
+(POST /api/v1/admin/reload) re-reads at once. The cache is per process.
 """
 from __future__ import annotations
 
 import logging
+import threading
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
-from functools import cached_property, lru_cache
+from functools import cached_property
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.engine import Connection
 
+from app import config
 from app import tables as t
 from app.db import get_engine
 from app.services import suitability as suitability_svc
@@ -35,8 +45,16 @@ class Store:
     districts: dict[str, dict] = field(default_factory=dict)
     calendar: list[dict] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
+    rotation_rules: list[dict] = field(default_factory=list)
 
     # ---------------- lookups ----------------
+
+    @cached_property
+    def _rotation_index(self) -> dict[tuple[str, str], dict]:
+        return {(r["previous_crop_id"], r["next_crop_id"]): r for r in self.rotation_rules}
+
+    def rotation_rule(self, previous_crop_id: str, next_crop_id: str) -> dict | None:
+        return self._rotation_index.get((previous_crop_id, next_crop_id))
 
     @cached_property
     def _suitability_by_zone(self) -> dict[str, list[dict]]:
@@ -86,6 +104,7 @@ class Store:
             "districts": len(self.districts),
             "calendar_entries": len(self.calendar),
             "suitability_rows": len(self.suitability),
+            "rotation_rules": len(self.rotation_rules),
         }
 
 
@@ -199,7 +218,9 @@ def _load(conn: Connection) -> Store:
 
     suitable: dict[tuple[str, str], list[str]] = defaultdict(list)
     dominant_ranked: dict[tuple[str, str], list[tuple[int, str]]] = defaultdict(list)
-    for r in rows(select(t.zone_crops).order_by(t.zone_crops.c.position, t.zone_crops.c.crop_id)):
+    for r in rows(select(t.zone_crops).join(t.crops, t.crops.c.id == t.zone_crops.c.crop_id)
+                  .where(t.crops.c.active)
+                  .order_by(t.zone_crops.c.position, t.zone_crops.c.crop_id)):
         key = (r["zone_layer"], r["zone_id"])
         suitable[key].append(r["crop_id"])
         if r["is_dominant"]:
@@ -273,10 +294,12 @@ def _load(conn: Connection) -> Store:
 
     # Ordered by lineage, so an edited entry keeps its place in the list.
     calendar = [_calendar_entry(r) for r in rows(
-        select(t.crop_calendar).where(t.crop_calendar.c.valid_to.is_(None))
+        select(t.crop_calendar).join(t.crops, t.crops.c.id == t.crop_calendar.c.crop_id)
+        .where(t.crop_calendar.c.valid_to.is_(None), t.crops.c.active)
         .order_by(t.crop_calendar.c.lineage_id))]
 
-    crops = {r["id"]: _crop(r) for r in rows(select(t.crops).order_by(t.crops.c.id))}
+    crops = {r["id"]: _crop(r)
+             for r in rows(select(t.crops).where(t.crops.c.active).order_by(t.crops.c.id))}
     if not crops:
         raise DataIntegrityError(
             "the knowledge base is empty - run `alembic upgrade head` and "
@@ -287,7 +310,12 @@ def _load(conn: Connection) -> Store:
     if missing_meta:
         raise DataIntegrityError(f"dataset_meta is missing: {', '.join(missing_meta)}")
 
+    # A rule naming a retired crop stays in the database but out of the screen.
+    rotation_rules = [dict(r) for r in rows(select(t.rotation_rules).order_by(t.rotation_rules.c.id))
+                      if r["previous_crop_id"] in crops and r["next_crop_id"] in crops]
+
     return Store(
+        rotation_rules=rotation_rules,
         crops=crops,
         national_zones=national,
         punjab_zones=punjab,
@@ -329,8 +357,7 @@ def _validate(store: Store) -> None:
             "dataset integrity check failed:\n  - " + "\n  - ".join(problems))
 
 
-@lru_cache(maxsize=1)
-def get_store() -> Store:
+def _load_store() -> Store:
     # One snapshot for every query, so a concurrent admin write can never hand
     # the loader half of an edit.
     with get_engine().connect().execution_options(isolation_level="REPEATABLE READ") as conn:
@@ -340,6 +367,54 @@ def get_store() -> Store:
     return store
 
 
+# ---------------- the per-process TTL cache ----------------
+
+_clock = time.monotonic
+_lock = threading.Lock()
+_cached: Store | None = None
+_loaded_at = 0.0
+
+
+def _is_fresh() -> bool:
+    age = _clock() - _loaded_at
+    return _cached is not None and 0 <= age < config.CACHE_TTL_SECONDS
+
+
+def get_store() -> Store:
+    """The loaded Store, re-read from PostgreSQL once it is CACHE_TTL_SECONDS old.
+
+    If a re-read fails the previous load keeps being served (and the failure is
+    logged) until the next attempt a TTL later; only the very first load raises.
+    """
+    global _cached, _loaded_at
+    if _is_fresh():
+        return _cached
+    with _lock:
+        if _is_fresh():   # another request re-read it while this one waited
+            return _cached
+        try:
+            store = _load_store()
+        except Exception:
+            if _cached is None:
+                raise
+            log.exception("re-reading the knowledge base failed; serving the previous load")
+            _loaded_at = _clock()
+            return _cached
+        _cached, _loaded_at = store, _clock()
+        return store
+
+
 def reload_store() -> Store:
-    get_store.cache_clear()
-    return get_store()
+    """Re-read now. Raises if the database cannot be read; the previous load stays cached."""
+    global _cached, _loaded_at
+    with _lock:
+        store = _load_store()
+        _cached, _loaded_at = store, _clock()
+        return store
+
+
+def clear_store_cache() -> None:
+    """Forget the loaded Store, so the next get_store() reads the database."""
+    global _cached
+    with _lock:
+        _cached = None

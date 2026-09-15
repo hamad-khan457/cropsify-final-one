@@ -1,0 +1,202 @@
+{
+  "meta": {
+    "dataset": "market_prices",
+    "status": "PLACEHOLDER - not verified prices",
+    "description": "Starter economics for the recommendation pipeline: one national farm-gate price and input cost per crop. Replace through the admin panel with current AMIS / provincial market committee prices and cost-of-production estimates.",
+    "units": {
+      "price_pkr_per_40kg": "PKR per 40 kg (maund), same product basis as the yield row",
+      "input_cost_pkr_per_acre": "PKR per acre, excluding land rent"
+    }
+  },
+  "prices": [
+    {
+      "crop_id": "wheat",
+      "province": null,
+      "price_pkr_per_40kg": 3900,
+      "input_cost_pkr_per_acre": 95000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": null,
+      "price_pkr_per_40kg": 4800,
+      "input_cost_pkr_per_acre": 110000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "paddy"
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": null,
+      "price_pkr_per_40kg": 3000,
+      "input_cost_pkr_per_acre": 105000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "paddy"
+    },
+    {
+      "crop_id": "maize",
+      "province": null,
+      "price_pkr_per_40kg": 2400,
+      "input_cost_pkr_per_acre": 130000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": null,
+      "price_pkr_per_40kg": 8000,
+      "input_cost_pkr_per_acre": 120000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "seed cotton (phutti)"
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": null,
+      "price_pkr_per_40kg": 425,
+      "input_cost_pkr_per_acre": 210000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "stripped cane"
+    },
+    {
+      "crop_id": "chickpea",
+      "province": null,
+      "price_pkr_per_40kg": 10000,
+      "input_cost_pkr_per_acre": 40000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": null,
+      "price_pkr_per_40kg": 11000,
+      "input_cost_pkr_per_acre": 42000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": null,
+      "price_pkr_per_40kg": 10000,
+      "input_cost_pkr_per_acre": 45000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": null,
+      "price_pkr_per_40kg": 8000,
+      "input_cost_pkr_per_acre": 50000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": null,
+      "price_pkr_per_40kg": 7000,
+      "input_cost_pkr_per_acre": 70000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": null,
+      "price_pkr_per_40kg": 10000,
+      "input_cost_pkr_per_acre": 65000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "pods in shell"
+    },
+    {
+      "crop_id": "potato",
+      "province": null,
+      "price_pkr_per_40kg": 2000,
+      "input_cost_pkr_per_acre": 280000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": null,
+      "price_pkr_per_40kg": 2500,
+      "input_cost_pkr_per_acre": 200000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": null,
+      "price_pkr_per_40kg": 2500,
+      "input_cost_pkr_per_acre": 220000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": null,
+      "price_pkr_per_40kg": 20000,
+      "input_cost_pkr_per_acre": 170000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "dry chilli"
+    },
+    {
+      "crop_id": "sorghum",
+      "province": null,
+      "price_pkr_per_40kg": 3000,
+      "input_cost_pkr_per_acre": 25000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "grain only"
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": null,
+      "price_pkr_per_40kg": 3200,
+      "input_cost_pkr_per_acre": 28000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "grain only"
+    },
+    {
+      "crop_id": "barley",
+      "province": null,
+      "price_pkr_per_40kg": 3300,
+      "input_cost_pkr_per_acre": 25000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "soybean",
+      "province": null,
+      "price_pkr_per_40kg": 9000,
+      "input_cost_pkr_per_acre": 55000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": null,
+      "price_pkr_per_40kg": 250,
+      "input_cost_pkr_per_acre": 55000,
+      "effective_from": "2024-10-01",
+      "source": "Placeholder seed value (indicative order of magnitude, not a verified statistic) - replace with CRS / PBS / AMIS figures",
+      "notes": "green fodder, all cuts"
+    }
+  ]
+}

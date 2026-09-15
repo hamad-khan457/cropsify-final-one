@@ -816,12 +816,10 @@
       "name": "Rawalpindi",
       "province": "Punjab",
       "national_zones": [
-        "AEZ-V",
-        "AEZ-VI"
+        "AEZ-V"
       ],
       "punjab_zones": [
-        "PB-XIII",
-        "PB-XIV"
+        "PB-XIII"
       ],
       "centroid": {
         "lat": 33.5651,
@@ -832,12 +830,10 @@
       "name": "Attock",
       "province": "Punjab",
       "national_zones": [
-        "AEZ-V",
-        "AEZ-VI"
+        "AEZ-V"
       ],
       "punjab_zones": [
-        "PB-XIII",
-        "PB-XIV"
+        "PB-XIII"
       ],
       "centroid": {
         "lat": 33.766,
@@ -890,8 +886,7 @@
       "name": "Islamabad",
       "province": "Islamabad Capital Territory",
       "national_zones": [
-        "AEZ-V",
-        "AEZ-VI"
+        "AEZ-V"
       ],
       "punjab_zones": [
         "PB-XIV"
@@ -1002,9 +997,12 @@
       "name": "Murree",
       "province": "Punjab",
       "national_zones": [
-        "AEZ-VI"
+        "AEZ-VI",
+        "AEZ-V"
       ],
-      "punjab_zones": [],
+      "punjab_zones": [
+        "PB-XIV"
+      ],
       "centroid": {
         "lat": 33.907,
         "lon": 73.3943

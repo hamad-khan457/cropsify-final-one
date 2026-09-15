@@ -8,6 +8,8 @@ const usersRoutes   = require('./modules/users/users.routes');
 const adminRoutes   = require('./modules/admin/admin.routes');
 const parcelRoutes  = require('./modules/parcels/parcel.routes');
 const scanRoutes    = require('./modules/scan/scan.routes');
+const recommendationRoutes = require('./modules/recommendations/recommendation.routes');
+const agroAdminRoutes      = require('./modules/agro-admin/agro-admin.routes');
 const { errorHandler, notFoundHandler } = require('./middleware/error.middleware');
 const { apiLimiter } = require('./middleware/rateLimiter.middleware');
 
@@ -54,6 +56,8 @@ app.use('/api/v1', apiLimiter);
 
 app.use('/api/v1/auth',    authRoutes);
 app.use('/api/v1/users',   usersRoutes);
+// Admin access to the crop recommendation microservice (training data, models, knowledge base)
+app.use('/api/v1/admin/agro', agroAdminRoutes);
 app.use('/api/v1/admin',   adminRoutes);
 
 // Module 2 routes
@@ -61,6 +65,9 @@ app.use('/api/v1/parcels', parcelRoutes);
 
 // ML scan
 app.use('/api/v1/scan', scanRoutes);
+
+// Crop recommendation pipeline (landowners only) — proxied to cropsify-agro-service
+app.use('/api/v1/recommendations', recommendationRoutes);
 
 // Error handling
 app.use(notFoundHandler);

@@ -1,0 +1,171 @@
+"""Schemas for the crop recommendation pipeline and its training-data admin API."""
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Any
+
+from pydantic import BaseModel, Field, model_validator
+
+from app.models import (CalendarEntry, ExcludedCrop, FilterRequest, Province, Range, Rating,
+                        Season, ZoneLayer, ZoneResolution, ZoneSelection)
+from app.models_write import AdminRequest, _Strict
+
+# --------------------------------------------------------------------------- #
+# POST /recommend
+# --------------------------------------------------------------------------- #
+
+
+class RecommendRequest(FilterRequest):
+    """A parcel in, the best crops to plant out. The FilterRequest fields drive stage 1."""
+    limit: int = Field(3, ge=1, le=15, description="How many recommendations to return.")
+    shortlist_size: int = Field(15, ge=1, le=50,
+                                description="How many feasible crops stage 1 hands to yield and economics.")
+    area_acres: float | None = Field(None, gt=0, le=100_000,
+                                     description="Parcel area; adds whole-parcel totals.")
+    suitability_weight: float = Field(0.5, ge=0.0, le=1.0,
+                                      description="Ranking blend: this share suitability, the rest profit.")
+    target_year: int | None = Field(None, ge=2000, le=2100,
+                                    description="Year the yield trend is projected to; default this year.")
+
+
+class ObservationCounts(BaseModel):
+    crop: int
+    province: int
+    district: int
+
+
+class YieldEstimate(BaseModel):
+    kg_per_acre: float = Field(description="Expected yield after the water-stress factor.")
+    maunds_per_acre: float
+    base_kg_per_acre: float = Field(description="The model's estimate before water stress.")
+    water_stress_factor: float
+    basis: str = Field(description="Finest level the estimate drew on: national, province or district.")
+    observations: ObservationCounts
+    trend_kg_per_acre_per_year: float
+    reference_year: int
+    notes: list[str] = []
+
+
+class ParcelEconomics(BaseModel):
+    area_acres: float
+    input_cost_pkr: int
+    gross_revenue_pkr: int
+    profit_pkr: int
+
+
+class Economics(BaseModel):
+    price_pkr_per_40kg: float
+    input_cost_pkr_per_acre: float
+    gross_revenue_pkr_per_acre: int
+    profit_pkr_per_acre: int
+    price_effective_from: date
+    price_province: str | None = None
+    price_source: str
+    parcel: ParcelEconomics | None = None
+
+
+class Suitability(BaseModel):
+    score: float
+    rating: Rating
+    zone_id: str
+    zone_name: str
+    zone_layer: ZoneLayer
+    reasons: list[str]
+    penalties: list[str] = []
+
+
+class Recommendation(BaseModel):
+    rank: int
+    crop_id: str
+    crop_name: str
+    name_ur: str | None = None
+    season: Season
+    match_percent: int
+    rank_score: float
+    profit_index: float = Field(description="Profit per acre relative to the best on the shortlist.")
+    suitability: Suitability
+    total_growing_period_days: int
+    water_requirement_mm: Range
+    calendar: CalendarEntry | None = None
+    yield_estimate: YieldEstimate | None = None
+    economics: Economics | None = None
+    missing: list[str] = Field([], description="What the pipeline lacked to cost this crop.")
+
+
+class ModelInfo(BaseModel):
+    id: int
+    algorithm: str
+    trained_at: datetime
+    training_rows: int
+    selected_k: float | None = None
+    cv_mae_kg_per_acre: float | None = None
+
+
+class PipelineInfo(BaseModel):
+    stages: list[str]
+    yield_model: ModelInfo | None
+    prices_as_of: date
+    target_year: int
+    suitability_weight: float
+    generated_at: datetime
+
+
+class RecommendResponse(BaseModel):
+    resolution: ZoneResolution | None
+    applied_filters: dict[str, Any]
+    shortlist_count: int
+    count: int
+    recommendations: list[Recommendation]
+    excluded: list[ExcludedCrop] = Field([], description="Crops stage 1 considered and removed, with why.")
+    zone_selection: ZoneSelection | None = None
+    water_basis: str | None = None
+    warnings: list[str]
+    pipeline: PipelineInfo
+
+
+# --------------------------------------------------------------------------- #
+# Admin: training data, prices, models
+# --------------------------------------------------------------------------- #
+
+class YieldObservationUpsert(_Strict):
+    crop_id: str
+    province: Province | None = Field(None, description="Omit for a national figure.")
+    district_name: str | None = Field(None, description="Requires province, and must lie in it.")
+    year: int = Field(ge=1950, le=2100)
+    yield_kg_per_acre: float = Field(gt=0, le=200_000)
+    source: str = Field(min_length=1, max_length=500)
+    notes: str | None = None
+    active: bool = Field(True, description="false keeps the row but leaves it out of training.")
+
+    @model_validator(mode="after")
+    def _district_needs_province(self) -> YieldObservationUpsert:
+        if self.district_name is not None and self.province is None:
+            raise ValueError("district_name requires province")
+        return self
+
+
+class YieldObservationWrite(AdminRequest):
+    observation: YieldObservationUpsert
+
+
+class YieldObservationImport(AdminRequest):
+    observations: list[YieldObservationUpsert] = Field(min_length=1, max_length=5000)
+
+
+class MarketPriceUpsert(_Strict):
+    crop_id: str
+    province: Province | None = Field(None, description="Omit for the national price.")
+    price_pkr_per_40kg: float = Field(gt=0, le=1_000_000)
+    input_cost_pkr_per_acre: float = Field(ge=0, le=10_000_000)
+    effective_from: date
+    source: str = Field(min_length=1, max_length=500)
+    notes: str | None = None
+
+
+class MarketPriceWrite(AdminRequest):
+    price: MarketPriceUpsert
+
+
+class TrainRequest(AdminRequest):
+    activate: bool = Field(True, description="Make the new model the one /recommend uses.")
+    notes: str | None = Field(None, max_length=1000)

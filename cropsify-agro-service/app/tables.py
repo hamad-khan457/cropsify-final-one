@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from sqlalchemy import (JSON, BigInteger, Boolean, CheckConstraint, Column, Date, DateTime,
                         Float, ForeignKey, Identity, Index, Integer, MetaData,
-                        PrimaryKeyConstraint, Table, Text, func, text)
+                        PrimaryKeyConstraint, Table, Text, UniqueConstraint, func, text)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 metadata = MetaData(naming_convention={
@@ -20,7 +20,7 @@ metadata = MetaData(naming_convention={
 
 STAGES = ("initial", "development", "mid_season", "late_season")
 ZONE_LAYERS = ("national", "punjab")
-AUDIT_ACTIONS = ("create", "update", "delete", "restore")
+AUDIT_ACTIONS = ("create", "update", "delete", "restore", "import", "train", "activate")
 MONTH_COLUMNS = ("sowing_start_month", "sowing_end_month", "growth_start_month",
                  "growth_end_month", "harvest_start_month", "harvest_end_month")
 FORTNIGHT_COLUMNS = ("sowing_start_fortnight", "sowing_end_fortnight",
@@ -74,6 +74,9 @@ crops = Table(
     Column("salinity_threshold_ec_ds_m", Float),
     Column("notes", Text),
     Column("sources", ARRAY(Text), nullable=False, server_default=text("'{}'")),
+    # A retired crop stays in the database - for calendar history, version history and
+    # as_of reads - but the loader leaves it out of every current read.
+    Column("active", Boolean, nullable=False, server_default=text("true")),
     CheckConstraint(STAGE_SUM_CHECK, name="stage_days_sum_to_total"),
     CheckConstraint(STAGE_RANGES_CHECK, name="stage_ranges_ordered"),
     CheckConstraint(TOTAL_RANGE_CHECK, name="total_range_ordered"),
@@ -87,8 +90,8 @@ crops_history = Table(
     "crops_history", metadata,
     Column("history_id", BigInteger, Identity(always=True), primary_key=True),
     *(Column(c.name, c.type, nullable=c.nullable) for c in crops.columns),
-    Column("valid_from", Date, nullable=False),
-    Column("valid_to", Date, nullable=False),
+    Column("valid_from", DateTime(timezone=True), nullable=False),
+    Column("valid_to", DateTime(timezone=True), nullable=False),
     Column("operation", Text, nullable=False),
     Column("recorded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint("operation IN ('UPDATE', 'DELETE')", name="operation"),
@@ -184,8 +187,8 @@ crop_calendar = Table(
     Column("harvest_label", Text, nullable=False),
     Column("source", Text, nullable=False),
     Column("confidence", Text, nullable=False),
-    Column("valid_from", Date, nullable=False),
-    Column("valid_to", Date),
+    Column("valid_from", DateTime(timezone=True), nullable=False),
+    Column("valid_to", DateTime(timezone=True)),
     # Every version of one entry shares the first version's id (a trigger fills it in
     # on insert); the partial unique index allows one current version per lineage.
     Column("lineage_id", Integer, ForeignKey("crop_calendar.id"), nullable=False),
@@ -207,6 +210,88 @@ kb_audit = Table(
     Column("before", JSONB(none_as_null=True)),
     Column("after", JSONB(none_as_null=True)),
     Column("at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    CheckConstraint("action IN ('create', 'update', 'delete', 'restore')", name="action"),
+    CheckConstraint("action IN (" + ", ".join(f"'{a}'" for a in AUDIT_ACTIONS) + ")", name="action"),
     Index("ix_kb_audit_table_name_record_id", "table_name", "record_id"),
+)
+
+
+# --------------------------------------------------------------------------- #
+# The recommendation pipeline (migration 0005)
+# --------------------------------------------------------------------------- #
+
+# The yield model's training data, curated by admins: a reported yield for a crop in
+# one year, nationally (province NULL), for a province, or for a district of it.
+yield_observations = Table(
+    "yield_observations", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("crop_id", Text, ForeignKey("crops.id"), nullable=False),
+    Column("province", Text),
+    Column("district_name", Text, ForeignKey("districts.name")),
+    Column("year", Integer, nullable=False),
+    Column("yield_kg_per_acre", Float, nullable=False),
+    Column("source", Text, nullable=False),
+    Column("notes", Text),
+    # false keeps the row (and its audit trail) but leaves it out of training.
+    Column("active", Boolean, nullable=False, server_default=text("true")),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("year BETWEEN 1950 AND 2100", name="year_range"),
+    CheckConstraint("yield_kg_per_acre > 0", name="yield_positive"),
+    CheckConstraint("district_name IS NULL OR province IS NOT NULL", name="district_needs_province"),
+    Index("ix_yield_observations_crop_id", "crop_id"),
+    # Plus uq_yield_observations_key on (crop_id, coalesce(province, ''),
+    # coalesce(district_name, ''), year, source) - an expression index, in the migration.
+)
+
+# Price per 40 kg and input cost per acre, in force from effective_from until a later
+# row for the same crop and province. province NULL is the national figure.
+market_prices = Table(
+    "market_prices", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("crop_id", Text, ForeignKey("crops.id"), nullable=False),
+    Column("province", Text),
+    Column("price_pkr_per_40kg", Float, nullable=False),
+    Column("input_cost_pkr_per_acre", Float, nullable=False),
+    Column("effective_from", Date, nullable=False),
+    Column("source", Text, nullable=False),
+    Column("notes", Text),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("price_pkr_per_40kg > 0", name="price_positive"),
+    CheckConstraint("input_cost_pkr_per_acre >= 0", name="cost_non_negative"),
+    # Plus uq_market_prices_key on (crop_id, coalesce(province, ''), effective_from).
+)
+
+# Every trained yield model: fitted parameters, validation metrics, who trained it.
+# /recommend uses the single active one.
+yield_models = Table(
+    "yield_models", metadata,
+    Column("id", Integer, Identity(always=True), primary_key=True),
+    Column("algorithm", Text, nullable=False),
+    Column("params", JSONB, nullable=False),
+    Column("metrics", JSONB, nullable=False),
+    Column("training_rows", Integer, nullable=False),
+    Column("trained_by", Text, nullable=False),
+    Column("trained_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("is_active", Boolean, nullable=False, server_default=text("false")),
+    Column("activated_at", DateTime(timezone=True)),
+    Column("notes", Text),
+    Index("uq_yield_models_single_active", "is_active", unique=True,
+          postgresql_where=text("is_active")),
+)
+
+# Crop rotation (migration 0006): what the previous crop on a parcel does to the next.
+# blocked removes the crop after last season's crop; discouraged / beneficial adjust the score.
+rotation_rules = Table(
+    "rotation_rules", metadata,
+    Column("id", Integer, Identity(always=True), primary_key=True),
+    Column("previous_crop_id", Text, ForeignKey("crops.id"), nullable=False),
+    Column("next_crop_id", Text, ForeignKey("crops.id"), nullable=False),
+    Column("verdict", Text, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("source", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("verdict IN ('blocked', 'discouraged', 'beneficial')", name="verdict"),
+    UniqueConstraint("previous_crop_id", "next_crop_id"),
 )

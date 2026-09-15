@@ -303,8 +303,10 @@ def test_sandy_parcel_penalises_a_loam_crop_in_the_filter(client):
     r = client.post("/api/v1/filter", json={
         "district": "Bhakkar", "soil_texture": "sandy", "min_score": 0.0, "limit": 100})
     hits = {h["crop_id"]: h for h in r.json()["results"]}
-    assert "cotton" in hits
-    assert any("texture" in p for p in hits["cotton"]["penalties"]), hits["cotton"]["penalties"]
+    # Bhakkar is scored in its nearest Punjab sub-zone, PB-IX (Thal - gram), whose list has
+    # no cotton; wheat (prefers loam, clay loam, sandy loam) is the loam crop there.
+    assert "wheat" in hits
+    assert any("texture" in p for p in hits["wheat"]["penalties"]), hits["wheat"]["penalties"]
     if "pearl_millet" in hits:
         assert not hits["pearl_millet"]["penalties"] or all(
             "texture" not in p for p in hits["pearl_millet"]["penalties"])

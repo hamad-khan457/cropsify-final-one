@@ -6,27 +6,36 @@ this service checks that token and records the admin_user_id from the body.
 
 Every write is one transaction that applies the change, closes off the previous
 version (crop_calendar.valid_to directly; crops via the crops_history trigger)
-and appends a kb_audit row holding the before and after records. The read
-endpoints keep serving the loaded Store until it is reloaded.
+and appends a kb_audit row holding the before and after records.
+
+Reads are served from a cached Store: a write shows up once the cache is
+re-read, after CACHE_TTL_SECONDS or at once via POST /admin/reload. The cache is
+per process - with several workers or replicas, call reload on each, or wait
+out the TTL.
 """
 from __future__ import annotations
 
 import hmac
+import logging
+from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import Table, delete, func, insert, select, update
 from sqlalchemy.engine import Connection, Row
 from sqlalchemy.exc import IntegrityError
 
 from app import config
 from app import tables as t
+from app.data_loader import reload_store
 from app.db import get_engine
 from app.models_write import (AdminRequest, AdminWriteResult, CalendarWrite, CropWrite,
-                              DistrictWrite, ZoneCropsWrite)
+                              DistrictWrite, RotationRuleWrite, ZoneCropsWrite)
+
+log = logging.getLogger(__name__)
 
 CHECK_VIOLATION = "23514"
 
@@ -57,6 +66,12 @@ def _transaction() -> Iterator[Connection]:
         raise HTTPException(code, f"{message} ({constraint})" if constraint else message) from exc
 
 
+def _changed_at(conn: Connection) -> datetime:
+    # Read after the row lock is held: clock_timestamp() rather than now(), which is
+    # the transaction start and could predate a version a concurrent edit just opened.
+    return conn.scalar(select(func.clock_timestamp()))
+
+
 def _record(row: Row | None) -> dict[str, Any] | None:
     if row is None:
         return None
@@ -83,6 +98,56 @@ def _require_crop(conn: Connection, crop_id: str) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Cache
+# --------------------------------------------------------------------------- #
+
+@router.post("/reload", summary="Re-read the knowledge base from PostgreSQL now")
+def reload_knowledge_base():
+    try:
+        store = reload_store()
+    except Exception as exc:
+        log.exception("admin reload failed")
+        raise HTTPException(503, f"reload failed ({type(exc).__name__}); "
+                                 "still serving the previous load") from exc
+    return {"status": "reloaded", "datasets": store.counts(),
+            "cache_ttl_seconds": config.CACHE_TTL_SECONDS}
+
+
+# --------------------------------------------------------------------------- #
+# Reads for the admin panel
+# --------------------------------------------------------------------------- #
+
+@router.get("/calendar", summary="Current calendar entry versions, flat and with their ids")
+def list_calendar_versions(crop_id: str | None = None, province: str | None = None):
+    # The public /calendar returns the nested shape without ids; an edit form needs both.
+    cal = t.crop_calendar
+    stmt = select(cal).where(cal.c.valid_to.is_(None))
+    if crop_id:
+        stmt = stmt.where(cal.c.crop_id == crop_id)
+    if province:
+        stmt = stmt.where(func.lower(cal.c.province) == province.casefold())
+    with get_engine().connect() as conn:
+        rows = conn.execute(stmt.order_by(cal.c.crop_id, cal.c.province, cal.c.lineage_id)).all()
+    return [_record(r) for r in rows]
+
+
+@router.get("/audit", summary="The admin audit log, newest first")
+def list_audit(table_name: str | None = None, record_id: str | None = None,
+               limit: int = Query(50, ge=1, le=500), offset: int = Query(0, ge=0)):
+    audit = t.kb_audit
+    conditions = []
+    if table_name:
+        conditions.append(audit.c.table_name == table_name)
+    if record_id:
+        conditions.append(audit.c.record_id == record_id)
+    with get_engine().connect() as conn:
+        total = conn.scalar(select(func.count()).select_from(audit).where(*conditions))
+        rows = conn.execute(select(audit).where(*conditions).order_by(audit.c.id.desc())
+                            .limit(limit).offset(offset)).all()
+    return {"total": total, "limit": limit, "offset": offset, "rows": [_record(r) for r in rows]}
+
+
+# --------------------------------------------------------------------------- #
 # Crops
 # --------------------------------------------------------------------------- #
 
@@ -97,6 +162,8 @@ def _locked_crop(conn: Connection, crop_id: str) -> Row:
              summary="Create a crop")
 def create_crop(body: CropWrite):
     crop = body.crop.model_dump(mode="json")
+    if crop["active"] is None:
+        del crop["active"]   # new crops are active by default
     with _transaction() as conn:
         if conn.scalar(select(t.crops.c.id).where(t.crops.c.id == crop["id"])) is not None:
             raise HTTPException(409, f"crop '{crop['id']}' already exists; use PUT to edit it")
@@ -105,12 +172,15 @@ def create_crop(body: CropWrite):
     return _result("create", "crops", crop["id"], audit_id, after)
 
 
-@router.put("/crops/{crop_id}", response_model=AdminWriteResult, summary="Edit a crop")
+@router.put("/crops/{crop_id}", response_model=AdminWriteResult,
+            summary="Edit a crop, or retire / reactivate it with `active`")
 def update_crop(crop_id: str, body: CropWrite):
     if body.crop.id != crop_id:
         raise HTTPException(422, f"crop ids are permanent: body id '{body.crop.id}' "
                                  f"does not match '{crop_id}'")
     changes = body.crop.model_dump(mode="json", exclude={"id"})
+    if changes["active"] is None:
+        del changes["active"]   # omitted: keep the crop's current state
     with _transaction() as conn:
         before = _record(_locked_crop(conn, crop_id))
         # The crops_history trigger keeps the outgoing version.
@@ -133,7 +203,8 @@ def delete_crop(crop_id: str, body: AdminRequest):
         if blocking := {what: n for what, n in references.items() if n}:
             raise HTTPException(409, f"crop '{crop_id}' is still referenced by "
                                      + ", ".join(f"{n} {what}" for what, n in blocking.items())
-                                     + "; calendar history keeps a crop id referenced permanently")
+                                     + "; calendar history keeps a crop id referenced permanently "
+                                       "- retire it instead (PUT with active=false)")
         conn.execute(delete(t.crops).where(t.crops.c.id == crop_id))
         audit_id = _audit(conn, body, "delete", "crops", crop_id, before, None)
     return _result("delete", "crops", crop_id, audit_id, None)
@@ -163,7 +234,7 @@ def create_calendar_entry(body: CalendarWrite):
     with _transaction() as conn:
         _require_crop(conn, entry["crop_id"])
         after = _record(conn.execute(insert(t.crop_calendar)
-                                     .values(**entry, valid_from=func.current_date())
+                                     .values(**entry, valid_from=_changed_at(conn))
                                      .returning(*t.crop_calendar.c)).one())
         audit_id = _audit(conn, body, "create", "crop_calendar", after["lineage_id"], None, after)
     return _result("create", "crop_calendar", after["lineage_id"], audit_id, after)
@@ -179,10 +250,11 @@ def update_calendar_entry(entry_id: int, body: CalendarWrite):
         if entry["crop_id"] != current.crop_id:
             raise HTTPException(422, "a calendar entry cannot move to another crop; "
                                      "create a new entry instead")
-        conn.execute(update(cal).where(cal.c.id == entry_id).values(valid_to=func.current_date()))
+        changed_at = _changed_at(conn)   # one instant closes the old version and opens the new
+        conn.execute(update(cal).where(cal.c.id == entry_id).values(valid_to=changed_at))
         after = _record(conn.execute(insert(cal)
                                      .values(**entry, lineage_id=current.lineage_id,
-                                             valid_from=func.current_date())
+                                             valid_from=changed_at)
                                      .returning(*cal.c)).one())
         audit_id = _audit(conn, body, "update", "crop_calendar", current.lineage_id,
                           _record(current), after)
@@ -195,7 +267,7 @@ def delete_calendar_entry(entry_id: int, body: AdminRequest):
     cal = t.crop_calendar
     with _transaction() as conn:
         current = _locked_current_calendar_version(conn, entry_id)
-        conn.execute(update(cal).where(cal.c.id == entry_id).values(valid_to=func.current_date()))
+        conn.execute(update(cal).where(cal.c.id == entry_id).values(valid_to=_changed_at(conn)))
         audit_id = _audit(conn, body, "delete", "crop_calendar", current.lineage_id,
                           _record(current), None)
     return _result("delete", "crop_calendar", current.lineage_id, audit_id, None)
@@ -329,3 +401,91 @@ def upsert_district(name: str, body: DistrictWrite):
         after = _district_record(conn, name)
         audit_id = _audit(conn, body, action, "districts", name, before, after)
     return _result(action, "districts", name, audit_id, after)
+
+
+@router.get("/zones/coverage", summary="Per zone, the active crops its crop list leaves out")
+def zone_coverage():
+    # A crop can only be recommended in a zone that lists it; this makes the gaps visible.
+    with get_engine().connect() as conn:
+        active = conn.execute(select(t.crops.c.id).where(t.crops.c.active)
+                              .order_by(t.crops.c.id)).scalars().all()
+        listed: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for r in conn.execute(select(t.zone_crops.c.zone_layer, t.zone_crops.c.zone_id,
+                                     t.zone_crops.c.crop_id)):
+            listed[(r.zone_layer, r.zone_id)].add(r.crop_id)
+        zones = [("national", z) for z in conn.execute(
+            select(t.national_zones.c.id, t.national_zones.c.name).order_by(t.national_zones.c.number))]
+        zones += [("punjab", z) for z in conn.execute(
+            select(t.punjab_zones.c.id, t.punjab_zones.c.name).order_by(t.punjab_zones.c.number))]
+    return [{"zone_id": z.id, "zone_name": z.name, "zone_layer": layer,
+             "active_crops": len(active),
+             "listed_crops": sum(crop_id in listed[(layer, z.id)] for crop_id in active),
+             "missing_crops": [crop_id for crop_id in active if crop_id not in listed[(layer, z.id)]]}
+            for layer, z in zones]
+
+
+# --------------------------------------------------------------------------- #
+# Rotation rules - served after a reload, like the rest of the knowledge base
+# --------------------------------------------------------------------------- #
+
+def _locked_rotation_rule(conn: Connection, rule_id: int) -> Row:
+    rr = t.rotation_rules
+    row = conn.execute(select(rr).where(rr.c.id == rule_id).with_for_update()).one_or_none()
+    if row is None:
+        raise HTTPException(404, f"unknown rotation rule {rule_id}")
+    return row
+
+
+@router.get("/rotation-rules", summary="Crop rotation rules")
+def list_rotation_rules(previous_crop_id: str | None = None, next_crop_id: str | None = None,
+                        verdict: str | None = None):
+    rr = t.rotation_rules
+    stmt = select(rr)
+    if previous_crop_id:
+        stmt = stmt.where(rr.c.previous_crop_id == previous_crop_id)
+    if next_crop_id:
+        stmt = stmt.where(rr.c.next_crop_id == next_crop_id)
+    if verdict:
+        stmt = stmt.where(rr.c.verdict == verdict)
+    with get_engine().connect() as conn:
+        rows = conn.execute(stmt.order_by(rr.c.previous_crop_id, rr.c.next_crop_id)).all()
+    return [_record(r) for r in rows]
+
+
+@router.post("/rotation-rules", status_code=201, response_model=AdminWriteResult,
+             summary="Add a rotation rule")
+def create_rotation_rule(body: RotationRuleWrite):
+    rule = body.rule.model_dump()
+    rr = t.rotation_rules
+    with _transaction() as conn:
+        _require_crop(conn, rule["previous_crop_id"])
+        _require_crop(conn, rule["next_crop_id"])
+        after = _record(conn.execute(insert(rr).values(**rule).returning(*rr.c)).one())
+        audit_id = _audit(conn, body, "create", "rotation_rules", after["id"], None, after)
+    return _result("create", "rotation_rules", after["id"], audit_id, after)
+
+
+@router.put("/rotation-rules/{rule_id}", response_model=AdminWriteResult,
+            summary="Edit a rotation rule")
+def update_rotation_rule(rule_id: int, body: RotationRuleWrite):
+    rule = body.rule.model_dump()
+    rr = t.rotation_rules
+    with _transaction() as conn:
+        before = _record(_locked_rotation_rule(conn, rule_id))
+        _require_crop(conn, rule["previous_crop_id"])
+        _require_crop(conn, rule["next_crop_id"])
+        after = _record(conn.execute(update(rr).where(rr.c.id == rule_id)
+                                     .values(**rule, updated_at=func.now()).returning(*rr.c)).one())
+        audit_id = _audit(conn, body, "update", "rotation_rules", rule_id, before, after)
+    return _result("update", "rotation_rules", rule_id, audit_id, after)
+
+
+@router.delete("/rotation-rules/{rule_id}", response_model=AdminWriteResult,
+               summary="Delete a rotation rule")
+def delete_rotation_rule(rule_id: int, body: AdminRequest):
+    rr = t.rotation_rules
+    with _transaction() as conn:
+        before = _record(_locked_rotation_rule(conn, rule_id))
+        conn.execute(delete(rr).where(rr.c.id == rule_id))
+        audit_id = _audit(conn, body, "delete", "rotation_rules", rule_id, before, None)
+    return _result("delete", "rotation_rules", rule_id, audit_id, None)

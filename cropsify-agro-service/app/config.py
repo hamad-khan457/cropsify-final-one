@@ -20,9 +20,18 @@ DATABASE_SCHEMA = os.getenv("DATABASE_SCHEMA", "agro_kb")
 # How long a loaded Store is served before it is re-read from the database.
 CACHE_TTL_SECONDS = int(os.getenv("CACHE_TTL_SECONDS", "600"))
 
+# With no measured water figure, a tubewell / drip / sprinkler parcel is assumed to get
+# zone rainfall plus this share of each crop's minimum water need.
+TUBEWELL_WATER_SHARE = float(os.getenv("TUBEWELL_WATER_SHARE", "0.5"))
+
 # Shared secret the Node gateway sends as X-Service-Token on /api/v1/admin calls.
 # Empty disables the admin API entirely.
 ADMIN_SERVICE_TOKEN = os.getenv("ADMIN_SERVICE_TOKEN", "")
+
+# Shared secret the Node gateway sends as X-Service-Token on POST /api/v1/recommend,
+# after checking the caller is a landowner. Separate from the admin token so that
+# credential can never write. Empty disables the endpoint.
+RECOMMEND_SERVICE_TOKEN = os.getenv("RECOMMEND_SERVICE_TOKEN", "")
 
 # Comma-separated allowlist. Empty by default: the only caller is the Node gateway,
 # server-to-server on a private network, and that needs no CORS.
