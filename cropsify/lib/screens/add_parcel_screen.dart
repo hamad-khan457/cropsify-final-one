@@ -73,6 +73,11 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   String? _nameError, _phError, _npkError;
   bool _saving = false;
 
+  /// The acreage the backend measured from the saved boundary. PostGIS measures
+  /// it geodesically from the stored polygon, so once it arrives it replaces the
+  /// local estimate; [polygonAcres] only drives the live readout before that.
+  double? _serverArea;
+
   @override
   void dispose() {
     placeQuery.dispose();
@@ -86,7 +91,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   List<LatLng> get _orderedPoints =>
       connectOrder.where((i) => i < points.length).map((i) => points[i]).toList();
 
-  double get area => closed ? polygonAcres(_orderedPoints) : 0;
+  double get area => _serverArea ?? (closed ? polygonAcres(_orderedPoints) : 0);
 
   bool get canConnect => points.length >= 3 && phase == _DrawPhase.place;
 
@@ -297,7 +302,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     final nutrients = parseNpk(npk.text);
     setState(() => _saving = true);
     try {
-      await state.registerParcel(
+      final saved = await state.registerParcel(
         name: name.text.trim(),
         location: location.text.trim(),
         areaAcres: area,
@@ -310,11 +315,17 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
         coordinates: _orderedPoints,
       );
       if (!mounted) return;
-      showToast(context, 'Parcel registered and activated');
+      // The area the backend measured wins over the one drawn here.
+      if (saved.areaAcres != null) setState(() => _serverArea = saved.areaAcres);
+      showToast(context,
+          'Parcel registered and activated — ${area.toStringAsFixed(area < 10 ? 2 : 1)} acres');
       Navigator.of(context).pop();
     } on AppException catch (e) {
       if (!mounted) return;
-      final fieldMessage = e.fieldErrors?.map((f) => f['message']).whereType<String>().firstOrNull;
+      // A rejected boundary comes back as a 422 on `coordinates`; show that
+      // message first, because it is the one the user can act on.
+      final fieldMessage = e.errorFor('coordinates')
+          ?? e.fieldErrors?.map((f) => f['message']).whereType<String>().firstOrNull;
       showToast(context, fieldMessage ?? e.message);
     } finally {
       if (mounted) setState(() => _saving = false);

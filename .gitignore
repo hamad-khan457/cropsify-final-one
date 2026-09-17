@@ -26,3 +26,8 @@ replay_pid*.log
 
 # Old prototype (contains nested git repos; already ported into backend/ web/ ml/)
 old cropsify app/
+
+# Database dumps taken before a migration. Real user emails and password hashes
+# live in here -- keep them on disk, never in the repo.
+backups/
+*.dump

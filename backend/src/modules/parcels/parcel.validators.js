@@ -4,14 +4,16 @@ const SOIL_TYPES = ['clay','sandy','loamy','clay-loam','sandy-loam','silt','silt
 const IRRIGATION = ['canal','tubewell','rainwater','drip','sprinkler','other'];
 const SEASONS    = ['rabi','kharif','zaid'];
 
-const createParcelValidator = [
-  body('name').trim().notEmpty().withMessage('Parcel name is required')
-    .isLength({ max: 100 }).withMessage('Name must be under 100 characters'),
-
+// Shared by create and update. Two things are deliberately missing:
+//
+//   areaAcres   - accepted and ignored. It is measured from the boundary by
+//                 PostGIS, so whatever the client sends is not rejected (old app
+//                 builds still send it) and not used either.
+//   coordinates - checked by parcel.geometry.js instead, which needs a database
+//                 connection to catch self-intersections. Doing it there is what
+//                 lets create and PATCH share one rule and one 422.
+const parcelFields = [
   body('location').optional().trim().isLength({ max: 200 }),
-
-  body('areaAcres').optional()
-    .isFloat({ min: 0.1, max: 10000 }).withMessage('Area must be between 0.1 and 10,000 acres'),
 
   body('soilType').optional()
     .isIn(SOIL_TYPES).withMessage(`Soil type must be one of: ${SOIL_TYPES.join(', ')}`),
@@ -33,17 +35,19 @@ const createParcelValidator = [
 
   body('irrigation').optional()
     .isIn(IRRIGATION).withMessage(`Irrigation must be one of: ${IRRIGATION.join(', ')}`),
+];
 
-  body('coordinates').optional()
-    .isArray({ min: 0 }).withMessage('Coordinates must be an array')
-    .custom((arr) => {
-      if (arr.length > 0 && arr.length < 3) throw new Error('Need at least 3 points for a boundary');
-      for (const pt of arr) {
-        if (typeof pt.lat !== 'number' || typeof pt.lng !== 'number')
-          throw new Error('Each coordinate must have numeric lat and lng');
-      }
-      return true;
-    }),
+const createParcelValidator = [
+  body('name').trim().notEmpty().withMessage('Parcel name is required')
+    .isLength({ max: 100 }).withMessage('Name must be under 100 characters'),
+  ...parcelFields,
+];
+
+// PATCH is partial: a caller redrawing the boundary does not resend the name.
+const updateParcelValidator = [
+  body('name').optional().trim().notEmpty().withMessage('Parcel name cannot be empty')
+    .isLength({ max: 100 }).withMessage('Name must be under 100 characters'),
+  ...parcelFields,
 ];
 
 const cropHistoryValidator = [
@@ -54,4 +58,4 @@ const cropHistoryValidator = [
   body('notes').optional().trim().isLength({ max: 500 }),
 ];
 
-module.exports = { createParcelValidator, cropHistoryValidator };
+module.exports = { createParcelValidator, updateParcelValidator, cropHistoryValidator };

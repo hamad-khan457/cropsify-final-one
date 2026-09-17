@@ -23,7 +23,10 @@ function errorHandler(err, req, res, next) {
   const message = statusCode < 500 || err.expose ? err.message : 'Internal server error';
   // Never leak internals on a 5xx -- details are only meaningful for 4xx.
   const details = statusCode < 500 ? err.details || null : null;
-  return error(res, message, statusCode, null, details);
+  // Field-level errors thrown from a service (e.g. an invalid parcel boundary),
+  // in the same shape validate.middleware produces so clients parse one format.
+  const errors = statusCode < 500 ? err.errors || null : null;
+  return error(res, message, statusCode, errors, details);
 }
 
 module.exports = { notFoundHandler, errorHandler };
