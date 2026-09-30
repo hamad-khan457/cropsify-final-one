@@ -23,7 +23,7 @@ Legend: **Done** — works end to end, API + client · **Partial** — some laye
 | 7. Financial overview & expense approval | **Done** | **Done** | ✅ |
 | 8. Weather intelligence | **Done** | **Done** | ✅ |
 | 9. Agentic AI assistant | **Partial** | **Partial** | Briefing (FE-2) done; chat/NLP **[ML GAP]** |
-| 10. Web admin panel | **Partial** | — | Users + KB done; task/finance oversight missing |
+| 10. Web admin panel | **Partial** | — | Users, KB, task + finance oversight, system health done; moderation, config, tickets missing |
 
 **Backend: 18 modules, 126 endpoints, 21 migrations, 294 tests.**
 **App: 8 repositories, 9 models, 88 endpoint constants, 26 tests.**

@@ -4,6 +4,9 @@ import { useAuth } from '../../context/AuthContext';
 const NAV = [
   { to: '/',        icon: GridIcon,     label: 'Dashboard' },
   { to: '/users',   icon: UsersIcon,    label: 'Users' },
+  { section: 'Oversight' },
+  { to: '/task-insights',       icon: WorkflowIcon, label: 'Task insights' },
+  { to: '/financial-oversight', icon: MoneyIcon,    label: 'Financial oversight' },
   { section: 'Crop recommendation' },
   { to: '/crop-pipeline',  icon: PipelineIcon, label: 'Pipeline & models' },
   { to: '/training-data',  icon: TableIcon,    label: 'Training data' },
@@ -156,6 +159,22 @@ function LogoutIcon({ className }) {
   return (
     <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h6a2 2 0 012 2v1" />
+    </svg>
+  );
+}
+
+function WorkflowIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-6 0h.01M12 16h3m-6 0h.01" />
+    </svg>
+  );
+}
+
+function MoneyIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
   );
 }

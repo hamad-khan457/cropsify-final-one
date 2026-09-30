@@ -31,4 +31,37 @@ async function setUserStatus(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { getStats, listUsers, getUserById, setUserStatus };
+
+// ── Platform oversight (FR10.2, FR10.5, FR10.6, FR10.7) ─────────────────────
+
+async function taskInsights(req, res, next) {
+  try {
+    const data = await adminService.taskInsights({ from: req.query.from, to: req.query.to });
+    return success(res, data, 'Task insights');
+  } catch (err) { next(err); }
+}
+
+async function financeInsights(req, res, next) {
+  try {
+    const data = await adminService.financeInsights({ from: req.query.from, to: req.query.to });
+    return success(res, data, 'Financial oversight');
+  } catch (err) { next(err); }
+}
+
+async function platformActivity(req, res, next) {
+  try {
+    return success(res, await adminService.platformActivity(), 'Platform activity');
+  } catch (err) { next(err); }
+}
+
+async function jobHealth(req, res, next) {
+  try {
+    return success(res, { jobs: await adminService.jobHealth() }, 'Scheduled job health');
+  } catch (err) { next(err); }
+}
+
+module.exports = {
+  taskInsights,
+  financeInsights,
+  platformActivity,
+  jobHealth, getStats, listUsers, getUserById, setUserStatus };

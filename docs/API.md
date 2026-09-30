@@ -282,8 +282,19 @@ because nothing measures it yet.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/admin/stats` | Dashboard counters |
+| GET | `/admin/insights/tasks` | FR10.6 — completion, turnaround, bottlenecks, what raised the work |
+| GET | `/admin/insights/finance` | FR10.7 — spend, budget pressure, flagged claims |
+| GET | `/admin/insights/activity` | FR10.5 — what exists on the platform |
+| GET | `/admin/insights/jobs` | FR10.2 — the scheduler's real last run per job |
 | GET | `/admin/users`, `/admin/users/:id` | Search, filter, paginate |
 | PATCH | `/admin/users/:id/status` | Suspend / reactivate |
+
+The `insights/*` routes span **every** account and exist only here. The
+landowner-facing reports scope to `accessibleParcelIds`, which is empty for an
+admin, so these are a separate query rather than the same one unscoped — and the
+role gate is the only thing between a manager and every landowner's finances.
+All read-only: the panel oversees, it never approves or rejects on a landowner's
+behalf.
 
 ## Agro admin proxy — `/admin/agro` (role `admin`)
 

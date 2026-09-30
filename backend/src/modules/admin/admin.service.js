@@ -39,4 +39,132 @@ async function getStats() {
   return repo.getStats();
 }
 
-module.exports = { listUsers, getUserById, setUserStatus, getStats };
+
+// ---------------------------------------------------------------------------
+// Platform oversight (FR10.2, FR10.5, FR10.6, FR10.7)
+// ---------------------------------------------------------------------------
+
+const insights = require('./admin.insights.repository');
+
+const num = (v) => (v === null || v === undefined ? null : Number(v));
+
+/** FR10.6: how work flows across every account. */
+async function taskInsights(filters) {
+  const { totals, mostDelayed, bySource } = await insights.taskInsights(filters);
+  const total = totals.total;
+
+  return {
+    total,
+    approved: totals.approved,
+    open: totals.open,
+    overdue: totals.overdue,
+    escalated: totals.escalated,
+    cancelled: totals.cancelled,
+    completionRate: total ? Math.round((totals.approved / total) * 100) : null,
+    avgHoursToApprove: num(totals.avg_hours_to_approve),
+    // Grouped by title, which only means anything where wording recurs — the
+    // count is returned so a "bottleneck" of one is visible as one.
+    mostDelayed: mostDelayed.map((d) => ({
+      title: d.title,
+      total: d.total,
+      escalated: d.escalated,
+      avgHours: num(d.avg_hours),
+    })),
+    bySource: bySource.map((s) => ({
+      source: s.source,
+      total: s.total,
+      approved: s.approved,
+      // How much of the platform's work each agent is generating. The SRS's
+      // whole claim is that this number should not be zero.
+      share: total ? Math.round((s.total / total) * 100) : 0,
+    })),
+  };
+}
+
+/** FR10.7: spending across every landowner account. */
+async function financeInsights(filters) {
+  const { totals, byCategory, budgets, anomalies } = await insights.financeInsights(filters);
+  const approved = Number(totals.approved_pkr);
+
+  return {
+    totalClaims: totals.total,
+    approvedPkr: approved,
+    pendingPkr: Number(totals.pending_pkr),
+    rejectedPkr: Number(totals.rejected_pkr),
+    flaggedCount: totals.flagged,
+    rejectionRate: totals.total
+      ? Math.round((totals.rejected_count / totals.total) * 100)
+      : null,
+    byCategory: byCategory.map((c) => ({
+      category: c.category,
+      count: c.count,
+      amountPkr: Number(c.amount_pkr),
+      pct: approved > 0 ? Math.round((Number(c.amount_pkr) / approved) * 100) : 0,
+    })),
+    budgets: budgets.map((b) => {
+      const amount = Number(b.amount_pkr);
+      const spent = Number(b.spent_pkr);
+      return {
+        id: b.id,
+        season: b.season,
+        parcelName: b.parcel_name,
+        ownerName: b.owner_name,
+        amountPkr: amount,
+        spentPkr: spent,
+        utilisationPct: amount > 0 ? Math.round((spent / amount) * 100) : null,
+        thresholdPct: b.alert_threshold_pct,
+        overThreshold: amount > 0 && (spent / amount) * 100 >= b.alert_threshold_pct,
+      };
+    }),
+    anomalies: anomalies.map((a) => ({
+      id: a.id,
+      category: a.category,
+      amountPkr: Number(a.amount_pkr),
+      description: a.description,
+      status: a.status,
+      reason: a.reason,
+      categoryMeanPkr: num(a.category_mean_pkr),
+      parcelName: a.parcel_name,
+      ownerName: a.owner_name,
+      submittedByName: a.submitted_by_name,
+      submittedAt: a.submitted_at,
+    })),
+  };
+}
+
+const platformActivity = () => insights.platformActivity();
+
+/**
+ * FR10.2: what the scheduler actually did, not what it is configured to do.
+ *
+ * A job whose last run is hours past its interval is stale — reported as such
+ * rather than left for an admin to work out from timestamps.
+ */
+async function jobHealth() {
+  const { JOBS } = require('../../jobs');
+  const runs = await insights.jobHealth();
+  const byName = Object.fromEntries(runs.map((r) => [r.job_name, r]));
+
+  return Object.entries(JOBS).map(([name, job]) => {
+    const last = byName[name];
+    const ageMinutes = last
+      ? Math.round((Date.now() - new Date(last.started_at)) / 60000)
+      : null;
+    return {
+      name,
+      everyMinutes: job.everyMinutes,
+      lastRunAt: last ? last.started_at : null,
+      status: last ? last.status : 'never run',
+      detail: last ? last.detail : null,
+      ageMinutes,
+      // Twice the interval, so one slow run is not reported as a fault.
+      stale: ageMinutes === null || ageMinutes > job.everyMinutes * 2,
+    };
+  });
+}
+
+module.exports = {
+  taskInsights,
+  financeInsights,
+  platformActivity,
+  jobHealth, listUsers, getUserById, setUserStatus, getStats };

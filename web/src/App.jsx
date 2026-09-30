@@ -8,6 +8,8 @@ import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import Users from './pages/Users';
 import Profile from './pages/Profile';
+import TaskInsights from './pages/TaskInsights';
+import FinancialOversight from './pages/FinancialOversight';
 import CropPipeline from './pages/CropPipeline';
 import TrainingData from './pages/TrainingData';
 import MarketPrices from './pages/MarketPrices';
@@ -27,6 +29,8 @@ export default function App() {
               <Route index element={<Dashboard />} />
               <Route path="users"   element={<Users />} />
               {/* Crop recommendation microservice */}
+              <Route path="task-insights"  element={<TaskInsights />} />
+              <Route path="financial-oversight" element={<FinancialOversight />} />
               <Route path="crop-pipeline"  element={<CropPipeline />} />
               <Route path="training-data"  element={<TrainingData />} />
               <Route path="market-prices"  element={<MarketPrices />} />

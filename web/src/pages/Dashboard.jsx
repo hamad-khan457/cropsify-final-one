@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from '../api/adminApi';
 import { PageLoader } from '../components/ui/Spinner';
+import SystemHealth from '../components/SystemHealth';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 
 const ROLE_COLORS = { landowners: '#15803d', managers: '#2563eb', workers: '#d97706', admins: '#7c3aed' };
@@ -55,6 +56,9 @@ export default function Dashboard() {
           color="text-blue-700 bg-blue-50"
         />
       </div>
+
+      {/* FR10.2 — what the scheduler actually did, beside the user counts. */}
+      <SystemHealth />
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Role distribution pie */}
