@@ -1,0 +1,126 @@
+const service = require('./finance.service');
+const { success } = require('../../utils/response.utils');
+
+const listFilters = (req) => ({
+  parcelId: req.query.parcelId,
+  status: req.query.status,
+  category: req.query.category,
+  submittedBy: req.query.submittedBy,
+  season: req.query.season,
+  from: req.query.from,
+  to: req.query.to,
+  limit: Math.min(parseInt(req.query.limit, 10) || 50, 100),
+  offset: parseInt(req.query.offset, 10) || 0,
+});
+
+// ── Expenses ────────────────────────────────────────────────────────────────
+
+async function submitExpense(req, res, next) {
+  try {
+    const { expense, possibleDuplicate } = await service.submitExpense(req.user.sub, req.body);
+    return success(res, { expense, possibleDuplicate },
+      possibleDuplicate ? 'Expense submitted and flagged as a possible duplicate'
+                        : 'Expense submitted', 201);
+  } catch (err) { next(err); }
+}
+
+async function listExpenses(req, res, next) {
+  try {
+    const expenses = await service.listExpenses(req.user.sub, listFilters(req));
+    return success(res, { expenses }, 'Expenses fetched');
+  } catch (err) { next(err); }
+}
+
+async function getExpense(req, res, next) {
+  try {
+    return success(res, { expense: await service.getExpense(req.user.sub, req.params.id) });
+  } catch (err) { next(err); }
+}
+
+async function approveExpense(req, res, next) {
+  try {
+    const expense = await service.approveExpense(req.user.sub, req.params.id, {
+      confirm: req.body.confirm === true,
+      note: req.body.note,
+    });
+    return success(res, { expense }, 'Expense approved');
+  } catch (err) { next(err); }
+}
+
+async function rejectExpense(req, res, next) {
+  try {
+    const expense = await service.rejectExpense(req.user.sub, req.params.id,
+      { reason: req.body.reason });
+    return success(res, { expense }, 'Expense rejected');
+  } catch (err) { next(err); }
+}
+
+// ── Budgets ─────────────────────────────────────────────────────────────────
+
+async function setBudget(req, res, next) {
+  try {
+    const budget = await service.setBudget(req.user.sub, req.body);
+    return success(res, { budget }, 'Budget set', 201);
+  } catch (err) { next(err); }
+}
+
+async function updateBudget(req, res, next) {
+  try {
+    const budget = await service.updateBudget(req.user.sub, req.params.id, req.body);
+    return success(res, { budget }, 'Budget updated');
+  } catch (err) { next(err); }
+}
+
+async function listBudgets(req, res, next) {
+  try {
+    const budgets = await service.listBudgets(req.user.sub, { parcelId: req.query.parcelId });
+    return success(res, { budgets }, 'Budgets fetched');
+  } catch (err) { next(err); }
+}
+
+// ── Vendors ─────────────────────────────────────────────────────────────────
+
+async function createVendor(req, res, next) {
+  try {
+    const vendor = await service.createVendor(req.user.sub, req.body);
+    return success(res, { vendor }, 'Vendor added', 201);
+  } catch (err) { next(err); }
+}
+
+async function listVendors(req, res, next) {
+  try {
+    return success(res, { vendors: await service.listVendors(req.user.sub) });
+  } catch (err) { next(err); }
+}
+
+async function deleteVendor(req, res, next) {
+  try {
+    await service.deleteVendor(req.user.sub, req.params.id);
+    return success(res, {}, 'Vendor removed');
+  } catch (err) { next(err); }
+}
+
+// ── Reporting ───────────────────────────────────────────────────────────────
+
+async function summary(req, res, next) {
+  try {
+    return success(res, await service.summary(req.user.sub, listFilters(req)), 'Financial summary');
+  } catch (err) { next(err); }
+}
+
+async function exportCsv(req, res, next) {
+  try {
+    const csv = await service.exportCsv(req.user.sub, listFilters(req));
+    res.type('text/csv');
+    res.setHeader('Content-Disposition',
+      `attachment; filename="cropsify-expenses-${new Date().toISOString().slice(0, 10)}.csv"`);
+    return res.send(csv);
+  } catch (err) { next(err); }
+}
+
+module.exports = {
+  submitExpense, listExpenses, getExpense, approveExpense, rejectExpense,
+  setBudget, updateBudget, listBudgets,
+  createVendor, listVendors, deleteVendor,
+  summary, exportCsv,
+};

@@ -132,6 +132,15 @@ async function verifyOtpByEmail(email, otpCode, otpType = 'email_verification') 
     // Clean up pending entry
     await repo.deletePendingByEmail(email);
 
+    // A manager invited before they had an account picks up that access the
+    // moment they finish signing up (FR4.4). Best effort by design: a failure
+    // here must not undo a registration that otherwise succeeded, and the
+    // landowner can always assign them directly.
+    if (user.role === 'manager') {
+      await require('../managers/manager.service')
+        .claimInvitationsForNewManager(user.id, user.email);
+    }
+
     // Auto-login — return tokens so the app skips the login step
     const tokens    = buildTokenPair({ ...user, is_verified: true });
     const tokenHash = hashToken(tokens.refreshToken);

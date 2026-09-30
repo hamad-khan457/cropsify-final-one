@@ -176,7 +176,24 @@ async function acceptCrop(id, userId, cropId) {
   const updated = await repo.accept({
     id, userId, parcelId: row.parcel_id, cropId, cropName: choice.crop_name,
   });
-  return present(updated);
+
+  // FR2.12 / ER12: accepting lays out the season. Required lazily to keep the
+  // recommendation module loadable on its own, and best effort by design — the
+  // acceptance is already saved, and a plan that failed to generate can be
+  // regenerated, while a lost acceptance cannot.
+  const parcel = await parcelRepo.findByIdAndOwner(row.parcel_id, userId);
+  const planResult = parcel
+    ? await require('../plans/plan.service').createFromRecommendation({
+        recommendation: row, cropId, userId, parcel,
+      })
+    : null;
+
+  return {
+    ...present(updated),
+    plan: planResult?.plan || null,
+    planActivities: planResult?.activities || [],
+    planConflict: planResult?.conflict || null,
+  };
 }
 
 module.exports = { recommendForParcel, listForUser, getForUser, acceptCrop };

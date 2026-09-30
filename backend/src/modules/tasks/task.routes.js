@@ -1,0 +1,39 @@
+const { Router } = require('express');
+const controller = require('./task.controller');
+const v = require('./task.validators');
+const { validate } = require('../../middleware/validate.middleware');
+const { authenticate } = require('../../middleware/auth.middleware');
+
+const router = Router();
+
+router.use(authenticate);
+
+// No role guards here on purpose. Who may do what is decided per parcel by
+// parcel.access — a landowner on one parcel is a stranger on another, and a role
+// check would answer the wrong question. The service enforces it.
+
+// ── Collections. Declared before '/:id' so they are not read as task ids. ────
+router.get('/templates',           controller.listTemplates);
+router.post('/templates',          v.templateValidator, validate, controller.createTemplate);
+router.delete('/templates/:id',    v.taskIdValidator,   validate, controller.deleteTemplate);
+router.get('/reports',             v.reportValidator,   validate, controller.report);
+
+// ── Subtasks, addressed by their own id ─────────────────────────────────────
+router.patch('/subtasks/:id',      v.updateSubtaskValidator, validate, controller.updateSubtask);
+router.delete('/subtasks/:id',     v.subtaskIdValidator,     validate, controller.removeSubtask);
+
+// ── Tasks ───────────────────────────────────────────────────────────────────
+router.get('/',                    v.listTasksValidator,  validate, controller.list);
+router.post('/',                   v.createTaskValidator, validate, controller.create);
+router.get('/:id',                 v.taskIdValidator,     validate, controller.getOne);
+router.patch('/:id',               v.updateTaskValidator, validate, controller.update);
+
+router.patch('/:id/status',        v.statusValidator,     validate, controller.changeStatus);
+router.post('/:id/submit',         v.submitValidator,     validate, controller.submit);
+router.post('/:id/approve',        v.submitValidator,     validate, controller.approve);
+router.post('/:id/reject',         v.rejectValidator,     validate, controller.reject);
+
+router.post('/:id/subtasks',       v.subtaskValidator,      validate, controller.addSubtask);
+router.post('/:id/attachments',    v.attachProofValidator,  validate, controller.attachProof);
+
+module.exports = router;

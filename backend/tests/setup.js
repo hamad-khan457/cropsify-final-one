@@ -23,3 +23,10 @@ process.env.DB_PASSWORD = process.env.TEST_DB_PASSWORD || process.env.DB_PASSWOR
 // as long as signing and verifying use the same one.
 process.env.JWT_ACCESS_SECRET  = process.env.JWT_ACCESS_SECRET  || 'test_access_secret';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test_refresh_secret';
+
+// Uploads go to a throwaway directory for the test run, never the real uploads
+// volume. Tests assert on files landing on disk, so this must be a real path.
+const os = require('os');
+const fs = require('fs');
+process.env.UPLOADS_DIR = process.env.UPLOADS_DIR
+  || fs.mkdtempSync(path.join(os.tmpdir(), 'cropsify-uploads-'));

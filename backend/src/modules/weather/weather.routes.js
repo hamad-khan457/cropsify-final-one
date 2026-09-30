@@ -1,0 +1,23 @@
+const { Router } = require('express');
+const controller = require('./weather.controller');
+const v = require('./weather.validators');
+const { validate } = require('../../middleware/validate.middleware');
+const { authenticate } = require('../../middleware/auth.middleware');
+
+const router = Router();
+
+router.use(authenticate);
+
+// Read-only to clients. Nothing here writes weather — that is the poller's job,
+// and an endpoint that let a client push readings would let a client invent them.
+// Access is per parcel, decided by parcel.access.
+
+// Alerts first, so 'alerts' is never read as a parcel id.
+router.get('/alerts',                    v.listAlertsValidator, validate, controller.listAlerts);
+router.post('/alerts/:id/acknowledge',   v.alertIdValidator,    validate, controller.acknowledgeAlert);
+
+router.get('/parcels/:id',               v.forParcelValidator,      validate, controller.forParcel);
+router.get('/parcels/:id/spray-windows', v.sprayWindowsValidator,   validate, controller.sprayWindows);
+router.get('/parcels/:id/history',       v.historyValidator,        validate, controller.history);
+
+module.exports = router;

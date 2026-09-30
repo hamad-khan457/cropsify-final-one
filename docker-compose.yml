@@ -64,6 +64,14 @@ services:
       ACCOUNT_LOCK_DURATION_MINUTES:  ${ACCOUNT_LOCK_DURATION_MINUTES:-15}
       PASSWORD_RESET_EXPIRES_MINUTES: ${PASSWORD_RESET_EXPIRES_MINUTES:-30}
 
+      # Weather provider. Without it the polling job records that it was skipped
+      # rather than failing, and parcels simply have no weather data.
+      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY}
+
+      # Uploaded files (task proof, expense receipts). Backed by the `uploads`
+      # volume below so they survive a container rebuild.
+      UPLOADS_DIR: /app/uploads
+
       # Base URL used to build the password-reset link in emails
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
 
@@ -78,6 +86,9 @@ services:
       AGRO_SERVICE_URL:     http://agro-service:8000
       AGRO_RECOMMEND_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
       AGRO_ADMIN_TOKEN:     ${AGRO_ADMIN_TOKEN:-dev_agro_admin_token_change_in_prod}
+
+    volumes:
+      - uploads:/app/uploads
 
     depends_on:
       postgres:
@@ -122,4 +133,6 @@ services:
 
 volumes:
   pgdata:
+    driver: local
+  uploads:
     driver: local

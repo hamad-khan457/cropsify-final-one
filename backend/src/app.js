@@ -7,6 +7,17 @@ const authRoutes    = require('./modules/auth/auth.routes');
 const usersRoutes   = require('./modules/users/users.routes');
 const adminRoutes   = require('./modules/admin/admin.routes');
 const parcelRoutes  = require('./modules/parcels/parcel.routes');
+const notificationRoutes   = require('./modules/notifications/notification.routes');
+const attachmentRoutes     = require('./modules/attachments/attachment.routes');
+const managerRoutes        = require('./modules/managers/manager.routes');
+const taskRoutes           = require('./modules/tasks/task.routes');
+const financeRoutes        = require('./modules/finance/finance.routes');
+const workerRoutes         = require('./modules/workers/worker.routes');
+const messageRoutes        = require('./modules/messages/message.routes');
+const weatherRoutes        = require('./modules/weather/weather.routes');
+const planRoutes           = require('./modules/plans/plan.routes');
+const riskRoutes           = require('./modules/risks/risk.routes');
+const dashboardRoutes      = require('./modules/dashboard/dashboard.routes');
 const scanRoutes    = require('./modules/scan/scan.routes');
 const recommendationRoutes = require('./modules/recommendations/recommendation.routes');
 const agroAdminRoutes      = require('./modules/agro-admin/agro-admin.routes');
@@ -62,6 +73,17 @@ app.use('/api/v1/admin',   adminRoutes);
 
 // Module 2 routes
 app.use('/api/v1/parcels', parcelRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/attachments', attachmentRoutes);
+app.use('/api/v1/managers', managerRoutes);
+app.use('/api/v1/tasks', taskRoutes);
+app.use('/api/v1/finance', financeRoutes);
+app.use('/api/v1/workers', workerRoutes);
+app.use('/api/v1/messages', messageRoutes);
+app.use('/api/v1/weather', weatherRoutes);
+app.use('/api/v1/plans', planRoutes);
+app.use('/api/v1/risks', riskRoutes);
+app.use('/api/v1/dashboard', dashboardRoutes);
 
 // ML scan
 app.use('/api/v1/scan', scanRoutes);

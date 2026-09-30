@@ -1,0 +1,385 @@
+const { query, transaction } = require('../../config/database');
+
+const TASK_COLUMNS = `id, parcel_id, created_by, assigned_to, title, instructions,
+       success_criteria, priority, status, due_at, source, blocked_by,
+       recurrence, recurrence_parent, escalated_at, submitted_at, approved_at,
+       rejection_reason, created_at, updated_at`;
+
+/**
+ * Alias every column, for queries that join tasks to itself (a task and the task
+ * blocking it). Splitting on any whitespace after the comma, not on a literal
+ * ', ': TASK_COLUMNS spans several lines, and a naive split leaves the first
+ * column of each line unprefixed — which reads as ambiguous rather than failing
+ * loudly, since the self-join makes both sides valid candidates.
+ */
+const prefixed = (alias) => TASK_COLUMNS
+  .split(/,\s*/)
+  .map((c) => c.trim())
+  .filter(Boolean)
+  .map((c) => `${alias}.${c}`)
+  .join(', ');
+
+// ---------------------------------------------------------------------------
+// Tasks
+// ---------------------------------------------------------------------------
+
+/**
+ * Create the task and its opening event together. The lifecycle log is the
+ * evidence trail, so a task that exists without its "created" entry would be a
+ * hole in it from the first second.
+ */
+async function create({ parcelId, createdBy, assignedTo, title, instructions, successCriteria,
+                        priority, dueAt, source, blockedBy, recurrence, recurrenceParent }) {
+  return transaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO tasks
+         (parcel_id, created_by, assigned_to, title, instructions, success_criteria,
+          priority, due_at, source, blocked_by, recurrence, recurrence_parent)
+       VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'medium'),$8,COALESCE($9,'landowner'),$10,
+               COALESCE($11,'none'),$12)
+       RETURNING ${TASK_COLUMNS}`,
+      [parcelId, createdBy, assignedTo ?? null, title, instructions ?? null,
+       successCriteria ?? null, priority ?? null, dueAt ?? null, source ?? null,
+       blockedBy ?? null, recurrence ?? null, recurrenceParent ?? null],
+    );
+    const task = rows[0];
+    await client.query(
+      `INSERT INTO task_events (task_id, actor_id, action, to_status, note)
+       VALUES ($1,$2,'created',$3,$4)`,
+      [task.id, createdBy, task.status, assignedTo ? 'Assigned on creation' : null],
+    );
+    return task;
+  });
+}
+
+async function findById(id) {
+  const { rows } = await query(`SELECT ${TASK_COLUMNS} FROM tasks WHERE id = $1`, [id]);
+  return rows[0] || null;
+}
+
+/**
+ * A task with everything the detail screen needs, in one round trip.
+ * The aggregates are subqueries rather than joins: three independent one-to-many
+ * relationships joined together would multiply rows before they were collected.
+ */
+async function findByIdDetailed(id) {
+  const { rows } = await query(
+    `SELECT ${prefixed('t')},
+            p.name AS parcel_name,
+            assignee.full_name AS assignee_name,
+            creator.full_name  AS creator_name,
+            blocker.title      AS blocked_by_title,
+            blocker.status     AS blocked_by_status,
+            COALESCE((SELECT json_agg(s ORDER BY s.sort_order, s.created_at)
+                      FROM subtasks s WHERE s.task_id = t.id), '[]') AS subtasks,
+            COALESCE((SELECT json_agg(e ORDER BY e.created_at)
+                      FROM task_events e WHERE e.task_id = t.id), '[]') AS events,
+            COALESCE((SELECT json_agg(json_build_object(
+                        'id', a.id, 'mime_type', a.mime_type, 'size_bytes', a.size_bytes,
+                        'original_name', a.original_name, 'client_lat', a.client_lat,
+                        'client_lng', a.client_lng, 'client_captured_at', a.client_captured_at,
+                        'created_at', a.created_at) ORDER BY a.created_at)
+                      FROM task_attachments ta
+                      JOIN attachments a ON a.id = ta.attachment_id
+                      WHERE ta.task_id = t.id), '[]') AS attachments
+     FROM tasks t
+     JOIN parcels p          ON p.id = t.parcel_id
+     LEFT JOIN users assignee ON assignee.id = t.assigned_to
+     LEFT JOIN users creator  ON creator.id = t.created_by
+     LEFT JOIN tasks blocker  ON blocker.id = t.blocked_by
+     WHERE t.id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Tasks across every parcel the caller can reach. `parcelIds` comes from
+ * parcel.access, so scoping is decided there rather than re-derived here.
+ */
+async function findForParcels(parcelIds, { status, assignedTo, parcelId, overdue,
+                                           limit = 50, offset = 0 } = {}) {
+  if (!parcelIds.length) return [];
+  const { rows } = await query(
+    `SELECT ${prefixed('t')},
+            p.name AS parcel_name,
+            u.full_name AS assignee_name,
+            (SELECT COUNT(*)::int FROM subtasks s WHERE s.task_id = t.id) AS subtask_count,
+            (SELECT COUNT(*)::int FROM subtasks s WHERE s.task_id = t.id AND s.is_done)
+              AS subtasks_done
+     FROM tasks t
+     JOIN parcels p    ON p.id = t.parcel_id
+     LEFT JOIN users u ON u.id = t.assigned_to
+     WHERE t.parcel_id = ANY($1::uuid[])
+       AND ($2::text[] IS NULL OR t.status = ANY($2))
+       AND ($3::uuid IS NULL OR t.assigned_to = $3)
+       AND ($4::uuid IS NULL OR t.parcel_id = $4)
+       AND ($5::boolean IS NOT TRUE OR
+            (t.due_at < NOW() AND t.status IN ('pending','in_progress','needs_redo')))
+     ORDER BY
+       -- Overdue first, then by urgency, then by how soon it is due.
+       (t.due_at < NOW() AND t.status IN ('pending','in_progress','needs_redo')) DESC,
+       CASE t.priority WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END,
+       t.due_at NULLS LAST, t.created_at DESC
+     LIMIT $6 OFFSET $7`,
+    [parcelIds, status ?? null, assignedTo ?? null, parcelId ?? null, overdue ?? null,
+     limit, offset],
+  );
+  return rows;
+}
+
+/**
+ * Apply a status change and record it in the same transaction.
+ *
+ * `expectedStatus` makes this a compare-and-set: two approvals arriving together
+ * cannot both take effect, and the loser is told the task moved rather than
+ * silently overwriting the winner.
+ */
+async function applyStatus(id, expectedStatus, nextStatus, { actorId, action, note, stamps = {} }) {
+  return transaction(async (client) => {
+    const setStamps = Object.entries(stamps)
+      .map(([column, value]) => `${column} = ${value === 'NOW' ? 'NOW()' : 'NULL'}`)
+      .join(', ');
+
+    const { rows } = await client.query(
+      `UPDATE tasks
+       SET status = $3, updated_at = NOW()${setStamps ? ', ' + setStamps : ''}
+           ${note !== undefined && action === 'rejected' ? ', rejection_reason = $4' : ''}
+       WHERE id = $1 AND status = $2
+       RETURNING ${TASK_COLUMNS}`,
+      action === 'rejected' ? [id, expectedStatus, nextStatus, note]
+                            : [id, expectedStatus, nextStatus],
+    );
+    if (!rows[0]) return null;
+
+    await client.query(
+      `INSERT INTO task_events (task_id, actor_id, action, from_status, to_status, note)
+       VALUES ($1,$2,$3,$4,$5,$6)`,
+      [id, actorId, action, expectedStatus, nextStatus, note ?? null],
+    );
+    return rows[0];
+  });
+}
+
+async function updateFields(id, { title, instructions, successCriteria, priority, dueAt, assignedTo }) {
+  const { rows } = await query(
+    `UPDATE tasks SET
+       title            = COALESCE($2, title),
+       instructions     = COALESCE($3, instructions),
+       success_criteria = COALESCE($4, success_criteria),
+       priority         = COALESCE($5, priority),
+       due_at           = COALESCE($6, due_at),
+       assigned_to      = COALESCE($7, assigned_to),
+       updated_at       = NOW()
+     WHERE id = $1
+     RETURNING ${TASK_COLUMNS}`,
+    [id, title ?? null, instructions ?? null, successCriteria ?? null,
+     priority ?? null, dueAt ?? null, assignedTo ?? null],
+  );
+  return rows[0] || null;
+}
+
+function addEvent(taskId, { actorId, action, fromStatus, toStatus, note }) {
+  return query(
+    `INSERT INTO task_events (task_id, actor_id, action, from_status, to_status, note)
+     VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
+    [taskId, actorId ?? null, action, fromStatus ?? null, toStatus ?? null, note ?? null],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Subtasks
+// ---------------------------------------------------------------------------
+
+async function addSubtask(taskId, { title, details, assignedWorkerId, sortOrder }) {
+  const { rows } = await query(
+    `INSERT INTO subtasks (task_id, title, details, assigned_worker_id, sort_order)
+     VALUES ($1,$2,$3,$4,COALESCE($5, (SELECT COUNT(*) FROM subtasks WHERE task_id = $1)))
+     RETURNING id, task_id, title, details, assigned_worker_id, is_done, done_at, sort_order, created_at`,
+    [taskId, title, details ?? null, assignedWorkerId ?? null, sortOrder ?? null],
+  );
+  return rows[0];
+}
+
+async function findSubtaskById(id) {
+  const { rows } = await query(
+    `SELECT s.*, t.parcel_id, t.assigned_to AS task_assignee
+     FROM subtasks s JOIN tasks t ON t.id = s.task_id
+     WHERE s.id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+async function updateSubtask(id, { title, details, assignedWorkerId, isDone }) {
+  const { rows } = await query(
+    `UPDATE subtasks SET
+       title              = COALESCE($2, title),
+       details            = COALESCE($3, details),
+       assigned_worker_id = COALESCE($4, assigned_worker_id),
+       is_done            = COALESCE($5, is_done),
+       -- Stamped when it flips to done, cleared when it flips back, untouched otherwise.
+       done_at            = CASE WHEN $5 IS NULL THEN done_at
+                                 WHEN $5 THEN COALESCE(done_at, NOW())
+                                 ELSE NULL END
+     WHERE id = $1
+     RETURNING id, task_id, title, details, assigned_worker_id, is_done, done_at, sort_order, created_at`,
+    [id, title ?? null, details ?? null, assignedWorkerId ?? null,
+     isDone === undefined ? null : isDone],
+  );
+  return rows[0] || null;
+}
+
+async function deleteSubtask(id) {
+  const { rows } = await query('DELETE FROM subtasks WHERE id = $1 RETURNING id', [id]);
+  return rows[0] || null;
+}
+
+// ---------------------------------------------------------------------------
+// Attachments
+// ---------------------------------------------------------------------------
+
+async function attachProof(taskId, attachmentId, addedBy) {
+  const { rows } = await query(
+    `INSERT INTO task_attachments (task_id, attachment_id, added_by)
+     VALUES ($1,$2,$3)
+     ON CONFLICT (task_id, attachment_id) DO NOTHING
+     RETURNING task_id, attachment_id, created_at`,
+    [taskId, attachmentId, addedBy],
+  );
+  return rows[0] || null;
+}
+
+async function countProof(taskId) {
+  const { rows } = await query(
+    'SELECT COUNT(*)::int AS count FROM task_attachments WHERE task_id = $1', [taskId],
+  );
+  return rows[0].count;
+}
+
+/** Attachment ids on a task — used to widen attachment read access to the parcel. */
+async function proofAttachmentIds(taskId) {
+  const { rows } = await query(
+    'SELECT attachment_id FROM task_attachments WHERE task_id = $1', [taskId],
+  );
+  return rows.map((r) => r.attachment_id);
+}
+
+// ---------------------------------------------------------------------------
+// Reports and jobs
+// ---------------------------------------------------------------------------
+
+async function report(parcelIds, { parcelId, from, to } = {}) {
+  if (!parcelIds.length) return null;
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
+            COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
+            COUNT(*) FILTER (WHERE due_at < NOW()
+                             AND status IN ('pending','in_progress','needs_redo'))::int AS overdue,
+            COUNT(*) FILTER (WHERE escalated_at IS NOT NULL)::int AS escalated,
+            -- Average calendar hours from creation to approval, for approved work only.
+            ROUND(AVG(EXTRACT(EPOCH FROM (approved_at - created_at)) / 3600.0)
+                  FILTER (WHERE approved_at IS NOT NULL)::numeric, 1) AS avg_hours_to_approve
+     FROM tasks
+     WHERE parcel_id = ANY($1::uuid[])
+       AND ($2::uuid IS NULL OR parcel_id = $2)
+       AND ($3::timestamptz IS NULL OR created_at >= $3)
+       AND ($4::timestamptz IS NULL OR created_at <= $4)`,
+    [parcelIds, parcelId ?? null, from ?? null, to ?? null],
+  );
+  return rows[0];
+}
+
+/** What a manager's score needs from this module (Phase 1 left these unmeasured). */
+async function managerStats(managerId, { parcelId } = {}) {
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
+            COUNT(*) FILTER (WHERE status IN ('approved','pending_review','done'))::int AS finished,
+            COUNT(*) FILTER (WHERE approved_at IS NOT NULL
+                             AND (due_at IS NULL OR approved_at <= due_at))::int AS on_time,
+            COUNT(*) FILTER (WHERE escalated_at IS NOT NULL)::int AS escalated
+     FROM tasks
+     WHERE assigned_to = $1 AND ($2::uuid IS NULL OR parcel_id = $2)`,
+    [managerId, parcelId ?? null],
+  );
+  return rows[0];
+}
+
+/** Overdue, still live, not yet flagged. The escalation job's working set. */
+async function findEscalatable(graceHours) {
+  const { rows } = await query(
+    `SELECT ${TASK_COLUMNS} FROM tasks
+     WHERE escalated_at IS NULL
+       AND due_at IS NOT NULL
+       AND due_at < NOW() - ($1 || ' hours')::interval
+       AND status IN ('pending','in_progress','needs_redo')`,
+    [String(graceHours)],
+  );
+  return rows;
+}
+
+async function markEscalated(id) {
+  const { rows } = await query(
+    `UPDATE tasks SET escalated_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND escalated_at IS NULL
+     RETURNING ${TASK_COLUMNS}`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Recurring tasks that have finished and have no successor yet.
+ * The NOT EXISTS is what makes the job idempotent: running it twice in one minute
+ * must not produce two copies of tomorrow's irrigation.
+ */
+async function findDueForRecurrence() {
+  const { rows } = await query(
+    `SELECT ${TASK_COLUMNS} FROM tasks t
+     WHERE t.recurrence <> 'none'
+       AND t.status IN ('approved','cancelled')
+       AND NOT EXISTS (SELECT 1 FROM tasks n WHERE n.recurrence_parent = t.id)`,
+  );
+  return rows;
+}
+
+// ---------------------------------------------------------------------------
+// Templates
+// ---------------------------------------------------------------------------
+
+async function createTemplate(ownerId, { title, instructions, successCriteria, priority }) {
+  const { rows } = await query(
+    `INSERT INTO task_templates (owner_id, title, instructions, success_criteria, priority)
+     VALUES ($1,$2,$3,$4,COALESCE($5,'medium'))
+     RETURNING id, owner_id, title, instructions, success_criteria, priority, created_at`,
+    [ownerId, title, instructions ?? null, successCriteria ?? null, priority ?? null],
+  );
+  return rows[0];
+}
+
+async function listTemplates(ownerId) {
+  const { rows } = await query(
+    `SELECT id, owner_id, title, instructions, success_criteria, priority, created_at
+     FROM task_templates WHERE owner_id = $1 ORDER BY created_at DESC`,
+    [ownerId],
+  );
+  return rows;
+}
+
+async function deleteTemplate(id, ownerId) {
+  const { rows } = await query(
+    'DELETE FROM task_templates WHERE id = $1 AND owner_id = $2 RETURNING id', [id, ownerId],
+  );
+  return rows[0] || null;
+}
+
+module.exports = {
+  create, findById, findByIdDetailed, findForParcels, applyStatus, updateFields, addEvent,
+  addSubtask, findSubtaskById, updateSubtask, deleteSubtask,
+  attachProof, countProof, proofAttachmentIds,
+  report, managerStats, findEscalatable, markEscalated, findDueForRecurrence,
+  createTemplate, listTemplates, deleteTemplate,
+  TASK_COLUMNS,
+};
