@@ -90,11 +90,22 @@ class ApiService {
 
   /// Multipart upload. The backend's file filter rejects
   /// application/octet-stream, so the MIME type is always declared explicitly.
-  Future<Map<String, dynamic>> authPostFile(String url, String filePath) =>
+  ///
+  /// [fieldName] and [fields] exist because the two upload endpoints disagree:
+  /// `/scan/predict` takes the image as `image` with no other fields, while
+  /// `/attachments` takes it as `file` alongside a `kind` and optional GPS. The
+  /// defaults keep the older caller working unchanged.
+  Future<Map<String, dynamic>> authPostFile(
+    String url,
+    String filePath, {
+    String fieldName = 'image',
+    Map<String, String> fields = const {},
+  }) =>
       _guard(() async {
         final token = await _getValidToken();
         final request = http.MultipartRequest('POST', Uri.parse(url))
-          ..headers['Authorization'] = 'Bearer $token';
+          ..headers['Authorization'] = 'Bearer $token'
+          ..fields.addAll(fields);
 
         final ext = filePath.split('.').last.toLowerCase();
         final mime = switch (ext) {
@@ -105,7 +116,7 @@ class ApiService {
         };
 
         request.files.add(
-          await http.MultipartFile.fromPath('image', filePath, contentType: mime),
+          await http.MultipartFile.fromPath(fieldName, filePath, contentType: mime),
         );
 
         final streamed = await _client.send(request).timeout(const Duration(seconds: 60));

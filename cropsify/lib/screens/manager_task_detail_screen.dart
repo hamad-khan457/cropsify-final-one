@@ -234,7 +234,11 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                                 showToast(context, 'Add feedback so the worker knows what to fix');
                                 return;
                               }
-                              app.rejectTask(t);
+                              // Fire and forget is deliberate here: the manager
+                              // is requesting changes from a worker, not making
+                              // the landowner's approval decision, and AppState
+                              // puts the status back if the server refuses.
+                              app.rejectTask(t, reason: feedback.text).catchError((_) {});
                               showToast(context, 'Changes requested — feedback sent to worker');
                               Navigator.of(context).maybePop();
                             },

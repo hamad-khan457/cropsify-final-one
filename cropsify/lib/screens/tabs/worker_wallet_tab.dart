@@ -53,6 +53,62 @@ class WorkerWalletTab extends StatelessWidget {
               ),
             ),
           ),
+          // How the total was reached. A worker who can see the working does
+          // not have to take the figure on trust (FR1.11), and a disputed month
+          // has something concrete to point at.
+          if (app.wageBreakdown.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            Container(
+              padding: const EdgeInsets.only(bottom: 10),
+              decoration: const BoxDecoration(
+                  border: Border(bottom: BorderSide(color: AppColors.ink))),
+              child: Text(rtl ? 'حساب' : 'How this was worked out', style: display(20)),
+            ),
+            ...app.wageBreakdown.where((l) => l.days > 0).map((l) => Container(
+                  padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
+                  decoration: const BoxDecoration(
+                      border: Border(bottom: BorderSide(color: AppColors.line))),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          rtl ? l.labelUr : l.label,
+                          style: rtl
+                              ? AppText.urdu(size: 15, height: 2)
+                              : AppText.sans(size: 13, weight: FontWeight.w500),
+                        ),
+                      ),
+                      Text(
+                        '${l.days} × ${money(l.perDayPkr.round())}',
+                        style: AppText.sans(
+                            size: 12, color: AppColors.muted, weight: FontWeight.w400),
+                      ),
+                      const SizedBox(width: 14),
+                      Text(money(l.totalPkr.round()),
+                          style: AppText.serif(size: 16)),
+                    ],
+                  ),
+                )),
+
+            // Only shown when there is something to explain. A clean month says
+            // nothing rather than reassuring the worker about a problem they
+            // did not have.
+            if (app.wageLocationMismatches > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  rtl
+                      ? 'اس ماہ ${app.wageLocationMismatches} دن جی پی ایس نے کھیت سے باہر دکھایا۔'
+                      : '${app.wageLocationMismatches} day(s) this month were recorded '
+                          'outside the farm boundary.',
+                  style: rtl
+                      ? AppText.urdu(size: 11.5, color: AppColors.amber, height: 2)
+                      : AppText.sans(
+                          size: 11.5, color: AppColors.amber, weight: FontWeight.w400),
+                ),
+              ),
+          ],
+
           const SizedBox(height: 24),
           Container(
             padding: const EdgeInsets.only(bottom: 12),

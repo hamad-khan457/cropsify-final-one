@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../data/api/app_exception.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -24,20 +26,50 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
     super.dispose();
   }
 
-  void _approve() {
-    context.read<AppState>().approveTask(widget.task);
-    showToast(context, 'Task approved');
-    Navigator.of(context).pop();
+  bool _saving = false;
+
+  /// Approve on the server, and only leave the screen once it has agreed.
+  ///
+  /// The state is updated optimistically in AppState so the card responds at
+  /// once, but popping before the call returns would hide a refusal — the
+  /// landowner would walk away believing they had approved work that is still
+  /// sitting in the queue.
+  Future<void> _approve() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await context.read<AppState>().approveTask(widget.task);
+      if (!mounted) return;
+      showToast(context, 'Task approved');
+      Navigator.of(context).pop();
+    } on AppException catch (e) {
+      if (!mounted) return;
+      showToast(context, e.errorFor('status') ?? e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
-  void _confirmReject() {
+  Future<void> _confirmReject() async {
+    if (_saving) return;
     if (feedback.text.trim().isEmpty) {
       showToast(context, 'Feedback is required to reject');
       return;
     }
-    context.read<AppState>().rejectTask(widget.task);
-    showToast(context, 'Task rejected — manager notified');
-    Navigator.of(context).pop();
+    setState(() => _saving = true);
+    try {
+      // The server requires the reason too (FR5.9) and returns a field error on
+      // `reason` without one.
+      await context.read<AppState>().rejectTask(widget.task, reason: feedback.text);
+      if (!mounted) return;
+      showToast(context, 'Task rejected — manager notified');
+      Navigator.of(context).pop();
+    } on AppException catch (e) {
+      if (!mounted) return;
+      showToast(context, e.errorFor('reason') ?? e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models.dart';
+import '../../data/api/app_exception.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
@@ -77,14 +78,15 @@ class WorkerTodayTab extends StatelessWidget {
                     borderRadius: BorderRadius.circular(3),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(3),
-                      onTap: () {
-                        context.read<AppState>().toggleCheckIn();
-                        showToast(
-                          context,
-                          context.read<AppState>().workerCheckedIn
-                              ? 'Checked in — GPS recorded'
-                              : 'Checked out',
-                        );
+                      onTap: () async {
+                        final app = context.read<AppState>();
+                        try {
+                          final outcome = await app.toggleCheckIn();
+                          if (!context.mounted) return;
+                          showToast(context, _checkInMessage(outcome, rtl));
+                        } on AppException catch (e) {
+                          if (context.mounted) showToast(context, e.message);
+                        }
                       },
                       child: Center(
                         child: Text(
@@ -188,3 +190,22 @@ class WorkerTodayTab extends StatelessWidget {
     );
   }
 }
+
+/// What to tell the worker after a check-in tap.
+///
+/// Outside the boundary is deliberately *not* phrased as a failure: the record
+/// exists and their pay depends on it. What they need to know is that their
+/// manager will see the mismatch, so they can explain it now rather than argue
+/// about it at the end of the month.
+String _checkInMessage(CheckInOutcome outcome, bool rtl) => switch (outcome) {
+      CheckInOutcome.verified =>
+        rtl ? 'حاضری لگ گئی — مقام تصدیق شدہ' : 'Checked in — location verified',
+      CheckInOutcome.outsideBoundary => rtl
+          ? 'حاضری لگ گئی، مگر کھیت کی حد سے باہر — مینیجر کو اطلاع دے دی گئی'
+          : 'Checked in, but outside the farm boundary — your manager has been told',
+      CheckInOutcome.unverified => rtl
+          ? 'حاضری لگ گئی — جی پی ایس دستیاب نہیں تھا'
+          : 'Checked in — GPS was unavailable, so the location is unconfirmed',
+      CheckInOutcome.checkedOut => rtl ? 'چھٹی ہو گئی' : 'Checked out',
+      CheckInOutcome.sample => rtl ? 'حاضری لگ گئی' : 'Checked in',
+    };

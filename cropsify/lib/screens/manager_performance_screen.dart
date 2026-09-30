@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../data/sample_data.dart';
+import '../data/api/app_exception.dart';
+import '../data/models/manager_model.dart';
 import '../models.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'parcel_detail_screen.dart';
@@ -15,6 +19,27 @@ class ManagerPerformanceScreen extends StatefulWidget {
 
 class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
   final feedback = TextEditingController();
+
+  /// The server's scorecard. Null until it loads, or when this is a sample
+  /// manager with no backend record.
+  ManagerPerformance? perf;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    try {
+      final p = await context.read<AppState>().managerPerformance(widget.manager.id);
+      if (mounted) setState(() => perf = p);
+    } on AppException {
+      // A sample manager, or a manager this landowner cannot see. The screen
+      // falls back to the profile figures rather than showing an error for
+      // something the user did not ask for.
+    }
+  }
 
   @override
   void dispose() {
@@ -80,12 +105,31 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                     ),
                     child: Row(
                       children: [
-                        _stat(m.rating.toStringAsFixed(1), 'Rating', AppColors.brass, right: true),
-                        _stat(_completion, 'Completion', AppColors.moss, right: true),
-                        _stat('${m.overdue}', 'Overdue', AppColors.clay),
+                        _stat(
+                            perf?.avgStars?.toStringAsFixed(1) ??
+                                (perf != null ? '—' : m.rating.toStringAsFixed(1)),
+                            'Rating', AppColors.brass, right: true),
+                        _stat(
+                            perf == null
+                                ? _completion
+                                : perf!.completionRate == null
+                                    ? '—'
+                                    : '${perf!.completionRate}%',
+                            'Completion', AppColors.moss, right: true),
+                        _stat('${perf?.tasksEscalated ?? m.overdue}', 'Overdue',
+                            AppColors.clay),
                       ],
                     ),
                   ),
+
+                  // The headline score, and how much of the intended weighting
+                  // it actually rests on.
+                  //
+                  // The server refuses to invent components it cannot measure,
+                  // so a score built from one input must not be shown with the
+                  // same confidence as one built from four — and an unrated
+                  // manager is unscored, not failing.
+                  if (perf != null) _scoreCard(perf!),
                   // The two tallies sit side by side, split by a hairline.
                   IntrinsicHeight(
                     child: Container(
@@ -205,6 +249,68 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       ),
     );
   }
+
+  Widget _scoreCard(ManagerPerformance p) {
+    final missing = p.components.entries
+        .where((e) => (e.value as Map?)?['available'] == false)
+        .map((e) => _componentLabel(e.key))
+        .toList();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 18),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(p.score?.toString() ?? '—',
+                  style: AppText.serif(size: 44, color: AppColors.forest, height: 1)),
+              const SizedBox(width: 10),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Kicker(
+                    p.score == null ? 'Not yet scored' : 'out of 100',
+                    size: 9.5, track: .16),
+              ),
+            ],
+          ),
+          if (p.score == null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Nothing measurable yet — no tasks, expenses or ratings on record.',
+              style: AppText.sans(
+                  size: 11.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.45),
+            ),
+          ] else if (p.isPartial) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+              child: Text(
+                'Based on ${(p.coverage * 100).round()}% of the full scoring — '
+                '${missing.isEmpty ? 'some inputs are' : missing.join(' and ')} '
+                'not measurable yet.',
+                style: AppText.sans(
+                    size: 11.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.45),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  String _componentLabel(String key) => switch (key) {
+        'taskCompletion' => 'task completion',
+        'timeliness' => 'timeliness',
+        'expenseAccuracy' => 'expense accuracy',
+        'manualRating' => 'your rating',
+        _ => key,
+      };
 
   Widget _stat(String value, String label, Color color, {bool right = false}) {
     return Expanded(

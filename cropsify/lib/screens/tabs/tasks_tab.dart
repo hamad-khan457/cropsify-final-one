@@ -17,6 +17,18 @@ class _TasksTabState extends State<TasksTab> {
   String filter = 'review';
 
   @override
+  void initState() {
+    super.initState();
+    // After the first frame: loadTasks calls notifyListeners, and doing that
+    // during build would rebuild the tree mid-build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AppState>().loadTasks();
+    });
+  }
+
+  Future<void> _refresh() => context.read<AppState>().loadTasks();
+
+  @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final tasks = app.tasks.where((t) {
@@ -25,8 +37,12 @@ class _TasksTabState extends State<TasksTab> {
       return t.status == TaskStatus.done || t.status == TaskStatus.approved || t.status == TaskStatus.rejected;
     }).toList();
 
-    return ListView(
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: AppColors.forest,
+      child: ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -83,6 +99,7 @@ class _TasksTabState extends State<TasksTab> {
           ),
         ...tasks.map((t) => _TaskCard(task: t)),
       ],
+      ),
     );
   }
 

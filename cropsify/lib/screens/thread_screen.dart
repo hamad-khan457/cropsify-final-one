@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -17,6 +18,34 @@ class _ThreadScreenState extends State<ThreadScreen> {
   final scroll = ScrollController();
   bool recording = false;
 
+  /// The thread being shown. Starts as the row from the list — which carries no
+  /// messages, only a preview of the last one — and is replaced by the full
+  /// conversation once it loads.
+  late ThreadInfo thread = widget.thread;
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  /// Fetch the conversation. Opening it also marks the other side's messages
+  /// read, server-side, so the badge clears without a second call.
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      final full = await context.read<AppState>().openThread(thread.id);
+      if (mounted) setState(() => thread = full);
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+      _scrollToEnd();
+    }
+  }
+
   @override
   void dispose() {
     input.dispose();
@@ -27,7 +56,10 @@ class _ThreadScreenState extends State<ThreadScreen> {
   void _send() {
     final t = input.text;
     if (t.trim().isEmpty) return;
-    context.read<AppState>().sendThreadMessage(widget.thread, t);
+    // Failure puts the bubble back and surfaces why.
+    context.read<AppState>().sendThreadMessage(thread, t).catchError((e) {
+      if (mounted && e is AppException) showToast(context, e.message);
+    });
     input.clear();
     Future.delayed(const Duration(milliseconds: 60), () {
       if (scroll.hasClients) scroll.animateTo(scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
@@ -50,7 +82,7 @@ class _ThreadScreenState extends State<ThreadScreen> {
       setState(() => recording = true);
       return;
     }
-    context.read<AppState>().sendThreadVoiceNote(widget.thread);
+    context.read<AppState>().sendThreadVoiceNote(thread);
     setState(() => recording = false);
     _scrollToEnd();
   }
@@ -85,7 +117,19 @@ class _ThreadScreenState extends State<ThreadScreen> {
             ),
             const ThinDivider(),
             Expanded(
-              child: ListView.builder(
+              // A spinner only while the conversation is still arriving and
+              // there is nothing to show. Once anything has loaded, a refresh
+              // must not blank out what the user is reading.
+              child: _loading && t.messages.isEmpty
+                  ? const Center(
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: AppColors.forest),
+                      ),
+                    )
+                  : ListView.builder(
                 controller: scroll,
                 padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
                 itemCount: t.messages.length,

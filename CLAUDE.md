@@ -1,17 +1,52 @@
 # Cropsify
 
-Flutter app (`cropsify/`) with three roles: **landowner**, **manager**, **worker**.
+Intelligent farm management for Pakistani absentee landowners, their managers and field workers.
+Final Year Project, COMSATS Islamabad. The requirements baseline is the SRS (`Cropsify_023_024.pdf`);
+what is actually built is tracked in [docs/SRS-COVERAGE.md](docs/SRS-COVERAGE.md).
 
-Also in the repo (ported from the previous prototype, **not yet wired to the Flutter app**):
-`backend/` Express 4 + PostgreSQL 16 API · `web/` Vite/React/Tailwind admin panel ·
-`ml/` TFLite disease model + the on-device Dart inference service · `docker-compose.yml`.
+**Read before planning any feature work:** [docs/GOAL.md](docs/GOAL.md) (what "done" means and the build
+order) and [docs/SRS-COVERAGE.md](docs/SRS-COVERAGE.md) (what exists vs. what the SRS promises).
+Much of the Flutter UI renders `SampleData`, so a screen existing does **not** mean the feature exists.
 
-- Dart 3.5.3 / Flutter 3.24.3 · state: `provider` (single `AppState` ChangeNotifier)
-- Navigation is imperative `MaterialPageRoute` — there are **no named routes**
-- Data is local sample data (`lib/data/sample_data.dart`); there is **no API layer yet**
-- Entry: `lib/main.dart` → `SplashScreen` → `AppShell` → `landowner_shell` / `manager_shell` / `worker_shell`
+## Components
+
+| Path | What | Run |
+|---|---|---|
+| `backend/` | Node 18 + Express 4 REST API, PostgreSQL via `pg`. The only entry point for clients. | `npm run dev` · `npm test` |
+| `cropsify/` | Flutter 3.24 app — landowner, manager, worker roles in one binary | `flutter run` · `flutter analyze` |
+| `cropsify-agro-service/` | FastAPI crop-recommendation microservice, own `agro_kb` schema. Never public. | `uvicorn app.main:app --reload --port 8000` · `pytest -q` |
+| `web/` | Vite + React + Tailwind admin panel | `npm run dev` |
+| `ml/` | TFLite disease model + reference Dart inference code. Artifacts only, no service. | — |
+| `backend/migrations/` | Plain SQL, applied in filename order on every API start. Must be idempotent. | `npm run migrate` |
+
+Architecture, data flow and service boundaries: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Schema: [docs/DATA-MODEL.md](docs/DATA-MODEL.md). Endpoints: [docs/API.md](docs/API.md).
+Per-component conventions: [docs/CONVENTIONS.md](docs/CONVENTIONS.md) and the `CLAUDE.md` in each component folder.
+
+## Rules
+
+- **Follow the existing layering.** Backend: `routes → validators → controller → service → repository`,
+  raw SQL in the repository only. Flutter: `screen → AppState → repository → ApiService`. No shortcuts
+  past a layer, no SQL outside a repository, no `http` calls outside `ApiService`.
+- **Never trust the client for anything the server can derive.** Parcel area is measured from the
+  PostGIS boundary, not taken from the request; timestamps are server-side UTC. Apply the same rule to
+  wages, budgets and scores when those modules are built.
+- **Every API response uses the envelope** `{ success, message, data }` (`backend/src/utils/response.utils.js`).
+  Field-level errors are `errors: [{ field, message }]` — the Flutter client reads that exact shape via
+  `AppException.errorFor(field)`.
+- **Migrations are replayed in full on every start.** There is no migration-tracking table, so each file
+  must be safe to run repeatedly (`IF NOT EXISTS`, guarded `DO` blocks, no unconditional `INSERT`).
+- **Verify what you change, at the smallest useful scope:** `cd backend && npm test`,
+  `cd cropsify && flutter analyze` (plus `flutter test test/<file>`), `cd cropsify-agro-service && pytest -q`.
+  Report failures with the output — never claim a check passed without running it.
+- **Secrets live only in `.env`** (gitignored, along with `backups/`). Never commit, print or index them.
+- **Do not add Firebase or a new external dependency** without saying so explicitly first — the SRS names
+  Firebase, the build deliberately uses its own JWT/bcrypt auth. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#deliberate-divergences-from-the-srs).
+- Prefer targeted edits. Read the real source before editing; do not rewrite a file to change three lines.
 
 ## Repo graph — query before exploring
+
+Indexes Dart only (`tools/repo-index/components.json`); backend/web are `_planned`.
 
 ```
 R="python tools/repo-index/repograph.py"
@@ -19,49 +54,25 @@ $R build                  # incremental refresh (run after edits)
 $R where <Symbol>         # declaration site
 $R uses <Symbol>          # files referencing it
 $R shared <Symbol>        # declaration + all dependents (before editing shared code)
-$R importers <file|Sym>   # who imports it
-$R deps <file>            # what it imports
 $R file <file>            # outline: symbols, imports, importers, edges
-$R routes [Screen]        # navigation edges (file -> screen)
-$R state [member]         # AppState consumers / users of one member
+$R routes [Screen]        # navigation edges
+$R state [member]         # AppState consumers
 $R feature <term>         # files a feature change likely touches
-$R api [pattern]          # outbound API calls (empty until the backend exists)
 ```
 
-## Rules
+The graph is navigation, not truth — always read the real source before editing. If output looks stale,
+run `$R build`. Blind spots: callbacks that navigate indirectly, role-dependent widget trees,
+`showDialog`/`showModalBottomSheet` bodies, and capitalised function calls read as constructions.
 
-- **Query the graph before broad exploration.** Search symbols/dependencies before opening many files.
-- **The graph is navigation, not truth.** Always read the real source before editing.
-- Read only what the task needs. Don't rescan unchanged files or the whole repo.
-- Before touching shared code (`lib/widgets/common.dart`, `lib/widgets/marks.dart`, `lib/theme.dart`, `lib/state/app_state.dart`, `lib/models.dart`), run `$R shared <Symbol>` and read the real dependents.
-- If graph output looks incomplete, ambiguous or stale: run `$R build`, then read more source.
-- Prefer targeted edits and targeted verification: `cd cropsify && flutter analyze` (plus `flutter test test/<file>` when tests cover the change). Full build only when scope warrants.
-- Keep responses concise unless asked for detail.
-- Never index or print secrets. `.env*`, keystores and credential files are excluded from the index — keep it that way.
+## Local environment quirks
 
-## Static analysis blind spots — inspect manually
-
-- Callbacks that navigate indirectly (a screen passed through a `VoidCallback` field, e.g. `_MorningBriefing(onReview: ...)`) — the edge is recorded at the call site, not the widget that fires it.
-- Conditional/role-dependent widget trees (`switch (role)` in `AppState`, the three role shells).
-- `showDialog` / `showModalBottomSheet` bodies and any builder-constructed widget.
-- Constructions are inferred from Dart's UpperCamelCase convention (unresolved AST), so a capitalised *function* call can appear as a construction.
-
-## Backend / web / ml
-
-- `backend/` — Express 4, PostgreSQL 16, JWT access+refresh, bcrypt, nodemailer OTP.
-  Layered modules under `src/modules/<name>/`: routes → controller → service → repository → validators.
-  Every response uses the envelope `{ success, message, data }` (`src/utils/response.utils.js`).
-  Mounted: `/api/v1/{auth,users,admin,parcels,scan}` — **no** tasks, expenses, workers,
-  attendance, messages, notifications feed, weather, crop plans or NDVI endpoints yet.
-- `ml/model/` — `cropsify_disease_b3_fp16.tflite` (300px input, EfficientNet-B3 fp16) + `label.json`.
-  Inference runs **on the phone**; the backend's `scan` module only records the result. There is no ML service or container.
-- `ml/flutter/` — the reference `disease_detection_service.dart` / `scan_result_model.dart` to port into `cropsify/lib/`.
-- Run the stack: copy `.env.example` → `.env`, fill `SMTP_USER`/`SMTP_PASS`, then `docker compose up`.
-  Services: postgres (5432), backend (5000), web (3000).
-
-Secrets live only in `.env` (gitignored). Never commit them or print their values.
-
-Indexing: `tools/repo-index/components.json` carries `backend`/`web`/`ml` under `_planned`.
-`run_extractor` only handles Dart — moving an entry into `components` before its extractor is
-wired makes `$R build` fail. For cross-component work check **both** sides rather than assuming;
-`$R api` traces endpoint callers once the Flutter app has an API layer.
+- **A native Windows PostgreSQL owns `localhost:5432`.** The Docker database is therefore also published
+  on **5433** — use that from the host (`psql -h 127.0.0.1 -p 5433`, backend tests, Alembic). Port 5432
+  from the host reaches the wrong database and fails with a misleading auth error.
+- The Docker database image is `postgis/postgis:16-3.4-alpine`. PostGIS lives in `public`; the `agro_kb`
+  role's `search_path` is set to `agro_kb, public` by migration 010 at both role and per-database scope.
+- Backend tests are integration tests against a **real PostGIS database** and default to `127.0.0.1:5433`;
+  override with `TEST_DB_HOST` / `TEST_DB_PORT` / `TEST_DB_NAME` / `TEST_DB_USER` / `TEST_DB_PASSWORD`.
+- The backend container runs `migrate → seed-admin → server` on start, so `docker compose up` applies migrations.
+- Commits: no Claude attribution, and stage only the files for the change at hand — the working tree
+  carries unrelated pre-existing edits.

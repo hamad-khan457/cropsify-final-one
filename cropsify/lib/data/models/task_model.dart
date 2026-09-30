@@ -1,0 +1,247 @@
+import '../../models.dart';
+
+/// A task as the backend stores it (`/api/v1/tasks`).
+///
+/// Rows come back in snake_case, and PostgreSQL DECIMAL columns arrive as
+/// strings through the pg driver, so numbers go through [_i] / [_d]. DATE columns
+/// arrive as plain 'YYYY-MM-DD'; TIMESTAMPTZ as ISO 8601.
+///
+/// [toTaskItem] converts to the view model every task screen already renders, so
+/// wiring this up did not need the screens rewritten.
+class TaskModel {
+  final String id;
+  final String parcelId;
+  final String? parcelName;
+  final String title;
+  final String? instructions;
+  final String? successCriteria;
+  final String priority;
+
+  /// The backend's own status string, kept raw. [TaskStatus] cannot express
+  /// `cancelled`, and the status is what every server-side rule is written
+  /// against — mapping it away here would lose information the UI needs later.
+  final String status;
+
+  final DateTime? dueAt;
+  final String source;
+  final String? blockedBy;
+  final String? assignedTo;
+  final String? assigneeName;
+  final DateTime? escalatedAt;
+  final DateTime? submittedAt;
+  final DateTime? approvedAt;
+  final String? rejectionReason;
+  final DateTime? createdAt;
+
+  final List<SubtaskModel> subtasks;
+  final List<TaskEventModel> events;
+  final int attachmentCount;
+
+  /// Only present on the list endpoint, which counts them in SQL.
+  final int? subtaskCount;
+  final int? subtasksDone;
+
+  const TaskModel({
+    required this.id,
+    required this.parcelId,
+    required this.title,
+    required this.priority,
+    required this.status,
+    required this.source,
+    this.parcelName,
+    this.instructions,
+    this.successCriteria,
+    this.dueAt,
+    this.blockedBy,
+    this.assignedTo,
+    this.assigneeName,
+    this.escalatedAt,
+    this.submittedAt,
+    this.approvedAt,
+    this.rejectionReason,
+    this.createdAt,
+    this.subtasks = const [],
+    this.events = const [],
+    this.attachmentCount = 0,
+    this.subtaskCount,
+    this.subtasksDone,
+  });
+
+  factory TaskModel.fromJson(Map<String, dynamic> j) {
+    // `subtasks`, `events` and `attachments` come from the detail endpoint only;
+    // the list endpoint returns counts instead, so both shapes must parse.
+    final rawSubtasks = j['subtasks'];
+    final rawEvents = j['events'];
+    final rawAttachments = j['attachments'];
+
+    return TaskModel(
+      id: '${j['id']}',
+      parcelId: '${j['parcel_id']}',
+      parcelName: j['parcel_name'] as String?,
+      title: j['title'] as String? ?? '',
+      instructions: j['instructions'] as String?,
+      successCriteria: j['success_criteria'] as String?,
+      priority: j['priority'] as String? ?? 'medium',
+      status: j['status'] as String? ?? 'pending',
+      dueAt: _date(j['due_at']),
+      source: j['source'] as String? ?? 'landowner',
+      blockedBy: j['blocked_by'] as String?,
+      assignedTo: j['assigned_to'] as String?,
+      assigneeName: j['assignee_name'] as String?,
+      escalatedAt: _date(j['escalated_at']),
+      submittedAt: _date(j['submitted_at']),
+      approvedAt: _date(j['approved_at']),
+      rejectionReason: j['rejection_reason'] as String?,
+      createdAt: _date(j['created_at']),
+      subtasks: rawSubtasks is List
+          ? rawSubtasks
+              .whereType<Map>()
+              .map((s) => SubtaskModel.fromJson(s.cast<String, dynamic>()))
+              .toList()
+          : const [],
+      events: rawEvents is List
+          ? rawEvents
+              .whereType<Map>()
+              .map((e) => TaskEventModel.fromJson(e.cast<String, dynamic>()))
+              .toList()
+          : const [],
+      attachmentCount: rawAttachments is List ? rawAttachments.length : 0,
+      subtaskCount: _i(j['subtask_count']),
+      subtasksDone: _i(j['subtasks_done']),
+    );
+  }
+
+  bool get isOverdue =>
+      dueAt != null &&
+      dueAt!.isBefore(DateTime.now()) &&
+      const ['pending', 'in_progress', 'needs_redo'].contains(status);
+
+  bool get isEscalated => escalatedAt != null;
+
+  /// Raised by the satellite, weather or calendar agents rather than by a person.
+  /// The manager screens badge these differently (FR5.15).
+  bool get isAutomatic =>
+      const ['satellite', 'weather', 'calendar', 'disease'].contains(source);
+
+  /// The view model the existing task screens render.
+  TaskItem toTaskItem() {
+    return TaskItem(
+      id: id,
+      title: title,
+      parcel: parcelName ?? '—',
+      mgr: assigneeName ?? 'Unassigned',
+      status: _status(status),
+      // The screens show a proof count; the detail endpoint is the only one that
+      // knows it, so a list row reports 0 until the task is opened.
+      proof: attachmentCount,
+      when: submittedAt != null ? _shortDate(submittedAt!) : '',
+      gps: '',
+      priority: _priority(priority),
+      due: dueAt != null ? _shortDate(dueAt!) : '',
+      from: source,
+      details: instructions ?? '',
+      worker: '',
+      subtasks: subtasks.map((s) => s.toSubtask()).toList(),
+    );
+  }
+
+  static TaskStatus _status(String raw) => switch (raw) {
+        'pending' => TaskStatus.assigned,
+        'in_progress' => TaskStatus.inProgress,
+        'done' => TaskStatus.done,
+        'pending_review' => TaskStatus.pendingReview,
+        'approved' => TaskStatus.approved,
+        'needs_redo' => TaskStatus.rejected,
+        // No view-model equivalent for `cancelled`; it reads closest to rejected.
+        // `status` on the model keeps the true value for anything that needs it.
+        'cancelled' => TaskStatus.rejected,
+        _ => TaskStatus.assigned,
+      };
+
+  /// The wire value for a [TaskStatus] the manager may set directly. Approval,
+  /// rejection and cancellation go through their own endpoints.
+  static String? wireStatus(TaskStatus s) => switch (s) {
+        TaskStatus.assigned => 'pending',
+        TaskStatus.inProgress => 'in_progress',
+        TaskStatus.done => 'done',
+        _ => null,
+      };
+
+  static Priority _priority(String raw) => switch (raw) {
+        'high' => Priority.high,
+        'low' => Priority.low,
+        _ => Priority.medium,
+      };
+}
+
+class SubtaskModel {
+  final String id;
+  final String taskId;
+  final String title;
+  final String? details;
+  final String? assignedWorkerId;
+  final bool isDone;
+  final DateTime? doneAt;
+
+  const SubtaskModel({
+    required this.id,
+    required this.taskId,
+    required this.title,
+    required this.isDone,
+    this.details,
+    this.assignedWorkerId,
+    this.doneAt,
+  });
+
+  factory SubtaskModel.fromJson(Map<String, dynamic> j) => SubtaskModel(
+        id: '${j['id']}',
+        taskId: '${j['task_id']}',
+        title: j['title'] as String? ?? '',
+        details: j['details'] as String?,
+        assignedWorkerId: j['assigned_worker_id'] as String?,
+        isDone: j['is_done'] == true,
+        doneAt: _date(j['done_at']),
+      );
+
+  Subtask toSubtask() =>
+      Subtask(title: title, details: details ?? '', done: isDone);
+}
+
+/// One entry from the task's append-only lifecycle log (FR5.10).
+class TaskEventModel {
+  final String id;
+  final String action;
+  final String? fromStatus;
+  final String? toStatus;
+  final String? note;
+  final DateTime? createdAt;
+
+  const TaskEventModel({
+    required this.id,
+    required this.action,
+    this.fromStatus,
+    this.toStatus,
+    this.note,
+    this.createdAt,
+  });
+
+  factory TaskEventModel.fromJson(Map<String, dynamic> j) => TaskEventModel(
+        id: '${j['id']}',
+        action: j['action'] as String? ?? '',
+        fromStatus: j['from_status'] as String?,
+        toStatus: j['to_status'] as String?,
+        note: j['note'] as String?,
+        createdAt: _date(j['created_at']),
+      );
+}
+
+DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+
+int? _i(dynamic v) => v == null ? null : int.tryParse(v.toString());
+
+/// '14 Mar' — the compact form the task cards use.
+String _shortDate(DateTime d) {
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return '${d.day} ${months[d.month - 1]}';
+}

@@ -63,4 +63,90 @@ class ApiConfig {
   // ── Crop recommendations (landowners) ───────────────────────────────────────
   static String get recommendations                => '$base/recommendations';
   static String recommendationAccept(String id)    => '$base/recommendations/$id/accept';
+
+  // ── Tasks ───────────────────────────────────────────────────────────────────
+  static String get tasks                   => '$base/tasks';
+  static String task(String id)             => '$base/tasks/$id';
+  static String taskStatus(String id)       => '$base/tasks/$id/status';
+  static String taskSubmit(String id)       => '$base/tasks/$id/submit';
+  static String taskApprove(String id)      => '$base/tasks/$id/approve';
+  static String taskReject(String id)       => '$base/tasks/$id/reject';
+  static String taskSubtasks(String id)     => '$base/tasks/$id/subtasks';
+  static String taskAttachments(String id)  => '$base/tasks/$id/attachments';
+  static String subtask(String id)          => '$base/tasks/subtasks/$id';
+  static String get taskReports             => '$base/tasks/reports';
+
+  // ── Managers ────────────────────────────────────────────────────────────────
+  static String get managerSearch                 => '$base/managers/search';
+  static String get managerAssignments            => '$base/managers/assignments';
+  static String managerAssignment(String id)      => '$base/managers/assignments/$id';
+  static String get managerInvitations            => '$base/managers/invitations';
+  static String managerInvitation(String id)      => '$base/managers/invitations/$id';
+  static String get managerMyParcels              => '$base/managers/me/parcels';
+  static String managerPerformance(String id)     => '$base/managers/$id/performance';
+  static String managerRatings(String id)         => '$base/managers/$id/ratings';
+
+  // ── Attachments (task proof, expense receipts) ──────────────────────────────
+  static String get attachments             => '$base/attachments';
+  static String attachmentFile(String id)   => '$base/attachments/$id/file';
+
+  // ── Finance: expenses, budgets, vendors ─────────────────────────────────────
+  static String get expenses                 => '$base/finance/expenses';
+  static String expense(String id)           => '$base/finance/expenses/$id';
+  static String expenseApprove(String id)    => '$base/finance/expenses/$id/approve';
+  static String expenseReject(String id)     => '$base/finance/expenses/$id/reject';
+  static String get budgets                  => '$base/finance/budgets';
+  static String budget(String id)            => '$base/finance/budgets/$id';
+  static String get vendors                  => '$base/finance/vendors';
+  static String vendor(String id)            => '$base/finance/vendors/$id';
+  static String get financeSummary           => '$base/finance/summary';
+  static String get financeExport            => '$base/finance/export';
+
+  // ── Workers, attendance, wages ──────────────────────────────────────────────
+  static String get workers                  => '$base/workers';
+  static String worker(String id)            => '$base/workers/$id';
+  static String get workerCheckIn            => '$base/workers/attendance/check-in';
+  static String get workerCheckOut           => '$base/workers/attendance/check-out';
+  static String get attendance               => '$base/workers/attendance';
+  static String attendanceRecord(String id)  => '$base/workers/attendance/$id';
+  static String workerAttendance(String id)  => '$base/workers/$id/attendance';
+  static String workerWages(String id)       => '$base/workers/$id/wages';
+  static String workerRatings(String id)     => '$base/workers/$id/ratings';
+
+  // ── Messages ────────────────────────────────────────────────────────────────
+  static String get threads                  => '$base/messages/threads';
+  static String thread(String id)            => '$base/messages/threads/$id';
+  static String threadRead(String id)        => '$base/messages/threads/$id/read';
+  static String get messagesUnread           => '$base/messages/unread-count';
+
+  // ── Weather ─────────────────────────────────────────────────────────────────
+  static String parcelWeather(String id)     => '$base/weather/parcels/$id';
+  static String sprayWindows(String id)      => '$base/weather/parcels/$id/spray-windows';
+  static String weatherHistory(String id)    => '$base/weather/parcels/$id/history';
+  static String get weatherAlerts            => '$base/weather/alerts';
+  static String weatherAck(String id)        => '$base/weather/alerts/$id/acknowledge';
+
+  // ── Seasonal plans & crop calendar ──────────────────────────────────────────
+  static String get plans                    => '$base/plans';
+  static String plan(String id)              => '$base/plans/$id';
+  static String get cropCalendar             => '$base/plans/calendar';
+  static String planActivity(String id)      => '$base/plans/activities/$id';
+  static String planActivityStatus(String id) => '$base/plans/activities/$id/status';
+  static String planActivityTask(String id)  => '$base/plans/activities/$id/task';
+  static String planComplete(String id)      => '$base/plans/$id/complete';
+  static String planAbandon(String id)       => '$base/plans/$id/abandon';
+
+  // ── Notifications feed ──────────────────────────────────────────────────────
+  static String get notificationFeed         => '$base/notifications';
+  static String notificationRead(String id)  => '$base/notifications/$id/read';
+  static String get notificationsReadAll     => '$base/notifications/read-all';
+  static String get notificationsUnread      => '$base/notifications/unread-count';
+
+  // ── Dashboard, briefing and the risk log ────────────────────────────────────
+  static String get dashboard                => '$base/dashboard';
+  static String get briefing                 => '$base/dashboard/briefing';
+  static String get briefings                => '$base/dashboard/briefings';
+  static String get risks                    => '$base/risks';
+  static String risk(String id)              => '$base/risks/$id';
+  static String riskResolve(String id)       => '$base/risks/$id/resolve';
 }
