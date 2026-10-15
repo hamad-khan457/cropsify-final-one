@@ -10,10 +10,12 @@ import Users from './pages/Users';
 import Profile from './pages/Profile';
 import TaskInsights from './pages/TaskInsights';
 import FinancialOversight from './pages/FinancialOversight';
+import ManagerSalaryScale from './pages/ManagerSalaryScale';
 import CropPipeline from './pages/CropPipeline';
 import TrainingData from './pages/TrainingData';
 import MarketPrices from './pages/MarketPrices';
 import KnowledgeBase from './pages/KnowledgeBase';
+import Support from './pages/Support';
 
 export default function App() {
   return (
@@ -31,6 +33,8 @@ export default function App() {
               {/* Crop recommendation microservice */}
               <Route path="task-insights"  element={<TaskInsights />} />
               <Route path="financial-oversight" element={<FinancialOversight />} />
+              <Route path="manager-salary-scale" element={<ManagerSalaryScale />} />
+              <Route path="support" element={<Support />} />
               <Route path="crop-pipeline"  element={<CropPipeline />} />
               <Route path="training-data"  element={<TrainingData />} />
               <Route path="market-prices"  element={<MarketPrices />} />

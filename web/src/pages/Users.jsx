@@ -47,6 +47,20 @@ export default function Users() {
     }
   };
 
+  const togglePro = async (user) => {
+    setActionLoading(true);
+    try {
+      const billing = await adminApi.setUserPlan(user.id, !user.pro_granted);
+      toast.success(user.pro_granted ? 'Pro removed' : 'Pro granted');
+      setSelected((prev) => prev ? { ...prev, plan: billing.plan, pro_granted: billing.source === 'admin' } : null);
+      fetchUsers(filters);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const openDetail = async (id) => {
     try {
       const user = await adminApi.getUserById(id);
@@ -138,7 +152,14 @@ export default function Users() {
                       </div>
                     </td>
                     <td className="px-4 py-3 hidden md:table-cell">
-                      <Badge variant={roleBadge(user.role)}>{user.role}</Badge>
+                      <div className="flex gap-1 flex-wrap">
+                        <Badge variant={roleBadge(user.role)}>{user.role}</Badge>
+                        {user.plan && (
+                          <Badge variant={user.plan === 'pro' ? 'green' : 'gray'}>
+                            {user.plan === 'pro' ? 'Pro' : 'Free'}
+                          </Badge>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col gap-1">
@@ -186,6 +207,7 @@ export default function Users() {
           <UserDetailPanel
             user={selected}
             onToggleStatus={toggleStatus}
+            onTogglePro={togglePro}
             loading={actionLoading}
           />
         )}
@@ -194,7 +216,7 @@ export default function Users() {
   );
 }
 
-function UserDetailPanel({ user, onToggleStatus, loading }) {
+function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
   return (
     <div className="space-y-5">
       {/* Header */}
@@ -243,6 +265,29 @@ function UserDetailPanel({ user, onToggleStatus, loading }) {
             <PrefChip label="Email" on={user.email_digest} />
             <PrefChip label="SMS"   on={user.sms_alerts} />
           </div>
+        </div>
+      )}
+
+      {/* Billing & plan — landowners only */}
+      {user.plan && (
+        <div>
+          <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Plan</p>
+          <div className="flex items-center justify-between gap-3 bg-gray-50 rounded-lg px-3 py-2">
+            <p className="text-sm text-gray-800">
+              {user.plan === 'pro' ? 'Cropsify Pro' : 'Cropsify Free'}
+              {user.pro_granted && <span className="text-xs text-gray-400"> · granted by an admin</span>}
+            </p>
+            <button
+              onClick={() => onTogglePro(user)}
+              disabled={loading}
+              className="btn-secondary text-xs py-1 px-3"
+            >
+              {user.pro_granted ? 'Remove Pro' : 'Grant Pro'}
+            </button>
+          </div>
+          <p className="text-xs text-gray-400 mt-1">
+            Pro without payment — for pilots, or when JazzCash is unavailable. A paid JazzCash period is not affected.
+          </p>
         </div>
       )}
 

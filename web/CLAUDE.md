@@ -16,7 +16,7 @@ src/api/        axios.js (base URL + token interceptor) · authApi · adminApi �
 src/context/    AuthContext — session state
 src/components/ ProtectedRoute · layout/{AdminLayout,Header,Sidebar} · ui/{Badge,Modal,Pagination,Spinner}
 src/pages/      Login · ResetPassword · Dashboard · Users · CropPipeline · TrainingData
-                MarketPrices · KnowledgeBase · Profile
+                MarketPrices · KnowledgeBase · ManagerSalaryScale · Profile
 ```
 
 Routes are declared in `App.jsx`; everything except `/login` and `/reset-password` sits behind

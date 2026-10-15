@@ -20,4 +20,21 @@ export const adminApi = {
     const { data } = await api.patch(`/admin/users/${id}/status`, { isActive });
     return data.data.user;
   },
+
+  // Billing & plan: Pro without payment, or taken back (landowners only).
+  setUserPlan: async (id, pro) => {
+    const { data } = await api.put(`/admin/users/${id}/plan`, { pro });
+    return data.data.billing;
+  },
+
+  // Manager salary scale: monthly salary by parcel-area band, versioned.
+  getSalaryScale: async () => {
+    const { data } = await api.get('/admin/manager-salary-scale');
+    return data.data; // { current, history }
+  },
+
+  publishSalaryScale: async (bands, note) => {
+    const { data } = await api.post('/admin/manager-salary-scale', { bands, note });
+    return data.data; // { scale, reratedAssignments }
+  },
 };

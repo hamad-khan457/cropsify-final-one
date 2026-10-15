@@ -46,6 +46,7 @@ export default function MarketPrices() {
   const [loading, setLoading] = useState(true);
   const [cropFilter, setCropFilter] = useState('');
   const [editing, setEditing] = useState(null);
+  const [importing, setImporting] = useState(false);
 
   const cropName = useMemo(() => Object.fromEntries(crops.map((c) => [c.id, c.name_en])), [crops]);
   const inForce = useMemo(() => inForceIds(rows), [rows]);
@@ -79,11 +80,29 @@ export default function MarketPrices() {
     }
   };
 
+  const importAmis = async () => {
+    if (!window.confirm("Fetch today's Punjab mandi prices from AMIS.pk now? This can take a few minutes.")) return;
+    setImporting(true);
+    try {
+      const r = await agroApi.importAmisPrices();
+      const failed = Object.keys(r.commodities_failed).length;
+      toast.success(`AMIS ${r.price_dates.join(', ')}: ${r.prices_created.length} new, ${r.prices_updated.length} corrected, `
+        + `${r.prices_unchanged.length} unchanged${failed ? `; ${failed} commodity page(s) failed` : ''}`);
+      load(cropFilter);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <div className="card p-4 text-sm text-gray-600">
         The <b>economics</b> stage: farm-gate price per 40 kg and input cost per acre. A provincial price beats the
         national one; the latest price in force today is used. Changes reach landowners immediately.
+        Punjab prices are imported from <b>AMIS.pk</b> every six hours: the median fair-quality mandi price, with the
+        input cost carried over from the latest price entered here. A price you enter for the same day is never overwritten.
       </div>
 
       <div className="card p-4 flex flex-wrap gap-3 items-center">
@@ -91,7 +110,10 @@ export default function MarketPrices() {
           <option value="">All crops</option>
           {crops.map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
         </select>
-        <button className="btn-primary ml-auto" onClick={() => setEditing({ form: emptyForm() })}>Add price</button>
+        <button className="btn-secondary ml-auto" disabled={importing} onClick={importAmis}>
+          {importing ? 'Importing from AMIS…' : 'Import from AMIS now'}
+        </button>
+        <button className="btn-primary" onClick={() => setEditing({ form: emptyForm() })}>Add price</button>
       </div>
 
       <div className="card overflow-hidden">

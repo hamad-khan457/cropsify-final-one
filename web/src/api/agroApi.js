@@ -4,6 +4,7 @@ import api from './axios';
 // crop recommendation microservice and stamps the admin's id on every write.
 const unwrap = ({ data }) => data.data;
 const TRAIN_TIMEOUT_MS = 120_000;
+const AMIS_IMPORT_TIMEOUT_MS = 10 * 60_000;   // ~20 pages from a slow government site
 
 export const PROVINCES = [
   'Punjab',
@@ -38,6 +39,8 @@ export const agroApi = {
   createPrice: (price) => api.post('/admin/agro/training/prices', { price }).then(unwrap),
   updatePrice: (id, price) => api.put(`/admin/agro/training/prices/${id}`, { price }).then(unwrap),
   deletePrice: (id) => api.delete(`/admin/agro/training/prices/${id}`, { data: {} }).then(unwrap),
+  importAmisPrices: () =>
+    api.post('/admin/agro/training/prices/import-amis', {}, { timeout: AMIS_IMPORT_TIMEOUT_MS }).then(unwrap),
 
   // ── Knowledge base ─────────────────────────────────────────────────────────
   listCrops:      (params) => api.get('/admin/agro/kb/crops', { params }).then(unwrap),
