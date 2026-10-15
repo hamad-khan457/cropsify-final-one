@@ -23,7 +23,9 @@ const sprayWindowsValidator = [
 const historyValidator = [
   ...parcelIdValidator,
   query('from').optional().isISO8601().withMessage('from must be a date'),
-  query('to').optional().isISO8601().withMessage('to must be a date'),
+  query('to').optional().isISO8601().withMessage('to must be a date')
+    .custom((to, { req }) => !req.query.from || String(req.query.from).slice(0, 10) <= String(to).slice(0, 10))
+    .withMessage('to must be on or after from'),
 ];
 
 const listAlertsValidator = [

@@ -38,14 +38,24 @@ const updateWorkerValidator = [
 ];
 
 // lat/lng are optional: a check-in with no GPS fix is still a check-in, recorded
-// with is_within_geofence = NULL rather than refused. There is no timestamp field
-// on purpose — the server stamps it (FR1.39).
+// with is_within_geofence = NULL rather than refused. The server stamps the time
+// (FR1.39) — except for a check-in the app queued while offline, which sends
+// `occurredAt`; the service bounds it and marks the record "recorded offline".
+const occurredAtField = body('occurredAt').optional({ nullable: true }).isISO8601()
+  .withMessage('occurredAt must be an ISO 8601 time');
+
 const checkInValidator = [
   body('parcelId').optional().isUUID(),
   body('lat').optional({ nullable: true }).isFloat({ min: -90, max: 90 })
     .withMessage('lat must be between -90 and 90'),
   body('lng').optional({ nullable: true }).isFloat({ min: -180, max: 180 })
     .withMessage('lng must be between -180 and 180'),
+  occurredAtField,
+];
+
+const checkOutValidator = [
+  body('parcelId').optional().isUUID(),
+  occurredAtField,
 ];
 
 const overrideValidator = [
@@ -84,6 +94,6 @@ const monthValidator = [
 
 module.exports = {
   workerIdValidator, attendanceIdValidator, registerWorkerValidator, updateWorkerValidator,
-  checkInValidator, overrideValidator, recordValidator, rateValidator,
+  checkInValidator, checkOutValidator, overrideValidator, recordValidator, rateValidator,
   listValidator, monthValidator, STATUSES,
 };

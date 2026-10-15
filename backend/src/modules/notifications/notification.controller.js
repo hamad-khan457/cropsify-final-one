@@ -34,4 +34,21 @@ async function markAllRead(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { list, unreadCount, markRead, markAllRead };
+async function registerDevice(req, res, next) {
+  try {
+    const device = await service.registerDevice(req.user.sub, {
+      token: req.body.token, platform: req.body.platform, sessionId: req.user.sid || null,
+    });
+    // The token is the phone's address; it is not echoed back.
+    return success(res, { platform: device.platform }, 'Device registered for push', 201);
+  } catch (err) { next(err); }
+}
+
+async function unregisterDevice(req, res, next) {
+  try {
+    await service.unregisterDevice(req.user.sub, req.body.token);
+    return success(res, {}, 'Device unregistered');
+  } catch (err) { next(err); }
+}
+
+module.exports = { list, unreadCount, markRead, markAllRead, registerDevice, unregisterDevice };

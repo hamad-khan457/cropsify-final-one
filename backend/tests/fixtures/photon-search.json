@@ -1,0 +1,173 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 16108417,
+    "osm_key": "place",
+    "osm_value": "subdistrict",
+    "type": "city",
+    "name": "Kot Addu Tehsil",
+    "county": "Kot Addu District",
+    "state": "Punjab",
+    "country": "Pakistan",
+    "countrycode": "PK",
+    "extra": {
+     "admin_level": "7"
+    },
+    "extent": [
+     70.793031,
+     30.66705,
+     71.2338525,
+     30.0941229
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     71.0180481,
+     30.3776432
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 245060385,
+    "osm_key": "landuse",
+    "osm_value": "industrial",
+    "type": "locality",
+    "name": "Kot Addu Power Plant",
+    "city": "Kot Addu",
+    "county": "Kot Addu District",
+    "state": "Punjab",
+    "country": "Pakistan",
+    "countrycode": "PK",
+    "extent": [
+     70.9767373,
+     30.4503381,
+     70.9872518,
+     30.4391018
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     70.9820344,
+     30.4442625
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "R",
+    "osm_id": 16335510,
+    "osm_key": "boundary",
+    "osm_value": "administrative",
+    "type": "county",
+    "name": "Kot Addu District",
+    "state": "Punjab",
+    "country": "Pakistan",
+    "countrycode": "PK",
+    "extra": {
+     "admin_level": "6"
+    },
+    "extent": [
+     70.793031,
+     30.765843,
+     71.5369813,
+     30.0941229
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     71.1421186,
+     30.4301317
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 281413968,
+    "osm_key": "place",
+    "osm_value": "city",
+    "type": "city",
+    "name": "Kot Addu",
+    "county": "Kot Addu District",
+    "state": "Punjab",
+    "country": "Pakistan",
+    "postcode": "34050",
+    "countrycode": "PK"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     70.9678776,
+     30.4692602
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 1230348155,
+    "osm_key": "highway",
+    "osm_value": "primary",
+    "type": "street",
+    "name": "Kot Addu Rd",
+    "city": "Chowk Sethar",
+    "county": "Kot Addu District",
+    "state": "Punjab",
+    "country": "Pakistan",
+    "postcode": "34100",
+    "countrycode": "PK",
+    "extent": [
+     70.9731369,
+     30.3288676,
+     70.9733926,
+     30.3270572
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     70.9732854,
+     30.3279671
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "N",
+    "osm_id": 5296227842,
+    "osm_key": "railway",
+    "osm_value": "station",
+    "type": "house",
+    "name": "Kot Adu Junction",
+    "street": "Post Office Street",
+    "city": "Kot Addu",
+    "county": "Kot Addu District",
+    "state": "Punjab",
+    "country": "Pakistan",
+    "postcode": "34050",
+    "countrycode": "PK"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     70.9622584,
+     30.4693491
+    ]
+   }
+  }
+ ]
+}

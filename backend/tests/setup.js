@@ -30,3 +30,33 @@ const os = require('os');
 const fs = require('fs');
 process.env.UPLOADS_DIR = process.env.UPLOADS_DIR
   || fs.mkdtempSync(path.join(os.tmpdir(), 'cropsify-uploads-'));
+
+// The weather screen fetches afresh when a parcel's reading is old. In tests that
+// must never reach the real provider: point it at a closed local port, so an
+// unplanned fetch fails at once and the stored reading is served instead. Tests
+// that exercise fetching pass a stub provider explicitly.
+process.env.WEATHER_API_BASE = 'http://127.0.0.1:9/forecast';
+// Same for place search: tests use recorded Photon answers, never the live service.
+process.env.PLACES_API_BASE = 'http://127.0.0.1:9';
+// And for the sign-in location lookup (ip-api.com).
+process.env.IP_LOCATION_URL = 'http://127.0.0.1:9';
+
+// Every landowner on Pro unless a test says otherwise: the other modules' tests
+// add parcels and managers freely and are not about plan limits. The billing
+// tests switch this off to test the Free limits themselves.
+process.env.BILLING_DEFAULT_PLAN = 'pro';
+
+// The satellite job's DBSCAN model runs in the satellite microservice
+// (ml/satellite-service), so the strategy tests reach the real service rather
+// than a second, quietly different copy of the algorithm — the clustering
+// assertions here are about what a cluster *is*. docker-compose publishes it on
+// loopback for exactly this. Override with TEST_SATELLITE_URL /
+// TEST_SATELLITE_TOKEN (e.g. http://satellite-service:8001 inside Docker). The
+// model's own suite, with the PostGIS cross-checks, is ml/satellite-service/tests.
+process.env.SATELLITE_SERVICE_URL = process.env.TEST_SATELLITE_URL
+  || process.env.SATELLITE_SERVICE_URL || 'http://127.0.0.1:8001';
+process.env.SATELLITE_SERVICE_TOKEN = process.env.TEST_SATELLITE_TOKEN
+  || process.env.SATELLITE_SERVICE_TOKEN || 'dev_satellite_token_change_in_prod';
+
+// The satellite catalogue search pauses before its one retry; not in tests.
+process.env.EARTH_SEARCH_RETRY_DELAY_MS = process.env.EARTH_SEARCH_RETRY_DELAY_MS || '0';

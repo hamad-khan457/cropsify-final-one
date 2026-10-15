@@ -14,8 +14,14 @@ const app = require('../src/app');
 const { pool } = require('../src/config/database');
 const { signAccessToken } = require('../src/utils/jwt.utils');
 
+// Invitations now wait for the email to be sent. Stand in for the mail server:
+// a test run must not send real mail from the project's account.
+const mailer = require('../src/utils/email.utils');
+const sendInvite = jest.spyOn(mailer, 'sendManagerInviteEmail').mockResolvedValue();
+const satelliteJobs = require('../src/jobs/satellite.jobs');
+
 let owner; let manager;
-let parcelId; let taskId;
+let parcelId; let taskId; let unmanagedParcelId;
 
 const SQUARE = [
   { lat: 33.5990, lng: 72.9990 }, { lat: 33.5990, lng: 73.0010 },
@@ -46,6 +52,9 @@ beforeAll(async () => {
   parcelId = (await as(owner).post('/api/v1/parcels',
     { name: 'Wire plot', coordinates: SQUARE })).body.data.parcel.id;
   await as(owner).post('/api/v1/managers/assignments', { parcelId, managerId: manager.id });
+  // Invitations go to a parcel with no manager: a managed one is not on offer.
+  unmanagedParcelId = (await as(owner).post('/api/v1/parcels',
+    { name: 'Wire plot (unmanaged)', coordinates: SQUARE })).body.data.parcel.id;
 
   taskId = (await as(owner).post('/api/v1/tasks', {
     parcelId, title: 'Apply urea', instructions: 'One bag per acre.',
@@ -183,10 +192,37 @@ describe('managers — data/models/manager_model.dart', () => {
 
   it('an invitation returns its token exactly once, as data.token', async () => {
     const res = await as(owner).post('/api/v1/managers/invitations',
-      { parcelId, email: `invite-${Date.now()}@example.test` });
+      { parcelId: unmanagedParcelId, email: `invite-${Date.now()}@example.test` });
     expect(res.body.data).toHaveProperty('invitation');
     expect(res.body.data).toHaveProperty('token');
     expect(res.body.data.token).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('returns the link it emailed, which the app displays verbatim', async () => {
+    const res = await as(owner).post('/api/v1/managers/invitations',
+      { parcelId: unmanagedParcelId, email: `invite-link-${Date.now()}@example.test` });
+
+    // The app has no way to know FRONTEND_URL, and the email is fire-and-forget
+    // by design — so if the landowner is not shown this link, a silently failed
+    // SMTP host means a lost invitation with no second copy of the token.
+    expect(res.body.data.link).toContain(res.body.data.token);
+    expect(res.body.data.link).toContain('/invite/');
+  });
+
+  it('a profile carries the email the manager profile screen shows', async () => {
+    const res = await as(owner).get(`/api/v1/managers/${manager.id}`);
+    expectKeys(res.body.data.manager, ['id', 'full_name', 'email', 'phone', 'location',
+      'years_experience', 'specializations', 'bio', 'is_available', 'avg_rating',
+      'rating_count'], 'manager_model.dart');
+  });
+
+  it('an invitation with a budget returns it as data.budget, what BudgetModel reads', async () => {
+    const res = await as(owner).post('/api/v1/managers/invitations',
+      { parcelId: unmanagedParcelId, email: `invite-budget-${Date.now()}@example.test`, budgetPkr: 40000 });
+    expectKeys(res.body.data.budget, ['id', 'parcel_id', 'season', 'amount_pkr'],
+      'finance_model.dart BudgetModel');
+    // The finance tests below open their own budget for this parcel and season.
+    await pool.query('DELETE FROM budgets WHERE id = $1', [res.body.data.budget.id]);
   });
 });
 
@@ -321,7 +357,7 @@ describe('workers — data/models/worker_model.dart', () => {
     expectKeys(res.body.data.workers[0], [
       'id', 'parcel_id', 'parcel_name', 'user_id', 'full_name', 'phone', 'skill',
       'daily_wage_pkr', 'late_deduction_pct', 'shift_start',
-      'today_status', 'today_check_in', 'today_within_geofence',
+      'today_status', 'today_check_in', 'today_check_out', 'today_within_geofence',
       'avg_rating', 'days_present_this_month',
     ], 'worker_model.dart WorkerModel');
   });
@@ -396,6 +432,96 @@ describe('messages, weather, feed and dashboard — data/models/farm_models.dart
     expect(res.body.data.current).toBeNull();
   });
 
+  it('the parcel switcher row carries what ParcelWeatherSummary reads', async () => {
+    const res = await as(owner).get('/api/v1/weather/parcels');
+    expect(res.body.data).toHaveProperty('parcels');
+    expectKeys(res.body.data.parcels[0], ['parcel_id', 'name', 'location', 'temp_c',
+      'condition', 'condition_code', 'observed_at', 'open_alerts', 'ageMinutes'],
+    'farm_models.dart ParcelWeatherSummary');
+  });
+
+  it('the advisory, spray windows and history carry what their models read', async () => {
+    const weatherService = require('../src/modules/weather/weather.service');
+    const weatherRepo = require('../src/modules/weather/weather.repository');
+    const today = weatherService.karachiDate(new Date());
+    const day = (offset) => weatherService.addDays(today, offset);
+
+    // A planted parcel with a week of recorded days, a forecast, one archived
+    // day and one past season — enough for every nested object to appear.
+    const { rows: [plan] } = await pool.query(
+      `INSERT INTO seasonal_plans (parcel_id, crop_id, crop_name, season, sowing_date,
+                                   harvest_date, generated_from)
+       VALUES ($1, 'wheat', 'Wheat', 'rabi', $2, $3, $4) RETURNING id`,
+      [parcelId, day(-70), day(80), JSON.stringify({ stageBoundaries: [
+        { stage: 'initial', startDay: 0, endDay: 20 },
+        { stage: 'development', startDay: 20, endDay: 50 },
+        { stage: 'mid_season', startDay: 50, endDay: 110 },
+        { stage: 'late_season', startDay: 110, endDay: 150 }] })]);
+    await pool.query(
+      `INSERT INTO plan_activities (plan_id, activity_type, title, scheduled_date, original_date,
+                                    reschedule_reason)
+       VALUES ($1, 'fertilisation', 'Top-dress urea', $2, $3, 'Moved: rain')`,
+      [plan.id, day(2), day(0)]);
+    for (let i = -10; i <= 3; i += 1) {
+      await weatherRepo.upsertForecast(parcelId, {
+        forecastDate: day(i), minC: 12, maxC: 26, meanC: 19, humidityPct: 55, windKmh: 9,
+        rainMm: 0, rainProbabilityPct: 5, et0Mm: 4, condition: 'clear sky', conditionCode: 'Clear',
+        hourly: [6, 7, 8, 9].map((hour) => ({ hour, windKmh: 4, rainProbabilityPct: 0, rainMm: 0 })),
+      });
+    }
+    await weatherRepo.upsertArchivedDay(parcelId, {
+      forecastDate: day(-30), minC: 10, maxC: 24, meanC: 17, humidityPct: 60, rainMm: 3, et0Mm: 3,
+    });
+    await pool.query(
+      `INSERT INTO crop_history (parcel_id, crop_name, season, year, yield_mds)
+       VALUES ($1, 'Wheat', 'rabi', $2, 40)`, [parcelId, Number(today.slice(0, 4))]);
+
+    const wheat = { name_en: 'Wheat', kc: { initial: 0.4, mid: 1.15, end: 0.3 },
+                    temperature_c: { absolute_min: 3, absolute_max: 35, optimum_max: 25 },
+                    rooting_depth_m: { min: 1.5 }, depletion_fraction_p: 0.55 };
+    // The controller serves exactly this object; the crop record is stubbed so
+    // the water balance appears without the agro service.
+    const adv = await weatherService.cropAdvisory(owner.id, parcelId,
+      { cropLoader: async () => wheat });
+    expectKeys(adv, ['parcelId', 'crop', 'stage', 'kc', 'general', 'advisories',
+      'waterBalance', 'calendarChanges', 'hasData'], 'farm_models.dart WeatherAdvisory');
+    expectKeys(adv.crop, ['id', 'name'], 'farm_models.dart WeatherAdvisory.crop');
+    expectKeys(adv.advisories[0], ['id', 'kind', 'severity', 'title', 'detail', 'basis'],
+      'farm_models.dart AdvisoryItem');
+    expectKeys(adv.waterBalance, ['decision', 'since', 'cropUseMm', 'effectiveRainMm',
+      'depletionMm', 'readilyAvailableMm', 'daysUntilNeeded'], 'farm_models.dart WaterBalance');
+    expectKeys(adv.calendarChanges[0], ['id', 'title', 'activity_type', 'original_date',
+      'scheduled_date', 'reschedule_reason'], 'farm_models.dart CalendarChange');
+
+    // Over the wire too — same envelope, served without the stubbed crop.
+    const viaApi = await as(manager).get(`/api/v1/weather/parcels/${parcelId}/advisory`);
+    expectKeys(viaApi.body.data, ['parcelId', 'general', 'advisories', 'calendarChanges'],
+      'farm_models.dart WeatherAdvisory');
+
+    const spray = await as(owner).get(`/api/v1/weather/parcels/${parcelId}/spray-windows`);
+    expectKeys(spray.body.data.windows[0], ['date', 'rating', 'reasons', 'windKmh', 'rainMm',
+      'rainProbabilityPct', 'bestWindow'], 'farm_models.dart SprayWindow');
+    expectKeys(spray.body.data.windows[0].bestWindow, ['from', 'to'],
+      'farm_models.dart SprayWindow.bestWindow');
+
+    const hist = await as(owner).get(`/api/v1/weather/parcels/${parcelId}/history`);
+    expectKeys(hist.body.data, ['from', 'to', 'days', 'months', 'totals', 'seasons',
+      'thisSeason'], 'farm_models.dart WeatherHistory');
+    expectKeys(hist.body.data.totals, ['daysRecorded', 'rainMm', 'rainyDays', 'meanTempC',
+      'maxTempC', 'minTempC'], 'farm_models.dart WeatherHistory.totals');
+    expectKeys(hist.body.data.days[0], ['day', 'avgTempC', 'minTempC', 'maxTempC', 'rainMm',
+      'source'], 'farm_models.dart HistoryDay');
+    expectKeys(hist.body.data.months[0], ['month', 'rainMm', 'meanTempC', 'maxTempC',
+      'minTempC', 'daysRecorded'], 'farm_models.dart HistoryMonth');
+    expectKeys(hist.body.data.seasons[0], ['cropName', 'season', 'year', 'yieldMds', 'rainMm',
+      'meanTempC', 'daysRecorded', 'complete'], 'farm_models.dart HistorySeason');
+    expectKeys(hist.body.data.thisSeason, ['season', 'from', 'to', 'rainMm', 'meanTempC',
+      'normalRainMm', 'normalMeanTempC', 'rainDiffPct', 'tempDiffC', 'comparedSeasons'],
+    'farm_models.dart ThisSeason');
+
+    await pool.query('DELETE FROM seasonal_plans WHERE id = $1', [plan.id]);
+  });
+
   it('the notification feed carries what NotificationModel reads', async () => {
     const res = await as(manager).get('/api/v1/notifications');
     expect(res.body.data).toHaveProperty('unreadCount');
@@ -446,5 +572,112 @@ describe('messages, weather, feed and dashboard — data/models/farm_models.dart
     const res = await as(owner).get(`/api/v1/plans/calendar?parcelId=${parcelId}`);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data.activities)).toBe(true);
+  });
+});
+
+describe('scans — data/models/scan_result_model.dart', () => {
+  const RESULT = {
+    disease: 'Wheat Yellow Rust',
+    rawLabel: 'wheat__yellow_rust',
+    confidence: 88.2,
+    status: 'danger',
+    crop: 'wheat',
+    top5: [
+      { disease: 'Wheat Yellow Rust', raw_label: 'wheat__yellow_rust', confidence: 88.2, status: 'danger' },
+    ],
+  };
+
+  it('POST /scan/predict answers flat, not in the envelope', async () => {
+    const res = await as(owner).post('/api/v1/scan/predict', { ...RESULT, parcelId });
+    expect(res.status).toBe(200);
+
+    // ScanRepository.record() reads res['id'] straight off the body. This
+    // endpoint predates the envelope and the client has never unwrapped it —
+    // wrapping it now would leave every scan without a server id.
+    expect(res.body).not.toHaveProperty('data');
+    expectKeys(res.body, ['id', 'disease', 'raw_label', 'confidence', 'status', 'top5',
+      'created_at'], 'scan_result_model.dart ScanResultModel.fromApi');
+  });
+
+  it('history carries parcel_id and crop, and a numeric confidence', async () => {
+    const res = await as(owner).get('/api/v1/scan/history');
+    const scan = res.body.data.scans[0];
+
+    expectKeys(scan, ['id', 'parcel_id', 'crop', 'disease', 'raw_label', 'confidence',
+      'status', 'top5', 'created_at'], 'scan_result_model.dart ScanResultModel.fromApi');
+
+    // (confidence as num).toDouble() in Dart throws on a String, and pg returns
+    // DECIMAL as one unless the repository parses it back.
+    expect(typeof scan.confidence).toBe('number');
+    expectKeys(scan.top5[0], ['disease', 'raw_label', 'confidence', 'status'],
+      'scan_result_model.dart ScanCandidate.fromJson');
+  });
+});
+
+describe('satellite — data/models/satellite_model.dart', () => {
+  // Filled by the real job and the real satellite service over synthetic passes
+  // on the parcel's real 10 m grid: an 80 m stressed square in a healthy field,
+  // one week apart. (Imagery download is the service's own test suite's job.)
+  beforeAll(async () => {
+    const { rows: grid } = await pool.query(
+      `WITH b AS (SELECT ST_Transform(boundary, 32643) AS g FROM parcels WHERE id = $1)
+       SELECT ST_X(ST_Transform(ST_Centroid(c.geom), 4326)) AS lon, ST_Y(ST_Transform(ST_Centroid(c.geom), 4326)) AS lat,
+              ST_X(ST_Centroid(c.geom)) AS e, ST_Y(ST_Centroid(c.geom)) AS n
+       FROM b, ST_SquareGrid(10, b.g) c WHERE ST_Intersects(ST_Centroid(c.geom), b.g)`, [parcelId],
+    );
+    const mid = (k) => Math.round(((Math.min(...grid.map((p) => p[k])) + Math.max(...grid.map((p) => p[k]))) / 2) / 10) * 10;
+    const [cx, cy] = [mid('e'), mid('n')];
+    const patch = (p) => Math.abs(p.e - cx) < 40 && Math.abs(p.n - cy) < 40;
+    const day = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+    const passOf = (d, stressed) => ({
+      acquiredOn: d, acquiredAt: new Date(`${d}T05:55:00Z`), imageIds: [`WIRE_${d}`],
+      pixels: grid.map((p) => [p.lon, p.lat, ...(stressed && patch(p) ? [0.143, -0.1] : [0.818, 0.2])]),
+    });
+    const passes = [passOf(day(-8), false), passOf(day(-3), true)];
+    await satelliteJobs.pollSatellite({
+      provider: { isConfigured: () => true, fetchScenes: async () => passes },
+      parcelIds: [parcelId], intervalDays: 0, now: new Date(Date.now() + 1000),
+    });
+  });
+
+  afterAll(async () => {
+    await pool.query('DELETE FROM risk_log WHERE parcel_id = $1', [parcelId]);
+    await pool.query('DELETE FROM satellite_scenes WHERE parcel_id = $1', [parcelId]);
+    await pool.query('DELETE FROM satellite_parcel_status WHERE parcel_id = $1', [parcelId]);
+  });
+
+  it('health carries the scene, its pixels, the zones and the limitations', async () => {
+    const res = await as(owner).get(`/api/v1/satellite/parcels/${parcelId}`);
+    const d = res.body.data;
+    expectKeys(d, ['parcelId', 'hasData', 'monitoring', 'scene', 'latest_pass', 'age_days',
+      'stale', 'zones', 'thresholds', 'limitations'], 'satellite_model.dart SatelliteHealth.fromJson');
+    expectKeys(d.monitoring, ['status', 'last_success_at'], 'satellite_model.dart SatelliteHealth.fromJson');
+    expectKeys(d.latest_pass, ['acquired_on', 'status', 'cloud_pct'], 'satellite_model.dart SatelliteHealth.fromJson');
+    expectKeys(d.thresholds, ['stressed_below', 'healthy_from'], 'satellite_model.dart SatelliteHealth.fromJson');
+    expectKeys(d.scene, ['id', 'acquired_on', 'status', 'cloud_pct', 'pixel_size_m', 'pixel_count',
+      'ndvi_mean', 'ndvi_min', 'ndvi_max', 'ndmi_mean', 'stressed_pct', 'pixels'],
+    'satellite_model.dart SatelliteScene.fromJson');
+
+    // SatellitePixel.fromList reads a positional [lon, lat, ndvi, ndmi], not an object.
+    expect(Array.isArray(d.scene.pixels[0])).toBe(true);
+    expect(d.scene.pixels[0]).toHaveLength(4);
+    // acquired_on is shown verbatim; a timestamp here would print a day early in UTC+5.
+    expect(d.scene.acquired_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    expect(d.zones).toHaveLength(1);
+    expectKeys(d.zones[0], ['id', 'zone_no', 'lat', 'lng', 'area_ha', 'mean_ndvi', 'mean_ndmi',
+      'prev_mean_ndvi', 'prev_acquired_on', 'ndvi_drop_pct', 'rest_mean_ndvi', 'severity',
+      'likely_cause', 'confirmed', 'confirmation', 'maps_url', 'investigation_task', 'task_title',
+      'task_status', 'assigned_to_name', 'action_taken', 'boundary'],
+    'satellite_model.dart SatelliteZone.fromJson');
+    expect(d.zones[0].boundary.type).toBe('MultiPolygon');
+    expect(d.zones[0].investigation_task).toBe(true);
+  });
+
+  it('history is a list of scenes under data.scenes', async () => {
+    const res = await as(owner).get(`/api/v1/satellite/parcels/${parcelId}/history`);
+    expect(res.body.data.scenes).toHaveLength(2);
+    expectKeys(res.body.data.scenes[0], ['id', 'acquired_on', 'status', 'cloud_pct', 'pixel_size_m',
+      'pixel_count', 'ndvi_mean'], 'satellite_model.dart SatelliteScene.fromJson');
   });
 });

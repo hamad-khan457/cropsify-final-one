@@ -13,6 +13,9 @@
  */
 const repo = require('./notification.repository');
 const usersRepo = require('../users/users.repository');
+// The modules, not destructured, so tests can stand in for Firebase and Twilio.
+const pushProvider = require('./push.provider');
+const smsProvider = require('./sms.provider');
 
 /**
  * Every notification type, with the severity that decides whether it may wake
@@ -32,6 +35,9 @@ const TYPES = {
   task_escalated:       { severity: 'urgent'  },
   manager_assigned:     { severity: 'routine' },
   manager_invited:      { severity: 'routine' },
+  manager_unassigned:   { severity: 'routine' },
+  salary_paid:          { severity: 'routine' },
+  salary_changed:       { severity: 'routine' },
   // Phase 3 — money
   expense_submitted:    { severity: 'routine' },
   expense_approved:     { severity: 'routine' },
@@ -46,6 +52,15 @@ const TYPES = {
   disease_detected:     { severity: 'urgent'  },
   daily_briefing:       { severity: 'routine' },
   security_alert:       { severity: 'urgent'  },
+  // Billing & plan
+  billing_activated:    { severity: 'routine' },
+  billing_ending:       { severity: 'routine' },
+  billing_payment_failed:{ severity: 'routine' },
+  billing_expiring:     { severity: 'routine' },
+  billing_expired:      { severity: 'routine' },
+  // Help & support
+  support_reply:        { severity: 'routine' },
+  support_resolved:     { severity: 'routine' },
 };
 
 // Pakistan is UTC+5 year-round with no daylight saving, and the product is
@@ -116,12 +131,195 @@ async function notify(userId, type, { title, body, entityType, entityId } = {}) 
     const prefs = (await usersRepo.getNotificationPrefs(userId)) || DEFAULT_PREFS;
     const channels = resolveChannels(type, prefs);
     const notification = await repo.insert({ userId, type, title, body, entityType, entityId });
-    // Push/email/SMS adapters hook in here once they exist; `channels` is the decision.
+
+    // Push goes out in the background: approving an expense must not wait on
+    // Google, and a failed push must not undo it. `channels` is the decision for
+    // every channel; email is the evening digest (jobs/digest.jobs.js).
+    if (channels.push && pushProvider.isConfigured()) {
+      track(deliverPush(userId, type, notification));
+    }
+    // SMS is for critical alerts only — the switch says so, and every text costs.
+    if (channels.sms && TYPES[type]?.severity === 'urgent') {
+      track(deliverSms(userId, notification));
+    }
     return { notification, channels };
   } catch (err) {
     console.error('[notify] failed', { userId, type, message: err.message });
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Push delivery
+// ---------------------------------------------------------------------------
+
+/** Deliveries still in flight — awaited by pendingPush() in tests and on shutdown. */
+const inFlight = new Set();
+
+function track(promise) {
+  inFlight.add(promise);
+  promise.finally(() => inFlight.delete(promise));
+}
+
+/** Resolves once every push started so far has finished. */
+async function pendingPush() {
+  await Promise.all([...inFlight]);
+}
+
+/**
+ * The FCM message for one notification. Exported for the tests: what a phone
+ * shows is decided here.
+ *
+ *  - `notification` is what Android/iOS draw in the tray when the app is closed.
+ *  - `data` is what the app reads when the notification is tapped, to open the
+ *    right screen. FCM data values must be strings.
+ *  - Urgent types (weather, crop anomaly, overdue escalation…) go on the
+ *    high-importance channel with high priority, so they make a sound and wake
+ *    a sleeping phone; routine ones go on the quieter channel.
+ *  - The iOS badge is the unread count, so the icon matches the in-app badge.
+ */
+function buildMessage(type, notification, unreadCount) {
+  const urgent = TYPES[type]?.severity === 'urgent';
+  return {
+    notification: { title: notification.title, body: notification.body || undefined },
+    data: {
+      notificationId: String(notification.id),
+      type,
+      entityType: notification.entity_type ? String(notification.entity_type) : '',
+      entityId: notification.entity_id ? String(notification.entity_id) : '',
+    },
+    android: {
+      priority: urgent ? 'high' : 'normal',
+      notification: {
+        channelId: urgent ? 'urgent' : 'general',
+        icon: 'ic_stat_cropsify',
+        color: '#16281E',
+        tag: String(notification.id),
+      },
+    },
+    apns: {
+      headers: { 'apns-priority': urgent ? '10' : '5' },
+      payload: { aps: { sound: 'default', badge: unreadCount } },
+    },
+  };
+}
+
+async function deliverPush(userId, type, notification) {
+  try {
+    const tokens = await repo.tokensFor(userId);
+    if (!tokens.length) return;
+
+    const unread = await repo.countUnread(userId);
+    const { sent, deadTokens } = await pushProvider.send(tokens, buildMessage(type, notification, unread));
+    if (deadTokens.length) await repo.removeTokens(deadTokens);
+    if (sent > 0) await repo.markPushed(notification.id);
+  } catch (err) {
+    console.error('[push] delivery failed', { userId, type, message: err.message });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// SMS delivery — written, switched off until a gateway is paid for
+// ---------------------------------------------------------------------------
+
+/**
+ * Text a critical alert to the user's phone.
+ *
+ * Without a gateway account (sms.provider isConfigured() false) nothing is
+ * sent: the decision and the exact text are logged instead, so the path can be
+ * shown working end to end. No phone, or not a Pakistani mobile → skipped.
+ */
+async function deliverSms(userId, notification) {
+  try {
+    const to = smsProvider.toE164(await repo.phoneOf(userId));
+    if (!to) return;
+    const text = smsProvider.formatSms(notification.title, notification.body);
+
+    if (!smsProvider.isConfigured()) {
+      console.log(`[sms] gateway not configured — would text ${to}: "${text}"`);
+      return;
+    }
+    await smsProvider.send(to, text);
+  } catch (err) {
+    console.error('[sms] delivery failed', { userId, message: err.message });
+  }
+}
+
+/**
+ * Which delivery channels this server can actually use — shown beside the
+ * switches, so a user is not left wondering why an enabled SMS never arrives.
+ */
+async function availableChannels(userId) {
+  return {
+    push: pushProvider.isConfigured(),
+    email: Boolean(process.env.SMTP_HOST),
+    sms: smsProvider.isConfigured(),
+    phone: Boolean(smsProvider.toE164(await repo.phoneOf(userId))),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Daily email summary
+// ---------------------------------------------------------------------------
+
+/** The families a summary groups notifications into, in display order. */
+const DIGEST_FAMILIES = [
+  { label: 'alerts', match: (t) => ['weather_alert', 'satellite_anomaly', 'disease_detected',
+    'security_alert', 'task_escalated'].includes(t) },
+  { label: 'task updates', match: (t) => t.startsWith('task_') },
+  { label: 'money updates', match: (t) => t.startsWith('expense_') || t === 'budget_threshold' },
+  { label: 'messages', match: (t) => t === 'message_received' },
+  { label: 'other updates', match: () => true },
+];
+
+/** How many items the email lists before "…and N more in the app". */
+const DIGEST_MAX_ITEMS = 15;
+
+/**
+ * What a user's summary would say, or null when there is nothing to say.
+ * Covers what arrived since their last summary, and never more than a day —
+ * "your farm today", not a backlog.
+ */
+async function composeDigest(user, { now = new Date() } = {}) {
+  const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const since = user.last_sent_at && new Date(user.last_sent_at) > dayAgo
+    ? new Date(user.last_sent_at) : dayAgo;
+
+  const items = await repo.notificationsSince(user.id, since);
+  if (!items.length) return null;
+
+  const counts = new Map();
+  for (const n of items) {
+    const family = DIGEST_FAMILIES.find((f) => f.match(n.type));
+    counts.set(family.label, (counts.get(family.label) || 0) + 1);
+  }
+  return {
+    name: user.full_name,
+    groups: DIGEST_FAMILIES.filter((f) => counts.has(f.label))
+      .map((f) => ({ label: f.label, count: counts.get(f.label) })),
+    items: items.slice(0, DIGEST_MAX_ITEMS),
+    total: items.length,
+    unread: await repo.countUnread(user.id),
+  };
+}
+
+/** A phone signs in or refreshes its FCM token, under the sign-in (`sessionId`) it belongs to. */
+function registerDevice(userId, { token, platform, sessionId = null }) {
+  return repo.upsertDevice({ token, userId, platform, sessionId });
+}
+
+/** Logged-out phones: no more push notifications. */
+function removeDevicesForSessions(sessionIds) {
+  return repo.removeDevicesForSessions(sessionIds);
+}
+
+function removeDevicesForUser(userId) {
+  return repo.removeDevicesForUser(userId);
+}
+
+/** Sign-out: this phone stops receiving this user's notifications. */
+async function unregisterDevice(userId, token) {
+  await repo.removeDevice(token, userId);
 }
 
 /** Fan out one event to several people. Independent: one failure does not stop the rest. */
@@ -161,6 +359,15 @@ module.exports = {
   unreadCount,
   markRead,
   markAllRead,
+  registerDevice,
+  unregisterDevice,
+  removeDevicesForSessions,
+  removeDevicesForUser,
+  availableChannels,
+  composeDigest,
+  DIGEST_FAMILIES,
+  buildMessage,
+  pendingPush,
   resolveChannels,
   inQuietHours,
   TYPES,

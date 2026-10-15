@@ -1,5 +1,7 @@
 const service = require('./manager.service');
+const pay = require('./manager.pay.service');
 const { success } = require('../../utils/response.utils');
+const { renderInvitePage } = require('./invite.page');
 
 async function search(req, res, next) {
   try {
@@ -49,8 +51,9 @@ async function listAssignments(req, res, next) {
 
 async function assign(req, res, next) {
   try {
-    const assignment = await service.assignManager(req.user.sub, req.body);
-    return success(res, { assignment }, 'Manager assigned', 201);
+    const { assignment, budget, replaced } = await service.assignManager(req.user.sub, req.body);
+    return success(res, { assignment, budget, replaced },
+      replaced ? `Manager assigned in place of ${replaced.manager_name}` : 'Manager assigned', 201);
   } catch (err) { next(err); }
 }
 
@@ -78,10 +81,10 @@ async function revokeAssignment(req, res, next) {
 
 async function invite(req, res, next) {
   try {
-    const { invitation, token } = await service.invite(req.user.sub, req.body);
+    const { invitation, token, link, budget } = await service.invite(req.user.sub, req.body);
     // The raw token is shown once so the landowner can relay it themselves if the
     // email never arrives. It is unrecoverable afterwards.
-    return success(res, { invitation, token }, 'Invitation sent', 201);
+    return success(res, { invitation, token, link, budget }, 'Invitation sent', 201);
   } catch (err) { next(err); }
 }
 
@@ -128,7 +131,73 @@ async function performance(req, res, next) {
   } catch (err) { next(err); }
 }
 
+/**
+ * GET /invite/:token — the public page the invitation email links to. HTML,
+ * not the JSON envelope: it is opened in a phone's browser. Not cached and sends
+ * no referrer, because the token in the URL is the invitation's only credential.
+ */
+async function invitationPage(req, res, next) {
+  try {
+    const page = await service.invitationPage(req.params.token);
+    res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+    return res.status(page.state === 'not_found' ? 404 : 200).type('html').send(renderInvitePage(page));
+  } catch (err) { next(err); }
+}
+
+// ── Salary ──────────────────────────────────────────────────────────────────
+
+async function getPay(req, res, next) {
+  try {
+    const data = await pay.getPay(req.user.sub, req.params.id);
+    return success(res, data, 'Salary fetched');
+  } catch (err) { next(err); }
+}
+
+async function myPay(req, res, next) {
+  try {
+    const data = await pay.myPay(req.user.sub);
+    return success(res, data, 'Your salary fetched');
+  } catch (err) { next(err); }
+}
+
+async function salarySuggestion(req, res, next) {
+  try {
+    const data = await pay.suggestion(req.user.sub, req.query.parcelId);
+    return success(res, data, 'Salary suggestion');
+  } catch (err) { next(err); }
+}
+
+async function setSalary(req, res, next) {
+  try {
+    const rate = await pay.setSalary(req.user.sub, req.params.id, req.body);
+    return success(res, { rate }, 'Salary updated');
+  } catch (err) { next(err); }
+}
+
+async function recordPayment(req, res, next) {
+  try {
+    const payment = await pay.recordPayment(req.user.sub, req.params.id, req.body);
+    return success(res, { payment }, 'Payment recorded', 201);
+  } catch (err) { next(err); }
+}
+
+async function voidPayment(req, res, next) {
+  try {
+    const payment = await pay.voidPayment(req.user.sub, req.params.id, req.params.paymentId, req.body);
+    return success(res, { payment }, 'Payment voided');
+  } catch (err) { next(err); }
+}
+
+async function settle(req, res, next) {
+  try {
+    const data = await pay.settle(req.user.sub, req.params.id, req.body);
+    return success(res, data, data.payment ? 'Salary settled and manager removed' : 'Manager removed');
+  } catch (err) { next(err); }
+}
+
 module.exports = {
+  getPay, myPay, salarySuggestion, setSalary, recordPayment, voidPayment, settle,
+  invitationPage,
   search, getProfile, updateMyProfile, myParcels,
   listAssignments, assign, updateAssignment, revokeAssignment,
   invite, listInvitations, revokeInvitation, acceptInvitation,

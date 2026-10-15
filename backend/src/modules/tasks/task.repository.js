@@ -201,6 +201,26 @@ async function addSubtask(taskId, { title, details, assignedWorkerId, sortOrder 
   return rows[0];
 }
 
+/**
+ * The jobs assigned to one worker login, with enough of the parent task to show
+ * them on their own — a worker has no parcel access to fetch the task itself.
+ */
+async function findSubtasksForWorker(workerUserId) {
+  const { rows } = await query(
+    `SELECT s.id, s.task_id, s.title, s.details, s.is_done, s.done_at, s.created_at,
+            t.title AS task_title, t.priority, t.due_at, t.status AS task_status,
+            p.name AS parcel_name
+     FROM subtasks s
+     JOIN tasks t   ON t.id = s.task_id
+     JOIN parcels p ON p.id = t.parcel_id
+     WHERE s.assigned_worker_id = $1 AND p.is_active AND t.status <> 'cancelled'
+     ORDER BY s.is_done, t.due_at NULLS LAST, s.created_at DESC
+     LIMIT 200`,
+    [workerUserId],
+  );
+  return rows;
+}
+
 async function findSubtaskById(id) {
   const { rows } = await query(
     `SELECT s.*, t.parcel_id, t.assigned_to AS task_assignee
@@ -377,7 +397,7 @@ async function deleteTemplate(id, ownerId) {
 
 module.exports = {
   create, findById, findByIdDetailed, findForParcels, applyStatus, updateFields, addEvent,
-  addSubtask, findSubtaskById, updateSubtask, deleteSubtask,
+  addSubtask, findSubtaskById, findSubtasksForWorker, updateSubtask, deleteSubtask,
   attachProof, countProof, proofAttachmentIds,
   report, managerStats, findEscalatable, markEscalated, findDueForRecurrence,
   createTemplate, listTemplates, deleteTemplate,

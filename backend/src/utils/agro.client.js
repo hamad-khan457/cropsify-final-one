@@ -36,7 +36,7 @@ function describe(payload) {
  * carrying `statusCode` otherwise — 4xx pass the service's reason through, a
  * rejected token or a 5xx becomes 502, an unreachable service 503.
  */
-async function agroRequest(method, path, { token, body, query } = {}) {
+async function agroRequest(method, path, { token, body, query, timeoutMs = TIMEOUT_MS } = {}) {
   const url = new URL(`${BASE_URL}/api/v1${path}`);
   for (const [key, value] of Object.entries(query || {})) {
     if (typeof value === 'string' && value !== '') url.searchParams.set(key, value);
@@ -48,7 +48,7 @@ async function agroRequest(method, path, { token, body, query } = {}) {
       method,
       headers: { 'Content-Type': 'application/json', 'X-Service-Token': token || '' },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (err) {
     console.error('[agro-service]', method, url.pathname, err.message);

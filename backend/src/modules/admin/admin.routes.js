@@ -2,7 +2,7 @@ const { Router } = require('express');
 const controller = require('./admin.controller');
 const { authenticate } = require('../../middleware/auth.middleware');
 const { authorize }    = require('../../middleware/role.middleware');
-const { body }         = require('express-validator');
+const { body, param }  = require('express-validator');
 const { validate }     = require('../../middleware/validate.middleware');
 
 const router = Router();
@@ -26,6 +26,29 @@ router.patch(
   [body('isActive').isBoolean().withMessage('isActive must be boolean')],
   validate,
   controller.setUserStatus,
+);
+// Pro without payment — the fallback when JazzCash is not set up or unreachable.
+router.put(
+  '/users/:id/plan',
+  [
+    param('id').isUUID().withMessage('id must be a UUID'),
+    body('pro').isBoolean().withMessage('pro must be true or false').toBoolean(),
+  ],
+  validate,
+  controller.setUserPlan,
+);
+
+// The manager salary scale: monthly salary by parcel-area band. Publishing adds
+// a version (the list is the history); nothing edits or deletes one.
+router.get('/manager-salary-scale', controller.getSalaryScale);
+router.post(
+  '/manager-salary-scale',
+  [
+    body('bands').isArray({ min: 1, max: 20 }).withMessage('Add at least one area band'),
+    body('note').trim().isLength({ min: 3, max: 500 }).withMessage('Say why the scale is changing'),
+  ],
+  validate,
+  controller.publishSalaryScale,
 );
 
 module.exports = router;

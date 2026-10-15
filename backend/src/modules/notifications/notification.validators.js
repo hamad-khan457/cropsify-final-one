@@ -1,4 +1,16 @@
-const { param, query } = require('express-validator');
+const { body, param, query } = require('express-validator');
+
+// An FCM registration token is ~150-200 characters of URL-safe text. The bounds
+// keep junk out without guessing Google's exact format.
+const tokenField = body('token').isString().trim().isLength({ min: 20, max: 4096 })
+  .withMessage('A push token is required');
+
+const registerDeviceValidator = [
+  tokenField,
+  body('platform').isIn(['android', 'ios']).withMessage('platform must be android or ios'),
+];
+
+const unregisterDeviceValidator = [tokenField];
 
 const listNotificationsValidator = [
   query('limit').optional().isInt({ min: 1, max: 100 })
@@ -15,4 +27,7 @@ const notificationIdValidator = [
   param('id').isUUID().withMessage('A valid notification id is required'),
 ];
 
-module.exports = { listNotificationsValidator, notificationIdValidator };
+module.exports = {
+  listNotificationsValidator, notificationIdValidator,
+  registerDeviceValidator, unregisterDeviceValidator,
+};

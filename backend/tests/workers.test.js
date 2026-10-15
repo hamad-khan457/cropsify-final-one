@@ -101,6 +101,30 @@ describe('registering workers', () => {
     expect(bad.body.errors.find((e) => e.field === 'userId')).toBeDefined();
   });
 
+  it('links the worker’s own login by phone, so their app has a record to use', async () => {
+    const phone = `031${String(Date.now()).slice(-8)}`;
+    await pool.query('UPDATE users SET phone = $1 WHERE id = $2', [phone, workerUser.id]);
+    try {
+      const res = await registerWorker({ phone });
+      expect(res.status).toBe(201);
+      expect(res.body.data.worker.user_id).toBe(workerUser.id);
+    } finally {
+      await pool.query('UPDATE users SET phone = NULL WHERE id = $1', [workerUser.id]);
+    }
+  });
+
+  it('never links a non-worker account by phone', async () => {
+    const phone = `032${String(Date.now()).slice(-8)}`;
+    await pool.query('UPDATE users SET phone = $1 WHERE id = $2', [phone, manager.id]);
+    try {
+      const res = await registerWorker({ phone });
+      expect(res.status).toBe(201);
+      expect(res.body.data.worker.user_id).toBeNull();
+    } finally {
+      await pool.query('UPDATE users SET phone = NULL WHERE id = $1', [manager.id]);
+    }
+  });
+
   it('needs a positive wage', async () => {
     const res = await registerWorker({ dailyWagePkr: 0 });
     expect(res.status).toBe(422);
@@ -109,6 +133,37 @@ describe('registering workers', () => {
 
   it('hides the parcel from a stranger', async () => {
     expect((await registerWorker({}, stranger)).status).toBe(404);
+  });
+});
+
+describe('a worker seeing themselves', () => {
+  it('lists only their own record, with today’s status', async () => {
+    await registerWorker({ userId: workerUser.id });
+    await registerWorker({ fullName: 'Co-worker', dailyWagePkr: 1200 });
+    await as(workerUser).post('/api/v1/workers/attendance/check-in', INSIDE);
+
+    const res = await as(workerUser).get('/api/v1/workers');
+    expect(res.status).toBe(200);
+    expect(res.body.data.workers).toHaveLength(1);
+    expect(res.body.data.workers[0].user_id).toBe(workerUser.id);
+    expect(res.body.data.workers[0].today_status).not.toBeNull();
+  });
+
+  it('gives a worker with no record an empty list, not an error', async () => {
+    const res = await as(otherWorkerUser).get('/api/v1/workers');
+    expect(res.status).toBe(200);
+    expect(res.body.data.workers).toEqual([]);
+  });
+
+  it('lets a worker read their own month of attendance, and no one else’s', async () => {
+    const mine = (await registerWorker({ userId: workerUser.id })).body.data.worker.id;
+    await as(workerUser).post('/api/v1/workers/attendance/check-in', INSIDE);
+
+    const own = await as(workerUser).get(`/api/v1/workers/${mine}/attendance`);
+    expect(own.status).toBe(200);
+    expect(own.body.data.attendance.length).toBeGreaterThan(0);
+
+    expect((await as(otherWorkerUser).get(`/api/v1/workers/${mine}/attendance`)).status).toBe(404);
   });
 });
 

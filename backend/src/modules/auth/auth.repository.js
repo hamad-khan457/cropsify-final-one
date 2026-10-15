@@ -244,22 +244,108 @@ async function countOtpResends(userId, otpType) {
 
 // ─── Refresh Tokens ───────────────────────────────────────────────────────────
 
-async function storeRefreshToken({ userId, tokenHash, deviceInfo, ipAddress, expiresAt }) {
+/**
+ * One row per refresh token. `session_id` and the session's details travel
+ * from row to row as the token rotates, so one sign-in stays one session.
+ */
+async function storeRefreshToken({
+  userId, tokenHash, deviceInfo = null, ipAddress = null, expiresAt,
+  sessionId, sessionStartedAt = null, deviceName = null, location = null, locationSource = null,
+}) {
   await query(
-    `INSERT INTO refresh_tokens (user_id, token_hash, device_info, ip_address, expires_at)
-     VALUES ($1, $2, $3, $4, $5)`,
-    [userId, tokenHash, deviceInfo, ipAddress, expiresAt],
+    `INSERT INTO refresh_tokens
+       (user_id, token_hash, device_info, ip_address, expires_at,
+        session_id, session_started_at, last_used_at, device_name, location, location_source)
+     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, NOW()), NOW(), $8, $9, $10)`,
+    [userId, tokenHash, deviceInfo, ipAddress, expiresAt,
+     sessionId, sessionStartedAt, deviceName, location, locationSource],
   );
 }
 
 async function findRefreshToken(tokenHash) {
   const { rows } = await query(
-    `SELECT id, user_id, expires_at, is_revoked
+    `SELECT id, user_id, expires_at, is_revoked, session_id, session_started_at,
+            device_info, device_name, ip_address, location, location_source
      FROM refresh_tokens
      WHERE token_hash = $1`,
     [tokenHash],
   );
   return rows[0] || null;
+}
+
+// ─── Sessions (Security & devices) ────────────────────────────────────────────
+
+/**
+ * The user's signed-in devices: one row per session that still has a live
+ * refresh token, newest activity first.
+ */
+async function listSessions(userId) {
+  const { rows } = await query(
+    `SELECT * FROM (
+       SELECT DISTINCT ON (session_id)
+              session_id, device_name, device_info, ip_address, location, location_source,
+              session_started_at, COALESCE(last_used_at, created_at) AS last_active_at
+       FROM refresh_tokens
+       WHERE user_id = $1 AND NOT is_revoked AND expires_at > NOW()
+       ORDER BY session_id, created_at DESC
+     ) s
+     ORDER BY last_active_at DESC`,
+    [userId],
+  );
+  return rows;
+}
+
+/** Is this sign-in still on — not logged out, not expired? */
+async function isSessionLive(sessionId) {
+  const { rows } = await query(
+    `SELECT 1 FROM refresh_tokens
+     WHERE session_id = $1 AND NOT is_revoked AND expires_at > NOW() LIMIT 1`,
+    [sessionId],
+  );
+  return rows.length > 0;
+}
+
+/** Log out one device. Returns false when it is not this user's, or already out. */
+async function revokeSession(userId, sessionId) {
+  const { rowCount } = await query(
+    `UPDATE refresh_tokens SET is_revoked = TRUE
+     WHERE user_id = $1 AND session_id = $2 AND NOT is_revoked`,
+    [userId, sessionId],
+  );
+  return rowCount > 0;
+}
+
+/** Log out every device but one. Returns the sessions that were logged out. */
+async function revokeOtherSessions(userId, keepSessionId) {
+  const { rows } = await query(
+    `UPDATE refresh_tokens SET is_revoked = TRUE
+     WHERE user_id = $1 AND session_id IS DISTINCT FROM $2 AND NOT is_revoked
+     RETURNING session_id`,
+    [userId, keepSessionId],
+  );
+  return [...new Set(rows.map((r) => r.session_id))];
+}
+
+/** All of a user's sessions, for "log out everywhere". */
+async function liveSessionIds(userId) {
+  const { rows } = await query(
+    `SELECT DISTINCT session_id FROM refresh_tokens WHERE user_id = $1 AND NOT is_revoked`,
+    [userId],
+  );
+  return rows.map((r) => r.session_id);
+}
+
+/**
+ * Where a session is. A GPS city from the phone replaces an IP guess; an IP
+ * guess never replaces a GPS city.
+ */
+async function setSessionLocation(sessionId, location, source) {
+  await query(
+    `UPDATE refresh_tokens SET location = $2, location_source = $3, last_used_at = NOW()
+     WHERE session_id = $1 AND NOT is_revoked
+       AND ($3 = 'gps' OR location_source IS DISTINCT FROM 'gps')`,
+    [sessionId, location, source],
+  );
 }
 
 async function revokeRefreshToken(tokenHash) {
@@ -305,6 +391,12 @@ async function markPasswordResetUsed(id) {
 }
 
 module.exports = {
+  listSessions,
+  isSessionLive,
+  revokeSession,
+  revokeOtherSessions,
+  liveSessionIds,
+  setSessionLocation,
   upsertPendingRegistration,
   findPendingByEmail,
   findPendingByPhone,

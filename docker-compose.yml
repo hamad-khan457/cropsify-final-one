@@ -64,9 +64,35 @@ services:
       ACCOUNT_LOCK_DURATION_MINUTES:  ${ACCOUNT_LOCK_DURATION_MINUTES:-15}
       PASSWORD_RESET_EXPIRES_MINUTES: ${PASSWORD_RESET_EXPIRES_MINUTES:-30}
 
-      # Weather provider. Without it the polling job records that it was skipped
-      # rather than failing, and parcels simply have no weather data.
-      OPENWEATHER_API_KEY: ${OPENWEATHER_API_KEY}
+      # Push notifications (Firebase Cloud Messaging — the transport only; sign-in
+      # stays our own). The service-account key's JSON, base64-encoded, from .env.
+      # Empty = push off; the in-app feed works either way. See docs/PUSH-SETUP.md.
+      FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
+
+      # SMS for critical alerts (Twilio). The code is complete but SMS is OFF:
+      # every text is billed, so no gateway account is configured in this build.
+      # Fill all three in .env to switch it on — no code change needed.
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN:  ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM:        ${TWILIO_FROM:-}
+
+      # Help & support — the contact shown in the app (defaults in support.service).
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@cropsify.pk}
+      SUPPORT_PHONE: ${SUPPORT_PHONE:-+923001234567}
+      SUPPORT_HOURS: ${SUPPORT_HOURS:-Mon–Sat, 9 AM – 6 PM}
+
+      # Billing & plan — JazzCash sandbox credentials (docs/BILLING-SETUP.md).
+      # Empty: plans and limits still work, "Upgrade to Pro" says payments are
+      # not set up.
+      JAZZCASH_MERCHANT_ID:    ${JAZZCASH_MERCHANT_ID:-}
+      JAZZCASH_PASSWORD:       ${JAZZCASH_PASSWORD:-}
+      JAZZCASH_INTEGRITY_SALT: ${JAZZCASH_INTEGRITY_SALT:-}
+      JAZZCASH_ENV:            ${JAZZCASH_ENV:-sandbox}
+      BILLING_DEFAULT_PLAN:   ${BILLING_DEFAULT_PLAN:-free}
+
+      # Weather comes from Open-Meteo, which needs no key. Set WEATHER_API_BASE
+      # only to point at a self-hosted instance.
+      WEATHER_API_BASE: ${WEATHER_API_BASE:-https://api.open-meteo.com/v1/forecast}
 
       # Uploaded files (task proof, expense receipts). Backed by the `uploads`
       # volume below so they survive a container rebuild.
@@ -74,6 +100,12 @@ services:
 
       # Base URL used to build the password-reset link in emails
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+
+      # This API's address as a phone can reach it. Manager invitation emails link
+      # to ${PUBLIC_URL}/invite/<token>, a page the API serves. Testing on a phone
+      # over USB (adb reverse tcp:5000 tcp:5000): http://127.0.0.1:5000.
+      # Over Wi-Fi: http://<this PC's LAN IP>:5000. In production: the real domain.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5000}
 
       # Email — set SMTP_USER / SMTP_PASS in .env (never commit them)
       SMTP_HOST:  ${SMTP_HOST:-smtp.gmail.com}
@@ -87,6 +119,12 @@ services:
       AGRO_RECOMMEND_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
       AGRO_ADMIN_TOKEN:     ${AGRO_ADMIN_TOKEN:-dev_agro_admin_token_change_in_prod}
 
+      # Satellite ML microservice (ml/satellite-service). The token must match
+      # SATELLITE_SERVICE_TOKEN on satellite-service below.
+      SATELLITE_SERVICE_URL:   http://satellite-service:8001
+      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:-dev_satellite_token_change_in_prod}
+
+
     volumes:
       - uploads:/app/uploads
 
@@ -94,6 +132,8 @@ services:
       postgres:
         condition: service_healthy
       agro-service:
+        condition: service_healthy
+      satellite-service:
         condition: service_healthy
 
   # ── Crop recommendation microservice (FastAPI) ───────────────────────────────
@@ -116,6 +156,40 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # ── Satellite ML microservice (FastAPI) ──────────────────────────────────────
+  # ml/satellite-service: strategy steps 3-6 — fetches Sentinel-2, NDVI/NDMI,
+  # DBSCAN stressed zones, comparison. Stateless — no database; the only mount
+  # is the read-only Earth Engine key. The backend stores what it returns.
+  # Published on loopback only, never the LAN, so `npm test` and
+  # `npm run satellite:run` on the host can reach it.
+  satellite-service:
+    build:
+      context: ./ml/satellite-service
+      dockerfile: Dockerfile
+    container_name: cropsify_satellite_service
+    restart: unless-stopped
+    expose:
+      - "8001"
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:-dev_satellite_token_change_in_prod}
+
+      # Imagery: gee | earth-search | off. earth-search (Element 84's public
+      # Sentinel-2 catalogue) needs no account. For Earth Engine set, in .env,
+      # SATELLITE_PROVIDER=gee, GEE_PROJECT and
+      # GEE_SERVICE_ACCOUNT_KEY_FILE=/srv/secrets/gee-service-account.json — the
+      # mount below, as seen from inside this container. An AIzaSy... API key
+      # will not authenticate Earth Engine. Both GEE vars default to empty so an
+      # unset key can never make the service pick Earth Engine and then fail.
+      SATELLITE_PROVIDER:           ${SATELLITE_PROVIDER:-earth-search}
+      GEE_PROJECT:                  ${GEE_PROJECT:-}
+      GEE_SERVICE_ACCOUNT_KEY_FILE: ${GEE_SERVICE_ACCOUNT_KEY_FILE:-}
+    volumes:
+      # Earth Engine service-account key, read-only. backend/secrets/ is
+      # gitignored; empty is fine — the service then uses Earth Search.
+      - ./backend/secrets:/srv/secrets:ro
 
   # ── React admin panel (nginx) ────────────────────────────────────────────────
   web:

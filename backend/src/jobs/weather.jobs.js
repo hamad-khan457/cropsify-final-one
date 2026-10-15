@@ -15,32 +15,38 @@ const { managersOfParcel } = require('../modules/parcels/parcel.access');
 const { query } = require('../config/database');
 const notifications = require('../modules/notifications/notification.service');
 const riskService = require('../modules/risks/risk.service');
+const { protectionFor } = require('../modules/weather/weather.advisory');
 
 /**
  * ER28: fetch every parcel's weather and store it.
  *
  * One parcel failing does not stop the rest — a provider that rejects one set of
  * coordinates should not cost every other farm its forecast.
+ *
+ * `cropLoader` reads a crop's knowledge-base record for the alert's crop line;
+ * injectable so the tests never call the agro service.
  */
-async function pollWeather({ provider = defaultProvider, now = new Date() } = {}) {
+async function pollWeather({
+  provider = defaultProvider, now = new Date(), parcelIds = null,
+  cropLoader = weatherService.loadCrop,
+} = {}) {
   if (!provider.isConfigured()) {
     // Said plainly in the job_runs row rather than failing silently: a farm with
-    // no weather data should be traceable to a missing key in one look.
-    return { polled: 0, skipped: 'OPENWEATHER_API_KEY is not set' };
+    // no weather data should be traceable to the cause in one look.
+    return { polled: 0, skipped: 'weather provider is not configured' };
   }
 
-  const parcels = await repo.parcelsToPoll();
+  // `parcelIds` narrows the run — the tests pass their own, so a stub provider
+  // never writes invented weather onto real farms in a shared database.
+  const parcels = await repo.parcelsToPoll(parcelIds);
   const result = { parcels: parcels.length, polled: 0, failed: 0, alertsRaised: 0, errors: [] };
 
   for (const parcel of parcels) {
     try {
-      const { current, forecast } = await provider.fetchForPoint(parcel.lat, parcel.lon);
-
-      await repo.upsertObservation(parcel.id, current);
-      for (const day of forecast) await repo.upsertForecast(parcel.id, day);
+      const forecast = await weatherService.refreshParcel(parcel, { provider });
 
       result.polled += 1;
-      result.alertsRaised += await raiseAlertsFor(parcel, forecast, now);
+      result.alertsRaised += await raiseAlertsFor(parcel, forecast, now, { cropLoader });
     } catch (err) {
       result.failed += 1;
       result.errors.push({ parcelId: parcel.id, message: err.message });
@@ -55,18 +61,26 @@ async function pollWeather({ provider = defaultProvider, now = new Date() } = {}
  * `raiseAlert` returns null when the alert already exists, which is what keeps a
  * half-hourly poll from notifying about the same storm forty-eight times.
  */
-async function raiseAlertsFor(parcel, forecast, now) {
+async function raiseAlertsFor(parcel, forecast, now, { cropLoader = weatherService.loadCrop } = {}) {
   const candidates = weatherService.evaluateAlerts(forecast, { today: now });
   if (!candidates.length) return 0;
 
-  const [{ rows: owner }, managers] = await Promise.all([
+  const [{ rows: owner }, managers, plan] = await Promise.all([
     query('SELECT owner_id FROM parcels WHERE id = $1', [parcel.id]),
     managersOfParcel(parcel.id),
+    repo.activePlanContext(parcel.id),
   ]);
   const audience = [owner[0]?.owner_id, ...managers].filter(Boolean);
+  // FE-2: what this storm means for *this* crop at *this* stage, first in the
+  // list so it is also the push notification's body.
+  const crop = plan ? await cropLoader(plan.cropId) : null;
+  const today = weatherService.karachiDate(now);
 
   let raised = 0;
   for (const candidate of candidates) {
+    const cropLine = plan ? protectionFor(candidate.eventType, crop, plan, today) : null;
+    if (cropLine) candidate.recommendations = [cropLine, ...candidate.recommendations];
+
     const alert = await repo.raiseAlert({ ...candidate, parcelId: parcel.id });
     if (!alert) continue; // already raised for this parcel, event and day
 
@@ -100,10 +114,49 @@ async function raiseAlertsFor(parcel, forecast, now) {
   return raised;
 }
 
-// PHASE 6 HOOK — FR8.5 / ER30: once seasonal_plans and plan_activities exist,
-// an activity scheduled inside an alert window is rescheduled to the next
-// suitable day and both parties are told. The alert side is built; the calendar
-// it would move is not, so there is deliberately nothing here yet rather than a
-// half-implementation that silently does nothing.
+// FR8.5 / ER30 — moving calendar activities out of an alert's way — lives in
+// plan.jobs.js (rescheduleForWeather), which reads the alerts raised here.
 
-module.exports = { pollWeather, raiseAlertsFor };
+/**
+ * FR8.6: keep two years of daily weather per parcel, from the Open-Meteo
+ * archive.
+ *
+ * Incremental: each parcel resumes from its newest archived day, so after the
+ * first run this is one small request per parcel. The archive runs a few days
+ * behind; those days come back empty, are skipped, and are asked for again next
+ * time. One parcel failing does not stop the rest.
+ */
+async function backfillWeatherHistory({
+  provider = defaultProvider, now = new Date(), parcelIds = null,
+} = {}) {
+  const today = weatherService.karachiDate(now);
+  const earliest = weatherService.addDays(today, -weatherService.HISTORY_MAX_DAYS);
+  const end = weatherService.addDays(today, -1);
+
+  const parcels = await repo.parcelsToPoll(parcelIds);
+  const result = { parcels: parcels.length, fetched: 0, upToDate: 0, removed: 0, days: 0,
+                   failed: 0, errors: [] };
+
+  for (const parcel of parcels) {
+    try {
+      const last = await repo.latestArchivedDay(parcel.id);
+      const resume = last ? weatherService.addDays(last, 1) : earliest;
+      const start = resume > earliest ? resume : earliest;
+      if (start > end) { result.upToDate += 1; continue; }
+
+      const days = await provider.fetchDailyHistory(parcel.lat, parcel.lon, start, end);
+      for (const d of days) await repo.upsertArchivedDay(parcel.id, d);
+      result.fetched += 1;
+      result.days += days.length;
+    } catch (err) {
+      // 23503: the parcel was deleted while its history was being fetched.
+      // Nothing to backfill any more — not a failure.
+      if (err.code === '23503') { result.removed += 1; continue; }
+      result.failed += 1;
+      result.errors.push({ parcelId: parcel.id, message: err.message });
+    }
+  }
+  return result;
+}
+
+module.exports = { pollWeather, raiseAlertsFor, backfillWeatherHistory };

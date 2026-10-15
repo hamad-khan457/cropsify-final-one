@@ -1,10 +1,17 @@
 const repo = require('./scan.repository');
+const { assertParcelAccess } = require('../parcels/parcel.access');
 
 // ── Persist an on-device scan result ────────────────────────────────────────────
 // Inference now runs on the phone (TFLite); this just records the result the
 // phone already computed so it shows up in scan history.
 async function submitScan(userId, parcelId, crop, result) {
   const { disease, rawLabel, confidence, status, top5 } = result;
+
+  // parcelId is client-supplied, so it is checked like every other parcel-scoped
+  // write. Without this a caller could file a scan against a stranger's land and
+  // have it appear in that owner's parcel history. A scan needs no more than read
+  // access — a view_only manager reporting disease is exactly the intended use.
+  if (parcelId) await assertParcelAccess(userId, parcelId, 'read');
 
   const saved = await repo.create({
     userId,

@@ -5,6 +5,7 @@ const { uploadValidator, attachmentIdValidator } = require('./attachment.validat
 const { validate } = require('../../middleware/validate.middleware');
 const { authenticate } = require('../../middleware/auth.middleware');
 const { MAX_BYTES } = require('./attachment.storage');
+const { idempotent } = require('../../middleware/idempotency.middleware');
 
 const router = Router();
 
@@ -44,7 +45,8 @@ function handleUpload(req, res, next) {
 
 router.use(authenticate);
 
-router.post('/',             handleUpload, uploadValidator, validate, controller.upload);
+// idempotent before handleUpload: a replayed upload is answered without storing the file again.
+router.post('/',             idempotent, handleUpload, uploadValidator, validate, controller.upload);
 router.get('/:id',           attachmentIdValidator, validate, controller.getOne);
 router.get('/:id/file',      attachmentIdValidator, validate, controller.download);
 router.delete('/:id',        attachmentIdValidator, validate, controller.remove);

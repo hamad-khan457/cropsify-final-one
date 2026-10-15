@@ -30,7 +30,12 @@ async function getMessages(req, res, next) {
 
 async function sendMessage(req, res, next) {
   try {
-    const message = await service.sendMessage(req.user.sub, req.params.id, req.body.body);
+    const message = await service.sendMessage(req.user.sub, req.params.id, {
+      kind: req.body.kind,
+      body: req.body.body,
+      attachmentId: req.body.attachmentId,
+      durationMs: req.body.durationMs,
+    });
     return success(res, { message }, 'Message sent', 201);
   } catch (err) { next(err); }
 }
@@ -48,4 +53,10 @@ async function unreadCount(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { listThreads, openThread, getMessages, sendMessage, markRead, unreadCount };
+async function contacts(req, res, next) {
+  try {
+    return success(res, { contacts: await service.contacts(req.user.sub) }, 'Contacts fetched');
+  } catch (err) { next(err); }
+}
+
+module.exports = { listThreads, openThread, getMessages, sendMessage, markRead, unreadCount, contacts };

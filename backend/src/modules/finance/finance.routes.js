@@ -3,6 +3,7 @@ const controller = require('./finance.controller');
 const v = require('./finance.validators');
 const { validate } = require('../../middleware/validate.middleware');
 const { authenticate } = require('../../middleware/auth.middleware');
+const { idempotent } = require('../../middleware/idempotency.middleware');
 
 const router = Router();
 
@@ -29,7 +30,7 @@ router.delete('/vendors/:id',    v.idValidator('vendor'),  validate, controller.
 
 // ── Expenses ────────────────────────────────────────────────────────────────
 router.get('/expenses',              v.listValidator,           validate, controller.listExpenses);
-router.post('/expenses',             v.submitExpenseValidator,  validate, controller.submitExpense);
+router.post('/expenses',             idempotent, v.submitExpenseValidator,  validate, controller.submitExpense);
 router.get('/expenses/:id',          v.idValidator('expense'),  validate, controller.getExpense);
 router.post('/expenses/:id/approve', v.approveValidator,        validate, controller.approveExpense);
 router.post('/expenses/:id/reject',  v.rejectValidator,         validate, controller.rejectExpense);

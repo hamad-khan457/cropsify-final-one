@@ -1,11 +1,17 @@
 const crypto = require('crypto');
 const repo = require('./manager.repository');
+const pay = require('./manager.pay.service');
 const { query } = require('../../config/database');
 const { assertParcelAccess } = require('../parcels/parcel.access');
 const notifications = require('../notifications/notification.service');
-const { sendManagerInviteEmail } = require('../../utils/email.utils');
+const finance = require('../finance/finance.service');
+const billing = require('../billing/billing.service');
+// The module, not a destructured function, so the tests can stand in for SMTP.
+const mailer = require('../../utils/email.utils');
 
 const INVITE_TTL_DAYS = 7;
+/** How long an invitation waits for the mail server before giving up. */
+const INVITE_EMAIL_TIMEOUT_MS = Number(process.env.INVITE_EMAIL_TIMEOUT_MS || 20000);
 
 /**
  * How a manager's performance score is composed (FR4.5).
@@ -36,6 +42,28 @@ function badRequest(message, field) {
   err.statusCode = 422;
   if (field) err.errors = [{ field, message }];
   return err;
+}
+
+/**
+ * A parcel has one manager at a time (a manager may run many parcels). The
+ * error names who holds it, so the app can offer to replace them.
+ */
+function parcelTaken(held, managerId) {
+  if (held.manager_id === managerId) {
+    return Object.assign(new Error('That manager is already assigned to this parcel'),
+      { statusCode: 409 });
+  }
+  return Object.assign(
+    new Error(`${held.manager_name} already manages this parcel. A parcel has one manager — `
+      + `replace ${held.manager_name}, or remove them first.`),
+    {
+      statusCode: 409,
+      details: {
+        code: 'PARCEL_HAS_MANAGER',
+        currentManager: { id: held.manager_id, name: held.manager_name, assignmentId: held.id },
+      },
+    },
+  );
 }
 
 /** A user row, only if it is a live verified manager. */
@@ -77,21 +105,36 @@ function search(filters) {
  * permission still must not be able to bring in another manager, which is why
  * this asks for 'owner' rather than 'manage'.
  */
-async function assignManager(userId, { parcelId, managerId, permissionLevel,
-                                       maxExpenseAmount, canCreateTasks }) {
+/**
+ * Give a parcel its manager. A parcel already managed by someone else is refused
+ * unless `replace` is set, in which case the current manager's access is closed
+ * in the same transaction — the parcel is never left with two, or with none.
+ */
+async function assignManager(userId, { parcelId, managerId, permissionLevel, maxExpenseAmount,
+                                       canCreateTasks, budgetPkr, replace = false, monthlySalaryPkr }) {
   await assertParcelAccess(userId, parcelId, 'owner');
   const manager = await requireManagerUser(managerId);
 
-  if (await repo.findAssignment(parcelId, managerId)) {
-    throw Object.assign(
-      new Error('That manager is already assigned to this parcel'),
-      { statusCode: 409 },
-    );
-  }
+  // Checked before anything is written; the repository checks again under a lock.
+  const held = await repo.findActiveForParcel(parcelId);
+  if (held && (held.manager_id === managerId || !replace)) throw parcelTaken(held, managerId);
+  // A manager already on another of this owner's parcels is not a new one.
+  await billing.assertWithinLimit(userId, 'managers', { managerId });
 
-  const assignment = await repo.assign({
-    parcelId, managerId, assignedBy: userId, permissionLevel, maxExpenseAmount, canCreateTasks,
+  // The budget the manager will be spending against, set as the parcel is handed
+  // over. Only after every check above, so a refused assignment changes nothing.
+  const budget = budgetPkr != null
+    ? await finance.setParcelBudget(userId, parcelId, Number(budgetPkr))
+    : null;
+
+  const result = await repo.assign({
+    parcelId, managerId, assignedBy: userId, permissionLevel, maxExpenseAmount, canCreateTasks, replace,
+    // A manager still owed salary is paid before they are replaced.
+    beforeReplace: (client, current) => pay.assertSettled(client, current),
+    onCreated: (client, created) => pay.startSalary(client, created, { monthlySalaryPkr, setBy: userId }),
   });
+  if (result.held) throw parcelTaken(result.held, managerId);   // lost a race
+  const { assignment, replaced } = result;
 
   const { rows } = await query('SELECT name FROM parcels WHERE id = $1', [parcelId]);
   await notifications.notify(managerId, 'manager_assigned', {
@@ -101,7 +144,7 @@ async function assignManager(userId, { parcelId, managerId, permissionLevel,
     entityId: parcelId,
   });
 
-  return { ...assignment, manager_name: manager.full_name };
+  return { assignment: { ...assignment, manager_name: manager.full_name }, budget, replaced };
 }
 
 async function updateAssignment(userId, assignmentId, changes) {
@@ -114,12 +157,13 @@ async function updateAssignment(userId, assignmentId, changes) {
   return updated;
 }
 
+/** Remove a manager — refused with 409 UNPAID_SALARY while they are owed salary. */
 async function revokeAssignment(userId, assignmentId) {
   const existing = await repo.findAssignmentById(assignmentId);
   if (!existing || !existing.is_active) throw notFound('Assignment');
   await assertParcelAccess(userId, existing.parcel_id, 'owner');
 
-  const revoked = await repo.revokeAssignment(assignmentId);
+  const revoked = await pay.revokeIfSettled(userId, assignmentId);
   if (!revoked) throw notFound('Assignment');
   return revoked;
 }
@@ -148,50 +192,149 @@ const hashToken = (token) => crypto.createHash('sha256').update(token).digest('h
  * refresh tokens.
  */
 async function invite(userId, { parcelId, email, phone, permissionLevel,
-                                maxExpenseAmount, canCreateTasks }) {
+                                maxExpenseAmount, canCreateTasks, budgetPkr, monthlySalaryPkr }) {
   await assertParcelAccess(userId, parcelId, 'owner');
   if (!email && !phone) throw badRequest('An email address or phone number is required', 'email');
 
-  // Someone already registered should be assigned, not invited — otherwise they
-  // get a link that tells them to create an account they already have.
-  if (email) {
-    const { rows } = await query(
-      `SELECT id, role FROM users WHERE lower(email) = lower($1) AND is_active`, [email],
-    );
-    if (rows[0]) {
-      throw Object.assign(
-        new Error(rows[0].role === 'manager'
-          ? 'That manager is already on Cropsify — assign them directly instead.'
-          : 'That email belongs to an account that is not a manager.'),
-        { statusCode: 409 },
-      );
-    }
+  // An invitation is an offer of the parcel; one that already has its manager is
+  // not on offer. Replacing someone with a newcomer starts with removing them.
+  const held = await repo.findActiveForParcel(parcelId);
+  if (held) {
+    const err = parcelTaken(held, null);
+    err.message = `${held.manager_name} already manages this parcel. A parcel has one manager — `
+      + 'remove them before inviting someone new.';
+    throw err;
   }
+
+  // Someone already registered should be assigned, not invited — otherwise they
+  // get a link that tells them to create an account they already have. The code
+  // lets the app take the landowner to that manager in the managers list, which
+  // finds them by the same email or phone, with the Assign button right there.
+  const existing = await repo.findAccountByContact({ email, phone });
+  if (existing) {
+    const isManager = existing.role === 'manager';
+    throw Object.assign(
+      new Error(isManager
+        ? 'That manager is already on Cropsify — assign them directly instead.'
+        : `That ${existing.matched} belongs to an account that is not a manager.`),
+      {
+        statusCode: 409,
+        details: isManager
+          ? { code: 'MANAGER_EXISTS', contact: existing.matched === 'email' ? email : phone }
+          : { code: 'ACCOUNT_NOT_MANAGER' },
+      },
+    );
+  }
+  await billing.assertWithinLimit(userId, 'managers');
 
   const token = crypto.randomBytes(32).toString('hex');
   const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
+  const link = invitationLink(token);
 
   const invitation = await repo.createInvitation({
     landownerId: userId, parcelId, email, phone, tokenHash: hashToken(token),
-    permissionLevel, maxExpenseAmount, canCreateTasks, expiresAt,
+    permissionLevel, maxExpenseAmount, canCreateTasks, expiresAt, monthlySalaryPkr,
   });
 
   if (email) {
-    const { rows } = await query('SELECT full_name FROM users WHERE id = $1', [userId]);
-    const link = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/invite/${token}`;
+    const ctx = await repo.inviteContext(userId, parcelId);
 
-    // Deliberately not awaited. The invitation is already committed and the
-    // token is already in the response, so the email is a convenience — and
-    // awaiting it makes an unreachable SMTP server hang the request for as long
-    // as nodemailer keeps retrying. The landowner gets their link either way and
-    // can relay it themselves.
-    sendManagerInviteEmail(email, link, rows[0]?.full_name || 'A landowner')
-      .catch((err) => console.error('[managers] invite email failed', err.message));
+    // Awaited, with a ceiling. The email is how the link reaches the manager —
+    // the app no longer shows it — so "sent" must mean sent. If the mail server
+    // refuses or does not answer in time, the invitation is withdrawn and the
+    // landowner is told to try again, rather than believing a link went out
+    // that never did.
+    let timer;
+    try {
+      await Promise.race([
+        mailer.sendManagerInviteEmail(email, {
+          link,
+          inviterName: ctx?.landowner_name || 'A landowner',
+          parcelName: ctx?.parcel_name || 'their farm',
+          validDays: INVITE_TTL_DAYS,
+        }),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('mail server did not answer in time')),
+            INVITE_EMAIL_TIMEOUT_MS);
+        }),
+      ]);
+    } catch (err) {
+      console.error('[managers] invite email failed', err.message);
+      await repo.revokeInvitation(invitation.id, userId);
+      throw Object.assign(
+        new Error('The invitation email could not be sent. Check the address and try again.'),
+        // 5xx messages are hidden unless marked as written for users; this one is.
+        // (The error handler never sends codes on a 5xx, so the app shows the message.)
+        { statusCode: 502, expose: true },
+      );
+    } finally {
+      clearTimeout(timer);
+    }
   }
+
+  // Set only once the invitation has actually gone out: a withdrawn invitation
+  // must not have changed the parcel's money.
+  const budget = budgetPkr != null
+    ? await finance.setParcelBudget(userId, parcelId, Number(budgetPkr))
+    : null;
 
   // `token` is for the caller to relay (SMS, or showing the link). It is never
   // readable again after this response.
-  return { invitation, token };
+  //
+  // `link` is returned as well as the token so the mobile client can display the
+  // exact URL that was emailed. The client has no way to know FRONTEND_URL, and
+  // rebuilding it there would drift from this the first time the web app moves.
+  return { invitation, token, link, budget };
+}
+
+/**
+ * The link in the invitation email: a page this API serves itself
+ * (GET /invite/:token). PUBLIC_URL is the API's address as the invited person's
+ * phone can reach it — the PC's LAN address while testing, the real domain once
+ * deployed. It used to point at the admin web app, which has no invite page.
+ */
+function invitationLink(token) {
+  const base = (process.env.PUBLIC_URL || 'http://localhost:5000').replace(/\/+$/, '');
+  return `${base}/invite/${token}`;
+}
+
+/**
+ * What the public invitation page shows. Never throws for a bad token: the
+ * page has to say something useful to whoever tapped the link.
+ *
+ * @returns {{state: 'valid'|'accepted'|'revoked'|'expired'|'not_found', ...}}
+ */
+async function invitationPage(token, now = new Date()) {
+  if (!/^[0-9a-f]{64}$/i.test(String(token || ''))) return { state: 'not_found' };
+  const inv = await repo.invitationPreview(hashToken(token));
+  if (!inv) return { state: 'not_found' };
+
+  const details = {
+    landownerName: inv.landowner_name,
+    parcelName: inv.parcel_name,
+    email: inv.email,
+    expiresAt: inv.expires_at,
+  };
+  if (inv.accepted_at) return { state: 'accepted', ...details };
+  if (inv.revoked_at) return { state: 'revoked', ...details };
+  if (new Date(inv.expires_at) <= now) return { state: 'expired', ...details };
+
+  // Only an open invitation shows the land itself: where it is, its shape and
+  // the money that comes with it. The token is the credential, as for the page.
+  const budget = await finance.liveBudget(inv.parcel_id);
+  return {
+    state: 'valid',
+    ...details,
+    parcel: {
+      location: inv.parcel_location,
+      areaAcres: inv.area_acres != null ? Number(inv.area_acres) : null,
+      boundary: inv.boundary_geojson ? JSON.parse(inv.boundary_geojson) : null,
+      centroid: inv.centroid_lat != null
+        ? { lat: Number(inv.centroid_lat), lng: Number(inv.centroid_lng) }
+        : null,
+    },
+    budget: budget ? { amountPkr: Number(budget.amount_pkr), season: budget.season } : null,
+  };
 }
 
 function listInvitations(userId) {
@@ -218,8 +361,15 @@ async function acceptInvitation(userId, token) {
   }
   await requireManagerUser(userId);
 
-  const assignment = await repo.acceptInvitation(invitation, userId);
-  if (!assignment) throw badRequest('That invitation is no longer valid.');
+  const result = await repo.acceptInvitation(invitation, userId, { onCreated: salaryFrom(invitation) });
+  if (!result) throw badRequest('That invitation is no longer valid.');
+  if (result.held) {
+    const err = parcelTaken(result.held, userId);
+    err.message = 'This parcel has been given to another manager since you were invited. '
+      + 'Ask the landowner to send a new invitation if they still want you.';
+    throw err;
+  }
+  const { assignment } = result;
 
   await notifications.notify(invitation.landowner_id, 'manager_assigned', {
     title: 'Your invited manager has joined',
@@ -228,6 +378,14 @@ async function acceptInvitation(userId, token) {
     entityId: invitation.parcel_id,
   });
   return assignment;
+}
+
+/** The salary an accepted invitation starts the assignment on: the one offered, or the scale's. */
+function salaryFrom(invitation) {
+  return (client, created) => pay.startSalary(client, created, {
+    monthlySalaryPkr: invitation.monthly_salary_pkr, setBy: invitation.landowner_id,
+    reason: 'Offered in the invitation',
+  });
 }
 
 /**
@@ -243,9 +401,12 @@ async function claimInvitationsForNewManager(userId, email) {
     const open = await repo.findOpenInvitationsForEmail(email);
     const claimed = [];
     for (const invitation of open) {
-      const assignment = await repo.acceptInvitation(invitation, userId);
-      if (assignment) {
-        claimed.push(assignment);
+      // A parcel that found its manager meanwhile is skipped, not fatal: the
+      // other invitations still deserve to be claimed.
+      const result = await repo.acceptInvitation(invitation, userId,
+        { onCreated: salaryFrom(invitation) });
+      if (result?.assignment) {
+        claimed.push(result.assignment);
         await notifications.notify(invitation.landowner_id, 'manager_assigned', {
           title: 'Your invited manager has joined',
           body: 'They now have access to the parcel you invited them to.',
@@ -358,7 +519,8 @@ function listRatings(managerId, options) {
 module.exports = {
   getProfile, updateMyProfile, search,
   assignManager, updateAssignment, revokeAssignment, listAssignments, myParcels,
-  invite, listInvitations, revokeInvitation, acceptInvitation, claimInvitationsForNewManager,
+  invite, invitationLink, invitationPage,
+  listInvitations, revokeInvitation, acceptInvitation, claimInvitationsForNewManager,
   rate, listRatings, performance,
   SCORE_WEIGHTS, INVITE_TTL_DAYS,
 };

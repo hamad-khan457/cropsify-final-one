@@ -1,4 +1,5 @@
 const repo = require('./parcel.repository');
+const billing = require('../billing/billing.service');
 
 async function getMyParcels(ownerId) {
   return repo.findAllByOwner(ownerId);
@@ -18,6 +19,9 @@ async function getParcelById(id, ownerId) {
 async function registerParcel(ownerId, body) {
   const { name, location, soilType, phLevel, soilEcDsM,
           nitrogen, phosphorus, potassium, irrigation, coordinates } = body;
+
+  // Counted here, by the server, before anything is written (402 PLAN_LIMIT).
+  await billing.assertWithinLimit(ownerId, 'parcels');
 
   return repo.create({
     ownerId, name, location, soilType, phLevel, soilEcDsM,

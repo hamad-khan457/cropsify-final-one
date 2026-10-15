@@ -12,6 +12,13 @@ async function forParcel(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function parcelSummaries(req, res, next) {
+  try {
+    const parcels = await service.parcelSummaries(req.user.sub);
+    return success(res, { parcels }, 'Parcel weather fetched');
+  } catch (err) { next(err); }
+}
+
 async function sprayWindows(req, res, next) {
   try {
     const windows = await service.sprayWindows(req.user.sub, req.params.id, {
@@ -23,10 +30,19 @@ async function sprayWindows(req, res, next) {
 
 async function history(req, res, next) {
   try {
-    const days = await service.history(req.user.sub, req.params.id, {
+    const data = await service.history(req.user.sub, req.params.id, {
       from: req.query.from, to: req.query.to,
     });
-    return success(res, { days }, 'Weather history fetched');
+    return success(res, data, 'Weather history fetched');
+  } catch (err) { next(err); }
+}
+
+async function advisory(req, res, next) {
+  try {
+    const data = await service.cropAdvisory(req.user.sub, req.params.id);
+    return success(res, data, data.general
+      ? 'General weather advice — no active crop plan'
+      : 'Crop advisory fetched');
   } catch (err) { next(err); }
 }
 
@@ -47,4 +63,6 @@ async function acknowledgeAlert(req, res, next) {
   } catch (err) { next(err); }
 }
 
-module.exports = { forParcel, sprayWindows, history, listAlerts, acknowledgeAlert };
+module.exports = {
+  forParcel, parcelSummaries, sprayWindows, history, advisory, listAlerts, acknowledgeAlert,
+};

@@ -22,6 +22,10 @@ router.use(authenticate, authorize('admin'));
 
 const KB_READ_ROOTS = new Set(['crops', 'zones', 'calendar', 'sources', 'health']);
 
+// Calls that outlast the client's default timeout. The AMIS import fetches ~20 pages
+// from a slow government site; a run of a few minutes is normal.
+const SLOW_PATHS = { 'training/prices/import-amis': 10 * 60 * 1000 };
+
 /** Re-encode each path segment; refuse dot segments so a path cannot climb out. */
 function servicePath(raw) {
   const segments = (raw || '').split('/').filter(Boolean);
@@ -54,6 +58,7 @@ router.all('/*', async (req, res, next) => {
       token: adminToken(),
       body,
       query: stringQuery(req.query),
+      timeoutMs: SLOW_PATHS[path],
     });
     return success(res, data, 'Success', status);
   } catch (err) { next(err); }

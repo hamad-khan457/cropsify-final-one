@@ -20,7 +20,11 @@ async function register(req, res, next) {
 async function verifyOtp(req, res, next) {
   try {
     const { email, otp, otpType } = req.body;
-    const result = await authService.verifyOtpByEmail(email, otp, otpType || 'email_verification');
+    const result = await authService.verifyOtpByEmail(email, otp, otpType || 'email_verification', {
+      deviceName: req.body.deviceName,
+      deviceInfo: req.headers['user-agent'] || null,
+      ipAddress: req.ip,
+    });
     return success(res, result, 'OTP verified successfully');
   } catch (err) {
     next(err);
@@ -45,7 +49,9 @@ async function login(req, res, next) {
     const { password } = req.body;
     const deviceInfo = req.headers['user-agent'] || 'unknown';
     const ipAddress  = req.ip;
-    const result = await authService.login({ identifier, password, deviceInfo, ipAddress });
+    const result = await authService.login({
+      identifier, password, deviceInfo, ipAddress, deviceName: req.body.deviceName,
+    });
     return success(res, result, 'Login successful');
   } catch (err) {
     next(err);
@@ -109,7 +115,42 @@ async function resetPasswordWithOtp(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// ─── Signed-in devices ─────────────────────────────────────────────────────────
+
+async function listSessions(req, res, next) {
+  try {
+    const sessions = await authService.listSessions(req.user.sub, req.user.sid || null);
+    return success(res, { sessions }, 'Devices fetched');
+  } catch (err) { next(err); }
+}
+
+async function logoutSession(req, res, next) {
+  try {
+    await authService.logoutSession(req.user.sub, req.params.id);
+    return success(res, {}, 'Logged out of that device');
+  } catch (err) { next(err); }
+}
+
+async function logoutOtherSessions(req, res, next) {
+  try {
+    const count = await authService.logoutOtherSessions(req.user.sub, req.user.sid || null);
+    return success(res, { count },
+      count === 0 ? 'No other devices were logged in' : `Logged out ${count} other device${count === 1 ? '' : 's'}`);
+  } catch (err) { next(err); }
+}
+
+async function reportSessionLocation(req, res, next) {
+  try {
+    await authService.reportSessionLocation(req.user.sid || null, req.body.location);
+    return success(res, {}, 'Location noted');
+  } catch (err) { next(err); }
+}
+
 module.exports = {
+  listSessions,
+  logoutSession,
+  logoutOtherSessions,
+  reportSessionLocation,
   register,
   verifyOtp,
   resendOtp,

@@ -1,4 +1,6 @@
 const adminService = require('./admin.service');
+const billingService = require('../billing/billing.service');
+const managerPay = require('../managers/manager.pay.service');
 const { success } = require('../../utils/response.utils');
 
 async function getStats(req, res, next) {
@@ -31,6 +33,12 @@ async function setUserStatus(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function setUserPlan(req, res, next) {
+  try {
+    const billing = await billingService.grant(req.params.id, req.body.pro);
+    return success(res, { billing }, req.body.pro ? 'Pro granted' : 'Pro removed');
+  } catch (err) { next(err); }
+}
 
 // ── Platform oversight (FR10.2, FR10.5, FR10.6, FR10.7) ─────────────────────
 
@@ -60,8 +68,22 @@ async function jobHealth(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function getSalaryScale(req, res, next) {
+  try {
+    return success(res, await managerPay.getScale(), 'Manager salary scale');
+  } catch (err) { next(err); }
+}
+
+async function publishSalaryScale(req, res, next) {
+  try {
+    const data = await managerPay.publishScale(req.user.sub, req.body);
+    return success(res, data, 'Salary scale published', 201);
+  } catch (err) { next(err); }
+}
+
 module.exports = {
+  getSalaryScale, publishSalaryScale,
   taskInsights,
   financeInsights,
   platformActivity,
-  jobHealth, getStats, listUsers, getUserById, setUserStatus };
+  jobHealth, getStats, listUsers, getUserById, setUserStatus, setUserPlan };

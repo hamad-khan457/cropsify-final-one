@@ -28,7 +28,21 @@ const ALLOWED = {
   'image/jpeg':      { ext: 'jpg', magic: [Buffer.from([0xff, 0xd8, 0xff])] },
   'image/png':       { ext: 'png', magic: [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])] },
   'application/pdf': { ext: 'pdf', magic: [Buffer.from('%PDF-')] },
+  // Voice messages: AAC in an MP4 container (.m4a), what the app records on both
+  // Android and iOS. The signature is the `ftyp` box, four bytes in. Phones label
+  // the same file several ways, hence the aliases.
+  'audio/mp4':       { ext: 'm4a', magic: [Buffer.from('ftyp')], offset: 4,
+                       aliases: ['audio/m4a', 'audio/x-m4a', 'audio/aac', 'video/mp4'] },
 };
+
+/** The types each attachment kind may be — a receipt is never audio, a voice message never a PDF. */
+const KIND_TYPES = {
+  voice_message: ['audio/mp4'],
+  // A screenshot or a photo of the problem, sent with a support request.
+  support_photo: ['image/jpeg', 'image/png'],
+};
+const DEFAULT_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
+const typesFor = (kind) => KIND_TYPES[kind] || DEFAULT_TYPES;
 
 function uploadError(message, field = 'file') {
   const err = new Error(message);
@@ -41,18 +55,24 @@ function uploadError(message, field = 'file') {
  * Decide the real type from the bytes, and confirm the client's claim matches it.
  * Returns the canonical mime type.
  */
-function detectMimeType(buffer, claimedMime) {
-  const detected = Object.entries(ALLOWED).find(([, spec]) =>
-    spec.magic.some((sig) => buffer.length >= sig.length && buffer.subarray(0, sig.length).equals(sig)));
+function detectMimeType(buffer, claimedMime, kind) {
+  const detected = Object.entries(ALLOWED).find(([, spec]) => {
+    const at = spec.offset || 0;
+    return spec.magic.some((sig) => buffer.length >= at + sig.length
+      && buffer.subarray(at, at + sig.length).equals(sig));
+  });
 
-  if (!detected) {
-    throw uploadError('That file type is not supported. Upload a JPEG, PNG or PDF.');
+  const allowed = typesFor(kind);
+  if (!detected || !allowed.includes(detected[0])) {
+    throw uploadError(kind === 'voice_message'
+      ? 'A voice message must be an .m4a recording.'
+      : 'That file type is not supported. Upload a JPEG, PNG or PDF.');
   }
-  const [mime] = detected;
+  const [mime, spec] = detected;
 
   // A mismatch means the client is wrong about its own file, or lying about it.
   // Either way the safe move is to refuse rather than quietly re-label it.
-  if (claimedMime && claimedMime !== mime) {
+  if (claimedMime && claimedMime !== mime && !(spec.aliases || []).includes(claimedMime)) {
     throw uploadError(`The file is a ${mime}, but it was sent as ${claimedMime}.`);
   }
   return mime;

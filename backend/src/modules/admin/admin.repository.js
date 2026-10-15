@@ -24,8 +24,14 @@ async function listUsers({ search = '', role = '', status = '', limit = 20, offs
   params.push(limit, offset);
   const { rows } = await query(
     `SELECT u.id, u.full_name, u.email, u.phone, u.cnic, u.role,
-            u.is_verified, u.is_active, u.failed_attempts, u.locked_until, u.created_at
+            u.is_verified, u.is_active, u.failed_attempts, u.locked_until, u.created_at,
+            -- Billing & plan (billing/plans.js): only landowners have one.
+            CASE WHEN u.role <> 'landowner' THEN NULL
+                 WHEN s.granted_by_admin OR s.paid_until > NOW() THEN 'pro'
+                 ELSE 'free' END AS plan,
+            COALESCE(s.granted_by_admin, FALSE) AS pro_granted
      FROM users u
+     LEFT JOIN subscriptions s ON s.user_id = u.id
      WHERE ${where}
      ORDER BY u.created_at DESC
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
@@ -39,8 +45,13 @@ async function getUserById(id) {
     `SELECT u.id, u.full_name, u.email, u.phone, u.cnic, u.role,
             u.is_verified, u.is_active, u.failed_attempts, u.locked_until, u.created_at,
             np.push_alerts, np.email_digest, np.sms_alerts,
-            np.quiet_hours_start, np.quiet_hours_end
+            np.quiet_hours_start, np.quiet_hours_end,
+            CASE WHEN u.role <> 'landowner' THEN NULL
+                 WHEN s.granted_by_admin OR s.paid_until > NOW() THEN 'pro'
+                 ELSE 'free' END AS plan,
+            COALESCE(s.granted_by_admin, FALSE) AS pro_granted
      FROM users u
+     LEFT JOIN subscriptions s ON s.user_id = u.id
      LEFT JOIN notification_preferences np ON np.user_id = u.id
      WHERE u.id = $1`,
     [id],

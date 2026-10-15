@@ -189,14 +189,14 @@ describe('the Risk Log', () => {
                      condition: 'heavy rain', conditionCode: 'Rain', raw: {} }],
       }),
     };
-    await weatherJobs.pollWeather({ provider });
+    await weatherJobs.pollWeather({ parcelIds: [parcelId], provider });
 
     const res = await as(owner).get(`/api/v1/risks?parcelId=${parcelId}&source=weather`);
     expect(res.body.data.risks.length).toBeGreaterThan(0);
     expect(res.body.data.risks[0].risk_type).toBe('heavy_rain');
 
     // Re-polling must not log the same storm again.
-    await weatherJobs.pollWeather({ provider });
+    await weatherJobs.pollWeather({ parcelIds: [parcelId], provider });
     const after = await as(owner).get(`/api/v1/risks?parcelId=${parcelId}&source=weather`);
     expect(after.body.data.risks).toHaveLength(res.body.data.risks.length);
   });

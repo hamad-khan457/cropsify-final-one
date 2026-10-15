@@ -3,6 +3,7 @@ const controller = require('./task.controller');
 const v = require('./task.validators');
 const { validate } = require('../../middleware/validate.middleware');
 const { authenticate } = require('../../middleware/auth.middleware');
+const { idempotent } = require('../../middleware/idempotency.middleware');
 
 const router = Router();
 
@@ -19,7 +20,9 @@ router.delete('/templates/:id',    v.taskIdValidator,   validate, controller.del
 router.get('/reports',             v.reportValidator,   validate, controller.report);
 
 // ── Subtasks, addressed by their own id ─────────────────────────────────────
-router.patch('/subtasks/:id',      v.updateSubtaskValidator, validate, controller.updateSubtask);
+// A worker's own jobs. Declared before '/subtasks/:id' so "mine" is not an id.
+router.get('/subtasks/mine',       controller.mySubtasks);
+router.patch('/subtasks/:id',      idempotent, v.updateSubtaskValidator, validate, controller.updateSubtask);
 router.delete('/subtasks/:id',     v.subtaskIdValidator,     validate, controller.removeSubtask);
 
 // ── Tasks ───────────────────────────────────────────────────────────────────
@@ -29,11 +32,11 @@ router.get('/:id',                 v.taskIdValidator,     validate, controller.g
 router.patch('/:id',               v.updateTaskValidator, validate, controller.update);
 
 router.patch('/:id/status',        v.statusValidator,     validate, controller.changeStatus);
-router.post('/:id/submit',         v.submitValidator,     validate, controller.submit);
+router.post('/:id/submit',         idempotent, v.submitValidator,     validate, controller.submit);
 router.post('/:id/approve',        v.submitValidator,     validate, controller.approve);
 router.post('/:id/reject',         v.rejectValidator,     validate, controller.reject);
 
 router.post('/:id/subtasks',       v.subtaskValidator,      validate, controller.addSubtask);
-router.post('/:id/attachments',    v.attachProofValidator,  validate, controller.attachProof);
+router.post('/:id/attachments',    idempotent, v.attachProofValidator,  validate, controller.attachProof);
 
 module.exports = router;

@@ -71,7 +71,15 @@ async function registerWorker(userId, body) {
     }
   }
 
-  const worker = await repo.createWorker({ ...body, registeredBy: userId });
+  // The manager knows the worker's phone, not their account id. Without a link
+  // the worker's own app has no record to check in against or be paid from, so
+  // an active worker login with this number is linked here.
+  let linkedUserId = body.userId;
+  if (!linkedUserId && body.phone) {
+    linkedUserId = (await repo.findWorkerAccountByPhone(body.phone))?.id;
+  }
+
+  const worker = await repo.createWorker({ ...body, userId: linkedUserId, registeredBy: userId });
 
   if (worker.user_id) {
     await notifications.notify(worker.user_id, 'task_assigned', {
@@ -86,6 +94,16 @@ async function registerWorker(userId, body) {
 
 async function listWorkers(userId, filters) {
   let parcelIds = await accessibleParcelIds(userId);
+
+  // A worker reaches no parcel (parcel.access), but must still see their own
+  // record — the app needs its id to ask for their attendance and pay. Only
+  // their own rows: a worker never sees a co-worker's wage.
+  if (!parcelIds.length) {
+    const own = await repo.findWorkerByUser(userId, filters.parcelId);
+    if (!own.length) return [];
+    return repo.listWorkers(own.map((w) => w.parcel_id), { ...filters, ownerUserId: userId });
+  }
+
   if (filters.parcelId) {
     await assertParcelAccess(userId, filters.parcelId, 'read');
     parcelIds = [filters.parcelId];
@@ -98,6 +116,14 @@ async function loadWorker(userId, workerId, capability = 'read') {
   const worker = await repo.findWorkerById(workerId);
   if (!worker || !worker.is_active) throw notFound();
   await assertParcelAccess(userId, worker.parcel_id, capability);
+  return worker;
+}
+
+/** As [loadWorker] for reading, but a worker may always read their own record. */
+async function loadWorkerOrSelf(userId, workerId) {
+  const worker = await repo.findWorkerById(workerId);
+  if (!worker || !worker.is_active) throw notFound();
+  if (worker.user_id !== userId) await assertParcelAccess(userId, worker.parcel_id, 'read');
   return worker;
 }
 
@@ -125,7 +151,34 @@ async function removeWorker(userId, workerId) {
  * leaves no evidence at all, while a flagged one leaves the manager something to
  * review. The device's own clock is ignored entirely.
  */
-async function checkIn(userId, { parcelId, lat, lng }, now = new Date()) {
+/** How old a queued (offline) check-in or check-out may be when it arrives. */
+const OFFLINE_WINDOW_HOURS = 48;
+/** Phone clocks drift; a few minutes "in the future" is not a lie. */
+const CLOCK_SKEW_MS = 2 * 60 * 1000;
+
+/**
+ * The time a queued action really happened, or null for a live one.
+ *
+ * A device clock can be set by hand (FR1.39), so the phone's time is accepted
+ * only for work queued offline, only within the last 48 hours and never in the
+ * future — and the record is marked `recorded_offline` with the server's own
+ * receive time beside it, for the manager to see and override.
+ */
+function offlineTime(occurredAt, now) {
+  if (!occurredAt) return null;
+  const at = new Date(occurredAt);
+  if (Number.isNaN(at.getTime())) throw invalid('occurredAt must be a time', 'occurredAt');
+  if (at.getTime() > now.getTime() + CLOCK_SKEW_MS) {
+    throw invalid('That time is in the future — check the phone\'s clock', 'occurredAt');
+  }
+  if (now.getTime() - at.getTime() > OFFLINE_WINDOW_HOURS * 3600 * 1000) {
+    throw invalid(`Offline records older than ${OFFLINE_WINDOW_HOURS} hours are not accepted — `
+      + 'ask your manager to record the day', 'occurredAt');
+  }
+  return at;
+}
+
+async function checkIn(userId, { parcelId, lat, lng, occurredAt }, now = new Date()) {
   const workers = await repo.findWorkerByUser(userId, parcelId);
   if (!workers.length) {
     throw notFound('No worker record');
@@ -135,12 +188,15 @@ async function checkIn(userId, { parcelId, lat, lng }, now = new Date()) {
   }
   const worker = workers[0];
 
-  const { status, lateByMinutes } = arrivalStatus(worker, now);
+  const offlineAt = offlineTime(occurredAt, now);
+  // Late or on time by when they actually arrived, not when the signal came back.
+  const { status, lateByMinutes } = arrivalStatus(worker, offlineAt || now);
   const record = await repo.checkIn({
     workerId: worker.id,
     parcelId: worker.parcel_id,
     lat, lng, status,
     toleranceMetres: GEOFENCE_TOLERANCE_METRES,
+    occurredAt: offlineAt,
   });
 
   // The manager is told about a mismatch, not left to spot it (ER20).
@@ -157,11 +213,11 @@ async function checkIn(userId, { parcelId, lat, lng }, now = new Date()) {
   return { attendance: record, worker, lateByMinutes };
 }
 
-async function checkOut(userId, { parcelId } = {}) {
+async function checkOut(userId, { parcelId, occurredAt } = {}, now = new Date()) {
   const workers = await repo.findWorkerByUser(userId, parcelId);
   if (!workers.length) throw notFound('No worker record');
 
-  const record = await repo.checkOut(workers[0].id);
+  const record = await repo.checkOut(workers[0].id, { occurredAt: offlineTime(occurredAt, now) });
   if (!record) throw invalid('You have not checked in today, or have already checked out');
   return record;
 }
@@ -211,7 +267,7 @@ async function attendanceForDate(userId, filters) {
 }
 
 async function attendanceForMonth(userId, workerId, month) {
-  await loadWorker(userId, workerId, 'read');
+  await loadWorkerOrSelf(userId, workerId);
   return repo.attendanceForMonth(workerId, month || new Date().toISOString().slice(0, 10));
 }
 

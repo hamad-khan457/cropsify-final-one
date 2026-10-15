@@ -4,6 +4,7 @@ const { hashPassword, comparePassword } = require('../../utils/hash.utils');
 const { generateOtp, otpExpiresAt } = require('../../utils/otp.utils');
 const { buildTokenPair, hashToken, verifyRefreshToken } = require('../../utils/jwt.utils');
 const { sendOtpEmail, sendPasswordResetEmail, sendPasswordResetOtpEmail } = require('../../utils/email.utils');
+const ipLocation = require('./ip.location');
 
 const MAX_FAILED          = parseInt(process.env.MAX_FAILED_LOGIN_ATTEMPTS  || '5');
 const LOCK_MINUTES        = parseInt(process.env.ACCOUNT_LOCK_DURATION_MINUTES || '15');
@@ -86,7 +87,7 @@ async function verifyOtp(userId, otpCode, otpType = 'email_verification') {
 }
 
 // Email-based entry point (used by the controller for ALL OTP types)
-async function verifyOtpByEmail(email, otpCode, otpType = 'email_verification') {
+async function verifyOtpByEmail(email, otpCode, otpType = 'email_verification', client = {}) {
   if (otpType === 'email_verification') {
     // Registration path — user does NOT exist in users table yet
     const pending = await repo.findPendingByEmail(email);
@@ -141,11 +142,9 @@ async function verifyOtpByEmail(email, otpCode, otpType = 'email_verification') 
         .claimInvitationsForNewManager(user.id, user.email);
     }
 
-    // Auto-login — return tokens so the app skips the login step
-    const tokens    = buildTokenPair({ ...user, is_verified: true });
-    const tokenHash = hashToken(tokens.refreshToken);
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    await repo.storeRefreshToken({ userId: user.id, tokenHash, deviceInfo: null, ipAddress: null, expiresAt });
+    // Auto-login — return tokens so the app skips the login step. It is a
+    // sign-in like any other, so it opens a session on this phone.
+    const tokens = await startSession({ ...user, is_verified: true }, client);
 
     return {
       verified:     true,
@@ -245,7 +244,7 @@ async function resendOtpByEmail(email, otpType = 'email_verification') {
 
 // ─── Login ────────────────────────────────────────────────────────────────────
 
-async function login({ identifier, password, deviceInfo, ipAddress }) {
+async function login({ identifier, password, deviceInfo, ipAddress, deviceName }) {
   // Accept email or phone
   const isEmail = identifier.includes('@');
   const user = isEmail
@@ -346,11 +345,7 @@ async function login({ identifier, password, deviceInfo, ipAddress }) {
 
   await repo.resetFailedAttempts(user.id);
 
-  const tokens    = buildTokenPair(user);
-  const tokenHash = hashToken(tokens.refreshToken);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-  await repo.storeRefreshToken({ userId: user.id, tokenHash, deviceInfo, ipAddress, expiresAt });
+  const tokens = await startSession(user, { deviceName, deviceInfo, ipAddress });
 
   return {
     user: {
@@ -390,25 +385,162 @@ async function refreshTokens(rawRefreshToken) {
   }
 
   await repo.revokeRefreshToken(tokenHash);
-  const tokens    = buildTokenPair(user);
-  const newHash   = hashToken(tokens.refreshToken);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-  await repo.storeRefreshToken({ userId: user.id, tokenHash: newHash, expiresAt });
+  // Same sign-in, new token: the session and its details carry over, so the
+  // phone stays one entry in "Security & devices".
+  const sessionId = stored.session_id || stored.id;
+  const tokens    = buildTokenPair(user, sessionId);
+  await repo.storeRefreshToken({
+    userId: user.id,
+    tokenHash: hashToken(tokens.refreshToken),
+    expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+    sessionId,
+    sessionStartedAt: stored.session_started_at,
+    deviceInfo: stored.device_info,
+    deviceName: stored.device_name,
+    ipAddress: stored.ip_address,
+    location: stored.location,
+    locationSource: stored.location_source,
+  });
 
   return tokens;
 }
 
 // ─── Logout ───────────────────────────────────────────────────────────────────
 
+/**
+ * Log out this phone — or, with `logoutAllDevices`, every phone. Either way
+ * the phones logged out stop receiving push notifications, and their access
+ * tokens stop working at once (see isSessionLive).
+ */
 async function logout(rawRefreshToken, logoutAllDevices = false, userId = null) {
   if (logoutAllDevices && userId) {
+    const sessions = await repo.liveSessionIds(userId);
     await repo.revokeAllUserTokens(userId);
+    await notificationsService().removeDevicesForUser(userId);
+    forgetSessions(sessions);
   } else if (rawRefreshToken) {
+    const stored = await repo.findRefreshToken(hashToken(rawRefreshToken));
     await repo.revokeRefreshToken(hashToken(rawRefreshToken));
+    if (stored?.session_id) {
+      await repo.revokeSession(stored.user_id, stored.session_id);
+      await notificationsService().removeDevicesForSessions([stored.session_id]);
+      forgetSessions([stored.session_id]);
+    }
   }
   return { message: 'Logged out successfully' };
 }
+
+// ─── Sessions: signed-in devices ──────────────────────────────────────────────
+
+const REFRESH_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Required lazily: the notification module reads this module's users.
+const notificationsService = () => require('../notifications/notification.service');
+
+/**
+ * Open a session for a sign-in on one phone and issue its tokens.
+ *
+ * The phone sends its model as `deviceName`. Its approximate location starts
+ * as a guess from the public IP, looked up in the background so the sign-in
+ * never waits on it; the phone replaces it with a GPS city when it can.
+ */
+async function startSession(user, { deviceName = null, deviceInfo = null, ipAddress = null } = {}) {
+  const sessionId = crypto.randomUUID();
+  const tokens = buildTokenPair(user, sessionId);
+  await repo.storeRefreshToken({
+    userId: user.id,
+    tokenHash: hashToken(tokens.refreshToken),
+    expiresAt: new Date(Date.now() + REFRESH_TTL_MS),
+    sessionId,
+    deviceInfo,
+    deviceName: cleanDeviceName(deviceName) || deviceFromUserAgent(deviceInfo),
+    ipAddress,
+  });
+
+  if (ipLocation.isPublicIp(ipAddress)) {
+    ipLocation.locate(ipAddress)
+      .then((place) => place && repo.setSessionLocation(sessionId, place, 'ip'))
+      .catch(() => {});
+  }
+  return tokens;
+}
+
+function cleanDeviceName(name) {
+  return (typeof name === 'string' ? name.trim().slice(0, 120) : '') || null;
+}
+
+/** A readable name when the client did not send one. */
+function deviceFromUserAgent(ua) {
+  const s = String(ua || '');
+  if (/android/i.test(s)) return 'Android phone';
+  if (/iphone|ios/i.test(s)) return 'iPhone';
+  if (/dart/i.test(s)) return 'Cropsify app';
+  return s ? 'Unknown device' : null;
+}
+
+/**
+ * Whether a session is still signed in. Asked on every authenticated request,
+ * so answers are kept for 15 seconds; logging a session out drops its entry at
+ * once, so the logged-out phone is refused on its very next request.
+ */
+const liveCache = new Map();
+const LIVE_CACHE_MS = 15 * 1000;
+
+async function isSessionLive(sessionId) {
+  const hit = liveCache.get(sessionId);
+  if (hit && Date.now() - hit.at < LIVE_CACHE_MS) return hit.live;
+  const live = await repo.isSessionLive(sessionId);
+  liveCache.set(sessionId, { live, at: Date.now() });
+  if (liveCache.size > 5000) liveCache.delete(liveCache.keys().next().value);
+  return live;
+}
+
+function forgetSessions(sessionIds) {
+  for (const id of sessionIds) liveCache.delete(id);
+}
+
+/** The user's signed-in devices for "Security & devices", this one first. */
+async function listSessions(userId, currentSessionId) {
+  const rows = await repo.listSessions(userId);
+  const sessions = rows.map((r) => ({
+    id: r.session_id,
+    deviceName: r.device_name || deviceFromUserAgent(r.device_info) || 'Unknown device',
+    location: r.location,
+    startedAt: r.session_started_at,
+    lastActiveAt: r.last_active_at,
+    current: r.session_id === currentSessionId,
+  }));
+  return sessions.sort((a, b) => Number(b.current) - Number(a.current));
+}
+
+/** Log out one device. 404 when it is not this user's (or already logged out). */
+async function logoutSession(userId, sessionId) {
+  if (!await repo.revokeSession(userId, sessionId)) {
+    throw Object.assign(new Error('Device not found'), { statusCode: 404 });
+  }
+  await notificationsService().removeDevicesForSessions([sessionId]);
+  forgetSessions([sessionId]);
+}
+
+/** "Log out all other devices": every session except the one making the request. */
+async function logoutOtherSessions(userId, currentSessionId) {
+  if (!currentSessionId) {
+    throw Object.assign(new Error('Sign in again on this phone to manage your devices'),
+      { statusCode: 409 });
+  }
+  const sessions = await repo.revokeOtherSessions(userId, currentSessionId);
+  await notificationsService().removeDevicesForSessions(sessions);
+  forgetSessions(sessions);
+  return sessions.length;
+}
+
+/** The phone's GPS-named city for its own session — replaces any IP guess. */
+async function reportSessionLocation(sessionId, location) {
+  if (!sessionId) return;
+  const place = String(location || '').trim().slice(0, 160);
+  if (place) await repo.setSessionLocation(sessionId, place, 'gps');
+}
+
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
 
@@ -522,6 +654,11 @@ async function _issueAndSendOtp(user, otpType) {
 }
 
 module.exports = {
+  isSessionLive,
+  listSessions,
+  logoutSession,
+  logoutOtherSessions,
+  reportSessionLocation,
   register,
   verifyOtp,
   verifyOtpByEmail,

@@ -361,6 +361,26 @@ describe('subtasks', () => {
       .status).toBe(200);
   });
 
+  it('lists a worker’s own jobs with the task they belong to, and nobody else’s', async () => {
+    const created = await newTask();
+    const id = created.body.data.task.id;
+    const mine = await as(manager).post(`/api/v1/tasks/${id}/subtasks`,
+      { title: 'Weed the east block', assignedWorkerId: worker.id });
+    await as(manager).post(`/api/v1/tasks/${id}/subtasks`, { title: 'Someone else’s job' });
+
+    const res = await as(worker).get('/api/v1/tasks/subtasks/mine');
+    expect(res.status).toBe(200);
+    const row = res.body.data.subtasks.find((s) => s.id === mine.body.data.subtask.id);
+    expect(row).toBeDefined();
+    expect(row.task_title).toBe(created.body.data.task.title);
+    expect(row.parcel_name).toBeDefined();
+    expect(res.body.data.subtasks.every((s) => s.title !== 'Someone else’s job')).toBe(true);
+
+    // A manager with no jobs of their own gets an empty list, not someone else's.
+    const other = await as(otherManager).get('/api/v1/tasks/subtasks/mine');
+    expect(other.body.data.subtasks).toEqual([]);
+  });
+
   it('hides a subtask from a worker it was not given to', async () => {
     const created = await newTask();
     const sub = await as(manager).post(`/api/v1/tasks/${created.body.data.task.id}/subtasks`,

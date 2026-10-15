@@ -1,0 +1,36 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "osm_type": "W",
+    "osm_id": 688489646,
+    "osm_key": "highway",
+    "osm_value": "residential",
+    "type": "street",
+    "name": "Defence Road",
+    "district": "Gulshanabad",
+    "city": "Rawalpindi City Tehsil",
+    "county": "Rawalpindi District",
+    "state": "Punjab",
+    "country": "Pakistan",
+    "postcode": "46606",
+    "countrycode": "PK",
+    "extent": [
+     73.0717218,
+     33.5344912,
+     73.0749034,
+     33.5287421
+    ]
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     73.0729815,
+     33.5308328
+    ]
+   }
+  }
+ ]
+}

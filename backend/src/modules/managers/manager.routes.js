@@ -21,6 +21,17 @@ router.post('/invitations/accept',
 // enforced again in the service via assertParcelAccess(..., 'owner') so the rule
 // holds even if this route is ever remounted.
 router.get('/assignments',    v.parcelQueryValidator,       validate, controller.listAssignments);
+// Salary (manager.pay.service). Read by the parcel's landowner or that manager;
+// every write is the landowner's. Earned / paid / owed are always computed here.
+router.get('/me/pay',          authorize('manager'),                                    controller.myPay);
+router.get('/salary-suggestion', authorize('landowner'), v.suggestionValidator, validate, controller.salarySuggestion);
+router.get('/assignments/:id/pay',  v.assignmentIdValidator, validate,                  controller.getPay);
+router.put('/assignments/:id/salary', authorize('landowner'), v.setSalaryValidator, validate, controller.setSalary);
+router.post('/assignments/:id/payments', authorize('landowner'), v.paymentValidator, validate,
+  controller.recordPayment);
+router.post('/assignments/:id/payments/:paymentId/void', authorize('landowner'), v.voidPaymentValidator,
+  validate, controller.voidPayment);
+router.post('/assignments/:id/settle', authorize('landowner'), v.settleValidator, validate, controller.settle);
 router.post('/assignments',   authorize('landowner'), v.assignValidator,           validate, controller.assign);
 router.patch('/assignments/:id',
                               authorize('landowner'), v.updateAssignmentValidator, validate, controller.updateAssignment);

@@ -371,6 +371,11 @@ async function updateSubtask(userId, subtaskId, body) {
   return updated;
 }
 
+/** A worker's own jobs (FR1.25). Scoped by assignment, so it needs no parcel access. */
+async function mySubtasks(userId) {
+  return repo.findSubtasksForWorker(userId);
+}
+
 async function removeSubtask(userId, subtaskId) {
   const subtask = await repo.findSubtaskById(subtaskId);
   if (!subtask) throw notFound('Subtask');
@@ -437,7 +442,7 @@ async function deleteTemplate(userId, id) {
 module.exports = {
   createTask, createAgentTask, listTasks, getTask, updateTask,
   changeStatus, submitForReview, approve, reject,
-  addSubtask, updateSubtask, removeSubtask, attachProof,
+  addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof,
   report, createTemplate, listTemplates, deleteTemplate,
   assertNoDependencyCycle,
   TRANSITIONS, MANAGER_SETTABLE, ESCALATION_GRACE_HOURS,

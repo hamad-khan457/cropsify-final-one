@@ -16,8 +16,11 @@ router.use(authenticate);
 router.get('/alerts',                    v.listAlertsValidator, validate, controller.listAlerts);
 router.post('/alerts/:id/acknowledge',   v.alertIdValidator,    validate, controller.acknowledgeAlert);
 
+// Every parcel the caller can see, one line each — the screen's parcel switcher.
+router.get('/parcels',                   controller.parcelSummaries);
 router.get('/parcels/:id',               v.forParcelValidator,      validate, controller.forParcel);
 router.get('/parcels/:id/spray-windows', v.sprayWindowsValidator,   validate, controller.sprayWindows);
 router.get('/parcels/:id/history',       v.historyValidator,        validate, controller.history);
+router.get('/parcels/:id/advisory',      v.parcelIdValidator,       validate, controller.advisory);
 
 module.exports = router;

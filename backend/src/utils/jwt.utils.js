@@ -44,11 +44,14 @@ function hashToken(token) {
 /**
  * Build the standard token pair returned to clients.
  */
-function buildTokenPair(user) {
+function buildTokenPair(user, sessionId = null) {
   const payload = {
     sub: user.id,
     role: user.role,
     email: user.email,
+    // The sign-in this token belongs to. The auth middleware refuses a token
+    // whose session was logged out from another phone ("Security & devices").
+    ...(sessionId ? { sid: sessionId } : {}),
   };
   // `jti` makes every refresh token unique. Without it, two sign-ins landing in
   // the same second sign byte-identical JWTs, whose SHA-256 collides on the

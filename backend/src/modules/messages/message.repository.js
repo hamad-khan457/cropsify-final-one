@@ -1,20 +1,55 @@
 const { query } = require('../../config/database');
 
-const THREAD_COLUMNS = `id, parcel_id, landowner_id, manager_id, last_message_at, created_at`;
+const THREAD_COLUMNS = `id, kind, parcel_id, landowner_id, manager_id, worker_user_id,
+       last_message_at, created_at`;
+
+const MESSAGE_COLUMNS = `id, thread_id, sender_id, kind, body, attachment_id, duration_ms,
+       read_at, created_at`;
+
+/**
+ * The two people in a thread, as columns `a` and `b`:
+ *   landowner_manager  a = landowner, b = manager
+ *   manager_worker     a = manager,   b = worker
+ * Written once here so every query agrees on who is in a conversation.
+ */
+const PARTY_A = `CASE t.kind WHEN 'landowner_manager' THEN t.landowner_id ELSE t.manager_id END`;
+const PARTY_B = `CASE t.kind WHEN 'landowner_manager' THEN t.manager_id ELSE t.worker_user_id END`;
+
+/**
+ * The caller ($1) may see a thread while *they* are still on its parcel in the
+ * role the thread names them in: the owner, an actively assigned manager, or an
+ * active worker. Being named in the thread is not enough — a manager whose
+ * assignment was revoked keeps their account, and without this they would keep
+ * reading (and writing) about a farm they no longer work on. The other side
+ * keeps the record: a landowner still sees what a removed manager said.
+ */
+const CALLER_STILL_ON_PARCEL = `(
+  p.is_active AND (
+    (t.kind = 'landowner_manager' AND t.landowner_id = $1 AND p.owner_id = $1)
+    OR (t.manager_id = $1 AND EXISTS (
+          SELECT 1 FROM parcel_managers pm
+          WHERE pm.parcel_id = t.parcel_id AND pm.manager_id = $1 AND pm.is_active))
+    OR (t.kind = 'manager_worker' AND t.worker_user_id = $1 AND EXISTS (
+          SELECT 1 FROM workers w
+          WHERE w.parcel_id = t.parcel_id AND w.user_id = $1 AND w.is_active))
+  )
+)`;
 
 /**
  * Open the thread for this pair on this parcel, or return the existing one.
  * ON CONFLICT rather than a select-then-insert: two taps arriving together must
- * not fork the conversation.
+ * not fork the conversation. Each kind has its own uniqueness rule.
  */
-async function openThread({ parcelId, landownerId, managerId }) {
+async function openThread({ kind, parcelId, landownerId, managerId, workerUserId }) {
+  const conflict = kind === 'manager_worker'
+    ? `ON CONFLICT (parcel_id, manager_id, worker_user_id) WHERE kind = 'manager_worker'`
+    : 'ON CONFLICT (parcel_id, landowner_id, manager_id)';
   const { rows } = await query(
-    `INSERT INTO message_threads (parcel_id, landowner_id, manager_id)
-     VALUES ($1,$2,$3)
-     ON CONFLICT (parcel_id, landowner_id, manager_id)
-       DO UPDATE SET parcel_id = EXCLUDED.parcel_id
+    `INSERT INTO message_threads (kind, parcel_id, landowner_id, manager_id, worker_user_id)
+     VALUES ($1,$2,$3,$4,$5)
+     ${conflict} DO UPDATE SET parcel_id = EXCLUDED.parcel_id
      RETURNING ${THREAD_COLUMNS}`,
-    [parcelId, landownerId, managerId],
+    [kind, parcelId, landownerId ?? null, managerId, workerUserId ?? null],
   );
   return rows[0];
 }
@@ -24,40 +59,51 @@ async function findThreadById(id) {
   return rows[0] || null;
 }
 
+/** Whether this participant may still see the thread (see CALLER_STILL_ON_PARCEL). */
+async function canSeeThread(threadId, userId) {
+  const { rows } = await query(
+    `SELECT ${CALLER_STILL_ON_PARCEL} AS visible
+     FROM message_threads t JOIN parcels p ON p.id = t.parcel_id
+     WHERE t.id = $2`,
+    [userId, threadId],
+  );
+  return Boolean(rows[0]?.visible);
+}
+
 /**
- * Every thread the caller is part of, with the other person's name, the last
- * line, and how many they have not read.
- *
- * `other` is picked with a CASE rather than two queries: the caller is one side
- * or the other, and which side decides whose name to show.
+ * Every live thread the caller is in, with the other person's name and role,
+ * the last line (or "voice message"), and how many they have not read.
  */
 async function listThreads(userId) {
   const { rows } = await query(
-    `SELECT t.id, t.parcel_id, t.landowner_id, t.manager_id, t.last_message_at, t.created_at,
-            p.name AS parcel_name,
-            CASE WHEN t.landowner_id = $1 THEN t.manager_id ELSE t.landowner_id END
-              AS other_user_id,
-            CASE WHEN t.landowner_id = $1 THEN m.full_name ELSE o.full_name END
-              AS other_user_name,
-            CASE WHEN t.landowner_id = $1 THEN 'manager' ELSE 'landowner' END
-              AS other_user_role,
-            (SELECT body FROM messages x WHERE x.thread_id = t.id
-              ORDER BY x.created_at DESC LIMIT 1) AS last_message,
+    `WITH th AS (
+       SELECT t.*, ${PARTY_A} AS party_a, ${PARTY_B} AS party_b, p.name AS parcel_name
+       FROM message_threads t
+       JOIN parcels p ON p.id = t.parcel_id
+       WHERE $1 IN (${PARTY_A}, ${PARTY_B}) AND ${CALLER_STILL_ON_PARCEL}
+     )
+     SELECT th.id, th.kind, th.parcel_id, th.parcel_name, th.landowner_id, th.manager_id,
+            th.worker_user_id, th.last_message_at, th.created_at,
+            other.id AS other_user_id,
+            other.full_name AS other_user_name,
+            CASE
+              WHEN th.kind = 'landowner_manager' THEN
+                CASE WHEN th.party_a = $1 THEN 'manager' ELSE 'landowner' END
+              ELSE CASE WHEN th.party_a = $1 THEN 'worker' ELSE 'manager' END
+            END AS other_user_role,
+            last.kind AS last_message_kind,
+            last.body AS last_message,
+            last.duration_ms AS last_message_duration_ms,
             (SELECT COUNT(*)::int FROM messages x
-              WHERE x.thread_id = t.id AND x.read_at IS NULL
+              WHERE x.thread_id = th.id AND x.read_at IS NULL
                 AND x.sender_id IS DISTINCT FROM $1) AS unread_count
-     FROM message_threads t
-     JOIN parcels p ON p.id = t.parcel_id
-     JOIN users o   ON o.id = t.landowner_id
-     JOIN users m   ON m.id = t.manager_id
-     WHERE (t.landowner_id = $1 OR t.manager_id = $1) AND p.is_active
-       -- Being a named participant is not enough. The same rule the single-thread
-       -- read applies has to hold here too, or a revoked manager keeps seeing
-       -- every conversation in their list — last message and all.
-       AND (p.owner_id = $1
-            OR EXISTS (SELECT 1 FROM parcel_managers pm
-                       WHERE pm.parcel_id = t.parcel_id AND pm.manager_id = $1 AND pm.is_active))
-     ORDER BY t.last_message_at DESC NULLS LAST, t.created_at DESC`,
+     FROM th
+     JOIN users other ON other.id = CASE WHEN th.party_a = $1 THEN th.party_b ELSE th.party_a END
+     LEFT JOIN LATERAL (
+       SELECT kind, body, duration_ms FROM messages x
+       WHERE x.thread_id = th.id ORDER BY x.created_at DESC LIMIT 1
+     ) last ON TRUE
+     ORDER BY th.last_message_at DESC NULLS LAST, th.created_at DESC`,
     [userId],
   );
   return rows;
@@ -65,8 +111,8 @@ async function listThreads(userId) {
 
 async function listMessages(threadId, { limit = 50, before } = {}) {
   const { rows } = await query(
-    `SELECT m.id, m.thread_id, m.sender_id, m.body, m.read_at, m.created_at,
-            u.full_name AS sender_name
+    `SELECT m.id, m.thread_id, m.sender_id, m.kind, m.body, m.attachment_id, m.duration_ms,
+            m.read_at, m.created_at, u.full_name AS sender_name
      FROM messages m
      LEFT JOIN users u ON u.id = m.sender_id
      WHERE m.thread_id = $1 AND ($2::timestamptz IS NULL OR m.created_at < $2)
@@ -79,17 +125,17 @@ async function listMessages(threadId, { limit = 50, before } = {}) {
   return rows.reverse();
 }
 
-async function sendMessage({ threadId, senderId, body }) {
+async function sendMessage({ threadId, senderId, kind = 'text', body = '', attachmentId, durationMs }) {
   const { rows } = await query(
     `WITH inserted AS (
-       INSERT INTO messages (thread_id, sender_id, body)
-       VALUES ($1,$2,$3)
-       RETURNING id, thread_id, sender_id, body, read_at, created_at
+       INSERT INTO messages (thread_id, sender_id, kind, body, attachment_id, duration_ms)
+       VALUES ($1,$2,$3,$4,$5,$6)
+       RETURNING ${MESSAGE_COLUMNS}
      ), touched AS (
        UPDATE message_threads SET last_message_at = NOW() WHERE id = $1
      )
      SELECT * FROM inserted`,
-    [threadId, senderId, body],
+    [threadId, senderId, kind, body, attachmentId ?? null, durationMs ?? null],
   );
   return rows[0];
 }
@@ -109,25 +155,98 @@ async function markThreadRead(threadId, userId) {
   return rows.length;
 }
 
+/** Same participant and liveness rules as listThreads, so the badge never counts what cannot be opened. */
 async function unreadTotal(userId) {
   const { rows } = await query(
     `SELECT COUNT(*)::int AS count
      FROM messages m
      JOIN message_threads t ON t.id = m.thread_id
-     JOIN parcels p         ON p.id = t.parcel_id AND p.is_active
-     WHERE (t.landowner_id = $1 OR t.manager_id = $1)
-       -- Same access rule as listThreads: a revoked manager's badge must not keep
-       -- counting messages they can no longer open.
-       AND (p.owner_id = $1
-            OR EXISTS (SELECT 1 FROM parcel_managers pm
-                       WHERE pm.parcel_id = t.parcel_id AND pm.manager_id = $1 AND pm.is_active))
+     JOIN parcels p         ON p.id = t.parcel_id
+     WHERE $1 IN (${PARTY_A}, ${PARTY_B}) AND ${CALLER_STILL_ON_PARCEL}
        AND m.read_at IS NULL AND m.sender_id IS DISTINCT FROM $1`,
     [userId],
   );
   return rows[0].count;
 }
 
+/** The thread a voice recording was sent in — to decide who may hear it. */
+async function threadOfAttachment(attachmentId) {
+  const { rows } = await query(
+    'SELECT thread_id FROM messages WHERE attachment_id = $1 LIMIT 1', [attachmentId]);
+  return rows[0]?.thread_id || null;
+}
+
+/**
+ * Everyone the caller may start a conversation with, one row per person and
+ * parcel — the chain of responsibility, nothing wider:
+ *   landowner → the managers assigned to their parcels
+ *   manager   → the owner of each parcel they manage, and that parcel's workers
+ *               who have a Cropsify account
+ *   worker    → the managers of the parcel they work on
+ */
+async function contacts(userId) {
+  const { rows } = await query(
+    `-- landowner → managers
+     SELECT u.id AS user_id, u.full_name, 'manager' AS role, p.id AS parcel_id, p.name AS parcel_name
+     FROM parcels p
+     JOIN parcel_managers pm ON pm.parcel_id = p.id AND pm.is_active
+     JOIN users u ON u.id = pm.manager_id AND u.is_active
+     WHERE p.owner_id = $1 AND p.is_active
+     UNION ALL
+     -- manager → landowner
+     SELECT u.id, u.full_name, 'landowner', p.id, p.name
+     FROM parcel_managers pm
+     JOIN parcels p ON p.id = pm.parcel_id AND p.is_active
+     JOIN users u ON u.id = p.owner_id AND u.is_active
+     WHERE pm.manager_id = $1 AND pm.is_active
+     UNION ALL
+     -- manager → workers with an account
+     SELECT u.id, u.full_name, 'worker', p.id, p.name
+     FROM parcel_managers pm
+     JOIN parcels p ON p.id = pm.parcel_id AND p.is_active
+     JOIN workers w ON w.parcel_id = p.id AND w.is_active AND w.user_id IS NOT NULL
+     JOIN users u ON u.id = w.user_id AND u.is_active
+     WHERE pm.manager_id = $1 AND pm.is_active
+     UNION ALL
+     -- worker → managers
+     SELECT u.id, u.full_name, 'manager', p.id, p.name
+     FROM workers w
+     JOIN parcels p ON p.id = w.parcel_id AND p.is_active
+     JOIN parcel_managers pm ON pm.parcel_id = p.id AND pm.is_active
+     JOIN users u ON u.id = pm.manager_id AND u.is_active
+     WHERE w.user_id = $1 AND w.is_active
+     ORDER BY 3, 2, 5`,
+    [userId],
+  );
+  return rows;
+}
+
+/** Is this user an active worker on this parcel? */
+async function isWorkerOnParcel(userId, parcelId) {
+  const { rows } = await query(
+    `SELECT 1 FROM workers WHERE user_id = $1 AND parcel_id = $2 AND is_active LIMIT 1`,
+    [userId, parcelId],
+  );
+  return rows.length > 0;
+}
+
+/** Is this user actively assigned as a manager of this parcel? */
+async function isManagerOfParcel(userId, parcelId) {
+  const { rows } = await query(
+    `SELECT 1 FROM parcel_managers WHERE manager_id = $1 AND parcel_id = $2 AND is_active LIMIT 1`,
+    [userId, parcelId],
+  );
+  return rows.length > 0;
+}
+
+async function parcelOwner(parcelId) {
+  const { rows } = await query(
+    'SELECT owner_id, name FROM parcels WHERE id = $1 AND is_active', [parcelId]);
+  return rows[0] || null;
+}
+
 module.exports = {
-  openThread, findThreadById, listThreads, listMessages, sendMessage,
-  markThreadRead, unreadTotal, THREAD_COLUMNS,
+  openThread, findThreadById, canSeeThread, listThreads, listMessages, sendMessage,
+  markThreadRead, unreadTotal, threadOfAttachment, contacts,
+  isWorkerOnParcel, isManagerOfParcel, parcelOwner, THREAD_COLUMNS,
 };

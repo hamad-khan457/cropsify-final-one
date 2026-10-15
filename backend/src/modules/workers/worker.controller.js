@@ -37,6 +37,7 @@ async function checkIn(req, res, next) {
       parcelId: req.body.parcelId,
       lat: req.body.lat === undefined ? null : Number(req.body.lat),
       lng: req.body.lng === undefined ? null : Number(req.body.lng),
+      occurredAt: req.body.occurredAt || null,
     });
     const outside = result.attendance.is_within_geofence === false;
     return success(res, result,
@@ -47,7 +48,10 @@ async function checkIn(req, res, next) {
 
 async function checkOut(req, res, next) {
   try {
-    const attendance = await service.checkOut(req.user.sub, { parcelId: req.body.parcelId });
+    const attendance = await service.checkOut(req.user.sub, {
+      parcelId: req.body.parcelId,
+      occurredAt: req.body.occurredAt || null,
+    });
     return success(res, { attendance }, 'Checked out');
   } catch (err) { next(err); }
 }

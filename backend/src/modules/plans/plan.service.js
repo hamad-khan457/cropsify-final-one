@@ -29,8 +29,11 @@ function invalid(message, field) {
  */
 async function fetchCropDetail(cropId) {
   try {
-    return await agroRequest('GET', `crops/${encodeURIComponent(cropId)}`,
-                             { token: recommendToken() });
+    // agroRequest prefixes '/api/v1' verbatim, so the path needs its own leading
+    // slash; and it resolves { status, data } — the crop is `data`.
+    const { data } = await agroRequest('GET', `/crops/${encodeURIComponent(cropId)}`,
+                                       { token: recommendToken() });
+    return data || {};
   } catch (err) {
     console.error('[plans] could not fetch crop detail', cropId, err.message);
     return {};

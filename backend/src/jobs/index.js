@@ -13,9 +13,14 @@
 const { query } = require('../config/database');
 const { escalateOverdueTasks, spawnRecurringTasks } = require('./task.jobs');
 const { autoCheckOutWorkers } = require('./worker.jobs');
-const { pollWeather } = require('./weather.jobs');
+const { pollWeather, backfillWeatherHistory } = require('./weather.jobs');
+const { pollSatellite } = require('./satellite.jobs');
 const { suggestUpcomingActivities, rescheduleForWeather } = require('./plan.jobs');
 const { sendDailyBriefings } = require('./briefing.jobs');
+const { sendEmailDigests } = require('./digest.jobs');
+const { importMarketPrices } = require('./price.jobs');
+const { runBillingRenewals } = require('./billing.jobs');
+const idempotencyKeys = require('../modules/idempotency/idempotency.repository');
 
 /**
  * name → { everyMinutes, run }
@@ -27,13 +32,28 @@ const JOBS = {
   auto_check_out_workers: { everyMinutes: 45, run: autoCheckOutWorkers },
   // ER28: every 30 minutes, for every parcel with a boundary.
   poll_weather:           { everyMinutes: 30, run: pollWeather },
+  // FR8.6: two years of daily history from the archive, incremental per parcel.
+  backfill_weather_history: { everyMinutes: 360, run: backfillWeatherHistory },
   // Runs on a longer cycle than the poller: it reads the alerts that job
   // raised, and a calendar that reshuffles every half hour is not a calendar.
+  // FR3.1 is weekly per parcel; the job wakes every six hours so a new parcel is
+  // picked up the same day (FR2.8) and a failed one is retried inside NFR-P3's 24 h.
+  poll_satellite:         { everyMinutes: 360, run: pollSatellite },
   reschedule_for_weather: { everyMinutes: 180, run: rescheduleForWeather },
   suggest_activities:     { everyMinutes: 360, run: suggestUpcomingActivities },
   // Checks every half hour and only acts at 07:00 local, so a restart cannot
   // miss the window and nobody is woken at midnight.
   daily_briefings:        { everyMinutes: 30, run: sendDailyBriefings },
+  // The Email switch: one summary at 19:00 local, only on days with news.
+  email_digests:          { everyMinutes: 30, run: sendEmailDigests },
+  // FR2.10: AMIS uploads mandi rates through the day; each run replaces the day's
+  // figures, so four runs a day catch late uploads without ever double-counting.
+  import_market_prices:   { everyMinutes: 360, run: importMarketPrices },
+  // Stored replies for retried offline requests; a week is far longer than any queue waits.
+  prune_idempotency_keys: { everyMinutes: 360, run: () => idempotencyKeys.prune() },
+  // JazzCash Pro: settle payments the app stopped waiting for, and remind before
+  // a prepaid month ends — nothing renews by itself.
+  billing_renewals:       { everyMinutes: 60, run: () => runBillingRenewals() },
 };
 
 const timers = [];
@@ -71,6 +91,38 @@ async function runJob(name) {
   }
 }
 
+/**
+ * The jobs whose last run is at least one interval ago, or that have never run.
+ *
+ * The intervals restart with the process, so a job on a six-hour cycle never
+ * fires on a server restarted more often than that — which on a development
+ * machine is always: poll_satellite, the weather backfill and the price import
+ * had gone days without a scheduled run. `job_runs` remembers across restarts,
+ * so it decides what is owed.
+ */
+async function overdueJobs(now = new Date()) {
+  const { rows } = await query(
+    `SELECT job_name, MAX(started_at) AS last_run FROM job_runs GROUP BY job_name`,
+  );
+  const lastRun = new Map(rows.map((r) => [r.job_name, new Date(r.last_run)]));
+  return Object.entries(JOBS)
+    .filter(([name, job]) => {
+      const last = lastRun.get(name);
+      return !last || now - last >= job.everyMinutes * 60 * 1000;
+    })
+    .map(([name]) => name);
+}
+
+/** Run every overdue job once, one at a time. */
+async function catchUp(now = new Date()) {
+  const due = await overdueJobs(now);
+  for (const name of due) await runJob(name);
+  return due;
+}
+
+/** After boot, so the server is answering requests before the jobs start. */
+const CATCH_UP_DELAY_MS = 60 * 1000;
+
 function start() {
   if (process.env.NODE_ENV === 'test') return [];
   if (timers.length) return timers; // already running
@@ -83,6 +135,14 @@ function start() {
     timers.push(timer);
     console.log(`[jobs] ${name} scheduled every ${job.everyMinutes} min`);
   }
+
+  const boot = setTimeout(() => {
+    catchUp()
+      .then((due) => { if (due.length) console.log(`[jobs] caught up after start: ${due.join(', ')}`); })
+      .catch((err) => console.error('[jobs] catch-up failed:', err.message));
+  }, CATCH_UP_DELAY_MS);
+  if (boot.unref) boot.unref();
+  timers.push(boot); // clearInterval clears a timeout too, so stop() covers it
   return timers;
 }
 
@@ -91,4 +151,4 @@ function stop() {
   timers.length = 0;
 }
 
-module.exports = { start, stop, runJob, JOBS };
+module.exports = { start, stop, runJob, overdueJobs, catchUp, JOBS };

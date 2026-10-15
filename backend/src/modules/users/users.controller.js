@@ -31,8 +31,13 @@ async function changePassword(req, res, next) {
 
 async function getNotificationPrefs(req, res, next) {
   try {
-    const prefs = await usersService.getNotificationPrefs(req.user.sub);
-    return success(res, { preferences: prefs });
+    const [prefs, channels] = await Promise.all([
+      usersService.getNotificationPrefs(req.user.sub),
+      usersService.notificationChannels(req.user.sub),
+    ]);
+    // `channels`: what this server can deliver on, so the app can say why an
+    // enabled switch is not doing anything yet (no Firebase, no SMS gateway).
+    return success(res, { preferences: prefs, channels });
   } catch (err) {
     next(err);
   }

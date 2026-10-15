@@ -1,5 +1,8 @@
 const repo = require('./weather.repository');
+const defaultProvider = require('./weather.provider');
+const advisory = require('./weather.advisory');
 const { assertParcelAccess, accessibleParcelIds } = require('../parcels/parcel.access');
+const { agroRequest, recommendToken } = require('../../utils/agro.client');
 
 /**
  * ER29's thresholds, as data.
@@ -75,8 +78,38 @@ const SPRAY = { safeWindKmh: 10, cautionWindKmh: 15, cautionRainPct: 30, unsafeR
 /** A reading older than this is reported as stale rather than as current. */
 const STALE_AFTER_MINUTES = 90;
 
+/**
+ * Opening the screen fetches afresh when the stored reading is older than this —
+ * the poller runs every 30 minutes, so this only matters for a parcel it has not
+ * reached yet (a new one, or just after a restart).
+ */
+const REFRESH_AFTER_MINUTES = 30;
+
+/** …but never more than once in this window per parcel, however often it is opened. */
+const REFRESH_THROTTLE_MINUTES = 5;
+
+/** 'YYYY-MM-DD' in Pakistan time — the calendar the forecast days are stored in. */
+function karachiDate(d) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Karachi', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(d);
+}
+
+/** A 'YYYY-MM-DD' date moved by whole days. */
+function addDays(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
 function notFound(what = 'Weather') {
   return Object.assign(new Error(`${what} not found`), { statusCode: 404 });
+}
+
+function invalid(message, field) {
+  return Object.assign(new Error(message), {
+    statusCode: 422, errors: field ? [{ field, message }] : undefined,
+  });
 }
 
 const num = (v) => (v === null || v === undefined ? null : Number(v));
@@ -87,10 +120,13 @@ function toForecast(row) {
     forecastDate: row.forecast_date,
     minC: num(row.min_c),
     maxC: num(row.max_c),
+    meanC: num(row.mean_c),
     humidityPct: num(row.humidity_pct),
     windKmh: num(row.wind_kmh) ?? 0,
     rainMm: num(row.rain_mm) ?? 0,
     rainProbabilityPct: num(row.rain_probability_pct) ?? 0,
+    et0Mm: num(row.et0_mm),
+    hourly: row.hourly ?? null,
     condition: row.condition,
     conditionCode: row.condition_code,
     fetchedAt: row.fetched_at,
@@ -102,8 +138,17 @@ function toForecast(row) {
  *
  * Returns the reason as well as the rating. A manager told "Unsafe" with no
  * explanation will spray anyway; one told "rain likely, 70%" can plan around it.
+ *
+ * With hourly data the day is rated by its best run of calm, dry hours — a day
+ * whose afternoon gusts to 20 km/h can still have a perfect 06:00–10:00, and
+ * rating it by the gustiest hour would call it Unsafe. Without hourly data the
+ * daily rule below stands.
  */
 function rateSprayWindow(forecast) {
+  if (Array.isArray(forecast.hourly) && forecast.hourly.length) {
+    return rateByHour(forecast);
+  }
+
   const reasons = [];
   let rating = 'safe';
 
@@ -131,7 +176,28 @@ function rateSprayWindow(forecast) {
 
   return { date: forecast.forecastDate, rating, reasons,
            windKmh: forecast.windKmh, rainMm: forecast.rainMm,
-           rainProbabilityPct: forecast.rainProbabilityPct };
+           rainProbabilityPct: forecast.rainProbabilityPct, bestWindow: null };
+}
+
+function rateByHour(forecast) {
+  const best = advisory.bestSprayWindow(forecast.hourly, SPRAY);
+  const base = { date: forecast.forecastDate, windKmh: forecast.windKmh, rainMm: forecast.rainMm,
+                 rainProbabilityPct: forecast.rainProbabilityPct };
+  if (best) {
+    return { ...base, rating: best.rating,
+             bestWindow: { from: best.from, to: best.to },
+             reasons: [`Best ${best.from}–${best.to}: wind up to ${best.maxWindKmh} km/h, `
+               + `rain chance up to ${best.maxRainProbabilityPct}%`,
+             ...(best.rainSoonAfter
+               ? ['Rain is due within 2 hours after — use a rainfast product or wait'] : [])] };
+  }
+  const calmest = Math.min(...forecast.hourly.map((h) => h.windKmh));
+  const driest = Math.min(...forecast.hourly.map((h) => h.rainProbabilityPct));
+  const reasons = [];
+  if (calmest > SPRAY.cautionWindKmh) reasons.push(`Wind stays above ${Math.round(calmest)} km/h all day — spray will drift`);
+  if (driest >= SPRAY.unsafeRainPct) reasons.push(`Rain chance at least ${driest}% all day — it will wash off`);
+  if (!reasons.length) reasons.push('No two calm, dry hours in a row');
+  return { ...base, rating: 'unsafe', bestWindow: null, reasons };
 }
 
 /**
@@ -141,10 +207,9 @@ function rateSprayWindow(forecast) {
  * they can be tested without a database or a network.
  */
 function evaluateAlerts(forecasts, { horizonDays = ALERT_HORIZON_DAYS, today = new Date() } = {}) {
-  const cutoff = new Date(today);
-  cutoff.setUTCDate(cutoff.getUTCDate() + horizonDays);
-  const cutoffDate = cutoff.toISOString().slice(0, 10);
-  const todayDate = today.toISOString().slice(0, 10);
+  // Forecast days are Pakistani days, so "today" has to be one too.
+  const todayDate = karachiDate(today);
+  const cutoffDate = addDays(todayDate, horizonDays);
 
   const alerts = [];
   for (const forecast of forecasts) {
@@ -171,19 +236,68 @@ function evaluateAlerts(forecasts, { horizonDays = ALERT_HORIZON_DAYS, today = n
 }
 
 // ---------------------------------------------------------------------------
+// Fetching
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetch one parcel's weather from the provider and store it. Shared by the
+ * poller and by a screen opening on an out-of-date parcel.
+ *
+ * @param parcel {id, lat, lon} — the boundary's centroid (repo.parcelsToPoll)
+ * @returns the forecast, so the poller can evaluate alerts on it
+ */
+async function refreshParcel(parcel, { provider = defaultProvider } = {}) {
+  const { current, forecast } = await provider.fetchForPoint(parcel.lat, parcel.lon);
+  await repo.upsertObservation(parcel.id, current);
+  for (const day of forecast) await repo.upsertForecast(parcel.id, day);
+  return forecast;
+}
+
+/**
+ * Refresh a parcel if its reading is old and it was not just tried. Never
+ * throws: if the provider is down, the screen still gets the stored reading,
+ * labelled with its age.
+ */
+async function refreshIfOld(parcelId, observation, provider) {
+  const ageMin = observation
+    ? (Date.now() - new Date(observation.observed_at)) / 60000
+    : Infinity;
+  if (ageMin <= REFRESH_AFTER_MINUTES) return false;
+
+  const fetchedAt = await repo.lastFetchedAt(parcelId);
+  if (fetchedAt && (Date.now() - new Date(fetchedAt)) / 60000 < REFRESH_THROTTLE_MINUTES) {
+    return false;
+  }
+
+  const [parcel] = await repo.parcelsToPoll([parcelId]);
+  if (!parcel) return false; // no boundary drawn: no coordinate to ask about
+  try {
+    await refreshParcel(parcel, { provider });
+    return true;
+  } catch (err) {
+    console.error('[weather] on-demand refresh failed', parcelId, err.message);
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Reads
 // ---------------------------------------------------------------------------
 
 /**
  * Current conditions, the week ahead, and anything outstanding.
  *
- * Served entirely from the cache. When the last reading is old the response says
- * so — `stale: true` with `ageMinutes` — rather than presenting it as now. LI-7
- * already concedes forecasts are approximate; passing off an hours-old reading as
- * current would turn an approximation into a lie.
+ * Served from the cache, fetched afresh first when the stored reading is older
+ * than REFRESH_AFTER_MINUTES. When the reading is still old after that (the
+ * provider was down) the response says so — `stale: true` with `ageMinutes` —
+ * rather than presenting it as now. LI-7 already concedes forecasts are
+ * approximate; passing off an hours-old reading as current would turn an
+ * approximation into a lie.
  */
-async function forParcel(userId, parcelId, { days = 7 } = {}) {
+async function forParcel(userId, parcelId, { days = 7, provider = defaultProvider } = {}) {
   await assertParcelAccess(userId, parcelId, 'read');
+
+  await refreshIfOld(parcelId, await repo.latestObservation(parcelId), provider);
 
   const [observation, forecastRows, alerts] = await Promise.all([
     repo.latestObservation(parcelId),
@@ -203,7 +317,8 @@ async function forParcel(userId, parcelId, { days = 7 } = {}) {
     };
   }
 
-  const forecast = forecastRows.map(toForecast);
+  // The hourly slots are for spray timing, served by their own endpoint.
+  const forecast = forecastRows.map(toForecast).map(({ hourly, ...day }) => day);
   return {
     parcelId,
     current,
@@ -214,15 +329,271 @@ async function forParcel(userId, parcelId, { days = 7 } = {}) {
   };
 }
 
+/**
+ * Every parcel the caller can see, with its latest reading and open alerts — the
+ * row of parcels the weather screen switches between. Cache only: refreshing all
+ * of them would make opening the screen wait on one request per parcel.
+ */
+async function parcelSummaries(userId) {
+  const rows = await repo.summaries(await accessibleParcelIds(userId));
+  return rows.map((r) => ({
+    ...r,
+    temp_c: num(r.temp_c),
+    ageMinutes: r.observed_at
+      ? Math.round((Date.now() - new Date(r.observed_at)) / 60000)
+      : null,
+  }));
+}
+
 async function sprayWindows(userId, parcelId, { days = 5 } = {}) {
   await assertParcelAccess(userId, parcelId, 'read');
   const rows = await repo.forecastFor(parcelId, days);
   return rows.map((row) => rateSprayWindow(toForecast(row)));
 }
 
-async function history(userId, parcelId, filters) {
+// ---------------------------------------------------------------------------
+// The crop advisory (FR8.4, FR8.9, FE-5)
+// ---------------------------------------------------------------------------
+
+/** Crop records change only when an admin edits the knowledge base. */
+const CROP_CACHE_MINUTES = 360;
+const cropCache = new Map();
+
+/**
+ * The crop's knowledge-base record (Kc, temperature limits, rooting depth) from
+ * the agro service, cached. Null — never a throw — when the service is down:
+ * the advisory then falls back to what it can say without the crop's figures.
+ */
+async function loadCrop(cropId) {
+  if (!cropId) return null;
+  const hit = cropCache.get(cropId);
+  if (hit && Date.now() - hit.at < CROP_CACHE_MINUTES * 60000) return hit.crop;
+  try {
+    const { data } = await agroRequest('GET', `/crops/${encodeURIComponent(cropId)}`,
+                                       { token: recommendToken() });
+    cropCache.set(cropId, { crop: data, at: Date.now() });
+    return data;
+  } catch (err) {
+    console.error('[weather] could not read crop', cropId, err.message);
+    return null;
+  }
+}
+
+/** How far back the advisory reads stored days — the water balance's longest look. */
+const ADVISORY_PAST_DAYS = 21;
+
+/**
+ * What to do about the weather on this parcel, given the crop and its stage.
+ *
+ * Read-only over stored weather: the poller has already fetched it. Without an
+ * active plan the advice is general and says so (`general: true`).
+ */
+async function cropAdvisory(userId, parcelId, { cropLoader = loadCrop } = {}) {
   await assertParcelAccess(userId, parcelId, 'read');
-  return repo.history(parcelId, filters);
+
+  const [plan, past, ahead] = await Promise.all([
+    repo.activePlanContext(parcelId),
+    repo.recentDays(parcelId, ADVISORY_PAST_DAYS),
+    repo.forecastFor(parcelId, 7),
+  ]);
+  const crop = plan ? await cropLoader(plan.cropId) : null;
+  const days = [...past, ...ahead].map(toForecast);
+
+  const result = advisory.buildAdvisories({
+    plan, crop, soilType: plan?.soilType, days, today: karachiDate(new Date()), spray: SPRAY,
+  });
+
+  return {
+    parcelId,
+    crop: plan ? { id: plan.cropId, name: crop?.name_en || plan.cropName } : null,
+    stage: result.stage,
+    kc: result.kc,
+    general: result.general,
+    advisories: result.advisories,
+    waterBalance: result.waterBalance,
+    calendarChanges: plan?.calendarChanges || [],
+    hasData: days.length > 0,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// History (FR8.6, FE-3)
+// ---------------------------------------------------------------------------
+
+/** FR8.6: "up to two years". */
+const HISTORY_MAX_DAYS = 730;
+const HISTORY_DEFAULT_DAYS = 365;
+
+/**
+ * Season windows for the crop-history comparison, by the season's *harvest*
+ * year — a Rabi 2026 crop was sown in November 2025.
+ */
+const SEASON_WINDOWS = {
+  rabi: (y) => [`${y - 1}-11-01`, `${y}-04-30`],
+  kharif: (y) => [`${y}-05-01`, `${y}-10-31`],
+  zaid: (y) => [`${y}-03-01`, `${y}-06-30`],
+};
+
+/** A season compared with past years only when this share of its days is recorded. */
+const MIN_COVERAGE = 0.8;
+
+const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
+
+function spanDays(from, to) {
+  return advisory.daysBetween(from, to) + 1;
+}
+
+/** Rain total and mean temperature over the recorded days between two dates. */
+function summarise(rows, from, to) {
+  const inside = rows.filter((r) => r.day >= from && r.day <= to);
+  return {
+    daysRecorded: inside.length,
+    coverage: inside.length / Math.max(1, spanDays(from, to)),
+    rainMm: r1(inside.reduce((a, r) => a + (r.rainMm || 0), 0)),
+    meanTempC: r1(avg(inside.map((r) => r.avgTempC).filter((v) => v != null))),
+  };
+}
+
+/** The same calendar dates `years` earlier ('02-29' falls back to '02-28'). */
+function yearsBack(isoDate, years) {
+  const y = Number(isoDate.slice(0, 4)) - years;
+  const md = isoDate.slice(5) === '02-29' ? '02-28' : isoDate.slice(5);
+  return `${y}-${md}`;
+}
+
+/**
+ * This season so far against the same dates in the two seasons before — the
+ * comparison a landowner budgets irrigation from ("40% less rain than normal").
+ */
+function thisSeasonVsNormal(rows, today) {
+  const y = Number(today.slice(0, 4));
+  const m = Number(today.slice(5, 7));
+  const [season, start] = m >= 11 ? ['rabi', `${y}-11-01`]
+    : m <= 4 ? ['rabi', `${y - 1}-11-01`]
+      : ['kharif', `${y}-05-01`];
+  const end = addDays(today, -1);
+  if (end < start) return null;
+
+  const now = summarise(rows, start, end);
+  const past = [1, 2]
+    .map((k) => ({ year: Number(start.slice(0, 4)) - k,
+                   ...summarise(rows, yearsBack(start, k), yearsBack(end, k)) }))
+    .filter((p) => p.coverage >= MIN_COVERAGE);
+
+  const normalRain = past.length ? r1(avg(past.map((p) => p.rainMm))) : null;
+  const normalTemp = past.length ? r1(avg(past.map((p) => p.meanTempC).filter((v) => v != null))) : null;
+  const comparable = now.coverage >= MIN_COVERAGE && past.length > 0;
+
+  return {
+    season,
+    from: start,
+    to: end,
+    rainMm: now.rainMm,
+    meanTempC: now.meanTempC,
+    daysRecorded: now.daysRecorded,
+    comparedSeasons: past.map((p) => p.year),
+    normalRainMm: normalRain,
+    normalMeanTempC: normalTemp,
+    rainDiffPct: comparable && normalRain > 0
+      ? Math.round(((now.rainMm - normalRain) / normalRain) * 100) : null,
+    tempDiffC: comparable && normalTemp != null && now.meanTempC != null
+      ? r1(now.meanTempC - normalTemp) : null,
+  };
+}
+
+function byMonth(days) {
+  const months = new Map();
+  for (const d of days) {
+    const key = d.day.slice(0, 7);
+    if (!months.has(key)) months.set(key, []);
+    months.get(key).push(d);
+  }
+  return [...months.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, rows]) => ({
+      month,
+      rainMm: r1(rows.reduce((a, r) => a + (r.rainMm || 0), 0)),
+      meanTempC: r1(avg(rows.map((r) => r.avgTempC).filter((v) => v != null))),
+      maxTempC: r1(Math.max(...rows.map((r) => r.maxTempC ?? -Infinity))),
+      minTempC: r1(Math.min(...rows.map((r) => r.minTempC ?? Infinity))),
+      daysRecorded: rows.length,
+    }));
+}
+
+/**
+ * FR8.6 / FE-3: past weather, summarised, beside how the parcel's crops did.
+ *
+ * Everything returned is derived here from stored days — the client draws it,
+ * it does not compute it.
+ */
+async function history(userId, parcelId, { from, to } = {}) {
+  await assertParcelAccess(userId, parcelId, 'read');
+
+  const today = karachiDate(new Date());
+  const earliest = addDays(today, -HISTORY_MAX_DAYS);
+  let start = from ? String(from).slice(0, 10) : addDays(today, -HISTORY_DEFAULT_DAYS);
+  let end = to ? String(to).slice(0, 10) : today;
+  if (start < earliest) start = earliest;
+  if (end > today) end = today;
+  if (start > end) throw invalid('from must be on or before to', 'from');
+
+  const [stored, crops] = await Promise.all([
+    repo.history(parcelId, { from: earliest, to: today }),
+    repo.cropHistory(parcelId),
+  ]);
+  const all = stored.map((r) => ({
+    day: r.day,
+    avgTempC: num(r.avg_temp_c),
+    minTempC: num(r.min_temp_c),
+    maxTempC: num(r.max_temp_c),
+    humidityPct: num(r.avg_humidity_pct),
+    rainMm: num(r.rain_mm),
+    et0Mm: num(r.et0_mm),
+    source: r.source,
+  }));
+  const days = all.filter((d) => d.day >= start && d.day <= end);
+  const temps = days.map((d) => d.avgTempC).filter((v) => v != null);
+
+  return {
+    parcelId,
+    from: start,
+    to: end,
+    earliest,
+    days,
+    months: byMonth(days),
+    totals: {
+      daysRecorded: days.length,
+      rainMm: r1(days.reduce((a, d) => a + (d.rainMm || 0), 0)),
+      rainyDays: days.filter((d) => (d.rainMm || 0) >= 1).length,
+      meanTempC: r1(avg(temps)),
+      maxTempC: days.length ? r1(Math.max(...days.map((d) => d.maxTempC ?? -Infinity))) : null,
+      minTempC: days.length ? r1(Math.min(...days.map((d) => d.minTempC ?? Infinity))) : null,
+    },
+    // FE-3: each recorded season's weather beside its yield. A season with too
+    // few recorded days says so (`complete: false`) instead of comparing a
+    // fragment.
+    seasons: crops
+      .filter((c) => SEASON_WINDOWS[c.season])
+      .map((c) => {
+        const [sFrom, sTo] = SEASON_WINDOWS[c.season](c.year);
+        const w = summarise(all, sFrom, sTo);
+        return {
+          cropHistoryId: c.id,
+          cropName: c.crop_name,
+          season: c.season,
+          year: c.year,
+          yieldMds: num(c.yield_mds),
+          from: sFrom,
+          to: sTo,
+          rainMm: w.daysRecorded ? w.rainMm : null,
+          meanTempC: w.meanTempC,
+          daysRecorded: w.daysRecorded,
+          complete: w.coverage >= MIN_COVERAGE,
+        };
+      }),
+    thisSeason: thisSeasonVsNormal(all, today),
+  };
 }
 
 async function listAlerts(userId, filters) {
@@ -246,7 +617,9 @@ async function acknowledgeAlert(userId, alertId) {
 }
 
 module.exports = {
-  forParcel, sprayWindows, history, listAlerts, acknowledgeAlert,
-  evaluateAlerts, rateSprayWindow, toForecast,
+  forParcel, parcelSummaries, sprayWindows, history, cropAdvisory, listAlerts, acknowledgeAlert,
+  refreshParcel, evaluateAlerts, rateSprayWindow, toForecast, karachiDate, addDays, loadCrop,
+  thisSeasonVsNormal,
   ALERT_RULES, ALERT_HORIZON_DAYS, SPRAY, STALE_AFTER_MINUTES,
+  REFRESH_AFTER_MINUTES, REFRESH_THROTTLE_MINUTES, HISTORY_MAX_DAYS, SEASON_WINDOWS,
 };

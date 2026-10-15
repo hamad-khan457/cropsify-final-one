@@ -82,6 +82,12 @@ async function updateSubtask(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function mySubtasks(req, res, next) {
+  try {
+    return success(res, { subtasks: await service.mySubtasks(req.user.sub) }, 'Subtasks fetched');
+  } catch (err) { next(err); }
+}
+
 async function removeSubtask(req, res, next) {
   try {
     await service.removeSubtask(req.user.sub, req.params.id);
@@ -127,6 +133,6 @@ async function deleteTemplate(req, res, next) {
 
 module.exports = {
   create, list, getOne, update, changeStatus, submit, approve, reject,
-  addSubtask, updateSubtask, removeSubtask, attachProof, report,
+  addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, report,
   createTemplate, listTemplates, deleteTemplate,
 };

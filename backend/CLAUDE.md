@@ -10,6 +10,7 @@ Schema: [../docs/DATA-MODEL.md](../docs/DATA-MODEL.md).
 npm run dev       # nodemon
 npm test          # jest + supertest, integration against a real PostGIS DB
 npm run migrate   # replays every migration in filename order
+npm run satellite:run -- <parcelId|all> [--save]   # satellite steps 1–7 on real imagery, printed
 ```
 
 Tests default to `127.0.0.1:5433` (the container's second host port — a native Windows PostgreSQL owns

@@ -87,6 +87,46 @@ async function updateBudget(userId, id, body) {
   return updated;
 }
 
+/**
+ * The cropping season a date falls in, as Pakistani farming counts it (Karachi
+ * time): Rabi is sown in October and harvested by March, so it spans two years
+ * ("Rabi 2026-27"); Kharif is April to September ("Kharif 2027").
+ */
+function currentSeason(date = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Karachi', year: 'numeric', month: 'numeric',
+  }).formatToParts(date).map((p) => [p.type, p.value]));
+  const year = Number(parts.year);
+  const month = Number(parts.month);
+
+  if (month >= 4 && month <= 9) return `Kharif ${year}`;
+  const start = month >= 10 ? year : year - 1;
+  return `Rabi ${start}-${String(start + 1).slice(-2)}`;
+}
+
+/**
+ * Set the parcel's budget to an amount, as part of handing the parcel to a
+ * manager. The parcel's live budget is changed if there is one — that is the one
+ * expenses are already counted against — and otherwise a budget is opened for the
+ * current season, named by the server rather than the client.
+ */
+async function setParcelBudget(userId, parcelId, amountPkr) {
+  await assertParcelAccess(userId, parcelId, 'owner');
+
+  const existing = await repo.findActiveBudget(parcelId, null);
+  if (existing) return repo.updateBudget(existing.id, { amountPkr });
+  return repo.createBudget({ parcelId, season: currentSeason(), amountPkr, createdBy: userId });
+}
+
+/**
+ * The budget expenses on a parcel count against now, or null. No access check:
+ * for callers that have already established the right to see the parcel (the
+ * invitation page, whose token is its credential).
+ */
+function liveBudget(parcelId) {
+  return repo.findActiveBudget(parcelId, null);
+}
+
 /** Budgets with utilisation, computed rather than stored (FR7.3). */
 async function listBudgets(userId, filters) {
   let parcelIds = await accessibleParcelIds(userId);
@@ -388,7 +428,7 @@ async function exportCsv(userId, filters) {
 
 module.exports = {
   createVendor, listVendors, deleteVendor,
-  setBudget, updateBudget, listBudgets,
+  setBudget, updateBudget, listBudgets, setParcelBudget, liveBudget, currentSeason,
   submitExpense, listExpenses, getExpense, approveExpense, rejectExpense,
   summary, exportCsv,
   DUPLICATE_WINDOW_DAYS, MIN_DESCRIPTION_LENGTH,

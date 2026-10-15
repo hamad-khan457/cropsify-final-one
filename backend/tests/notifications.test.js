@@ -241,3 +241,32 @@ describe('marking read', () => {
     expect(await service.unreadCount(other.id)).toBe(1);
   });
 });
+
+describe('PUT /api/v1/users/me/notifications', () => {
+  const put = (body, u = owner) =>
+    request(app).put('/api/v1/users/me/notifications')
+      .set('Authorization', `Bearer ${u.token}`).send(body);
+
+  it('changes only what was sent, keeping the rest', async () => {
+    expect((await put({ smsAlerts: true, quietHoursStart: '22:00', quietHoursEnd: '06:00' })).status)
+      .toBe(200);
+
+    // A settings screen flipping one switch sends one field. It must not reset
+    // — or null out — the others.
+    const res = await put({ pushAlerts: false });
+    expect(res.status).toBe(200);
+
+    const row = (await get('/api/v1/users/me/notifications')).body.data.preferences;
+    expect(row.push_alerts).toBe(false);
+    expect(row.sms_alerts).toBe(true);
+    expect(row.email_digest).toBe(true);
+    expect(row.quiet_hours_start).toMatch(/^22:00/);
+  });
+
+  it('clears quiet hours when asked to explicitly', async () => {
+    await put({ quietHoursStart: '22:00', quietHoursEnd: '06:00' });
+    await put({ quietHoursStart: null, quietHoursEnd: null });
+    const row = (await get('/api/v1/users/me/notifications')).body.data.preferences;
+    expect(row.quiet_hours_start).toBeNull();
+  });
+});

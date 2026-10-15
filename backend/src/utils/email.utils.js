@@ -83,18 +83,145 @@ async function sendPasswordResetOtpEmail(to, otp) {
   });
 }
 
-async function sendManagerInviteEmail(to, inviteLink, inviterName) {
-  await transporter.sendMail({
-    from: FROM,
-    to,
-    subject: `${inviterName} has invited you to Cropsify`,
+/** Names come from users; never let one become markup in someone's inbox. */
+const escapeHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]));
+
+/**
+ * The manager invitation, as subject + HTML + plain text. Pure, so the wording
+ * can be tested without sending anything.
+ *
+ * Kept short on purpose: who invited them, to which parcel, and how joining
+ * works — registering as a Manager with *this* address links the account to the
+ * parcel automatically. The details (the parcel's boundary, location and budget,
+ * the steps, the app download) are on the page the button opens,
+ * GET /invite/:token (managers/invite.page.js).
+ */
+function buildManagerInviteEmail({ to, link, inviterName, parcelName, validDays }) {
+  const who = escapeHtml(inviterName);
+  const parcel = escapeHtml(parcelName);
+  const address = escapeHtml(to);
+  const href = escapeHtml(link);
+  return {
+    subject: `${inviterName} has invited you to manage ${parcelName} on Cropsify`,
     html: `
       <h2>You have been invited to Cropsify</h2>
-      <p><strong>${inviterName}</strong> has assigned you as a farm Manager on Cropsify.</p>
-      <a href="${inviteLink}" style="display:inline-block;padding:12px 24px;background:#2d6a4f;color:#fff;border-radius:6px;text-decoration:none;">Accept Invitation</a>
-      <p>This invitation expires in 48 hours.</p>
+      <p><strong>${who}</strong> has invited you to manage <strong>${parcel}</strong> as a farm Manager.</p>
+      <p><a href="${href}" style="display:inline-block;padding:12px 24px;background:#2d6a4f;color:#fff;border-radius:6px;text-decoration:none;">View invitation</a></p>
+      <p><strong>To accept:</strong> install the Cropsify app and register as a <strong>Manager</strong>
+         using this email address (<strong>${address}</strong>). You will be linked to the parcel
+         automatically.</p>
+      <p>This invitation expires in <strong>${validDays} days</strong>.</p>
+      <p style="color:#666;font-size:12px;">If the button does not work, open this link:<br>${href}</p>
+      <p style="color:#666;font-size:12px;">Not expecting this? You can ignore this email.</p>
     `,
-  });
+    text: [
+      `${inviterName} has invited you to manage ${parcelName} on Cropsify as a farm Manager.`,
+      '',
+      `To accept: install the Cropsify app and register as a Manager using this email address (${to}).`,
+      'You will be linked to the parcel automatically.',
+      '',
+      `Invitation: ${link}`,
+      `It expires in ${validDays} days.`,
+    ].join('\n'),
+  };
 }
 
-module.exports = { sendOtpEmail, sendPasswordResetEmail, sendPasswordResetOtpEmail, sendManagerInviteEmail };
+async function sendManagerInviteEmail(to, details) {
+  const { subject, html, text } = buildManagerInviteEmail({ to, ...details });
+  await transporter.sendMail({ from: FROM, to, subject, html, text });
+}
+
+/** 14:05 in Pakistan time, for the digest's list. */
+const pktTime = (d) => new Date(d).toLocaleTimeString('en-GB', {
+  hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Karachi',
+});
+
+/**
+ * The 7 PM daily summary: what happened today, grouped, with the latest items.
+ * Pure, so the wording can be tested without sending anything.
+ *
+ * @param {{ name, date, groups: Array<{label, count}>, items: Array<{title, body, created_at}>,
+ *           total, unread }} digest
+ */
+function buildDigestEmail({ name, date, groups, items, total, unread }) {
+  const who = escapeHtml(name || 'there');
+  const day = new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Karachi',
+  });
+  const groupLine = groups.map((g) => `${g.count} ${escapeHtml(g.label)}`).join(' · ');
+  const rows = items.map((i) => `
+        <tr>
+          <td style="padding:6px 10px 6px 0;color:#666;font-size:12px;vertical-align:top;white-space:nowrap;">${pktTime(i.created_at)}</td>
+          <td style="padding:6px 0;font-size:14px;"><strong>${escapeHtml(i.title)}</strong>${
+            i.body ? `<br><span style="color:#666;font-size:12px;">${escapeHtml(i.body)}</span>` : ''}</td>
+        </tr>`).join('');
+  const more = total > items.length ? total - items.length : 0;
+
+  return {
+    subject: `Cropsify — your farm today: ${total} update${total === 1 ? '' : 's'}`,
+    html: `
+      <h2>Your farm today</h2>
+      <p>Hello ${who}, here is what happened on ${escapeHtml(day)}.</p>
+      <p style="font-size:15px;"><strong>${groupLine}</strong></p>
+      <table style="border-collapse:collapse;">${rows}</table>
+      ${more ? `<p style="color:#666;font-size:12px;">…and ${more} more in the app.</p>` : ''}
+      <p>${unread > 0
+        ? `You have <strong>${unread} unread</strong> notification${unread === 1 ? '' : 's'} — open Cropsify to see them.`
+        : 'You are all caught up.'}</p>
+      <p style="color:#666;font-size:12px;">You get this summary at 7 PM on days with something new.
+         Turn it off in the app: Profile → Notifications → Email.</p>
+    `,
+    text: [
+      `Your farm today (${day})`,
+      groups.map((g) => `${g.count} ${g.label}`).join(' · '),
+      '',
+      ...items.map((i) => `${pktTime(i.created_at)}  ${i.title}${i.body ? ` — ${i.body}` : ''}`),
+      ...(more ? [`…and ${more} more in the app.`] : []),
+      '',
+      unread > 0 ? `${unread} unread — open Cropsify to see them.` : 'You are all caught up.',
+      'Turn this off in the app: Profile → Notifications → Email.',
+    ].join('\n'),
+  };
+}
+
+async function sendDigestEmail(to, digest) {
+  const { subject, html, text } = buildDigestEmail(digest);
+  await transporter.sendMail({ from: FROM, to, subject, html, text });
+}
+
+/** The team's reply on a support request — a copy of what is already in the app. */
+function buildSupportReplyEmail({ name, ref, subject, reply }) {
+  const who = name ? escapeHtml(name.split(' ')[0]) : 'there';
+  return {
+    subject: `Cropsify support — re: ${subject} (#${ref})`,
+    html: `
+      <p>Hello ${who},</p>
+      <p>We have replied to your request <strong>#${escapeHtml(String(ref))} — ${escapeHtml(subject)}</strong>:</p>
+      <blockquote style="border-left:3px solid #2f5d3a;margin:12px 0;padding:4px 12px;color:#333;white-space:pre-wrap;">${escapeHtml(reply)}</blockquote>
+      <p>To answer, open Cropsify → Menu → Help &amp; support → Your requests.</p>
+      <p style="color:#666;font-size:12px;">Cropsify support</p>
+    `,
+    text: [
+      `Hello ${name ? name.split(' ')[0] : 'there'},`,
+      '',
+      `We have replied to your request #${ref} — ${subject}:`,
+      '',
+      reply,
+      '',
+      'To answer, open Cropsify → Menu → Help & support → Your requests.',
+    ].join('\n'),
+  };
+}
+
+async function sendSupportReplyEmail(to, details) {
+  const { subject, html, text } = buildSupportReplyEmail(details);
+  await transporter.sendMail({ from: FROM, to, subject, html, text });
+}
+
+module.exports = {
+  buildSupportReplyEmail, sendSupportReplyEmail,
+  sendOtpEmail, sendPasswordResetEmail, sendPasswordResetOtpEmail, sendManagerInviteEmail,
+  buildManagerInviteEmail, buildDigestEmail, sendDigestEmail, escapeHtml,
+};

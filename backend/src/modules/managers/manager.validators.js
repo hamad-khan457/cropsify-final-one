@@ -29,10 +29,67 @@ const permissionFields = [
   body('canCreateTasks').optional().isBoolean().withMessage('canCreateTasks must be true or false'),
 ];
 
+// The parcel's budget, set while handing the parcel over. Optional here so older
+// app builds that do not send it keep working; the current app always does.
+const budgetField = body('budgetPkr').optional({ nullable: true })
+  .isFloat({ gt: 0, max: 99999999 }).withMessage('Enter the parcel budget in rupees');
+
+// The monthly salary a landowner states; omitted, the admin scale decides.
+const salaryField = body('monthlySalaryPkr').optional({ nullable: true })
+  .isFloat({ min: 0, max: 99999999 }).withMessage('Enter the monthly salary in rupees');
+
+const PAYMENT_METHODS = ['cash', 'bank', 'mobile_wallet', 'other'];
+
+const setSalaryValidator = [
+  param('id').isUUID().withMessage('A valid assignment id is required'),
+  body('followScale').optional().isBoolean().toBoolean(),
+  body('monthlySalaryPkr')
+    .if((value, { req }) => !req.body.followScale)
+    .isFloat({ min: 0, max: 99999999 }).withMessage('Enter the monthly salary in rupees'),
+  body('reason')
+    .if((value, { req }) => !req.body.followScale)
+    .trim().isLength({ min: 3, max: 500 }).withMessage('Say why the salary is changing'),
+];
+
+const paymentFields = [
+  body('paidOn').optional({ nullable: true }).isISO8601({ strict: true })
+    .withMessage('paidOn must be a date (YYYY-MM-DD)'),
+  body('method').optional().isIn(PAYMENT_METHODS)
+    .withMessage(`method must be one of: ${PAYMENT_METHODS.join(', ')}`),
+  body('note').optional({ nullable: true }).trim().isLength({ max: 500 }),
+  body('receiptAttachmentId').optional({ nullable: true }).isUUID()
+    .withMessage('A valid receipt attachment id is required'),
+];
+
+const paymentValidator = [
+  param('id').isUUID().withMessage('A valid assignment id is required'),
+  body('amountPkr').isFloat({ gt: 0, max: 99999999 }).withMessage('Enter the amount paid in rupees'),
+  body('method').isIn(PAYMENT_METHODS).withMessage(`method must be one of: ${PAYMENT_METHODS.join(', ')}`),
+  ...paymentFields,
+];
+
+const settleValidator = [
+  param('id').isUUID().withMessage('A valid assignment id is required'),
+  ...paymentFields,
+];
+
+const voidPaymentValidator = [
+  param('id').isUUID().withMessage('A valid assignment id is required'),
+  param('paymentId').isUUID().withMessage('A valid payment id is required'),
+  body('reason').trim().isLength({ min: 3, max: 500 }).withMessage('Say why this payment is being voided'),
+];
+
+const suggestionValidator = [
+  query('parcelId').isUUID().withMessage('A valid parcelId is required'),
+];
+
 const assignValidator = [
   body('parcelId').isUUID().withMessage('A valid parcelId is required'),
   body('managerId').isUUID().withMessage('A valid managerId is required'),
   ...permissionFields,
+  budgetField,
+  salaryField,
+  body('replace').optional().isBoolean().withMessage('replace must be true or false').toBoolean(),
 ];
 
 const updateAssignmentValidator = [...assignmentIdValidator, ...permissionFields];
@@ -44,6 +101,8 @@ const inviteValidator = [
   body('phone').optional({ checkFalsy: true }).trim()
     .matches(/^03\d{9}$/).withMessage('Invalid Pakistani phone number'),
   ...permissionFields,
+  budgetField,
+  salaryField,
 ];
 
 const acceptInviteValidator = [
@@ -87,5 +146,6 @@ module.exports = {
   inviteValidator, acceptInviteValidator,
   profileValidator, rateValidator,
   parcelQueryValidator, optionalParcelQueryValidator,
-  PERMISSION_LEVELS,
+  setSalaryValidator, paymentValidator, settleValidator, voidPaymentValidator, suggestionValidator,
+  PERMISSION_LEVELS, PAYMENT_METHODS,
 };

@@ -27,7 +27,7 @@ async function upload(userId, file, { kind, clientLat, clientLng, clientCaptured
     throw storage.uploadError('A file is required.');
   }
 
-  const mimeType = storage.detectMimeType(file.buffer, file.mimetype);
+  const mimeType = storage.detectMimeType(file.buffer, file.mimetype, kind);
   const storagePath = await storage.save(file.buffer, { kind, mimeType });
 
   try {
@@ -63,10 +63,31 @@ async function upload(userId, file, { kind, clientLat, clientLng, clientCaptured
  */
 async function getForUser(id, userId) {
   const attachment = await repo.findById(id);
-  if (!attachment || attachment.uploaded_by !== userId) {
-    throw Object.assign(new Error('Attachment not found'), { statusCode: 404 });
+  const notFound = () => Object.assign(new Error('Attachment not found'), { statusCode: 404 });
+  if (!attachment) throw notFound();
+  if (attachment.uploaded_by === userId) return attachment;
+
+  // A voice message is heard by the other person in the conversation. The
+  // messages module decides who that is (still in the thread, still on the
+  // parcel); required lazily because messages also reads attachments.
+  if (attachment.kind === 'voice_message'
+      && await require('../messages/message.service').canHearVoice(userId, id)) {
+    return attachment;
   }
-  return attachment;
+  // A photo on a support request is seen by the Cropsify team as well as the
+  // person who sent it. The support module decides; required lazily for the
+  // same reason as messages.
+  if (attachment.kind === 'support_photo'
+      && await require('../support/support.service').canSeePhoto(userId, id)) {
+    return attachment;
+  }
+  // A salary receipt is seen by the manager it was paid to as well as the
+  // landowner who uploaded it.
+  if (attachment.kind === 'salary_receipt'
+      && await require('../managers/manager.pay.service').managerCanSeeReceipt(userId, id)) {
+    return attachment;
+  }
+  throw notFound();
 }
 
 /** The absolute path to stream, resolved safely inside the uploads root. */
