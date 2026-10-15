@@ -262,6 +262,29 @@ market_prices = Table(
     # Plus uq_market_prices_key on (crop_id, coalesce(province, ''), effective_from).
 )
 
+# Daily wholesale-market quotes from AMIS.pk (migration 0007): the evidence behind the
+# market_prices rows the importer derives. Rupees per 100 kg, AMIS's own unit.
+# crop_id NULL keeps a quote that no crop is pooled from.
+mandi_prices = Table(
+    "mandi_prices", metadata,
+    Column("id", BigInteger, Identity(always=True), primary_key=True),
+    Column("source", Text, nullable=False),
+    Column("commodity_id", Integer, nullable=False),
+    Column("commodity_name", Text, nullable=False),
+    Column("crop_id", Text, ForeignKey("crops.id")),
+    Column("market_id", Integer, nullable=False),
+    Column("market_name", Text, nullable=False),
+    Column("province", Text, nullable=False),
+    Column("price_date", Date, nullable=False),
+    Column("min_pkr_per_100kg", Float),
+    Column("max_pkr_per_100kg", Float),
+    Column("fqp_pkr_per_100kg", Float, nullable=False),
+    Column("fetched_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("fqp_pkr_per_100kg > 0", name="fqp_positive"),
+    UniqueConstraint("source", "commodity_id", "market_id", "price_date"),
+    Index("ix_mandi_prices_crop_id_price_date", "crop_id", "price_date"),
+)
+
 # Every trained yield model: fitted parameters, validation metrics, who trained it.
 # /recommend uses the single active one.
 yield_models = Table(

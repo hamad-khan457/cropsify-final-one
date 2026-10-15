@@ -21,8 +21,9 @@ Both seed scripts refuse to overwrite existing rows; `--if-empty` turns the refu
 ## Layout
 
 ```
-app/routers/    recommend · filter · crops · zones · calendar · admin · admin_training   — thin
+app/routers/    recommend · filter · crops · zones · calendar · prices · admin · admin_training   — thin
 app/services/   zones · suitability · soil · yield_model · economics · rotation · calendar · recommend
+                amis (AMIS.pk fetch + parse) · prices (import + reads)
 app/tables.py   SQLAlchemy Core tables (no ORM)
 app/models*.py  Pydantic contracts — models.py, models_pipeline.py, models_write.py
 alembic/        migrations for agro_kb
@@ -63,6 +64,12 @@ alembic/        migrations for agro_kb
   attaches a warning to every resolution, plus an `other_districts` list when boundary corners fall
   nearer a neighbour. **PostGIS is now installed** and this role's `search_path` is `agro_kb, public`, so
   `ST_Contains` over real district polygons is unblocked whenever the polygons are sourced.
-- **Market prices are placeholder figures**, admin-managed. There is no PASSCO feed (the SRS's FR2.10
-  assumes an API that does not publicly exist). Any profit number is only as good as this table.
+- **Market prices: live for Punjab, placeholder elsewhere.** There is no PASSCO feed (FR2.10 assumes an
+  API that does not publicly exist). `POST /admin/training/prices/import-amis` (run every 6 h by the Node
+  job `import_market_prices`) scrapes AMIS.pk and writes a Punjab price per crop: the **median FQP across
+  mandis**, input cost carried from the latest admin row. Sindh/KP/Balochistan parcels still get the
+  national seed placeholder, and sugarcane, berseem and soybean are not on AMIS (`amis.NOT_QUOTED`).
+  It is **today's spot price**, used as the harvest price — no forecasting. Some crops rest on one mandi;
+  `GET /prices` reports the quote count. Mapping AMIS commodities to crops is `amis.CROP_COMMODITIES` —
+  each commodity must be on the same product basis as the crop's yield row (paddy, phutti, dry chilli).
 - **Yield observations are sparse.** Treat model confidence accordingly and keep surfacing it.

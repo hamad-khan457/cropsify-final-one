@@ -172,6 +172,7 @@ All under `/api/v1/admin/training`, same `X-Service-Token` and `admin_user_id` c
 | `PUT` / `DELETE` | `/yields/{id}` | Edit (`active: false` keeps a row out of training) / delete |
 | `GET` / `POST` | `/prices` | List / add a price (`province` null = national; latest `effective_from` ≤ today wins, a provincial price beats the national one) |
 | `PUT` / `DELETE` | `/prices/{id}` | Edit / delete a price |
+| `POST` | `/prices/import-amis` | Fetch today's Punjab mandi quotes from AMIS.pk into `mandi_prices` and derive a Punjab `market_prices` row per crop (median FQP, Rs/40 kg). Never overwrites an admin's price for the same day; one `kb_audit` `import` row. 502 if AMIS could not be read at all |
 | `GET` | `/models`, `/models/{id}` | Model versions with metrics; one with its parameters |
 | `POST` | `/models` | Train on the active observations (`activate`, default true) |
 | `POST` | `/models/{id}/activate` | Serve recommendations with that model |
@@ -199,6 +200,9 @@ Also `GET /api/v1/admin/calendar` (current calendar rows, flat, with ids), `GET 
 | `GET`  | `/api/v1/calendar` | Calendar entries; `?province=`, `?crop_id=`, `?season=` |
 | `GET`  | `/api/v1/calendar/month/{month}` | What to sow (or harvest) this month; `?province=`, `?phase=` |
 | `POST` | `/api/v1/recommend` | **The pipeline.** Parcel in, ranked and costed crops out (`RECOMMEND_SERVICE_TOKEN`) |
+| `GET`  | `/api/v1/prices` | The price in force per crop with `status` (live / stale / manual / placeholder / missing), source and latest mandi summary; `?province=` |
+| `GET`  | `/api/v1/prices/{crop_id}/history` | Daily AMIS mandi median / low / high, and price changes; `?province=`, `?days=` |
+| `GET`  | `/api/v1/prices/{crop_id}/markets` | Each Punjab mandi's quote on one day; `?on=` (default the latest) |
 
 ---
 

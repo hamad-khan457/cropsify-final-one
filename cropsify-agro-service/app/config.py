@@ -33,6 +33,12 @@ ADMIN_SERVICE_TOKEN = os.getenv("ADMIN_SERVICE_TOKEN", "")
 # credential can never write. Empty disables the endpoint.
 RECOMMEND_SERVICE_TOKEN = os.getenv("RECOMMEND_SERVICE_TOKEN", "")
 
+# AMIS.pk, the Punjab Agriculture Marketing Information Service: daily wholesale prices
+# per mandi. Plain HTTP - the site's TLS handshake fails - so every page is checked for
+# the expected shape and unit before a figure from it is stored.
+AMIS_BASE_URL = os.getenv("AMIS_BASE_URL", "http://www.amis.pk").rstrip("/")
+AMIS_TIMEOUT_SECONDS = float(os.getenv("AMIS_TIMEOUT_SECONDS", "45"))
+
 # Comma-separated allowlist. Empty by default: the only caller is the Node gateway,
 # server-to-server on a private network, and that needs no CORS.
 CORS_ORIGINS = [o.strip() for o in os.getenv("CROPSIFY_CORS_ORIGINS", "").split(",") if o.strip()]

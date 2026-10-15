@@ -20,6 +20,7 @@ from sqlalchemy.engine import Connection
 from app.data_loader import Store
 from app.models import FilterRequest
 from app.services import economics, filters, yield_model
+from app.services import prices as price_status
 
 MAUND_KG = 40.0
 LOW_EVIDENCE_ROWS = 3
@@ -184,6 +185,11 @@ def run(store: Store, conn: Connection, req, *, today: date | None = None) -> di
     top = [{"rank": i, **c} for i, c in enumerate(candidates[:req.limit], start=1)]
     if hits and not any(c["economics"] for c in top):
         warnings.append("none of the recommended crops could be costed - see `missing` on each")
+    doubtful = [c["crop_name"] for c in top if c["economics"] and price_status.price_status(
+        prices[c["crop_id"]], today) in ("placeholder", "stale")]
+    if doubtful:
+        warnings.append(f"profit for {', '.join(doubtful)} is costed at a placeholder or out-of-date "
+                        "market price - treat it as indicative, not as a market figure")
 
     return {
         "resolution": resolution,
