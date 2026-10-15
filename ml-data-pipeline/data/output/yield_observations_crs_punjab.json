@@ -1,0 +1,3289 @@
+{
+  "meta": {
+    "dataset": "yield_observations",
+    "status": "VERIFIED - CRS Punjab District Yields",
+    "description": "District-level yield statistics from Directorate of Crop Reporting Service Punjab.",
+    "units": {
+      "yield_kg_per_acre": "kg per acre (1 maund = 40 kg)"
+    },
+    "levels": "district within Punjab province"
+  },
+  "observations": [
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2020,
+      "yield_kg_per_acre": 360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2020,
+      "yield_kg_per_acre": 380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2021,
+      "yield_kg_per_acre": 375.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2021,
+      "yield_kg_per_acre": 395.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2022,
+      "yield_kg_per_acre": 380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2022,
+      "yield_kg_per_acre": 400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2023,
+      "yield_kg_per_acre": 395.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "barley",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2023,
+      "yield_kg_per_acre": 415.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2020,
+      "yield_kg_per_acre": 24000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2020,
+      "yield_kg_per_acre": 24500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2021,
+      "yield_kg_per_acre": 24500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2021,
+      "yield_kg_per_acre": 25000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2022,
+      "yield_kg_per_acre": 24800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2022,
+      "yield_kg_per_acre": 25300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2023,
+      "yield_kg_per_acre": 25500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2023,
+      "yield_kg_per_acre": 26000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2020,
+      "yield_kg_per_acre": 295.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Khushab",
+      "year": 2020,
+      "yield_kg_per_acre": 270.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2020,
+      "yield_kg_per_acre": 280.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2020,
+      "yield_kg_per_acre": 260.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2021,
+      "yield_kg_per_acre": 305.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Khushab",
+      "year": 2021,
+      "yield_kg_per_acre": 280.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2021,
+      "yield_kg_per_acre": 290.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2021,
+      "yield_kg_per_acre": 270.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2022,
+      "yield_kg_per_acre": 310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Khushab",
+      "year": 2022,
+      "yield_kg_per_acre": 285.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2022,
+      "yield_kg_per_acre": 295.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2022,
+      "yield_kg_per_acre": 275.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2023,
+      "yield_kg_per_acre": 325.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Khushab",
+      "year": 2023,
+      "yield_kg_per_acre": 298.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2023,
+      "yield_kg_per_acre": 310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2023,
+      "yield_kg_per_acre": 288.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2020,
+      "yield_kg_per_acre": 830.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2020,
+      "yield_kg_per_acre": 850.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2021,
+      "yield_kg_per_acre": 860.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2021,
+      "yield_kg_per_acre": 880.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2022,
+      "yield_kg_per_acre": 880.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2022,
+      "yield_kg_per_acre": 900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2023,
+      "yield_kg_per_acre": 910.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "chilli",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2023,
+      "yield_kg_per_acre": 930.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2020,
+      "yield_kg_per_acre": 420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 370.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2020,
+      "yield_kg_per_acre": 400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2020,
+      "yield_kg_per_acre": 420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2020,
+      "yield_kg_per_acre": 390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2020,
+      "yield_kg_per_acre": 380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 450.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2020,
+      "yield_kg_per_acre": 410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2021,
+      "yield_kg_per_acre": 560.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 490.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2021,
+      "yield_kg_per_acre": 530.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2021,
+      "yield_kg_per_acre": 550.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2021,
+      "yield_kg_per_acre": 520.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2021,
+      "yield_kg_per_acre": 500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 600.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2021,
+      "yield_kg_per_acre": 540.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2022,
+      "yield_kg_per_acre": 470.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2022,
+      "yield_kg_per_acre": 450.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2022,
+      "yield_kg_per_acre": 470.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2022,
+      "yield_kg_per_acre": 440.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2022,
+      "yield_kg_per_acre": 430.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 510.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2022,
+      "yield_kg_per_acre": 460.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2023,
+      "yield_kg_per_acre": 540.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 480.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2023,
+      "yield_kg_per_acre": 510.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Lodhran",
+      "year": 2023,
+      "yield_kg_per_acre": 530.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2023,
+      "yield_kg_per_acre": 500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2023,
+      "yield_kg_per_acre": 490.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 580.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2023,
+      "yield_kg_per_acre": 520.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2020,
+      "yield_kg_per_acre": 390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2020,
+      "yield_kg_per_acre": 420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2020,
+      "yield_kg_per_acre": 380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2021,
+      "yield_kg_per_acre": 410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2021,
+      "yield_kg_per_acre": 440.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2021,
+      "yield_kg_per_acre": 400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2022,
+      "yield_kg_per_acre": 420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2022,
+      "yield_kg_per_acre": 450.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2022,
+      "yield_kg_per_acre": 410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2023,
+      "yield_kg_per_acre": 440.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2023,
+      "yield_kg_per_acre": 470.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "groundnut",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2023,
+      "yield_kg_per_acre": 430.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2020,
+      "yield_kg_per_acre": 200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2020,
+      "yield_kg_per_acre": 190.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2020,
+      "yield_kg_per_acre": 210.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2021,
+      "yield_kg_per_acre": 210.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2021,
+      "yield_kg_per_acre": 200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2021,
+      "yield_kg_per_acre": 220.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2022,
+      "yield_kg_per_acre": 215.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2022,
+      "yield_kg_per_acre": 205.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2022,
+      "yield_kg_per_acre": 225.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2023,
+      "yield_kg_per_acre": 225.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2023,
+      "yield_kg_per_acre": 215.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2023,
+      "yield_kg_per_acre": 235.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2020,
+      "yield_kg_per_acre": 2400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2020,
+      "yield_kg_per_acre": 2500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2020,
+      "yield_kg_per_acre": 2900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2020,
+      "yield_kg_per_acre": 2750.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2020,
+      "yield_kg_per_acre": 2850.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2020,
+      "yield_kg_per_acre": 2300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2021,
+      "yield_kg_per_acre": 2480.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2021,
+      "yield_kg_per_acre": 2580.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2021,
+      "yield_kg_per_acre": 3000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2021,
+      "yield_kg_per_acre": 2830.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2021,
+      "yield_kg_per_acre": 2950.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2021,
+      "yield_kg_per_acre": 2380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2022,
+      "yield_kg_per_acre": 2500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2022,
+      "yield_kg_per_acre": 2610.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2022,
+      "yield_kg_per_acre": 3050.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2022,
+      "yield_kg_per_acre": 2860.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2022,
+      "yield_kg_per_acre": 2980.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2022,
+      "yield_kg_per_acre": 2410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2023,
+      "yield_kg_per_acre": 2600.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2023,
+      "yield_kg_per_acre": 2720.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2023,
+      "yield_kg_per_acre": 3180.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2023,
+      "yield_kg_per_acre": 2960.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2023,
+      "yield_kg_per_acre": 3100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "maize",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2023,
+      "yield_kg_per_acre": 2500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2020,
+      "yield_kg_per_acre": 240.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2020,
+      "yield_kg_per_acre": 230.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2020,
+      "yield_kg_per_acre": 220.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2021,
+      "yield_kg_per_acre": 250.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2021,
+      "yield_kg_per_acre": 240.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2021,
+      "yield_kg_per_acre": 230.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2022,
+      "yield_kg_per_acre": 255.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2022,
+      "yield_kg_per_acre": 245.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2022,
+      "yield_kg_per_acre": 235.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2023,
+      "yield_kg_per_acre": 270.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2023,
+      "yield_kg_per_acre": 260.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "district_name": "Mianwali",
+      "year": 2023,
+      "yield_kg_per_acre": 250.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2020,
+      "yield_kg_per_acre": 340.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2020,
+      "yield_kg_per_acre": 360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2020,
+      "yield_kg_per_acre": 420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2021,
+      "yield_kg_per_acre": 360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2021,
+      "yield_kg_per_acre": 380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2021,
+      "yield_kg_per_acre": 440.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2022,
+      "yield_kg_per_acre": 370.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2022,
+      "yield_kg_per_acre": 390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2022,
+      "yield_kg_per_acre": 450.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2023,
+      "yield_kg_per_acre": 390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2023,
+      "yield_kg_per_acre": 410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2023,
+      "yield_kg_per_acre": 480.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2020,
+      "yield_kg_per_acre": 4800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2020,
+      "yield_kg_per_acre": 5000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2020,
+      "yield_kg_per_acre": 5200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2021,
+      "yield_kg_per_acre": 5000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2021,
+      "yield_kg_per_acre": 5200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2021,
+      "yield_kg_per_acre": 5400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2022,
+      "yield_kg_per_acre": 5100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2022,
+      "yield_kg_per_acre": 5300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2022,
+      "yield_kg_per_acre": 5500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2023,
+      "yield_kg_per_acre": 5300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2023,
+      "yield_kg_per_acre": 5500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "onion",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2023,
+      "yield_kg_per_acre": 5700.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Bahawalnagar",
+      "year": 2020,
+      "yield_kg_per_acre": 260.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2020,
+      "yield_kg_per_acre": 220.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Bahawalnagar",
+      "year": 2021,
+      "yield_kg_per_acre": 270.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2021,
+      "yield_kg_per_acre": 230.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Bahawalnagar",
+      "year": 2022,
+      "yield_kg_per_acre": 275.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2022,
+      "yield_kg_per_acre": 235.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Bahawalnagar",
+      "year": 2023,
+      "yield_kg_per_acre": 285.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "pearl_millet",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2023,
+      "yield_kg_per_acre": 245.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2020,
+      "yield_kg_per_acre": 9100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2020,
+      "yield_kg_per_acre": 9800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2020,
+      "yield_kg_per_acre": 9400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2020,
+      "yield_kg_per_acre": 9600.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2021,
+      "yield_kg_per_acre": 9500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2021,
+      "yield_kg_per_acre": 10200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2021,
+      "yield_kg_per_acre": 9800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2021,
+      "yield_kg_per_acre": 10000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2022,
+      "yield_kg_per_acre": 9800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2022,
+      "yield_kg_per_acre": 10500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2022,
+      "yield_kg_per_acre": 10100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2022,
+      "yield_kg_per_acre": 10300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2023,
+      "yield_kg_per_acre": 10200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2023,
+      "yield_kg_per_acre": 10900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Pakpattan",
+      "year": 2023,
+      "yield_kg_per_acre": 10500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "potato",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2023,
+      "yield_kg_per_acre": 10700.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2020,
+      "yield_kg_per_acre": 1420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Hafizabad",
+      "year": 2020,
+      "yield_kg_per_acre": 1480.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2020,
+      "yield_kg_per_acre": 1310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Nankana Sahib",
+      "year": 2020,
+      "yield_kg_per_acre": 1400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2020,
+      "yield_kg_per_acre": 1340.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2020,
+      "yield_kg_per_acre": 1330.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2020,
+      "yield_kg_per_acre": 1450.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2020,
+      "yield_kg_per_acre": 1380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2021,
+      "yield_kg_per_acre": 1450.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Hafizabad",
+      "year": 2021,
+      "yield_kg_per_acre": 1510.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2021,
+      "yield_kg_per_acre": 1340.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Nankana Sahib",
+      "year": 2021,
+      "yield_kg_per_acre": 1430.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2021,
+      "yield_kg_per_acre": 1370.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2021,
+      "yield_kg_per_acre": 1360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2021,
+      "yield_kg_per_acre": 1470.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2021,
+      "yield_kg_per_acre": 1410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2022,
+      "yield_kg_per_acre": 1150.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Hafizabad",
+      "year": 2022,
+      "yield_kg_per_acre": 1200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2022,
+      "yield_kg_per_acre": 1060.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Nankana Sahib",
+      "year": 2022,
+      "yield_kg_per_acre": 1140.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2022,
+      "yield_kg_per_acre": 1090.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2022,
+      "yield_kg_per_acre": 1080.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2022,
+      "yield_kg_per_acre": 1180.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2022,
+      "yield_kg_per_acre": 1120.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2023,
+      "yield_kg_per_acre": 1480.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Hafizabad",
+      "year": 2023,
+      "yield_kg_per_acre": 1530.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2023,
+      "yield_kg_per_acre": 1360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Nankana Sahib",
+      "year": 2023,
+      "yield_kg_per_acre": 1460.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Narowal",
+      "year": 2023,
+      "yield_kg_per_acre": 1390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2023,
+      "yield_kg_per_acre": 1380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2023,
+      "yield_kg_per_acre": 1500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2023,
+      "yield_kg_per_acre": 1430.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 2050.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2020,
+      "yield_kg_per_acre": 1950.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2020,
+      "yield_kg_per_acre": 2100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 2200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 2100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2021,
+      "yield_kg_per_acre": 2000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2021,
+      "yield_kg_per_acre": 2150.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 2260.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 1620.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2022,
+      "yield_kg_per_acre": 1550.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2022,
+      "yield_kg_per_acre": 1680.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 1750.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 2130.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2023,
+      "yield_kg_per_acre": 2020.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2023,
+      "yield_kg_per_acre": 2180.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "rice_coarse",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 2290.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 250.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "Rajanpur",
+      "year": 2020,
+      "yield_kg_per_acre": 240.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 260.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "Rajanpur",
+      "year": 2021,
+      "yield_kg_per_acre": 250.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 265.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "Rajanpur",
+      "year": 2022,
+      "yield_kg_per_acre": 255.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "D.G. Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 275.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sorghum",
+      "province": "Punjab",
+      "district_name": "Rajanpur",
+      "year": 2023,
+      "yield_kg_per_acre": 265.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2020,
+      "yield_kg_per_acre": 26800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2020,
+      "yield_kg_per_acre": 26200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2020,
+      "yield_kg_per_acre": 27200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2020,
+      "yield_kg_per_acre": 28100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 30500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2020,
+      "yield_kg_per_acre": 25900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2020,
+      "yield_kg_per_acre": 27000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2021,
+      "yield_kg_per_acre": 26500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2021,
+      "yield_kg_per_acre": 25900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2021,
+      "yield_kg_per_acre": 26900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2021,
+      "yield_kg_per_acre": 27800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 30200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2021,
+      "yield_kg_per_acre": 25600.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2021,
+      "yield_kg_per_acre": 26700.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2022,
+      "yield_kg_per_acre": 27100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2022,
+      "yield_kg_per_acre": 26500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2022,
+      "yield_kg_per_acre": 27600.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2022,
+      "yield_kg_per_acre": 28500.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 31000.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2022,
+      "yield_kg_per_acre": 26200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2022,
+      "yield_kg_per_acre": 27400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2023,
+      "yield_kg_per_acre": 27800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2023,
+      "yield_kg_per_acre": 27200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2023,
+      "yield_kg_per_acre": 28300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2023,
+      "yield_kg_per_acre": 29200.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 31800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2023,
+      "yield_kg_per_acre": 26900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2023,
+      "yield_kg_per_acre": 28100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2020,
+      "yield_kg_per_acre": 680.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2020,
+      "yield_kg_per_acre": 660.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 700.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2021,
+      "yield_kg_per_acre": 710.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2021,
+      "yield_kg_per_acre": 690.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 730.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2022,
+      "yield_kg_per_acre": 730.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2022,
+      "yield_kg_per_acre": 710.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 750.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2023,
+      "yield_kg_per_acre": 760.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Muzaffargarh",
+      "year": 2023,
+      "yield_kg_per_acre": 740.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 780.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2020,
+      "yield_kg_per_acre": 4400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2020,
+      "yield_kg_per_acre": 4600.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2021,
+      "yield_kg_per_acre": 4600.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2021,
+      "yield_kg_per_acre": 4800.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2022,
+      "yield_kg_per_acre": 4700.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2022,
+      "yield_kg_per_acre": 4900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2023,
+      "yield_kg_per_acre": 4900.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "tomato",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2023,
+      "yield_kg_per_acre": 5100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2020,
+      "yield_kg_per_acre": 650.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2020,
+      "yield_kg_per_acre": 1260.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2020,
+      "yield_kg_per_acre": 1020.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2020,
+      "yield_kg_per_acre": 680.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2020,
+      "yield_kg_per_acre": 1340.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2020,
+      "yield_kg_per_acre": 1300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2020,
+      "yield_kg_per_acre": 1270.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2020,
+      "yield_kg_per_acre": 1280.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2020,
+      "yield_kg_per_acre": 1350.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2020,
+      "yield_kg_per_acre": 1100.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2020,
+      "yield_kg_per_acre": 1310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2020,
+      "yield_kg_per_acre": 1390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2020,
+      "yield_kg_per_acre": 1380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2020,
+      "yield_kg_per_acre": 720.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2020,
+      "yield_kg_per_acre": 1420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2020,
+      "yield_kg_per_acre": 1280.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2020,
+      "yield_kg_per_acre": 1290.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2020,
+      "yield_kg_per_acre": 1240.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2020,
+      "yield_kg_per_acre": 1360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2020,
+      "yield_kg_per_acre": 1330.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2020)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2021,
+      "yield_kg_per_acre": 690.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2021,
+      "yield_kg_per_acre": 1290.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2021,
+      "yield_kg_per_acre": 1060.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2021,
+      "yield_kg_per_acre": 720.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2021,
+      "yield_kg_per_acre": 1380.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2021,
+      "yield_kg_per_acre": 1330.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2021,
+      "yield_kg_per_acre": 1300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2021,
+      "yield_kg_per_acre": 1310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2021,
+      "yield_kg_per_acre": 1390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2021,
+      "yield_kg_per_acre": 1130.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2021,
+      "yield_kg_per_acre": 1350.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2021,
+      "yield_kg_per_acre": 1430.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2021,
+      "yield_kg_per_acre": 1420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2021,
+      "yield_kg_per_acre": 760.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2021,
+      "yield_kg_per_acre": 1460.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2021,
+      "yield_kg_per_acre": 1310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2021,
+      "yield_kg_per_acre": 1320.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2021,
+      "yield_kg_per_acre": 1280.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2021,
+      "yield_kg_per_acre": 1400.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2021,
+      "yield_kg_per_acre": 1370.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2021)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2022,
+      "yield_kg_per_acre": 640.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2022,
+      "yield_kg_per_acre": 1270.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2022,
+      "yield_kg_per_acre": 1030.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2022,
+      "yield_kg_per_acre": 670.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2022,
+      "yield_kg_per_acre": 1360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2022,
+      "yield_kg_per_acre": 1310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2022,
+      "yield_kg_per_acre": 1280.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2022,
+      "yield_kg_per_acre": 1290.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2022,
+      "yield_kg_per_acre": 1360.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2022,
+      "yield_kg_per_acre": 1110.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2022,
+      "yield_kg_per_acre": 1320.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2022,
+      "yield_kg_per_acre": 1410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2022,
+      "yield_kg_per_acre": 1390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2022,
+      "yield_kg_per_acre": 710.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2022,
+      "yield_kg_per_acre": 1430.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2022,
+      "yield_kg_per_acre": 1290.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2022,
+      "yield_kg_per_acre": 1300.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2022,
+      "yield_kg_per_acre": 1250.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2022,
+      "yield_kg_per_acre": 1370.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2022,
+      "yield_kg_per_acre": 1340.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2022)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Attock",
+      "year": 2023,
+      "yield_kg_per_acre": 700.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bahawalpur",
+      "year": 2023,
+      "yield_kg_per_acre": 1310.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Bhakkar",
+      "year": 2023,
+      "yield_kg_per_acre": 1080.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Chakwal",
+      "year": 2023,
+      "yield_kg_per_acre": 730.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Faisalabad",
+      "year": 2023,
+      "yield_kg_per_acre": 1410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Gujranwala",
+      "year": 2023,
+      "yield_kg_per_acre": 1350.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Jhang",
+      "year": 2023,
+      "yield_kg_per_acre": 1320.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Kasur",
+      "year": 2023,
+      "yield_kg_per_acre": 1330.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Khanewal",
+      "year": 2023,
+      "yield_kg_per_acre": 1410.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Layyah",
+      "year": 2023,
+      "yield_kg_per_acre": 1150.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Multan",
+      "year": 2023,
+      "yield_kg_per_acre": 1370.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Okara",
+      "year": 2023,
+      "yield_kg_per_acre": 1460.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rahim Yar Khan",
+      "year": 2023,
+      "yield_kg_per_acre": 1450.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Rawalpindi",
+      "year": 2023,
+      "yield_kg_per_acre": 780.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sahiwal",
+      "year": 2023,
+      "yield_kg_per_acre": 1480.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sargodha",
+      "year": 2023,
+      "yield_kg_per_acre": 1330.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sheikhupura",
+      "year": 2023,
+      "yield_kg_per_acre": 1340.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Sialkot",
+      "year": 2023,
+      "yield_kg_per_acre": 1290.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Toba Tek Singh",
+      "year": 2023,
+      "yield_kg_per_acre": 1420.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    },
+    {
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "district_name": "Vehari",
+      "year": 2023,
+      "yield_kg_per_acre": 1390.0,
+      "source": "Crop Reporting Service (CRS) Punjab Final Estimates (2023)",
+      "notes": null
+    }
+  ]
+}
