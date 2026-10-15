@@ -15,8 +15,9 @@ Much of the Flutter UI renders `SampleData`, so a screen existing does **not** m
 | `backend/` | Node 18 + Express 4 REST API, PostgreSQL via `pg`. The only entry point for clients. | `npm run dev` · `npm test` |
 | `cropsify/` | Flutter 3.24 app — landowner, manager, worker roles in one binary | `flutter run` · `flutter analyze` |
 | `cropsify-agro-service/` | FastAPI crop-recommendation microservice, own `agro_kb` schema. Never public. | `uvicorn app.main:app --reload --port 8000` · `pytest -q` |
+| `ml/satellite-service/` | FastAPI satellite ML microservice — Sentinel-2 fetch, NDVI/NDMI, DBSCAN stress zones (strategy steps 3–6). Stateless, no database; loopback only. | `uvicorn app.main:app --reload --port 8001` · `pytest -q` |
 | `web/` | Vite + React + Tailwind admin panel | `npm run dev` |
-| `ml/` | TFLite disease model + reference Dart inference code. Artifacts only, no service. | — |
+| `ml/` | TFLite disease model artifacts. Inference runs in the Flutter app, not here. | — |
 | `backend/migrations/` | Plain SQL, applied in filename order on every API start. Must be idempotent. | `npm run migrate` |
 
 Architecture, data flow and service boundaries: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

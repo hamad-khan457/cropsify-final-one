@@ -48,13 +48,13 @@ Dependency-driven, not SRS-numbered. Each stage unblocks the next.
 | Stage | Build | Why it comes here |
 |---|---|---|
 | **0 — done** | Auth, parcels + PostGIS, crop recommendation pipeline, admin panel | The spine: identity, land, and the one working agent |
-| **1** | Tasks & delegation (SRS M5) | Every agentic loop in the SRS terminates in "create a task and assign it". Nothing downstream works without this table |
-| **2** | Managers & workers (M4, M1 FE-6/7) | A task needs someone to be assigned to. Manager–parcel linkage and worker records |
-| **3** | Attendance & wages (M1 FE-6/11) | First real proof-of-work loop; uses the PostGIS boundary for the geofence |
-| **4** | Expenses & budgets (M7) | Completes the accountability triangle: work done, money spent, both with photo evidence |
-| **5** | Weather (M8) | Cheapest external signal; feeds advisories and calendar adjustment |
-| **6** | Disease detection wiring (M6) | Model exists in `ml/`, backend records results — connect the phone to the screen |
-| **7** | Satellite monitoring (M3) | Heaviest lift, and needs stages 1–2 to have somewhere to send an investigation task |
+| **1 — done** | Tasks & delegation (SRS M5) | Every agentic loop in the SRS terminates in "create a task and assign it". Nothing downstream works without this table |
+| **2 — done** | Managers & workers (M4, M1 FE-6/7) | A task needs someone to be assigned to. Manager–parcel linkage and worker records |
+| **3 — done** | Attendance & wages (M1 FE-6/11) | First real proof-of-work loop; uses the PostGIS boundary for the geofence |
+| **4 — done** | Expenses & budgets (M7) | Completes the accountability triangle: work done, money spent, both with photo evidence |
+| **5 — done** | Weather (M8) | Cheapest external signal; feeds advisories and calendar adjustment |
+| **6 — done** | Disease detection wiring (M6) | On-device TFLite in `lib/data/ml/`; the screen captures, classifies and records. Treatment guidance (FE-2/3/4) is still missing and is a *data* gap, not an ML one |
+| **7 — done** | Satellite monitoring (M3) | Real Sentinel-2 → NDVI/NDMI → DBSCAN zones → risk + investigation task for the manager. No U-Net (no training data); statistical confirmation instead, stated in ARCHITECTURE.md |
 | **8** | AI assistant (M9) | Retrieval over a knowledge base plus live farm data — needs the farm data to exist first |
 
 Detail and current status per feature: [SRS-COVERAGE.md](SRS-COVERAGE.md).

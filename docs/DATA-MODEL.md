@@ -19,7 +19,10 @@ so `users.email` stays unique and meaningful.
 `attempts`, `expires_at`. Attempt and resend ceilings come from env (`OTP_MAX_ATTEMPTS`,
 `OTP_MAX_RESEND_ATTEMPTS`), added in migration 007.
 
-**`refresh_tokens`** — `token_hash unique` (SHA-256, never the token), `device_info`, `ip_address`,
+**`refresh_tokens`** — one row per refresh token, grouped into **sessions** (migration 027): `session_id`,
+`session_started_at`, `last_used_at`, `device_name`, `location`, `location_source` ('gps' | 'ip') are copied
+forward on every rotation, so one sign-in on one phone stays one entry in Security & devices.
+`device_tokens.session_id` ties a phone's push registration to its session. Plus `token_hash unique` (SHA-256, never the token), `device_info`, `ip_address`,
 `is_revoked`, `expires_at`. Refresh tokens carry a `jti` so two sign-ins in the same second cannot
 produce byte-identical JWTs and collide on the unique hash.
 
@@ -40,7 +43,7 @@ produce byte-identical JWTs and collide on the unique hash.
 | `soil_type`, `ph_level`, `soil_ec_ds_m`, `nitrogen`, `phosphorus`, `potassium`, `irrigation` | agronomic inputs; `soil_ec_ds_m` added in 009 |
 | **`coordinates jsonb`** | `[{lat, lng}]` — the app's wire format, kept for the client |
 | **`boundary geometry(Polygon,4326)`** | **Authoritative shape.** GIST-indexed (`idx_parcels_boundary`). Added and backfilled in 010 |
-| `active_crop`, `ndvi_score decimal(4,3)` | `ndvi_score` is **written by nothing** — reserved for Module 3 |
+| `active_crop`, `ndvi_score decimal(4,3)` | `ndvi_score` is written by the `poll_satellite` job from each usable pass's mean NDVI; `ndvi_observed_on` dates it |
 | `is_active` | soft delete |
 
 `coordinates` and `boundary` are written together in one transaction (`parcel.repository.create/update`)
@@ -77,8 +80,18 @@ clock and GPS are both settable by hand, so only `created_at` is evidence.
 
 **`manager_profiles`, `parcel_managers`, `manager_invitations`, `manager_ratings`** —
 `parcel_managers` is the authorisation table the whole landowner side reads through
-`parcel.access.js`. Revocation is a soft close so past responsibility stays answerable. Invitation
+`parcel.access.js`. **A parcel has at most one active manager** (`idx_parcel_managers_one_per_parcel`, partial
+unique on `parcel_id WHERE is_active`, migration 032); a manager may hold any number of parcels. Writes that
+give a parcel a manager lock the parcel row first. Revocation is a soft close so past responsibility stays answerable. Invitation
 tokens are stored **hashed**, never raw.
+
+**`manager_salary_scales`, `manager_salary_rates`, `manager_payments`** (migration 033) — manager pay.
+All append-only: a scale change is a new version (the latest is current; `bands` JSONB of area bands), a
+salary change is a new rate row per assignment (`basis` `scale`, with the area and scale snapshotted, or
+`landowner`, reason required), and a mistaken payment is **voided with a reason**, never deleted. Earned is
+never stored — computed from the rates and the assignment dates on every read, like worker wages.
+`manager_invitations.monthly_salary_pkr` carries an offered salary to acceptance; `attachments.kind` gains
+`salary_receipt` (readable by the uploader and the manager it was paid to).
 
 **`tasks`, `subtasks`, `task_attachments`, `task_events`, `task_templates`** — `task_events` is
 **append-only** (FR5.10). There is no update or delete path to it and there must never be one: it is the
@@ -89,20 +102,38 @@ Utilisation is summed from approved expenses on read. A stored running total dri
 approval is reversed, and a budget figure that disagrees with the expenses behind it is worse than none.
 `submitted_at` is the server's clock (FR7.14).
 
-**`workers`, `attendance`, `worker_ratings`** — `attendance.is_within_geofence` is **three-state**:
+**`idempotency_keys`** (migration 026) — `(user_id, key)` → the stored 2xx reply of a write made with an
+`Idempotency-Key`, so a retried offline request is answered instead of repeated; `status_code = 0` while
+the first attempt is still running. Pruned after 7 days by `prune_idempotency_keys`.
+
+**`workers`, `attendance`, `worker_ratings`** — `attendance.recorded_offline` (migration 026) marks a
+check-in/out queued without signal: `check_in_at`/`check_out_at` are then the phone's time (bounded to 48 h),
+and `check_in_received_at`/`check_out_received_at` are the server's, kept side by side. `attendance.is_within_geofence` is **three-state**:
 true inside, false outside, **null when the parcel has no boundary drawn**. "We checked and it failed"
 and "we could not check" are different facts, and collapsing them into false would accuse a worker of
 something the data does not show. No wage column anywhere — pay is computed from the day's status and
 the worker's rate on request (FR1.42).
 
-**`message_threads`, `messages`** — two-party, always scoped to a parcel. `UNIQUE (parcel_id,
-landowner_id, manager_id)` makes opening a thread idempotent.
+**`message_threads`, `messages`** — two-party, always scoped to a parcel. A thread's `kind` is
+`landowner_manager` (landowner_id + manager_id) or `manager_worker` (manager_id + worker_user_id,
+landowner_id NULL), enforced by `message_threads_kind_check`. `UNIQUE (parcel_id, landowner_id, manager_id)`
+and the partial unique index on `(parcel_id, manager_id, worker_user_id)` make opening a thread idempotent.
+A message's `kind` is `text` (non-empty `body`) or `voice` (`attachment_id` → an `attachments` row of kind
+`voice_message`, `duration_ms` > 0), enforced by `messages_content_check` (migration 024).
+
+**`device_tokens`** — one FCM registration token per app install (`token` PK), moved to whoever signs in
+on that phone; pruned when FCM reports it dead. Feeds push in `notification.service` (migration 023).
 
 **`weather_observations`, `weather_forecasts`, `weather_alerts`** — polled every 30 minutes and cached
 per parcel (ER28); the API never calls the provider on a client's request. Everything carries
 `fetched_at` so a reading can be reported as stale rather than passed off as current. Alerts are
 `ON CONFLICT DO NOTHING`, deliberately not `DO UPDATE` — re-raising would wipe an acknowledgement every
 half hour and put the same undismissable card back in front of someone who already dealt with it.
+`weather_forecasts` holds one row per parcel per Pakistani day, **past days included** (migration 029):
+`source` is `'forecast'` (future days, plus the provider's report of the last 7) or `'archive'` (the
+two-year backfill). A forecast upsert never overwrites an archived day. `et0_mm` (FAO reference
+evapotranspiration) drives the irrigation advice, `mean_c` the history, and `hourly` (06:00–18:00 wind,
+rain chance, rain) the spray windows.
 
 **`seasonal_plans`, `plan_activities`** — generated from the recommendation's stored snapshot, not a
 fresh agro call, so the plan matches the decision the landowner actually accepted. `original_date` never
@@ -113,15 +144,66 @@ changes; the gap between it and `scheduled_date` is what makes a weather resched
 the resolution fields are writable. No delete route exists and none may be added. `source` and the
 free-form `details` are generic because satellite (8.3) and disease (8.4) will write to the same table.
 
+**`satellite_scenes`** (migration 022) — one Sentinel-2 pass over one parcel, `UNIQUE (parcel_id,
+acquired_on)` so re-reading an overlapping window never stacks a pass twice. `status` is `usable` or
+`cloudy` (more than 60% of the parcel's pixels masked, LI-1); a cloudy pass keeps its figures but not its
+pixels. `pixels` is a JSONB array of `[lon, lat, ndvi, ndmi]` — read whole, never queried into, so not a
+row per pixel. `image_ids` names the source granules, so any figure can be traced to the imagery.
+
+**`satellite_scenes.edge_trim_m`** — how far inside the boundary a pixel's centre had to be (strategy step 2;
+0 when the parcel was too narrow to trim). **`satellite_zones.model_version`** — the clustering model that
+drew the zone (`dbscan-py-v1`, the DBSCAN model in `ml/satellite-service`; older rows carry
+`dbscan-v1` from when it ran in-process in Node).
+
+**`satellite_zones`** — stressed pixels (NDVI < 0.40) clustered by the DBSCAN model in the parcel's
+UTM zone. Area is pixel count × pixel area, not the outline's area. `confirmed` is false for a field that
+is low everywhere (bare soil, fresh sowing) — drawn, never acted on — and `confirmation` says which check
+fired. `risk_id` links the Risk Log entry it filed or joined; a patch that persists joins the open entry.
+
+**`satellite_parcel_status`** — per-parcel run state for NFR-P3: `retry` after a failure (retried after
+6 h), `ok` after a success (next visit in 7 days). `parcels.ndvi_observed_on` dates the `ndvi_score`
+badge, which the job now writes.
+
 **`daily_briefings`** — the 07:00 push, stored as composed rather than regenerated on request. The
 briefing is a statement about a moment; regenerating it at noon would quietly rewrite what the landowner
 was told at seven.
 
 **`job_runs`** — every scheduled run, so a missed one is visible rather than silent.
 
+### Billing (migrations 028, 034)
+
+**`subscriptions`** — one row per landowner who has paid or been given Pro; **no row means Free**.
+`paid_until` is the end of the prepaid Pro period, moved 30 days on by each payment JazzCash confirms
+(from today or from the current end, whichever is later); `wallet_label` is the masked JazzCash number
+that paid. `granted_by_admin` is Pro without payment. The plan in force is `billing/plans.js
+effectivePlan`: admin grant, or `paid_until` in the future; otherwise Free. `reminded_for` /
+`expired_notified_for` hold the `paid_until` a reminder / "Pro has ended" notice was sent for, so each
+goes once per period. `BILLING_DEFAULT_PLAN=pro` puts landowners with no row on Pro (pilots, and the
+test suite).
+
+**`payments`** — one row per JazzCash attempt: `txn_ref_no` (ours, sent as `pp_TxnRefNo`),
+`amount_pkr` (from `plans.js`), `status` `pending`/`paid`/`failed`, JazzCash's `response_code` /
+`response_message` / `retrieval_ref`, `wallet_label`, `paid_until_after`. A row leaves `pending` once;
+only that change moves `paid_until`. No CNIC digits or full mobile numbers are stored. Migration 034
+dropped the Stripe-era columns and `stripe_events`.
+
+### Help & support (migration 030)
+
+**`support_faqs`** — the help centre. `slug` (unique; seeded rows use `ON CONFLICT DO NOTHING`, so
+an admin's edit survives replays), `category`, `roles TEXT[]`, `question`/`answer` plus
+`question_ur`/`answer_ur`, `sort_order`, `is_published` (hidden, never deleted), `updated_by`.
+
+**`support_tickets`** — one request. `ref BIGSERIAL` is the "#1042" users quote. `topic`, `subject`,
+`priority` (`urgent`/`medium`/`low`, set by `support.service`), `status`
+(`open`/`answered`/`resolved`), `diagnostics JSONB` (whitelisted keys only), `rating` 1–5 +
+`rating_note` once resolved, `resolved_at`, `last_message_at`.
+
+**`support_messages`** — the conversation: `from_staff`, `body`, optional `attachment_id` (kind
+`support_photo`, added to `attachments_kind_check` by this migration).
+
 ### Still not built
 
-No tables for satellite scans, anomaly zones, disease knowledge or assistant chat sessions.
+No tables for disease knowledge or assistant chat sessions.
 See [SRS-COVERAGE.md](SRS-COVERAGE.md).
 
 ## `agro_kb` — owned by the agro service
@@ -137,7 +219,8 @@ Defined in `cropsify-agro-service/app/tables.py` (SQLAlchemy Core, no ORM).
 | `zone_districts`, `zone_crops` | zone ↔ district and zone ↔ crop suitability mappings |
 | `crop_calendar` | PARC sowing/harvest windows per crop per zone |
 | `yield_observations` | training rows for the yield model |
-| `market_prices` | price per 40 kg; **admin-managed, currently placeholder figures** |
+| `market_prices` | price per 40 kg + input cost per acre, from a date. Punjab rows are derived daily from AMIS (`source` = the AMIS label, median FQP across mandis); other rows are admin-entered, and the national seed rows are still **placeholders** |
+| `mandi_prices` | raw AMIS.pk quotes: commodity, mandi, day, min / max / FQP in Rs/100 kg, `crop_id` it is pooled into. Unique per source, commodity, mandi and day — a re-import corrects the day (migration 0007) |
 | `yield_models` | trained model versions + fitted parameters; one is active |
 | `rotation_rules` | which crop should not follow which |
 | `kb_audit` | append-only admin write log: action, before, after, `admin_user_id` (from the verified JWT), timestamp |

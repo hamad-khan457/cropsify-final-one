@@ -26,6 +26,21 @@ Every response, success or failure, uses the same shape (`backend/src/utils/resp
   `parcels` returns `area_acres`; the request that created it sent `areaAcres`. This asymmetry is
   intentional and the Dart models depend on it.
 
+## Offline writes — `Idempotency-Key`
+
+The app queues field work while there is no signal and sends it when the connection returns. On a weak
+connection a request often reaches the server while the reply never reaches the phone, so the phone sends it
+again. These routes accept an **`Idempotency-Key: <uuid>`** header (the queue item's id):
+
+`POST /workers/attendance/check-in` · `/check-out`, `PATCH /tasks/subtasks/:id`, `POST /tasks/:id/attachments`,
+`POST /tasks/:id/submit`, `POST /attachments`, `POST /finance/expenses`, `POST /messages/threads/:id`.
+
+- First request with a key: runs; a **2xx** reply is stored (`idempotency_keys`, kept 7 days).
+- Same key again (same user): the stored reply is returned with `Idempotent-Replay: true`; nothing runs twice.
+- A request that failed (non-2xx) is forgotten, so its retry runs normally.
+- Same key still running → **409**; same key for a different method/path → **422** on `Idempotency-Key`;
+  a key that is not a UUID → **422**. Keys are per user. No header → unchanged behaviour.
+
 ## Status codes
 
 | Code | Used for |
@@ -33,6 +48,7 @@ Every response, success or failure, uses the same shape (`backend/src/utils/resp
 | 200 / 201 | success |
 | 400 | malformed request that is not field-level |
 | 401 | missing, invalid or expired token |
+| 402 | `code: PLAN_LIMIT` — the owner's plan does not allow it (a 3rd parcel on Free, a 9th on Pro); also `limit`, `plan`, `max`. Nothing was written |
 | 403 | authenticated but wrong role |
 | 404 | not found, **or owned by someone else** — never reveal existence |
 | 409 | unique violation (`pg` 23505) |
@@ -43,7 +59,10 @@ Every response, success or failure, uses the same shape (`backend/src/utils/resp
 ## Auth
 
 JWT bearer. Access token 15 m, refresh 7 d (`JWT_ACCESS_EXPIRES_IN` / `JWT_REFRESH_EXPIRES_IN`).
-Payload: `{ sub: userId, role, email }` — `req.user.sub` is the user id everywhere downstream.
+Payload: `{ sub: userId, role, email, sid }` — `req.user.sub` is the user id everywhere downstream; `sid` is the
+session (one sign-in on one phone). `auth.middleware` refuses a token whose session was logged out with
+**401 `code: SESSION_ENDED`** at once (15 s cache, cleared on logout); tokens without `sid` (issued before
+sessions) are accepted until they expire.
 
 Rate limits: `/auth/*` 300 req/15 min in dev, 40 in production (`AUTH_RATE_LIMIT_MAX`);
 everything under `/api/v1` 200 req/15 min.
@@ -53,9 +72,13 @@ everything under `/api/v1` 200 req/15 min.
 | POST | `/auth/register` | — | Creates a `pending_registrations` row and sends an OTP; no `users` row yet |
 | POST | `/auth/verify-otp` | — | Promotes the pending row to a user and returns a token pair |
 | POST | `/auth/resend-otp` | — | Capped by `OTP_MAX_RESEND_ATTEMPTS` + cooldown |
-| POST | `/auth/login` | — | Locks the account for 15 min after 5 failures (NFR-S2) |
+| POST | `/auth/login` | — | Locks the account for 15 min after 5 failures (NFR-S2). Optional `deviceName` ("Samsung Galaxy A51 · Android 13") starts a named session; `verify-otp` takes it too |
 | POST | `/auth/refresh` | refresh token | Rotates; the old hash is revoked |
-| POST | `/auth/logout` | access | `allDevices` revokes every refresh token |
+| POST | `/auth/logout` | access | Ends this phone's session (its `refreshToken`) — or every session with `logoutAll`; the phones logged out lose their push registrations |
+| GET | `/auth/sessions` | access | Security & devices: `[{ id, deviceName, location, startedAt, lastActiveAt, current }]`, live sessions only, this phone first |
+| POST | `/auth/sessions/logout-others` | access | Log out every phone except this one → `{ count }` |
+| DELETE | `/auth/sessions/:id` | access | Log out one phone (404 if not the caller's) |
+| PUT | `/auth/sessions/current/location` | access | `{ location }` — the phone's GPS-named city; replaces the IP-based guess (ip-api.com, public IPs only, background) |
 | POST | `/auth/forgot-password` · `/auth/reset-password` | — | Emailed link |
 | POST | `/auth/forgot-password-otp` · `/auth/reset-password-otp` | — | OTP variant for the mobile app |
 
@@ -65,7 +88,7 @@ everything under `/api/v1` 200 req/15 min.
 |---|---|---|
 | GET / PATCH | `/users/me` | Profile |
 | PUT | `/users/me/password` | Requires the current password |
-| GET / PUT | `/users/me/notifications` | Preferences are **stored, not yet acted on** |
+| GET / PUT | `/users/me/notifications` | `preferences` (`push_alerts`, `email_digest`, `sms_alerts`, quiet hours) and, on GET, `channels: { push, email, sms, phone }` — what this server can deliver on. PUT changes only the fields sent; an explicit `null` clears quiet hours. Each switch is acted on: push (FCM, respects quiet hours unless urgent), email (the 19:00 PKT daily summary, `jobs/digest.jobs.js`, only on days with news, once a day via `email_digests`), SMS (urgent types only, Twilio — **written but off** until `TWILIO_*` are set; logs what it would send) |
 | GET | `/users/me/export` | User's own data (FR1.4) |
 | DELETE | `/users/me` | Deactivate |
 
@@ -94,6 +117,26 @@ everything under `/api/v1` 200 req/15 min.
   leaves shape and area untouched.
 - `boundary` is **never** returned to a client. Responses carry `coordinates` and `area_acres`.
 
+## Places — `/places` (authenticated)
+
+The parcel map's search box. Backed by **Photon** (OpenStreetMap data, no key; `PLACES_API_BASE`
+overrides it), asked in English and inside Pakistan's bounding box.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/places/search?q=&lat=&lon=&limit=` | Search-as-you-type. `lat`/`lon` (the map's centre) rank nearby places first. Fewer than 2 characters → `[]` without asking the provider |
+| GET | `/places/reverse?lat=&lon=` | The named place nearest a point, or `place: null` |
+
+Each place is `{ name, subtitle, kind, area, district, state, lat, lon, bbox }`:
+- `kind` is `city`, `village`, `region`, `road` or `landmark`, for the icon and how far to zoom.
+- `subtitle` is where it is, most specific first ("Kot Addu District, Punjab").
+- `district` has no "District" suffix, and Islamabad stands in for the ICT. `area` + `district` pre-fill
+  the parcel's `location`, which crop plans read district candidates from.
+- `bbox` is `{south, west, north, east}` when the place has an extent.
+
+Answers are cached in memory for 24 h (500 queries), keyed by the query and the bias point rounded to
+~10 km. A provider failure returns **502** "Place search is unavailable right now".
+
 ## Recommendations — `/recommendations` (landowner)
 
 | Method | Path | Notes |
@@ -112,9 +155,17 @@ Accepting a plan currently only records the choice; it does **not** yet generate
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/scan/predict` | **Records** a result the phone computed. No inference happens server-side |
-| GET | `/scan/history` | The caller's scans |
+| POST | `/scan/predict` | **Records** a result the phone computed. No inference happens server-side. `parcelId` is optional but access-checked — a parcel the caller cannot reach is a 404 |
+| GET | `/scan/history` | The caller's own scans, newest first. A scan is a person's observation, so it is user-scoped, not parcel-scoped |
 | GET | `/scan/:id` | One scan |
+
+`POST /scan/predict` answers **flat**, not in the `{ success, message, data }` envelope — it predates the
+envelope and `ScanRepository` reads `id` straight off the body. `backend/tests/wire-shape.test.js` pins
+that, because wrapping it would leave every scan without a server id and nothing else would notice.
+
+Body: `{ disease, rawLabel, confidence (0–100), status: healthy|warning|danger, crop?, parcelId?, top5[] }`,
+where each `top5` entry is `{ disease, raw_label, confidence, status }` — camelCase at the top level,
+snake_case inside the candidates. The asymmetry is real; see `scan.validators.js`.
 
 ## Notifications — `/notifications` (authenticated, self-scoped)
 
@@ -124,6 +175,17 @@ Accepting a plan currently only records the choice; it does **not** yet generate
 | GET | `/notifications/unread-count` | Badge |
 | PATCH | `/notifications/:id/read` | 404 for someone else's row |
 | POST | `/notifications/read-all` | Returns how many changed; a no-op the second time |
+| POST | `/notifications/devices` | `{ token, platform: 'android'\|'ios' }` — this phone's FCM token. Upserts on the token, so a phone moves to whoever signs in on it |
+| DELETE | `/notifications/devices` | `{ token }` in the body (not the path — it is the phone's credential). Sign-out; only the owner's own token |
+
+**Push** (`push.provider.js`, Firebase Cloud Messaging — the transport only, auth stays ours): when
+`resolveChannels` allows push and `FIREBASE_SERVICE_ACCOUNT` is set, `notify()` sends to every registered
+phone of the user **in the background** (never awaited by the action that caused it). Payload:
+`notification {title, body}` for the tray; `data {notificationId, type, entityType, entityId}` (strings)
+for the app to open the right screen; Android channel `urgent` (high priority) for urgent types, else
+`general`; iOS badge = unread count. Tokens FCM reports as unregistered are deleted; a successful send sets
+`notifications.delivered_push`. Without credentials push is off and nothing else changes. Setup:
+[PUSH-SETUP.md](PUSH-SETUP.md).
 
 **Nothing writes this table directly.** Modules call `notification.service.notify(userId, type, {...})`,
 which is also where the delivery rules live: channel toggles and quiet hours from
@@ -159,14 +221,37 @@ in that service; an unknown type throws rather than silently writing a row nobod
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/managers/search` | Landowner only. Filter by name, location, crop, rating |
-| GET/POST | `/managers/assignments` | `?parcelId=` to read; POST assigns (landowner) |
-| PATCH/DELETE | `/managers/assignments/:id` | Change limits · soft revoke |
-| GET/POST | `/managers/invitations` | Token returned **once**; only its SHA-256 is stored |
-| POST | `/managers/invitations/accept` | Single-use, transactional |
-| GET | `/managers/me/parcels` | The manager's own view |
+| GET | `/managers/search` | Landowner only. `q` matches name, location, speciality, or an **exact** email/phone |
+| GET | `/managers/:id` | Full profile, including `email` and `phone` (search omits email) |
+| GET/POST | `/managers/assignments` | `?parcelId=` to read; POST assigns (landowner). Optional `budgetPkr` → `data.budget`. **One manager per parcel:** a parcel that has one → 409 `code: PARCEL_HAS_MANAGER` with `currentManager {id, name, assignmentId}`, unless `replace: true`, which closes the current assignment in the same transaction (`data.replaced`) |
+| PATCH/DELETE | `/managers/assignments/:id` | Change limits · soft revoke. DELETE while salary is owed → 409 `code: UNPAID_SALARY`, `owedPkr` (use `/settle`) |
+| GET/POST | `/managers/invitations` | Token returned **once**; only its SHA-256 is stored. Optional `phone`, `budgetPkr` → `data.budget`. A parcel that already has a manager → 409 `PARCEL_HAS_MANAGER` (remove them first) |
+| DELETE | `/managers/invitations/:id` | Withdraw an invitation |
+| POST | `/managers/invitations/accept` | Single-use, transactional. 409 `PARCEL_HAS_MANAGER` if the parcel was given to someone else meanwhile (the invitation is not consumed). Assigning or accepting closes the parcel's other open invitations |
+| GET | `/managers/assignments/:id/pay` | Landowner of the parcel, or that manager (others 404). `{ assignment, salary, suggested, earnedPkr, paidPkr, owedPkr, months[], rates[], payments[] }` — all computed server-side |
+| PUT | `/managers/assignments/:id/salary` | Landowner. `{ monthlySalaryPkr, reason }` (reason required) from today, or `{ followScale: true }` to return to the admin scale. Notifies the manager (`salary_changed`) |
+| POST | `/managers/assignments/:id/payments` | Landowner. `{ amountPkr, method: cash\|bank\|mobile_wallet\|other, paidOn?, note?, receiptAttachmentId? }`. More than owed → 422 `amountPkr` (no advances); future `paidOn` → 422. Notifies `salary_paid` |
+| POST | `/managers/assignments/:id/payments/:paymentId/void` | Landowner, `{ reason }`. Voided, never deleted |
+| POST | `/managers/assignments/:id/settle` | Landowner. Records a final payment of exactly what is owed (`is_settlement`) and removes the manager, in one transaction |
+| GET | `/managers/me/pay` | Manager: every assignment's pay view plus `totals` |
+| GET | `/managers/salary-suggestion?parcelId=` | Landowner: the scale's salary for the parcel's measured area, or `reason` why there is none |
+| PUT | `/managers/me/profile` | The manager's own location, experience, specialities, bio, availability |
+| GET | `/managers/me/parcels` | The manager's own view, including each parcel's `coordinates` (the boundary their satellite map draws) |
 | GET | `/managers/:id/performance` | See the caveat below |
 | GET/POST | `/managers/:id/ratings` | One per manager, per parcel, per month |
+
+`budgetPkr` (assign and invite) sets the **parcel's** budget, not a per-manager one: the parcel's live
+budget is changed to that amount, or one is opened for the current season, named by the server
+(`Rabi 2026-27` for October–March, `Kharif 2027` for April–September, Karachi time). It runs only after
+every check passes — a refused assignment, or an invitation whose email could not be sent, leaves the
+budget as it was. The public `GET /invite/:token` page (outside `/api/v1`) is what the email links to.
+
+**Manager salary.** A monthly salary per assignment. Assign and invite take an optional `monthlySalaryPkr`;
+without it the salary is the admin scale's band for the parcel's **measured** area (none if there is no
+scale or no area — the screen then offers "Set salary"). Earned is computed on every read: each **completed**
+Pakistani day earns the salary in force that day ÷ days in its month, so the day of assignment or removal
+itself earns nothing and a whole month earns exactly the salary. `owed = earned − paid` (non-voided). A
+manager owed money cannot be removed (DELETE) or replaced (`replace: true` → 409 `UNPAID_SALARY`).
 
 `performance` returns `scoreBasis: { weights, measuredComponents, coverage }`. Components with no source
 report `available: false` and the score is **re-normalised over what is measurable** — scoring them zero
@@ -185,6 +270,7 @@ number.
 | POST | `/tasks/:id/approve` · `/reject` | Landowner only; reject needs a `reason` |
 | POST | `/tasks/:id/subtasks` · `/attachments` | |
 | PATCH/DELETE | `/tasks/subtasks/:id` | A worker may only set `isDone` on their own |
+| GET | `/tasks/subtasks/mine` | The caller's own jobs (subtasks assigned to their login) with `task_title`, `task_status`, `priority`, `due_at`, `parcel_name`. Needs no parcel access — how a worker sees their work |
 | GET | `/tasks/reports` | Completion rate, turnaround, overdue |
 
 The lifecycle is enforced server-side: `pending ⇄ in_progress ⇄ done → pending_review → approved`,
@@ -213,10 +299,10 @@ fraud.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET/POST | `/workers` · PATCH/DELETE `/:id` | Manager registers |
-| POST | `/workers/attendance/check-in` · `/check-out` | Worker role only |
+| GET/POST | `/workers` · PATCH/DELETE `/:id` | Manager registers. With no `userId`, a `phone` matching an active **worker** login links it. A worker calling GET gets only their own record(s) |
+| POST | `/workers/attendance/check-in` · `/check-out` | Worker role only. Optional `occurredAt` (ISO) for work queued offline: accepted only within the last **48 h** and not in the future (2 min clock skew) — else 422 on `occurredAt`. It becomes `check_in_at`/`check_out_at`, decides the work date and late/present, sets `recorded_offline`, and the server's own time is kept in `check_in_received_at`/`check_out_received_at`. Without it the server stamps the time (FR1.39) |
 | GET/PATCH | `/workers/attendance` · `/attendance/:id` | Override needs a `reason` |
-| GET/POST | `/workers/:id/attendance` | Month calendar · record a day by hand |
+| GET/POST | `/workers/:id/attendance` | Month calendar (a worker may read their own) · record a day by hand |
 | GET | `/workers/:id/wages` | Computed from attendance, with the breakdown |
 | GET/POST | `/workers/:id/ratings` | Feedback ≥10 characters |
 
@@ -229,24 +315,119 @@ three-state; see [DATA-MODEL.md](DATA-MODEL.md).
 
 | Method | Path | Notes |
 |---|---|---|
-| GET/POST | `/messages/threads` | A manager need not name anybody |
-| GET/POST | `/messages/threads/:id` | GET also marks the other side's messages read |
+| GET | `/messages/contacts` | Who the caller may start a conversation with, one row per person and parcel: `{ user_id, full_name, role, parcel_id, parcel_name }` |
+| GET/POST | `/messages/threads` | POST `{ parcelId, userId }` (`managerId` still accepted). A manager naming nobody opens the landowner thread |
+| GET/POST | `/messages/threads/:id` | GET also marks the other side's messages read. POST text `{ body }` or voice `{ kind: 'voice', attachmentId, durationMs }` |
 | POST | `/messages/threads/:id/read` · GET `/messages/unread-count` | |
 
-Paginated by **cursor** (`before`), not offset — a conversation grows while it is read. Access needs
-*both* participation and current parcel access, so a revoked manager loses the thread.
+**Who talks to whom** — the chain of responsibility on the parcel, enforced by the service:
+landowner ↔ manager (thread `kind` `landowner_manager`) and manager ↔ worker (`manager_worker`, worker
+must have an account linked to their worker record). A landowner and a worker never share a thread, and
+a landowner does not see a manager's worker conversations.
+
+**Voice messages** — record `.m4a` (AAC), upload it to `POST /attachments` with `kind=voice_message`
+(the bytes must be audio; audio is refused for any other kind), then send `{ kind: 'voice',
+attachmentId, durationMs }` (≤ 5 min; the recording must be the sender's own). The other participant
+plays it through `GET /attachments/:id/file`, which allows a `voice_message` to anyone who can see its
+thread. The notification reads "Voice message (0:12)".
+
+Paginated by **cursor** (`before`), not offset — a conversation grows while it is read. Each participant
+sees a thread while *they* are still on its parcel (owner, actively assigned manager, active worker), so a
+revoked manager or removed worker loses the thread while the other side keeps the record.
 
 ## Weather — `/weather` (read-only)
 
 | Method | Path | Notes |
 |---|---|---|
+| GET | `/weather/parcels` | Every visible parcel: latest `temp_c`, `condition`, `open_alerts` — the app's parcel switcher. Cache only |
 | GET | `/weather/parcels/:id` | Current + forecast + alerts + `hasData` |
-| GET | `/weather/parcels/:id/spray-windows` · `/history` | |
+| GET | `/weather/parcels/:id/spray-windows` | Next 5 days rated `safe`/`caution`/`unsafe`, each with `reasons` and `bestWindow: {from, to}` — the best run of ≥ 2 calm, dry daylight hours (null when rated on daily figures) |
+| GET | `/weather/parcels/:id/advisory` | FR8.4/8.9: `{ crop, stage, kc, general, advisories[3–5], waterBalance, calendarChanges, hasData }` — see below |
+| GET | `/weather/parcels/:id/history?from&to` | FR8.6/FE-3: `{ from, to, earliest, days, months, totals, seasons, thisSeason }`. `from` is clamped to two years back; `to` before `from` → 422 on `to` |
 | GET/POST | `/weather/alerts` · `/alerts/:id/acknowledge` | |
 
-Served from the cache the poller fills — **nothing here calls the provider**. `current.stale` and
-`ageMinutes` are returned so a client can label an old reading instead of presenting it as now, and
-`hasData: false` says a parcel has never been polled rather than returning an empty forecast.
+The provider is **Open-Meteo** (no API key; `WEATHER_API_BASE` overrides the endpoint), asked for the
+centroid of the parcel's PostGIS boundary, with daily figures in Pakistan time. The poller stores every
+parcel's reading every 30 minutes. `GET /weather/parcels/:id` serves that cache, but first fetches the
+one parcel afresh when its reading is over 30 minutes old (at most once per 5 minutes per parcel); if
+the provider is down it serves the cache. `current.stale` and `ageMinutes` are returned so a client can
+label an old reading instead of presenting it as now, and `hasData: false` says a parcel has no weather
+(no boundary drawn) rather than returning an empty forecast. Only the poller raises alerts.
+
+The one forecast request also returns the **last 7 days** (`past_days`), the FAO reference
+evapotranspiration (`et0_fao_evapotranspiration`) and **hourly** wind / rain chance for 06:00–18:00. A
+spray day is rated by its best run of hours, not its gustiest one, and a window with rain due within
+2 hours after it is downgraded to `caution` ("use a rainfast product").
+
+**Advisory** (`weather.advisory.js`, pure). Crop and stage come from the parcel's active plan (its stored
+FAO-56 `stageBoundaries`); the crop's `kc`, `temperature_c`, `rooting_depth_m` and `depletion_fraction_p`
+come from the agro service (`GET /crops/:id`, cached 6 h; unreachable → advice without them). Each item
+is `{ id, kind, severity: high|medium|info, title, detail, basis }` — `basis` states the figures used.
+- *Irrigation*: crop water use = ET0 × Kc since the last watering on the calendar (else sowing, else an
+  assumed 14 days — named in the basis); rain below 5 mm is ignored, above it 80 % counts. Compared with
+  p × soil water (FAO-56 Table 19, by `parcels.soil_type`) × rooting depth → `irrigate` / `soon` /
+  `delay` (enough rain due in 3 days) / `ok`.
+- *Heat / cold*: forecast against the crop's own `absolute_max` / `absolute_min` (wheat: 35 °C, below
+  the 42 °C ER29 alert), with stage-specific action.
+- *Disease watch*: 2 of the next 3 days humid and inside the crop's disease band (wheat → rust, rice →
+  blast, potato/tomato → late blight, …) — a watch, never a diagnosis.
+- *Spray, sowing, fertiliser, harvest*: activities due in the next 5 days checked against the forecast.
+- Without an active plan the advice is `general: true` and says so. `calendarChanges` lists activities
+  the reschedule job moved (`original_date` → `scheduled_date`, `reschedule_reason`).
+
+Alerts raised for a parcel with an active plan get a crop- and stage-specific first recommendation
+(FE-2), which is also the push notification's body.
+
+**History.** Days come from `weather_forecasts` rows dated before today — the archive backfill
+(`source: 'archive'`, Open-Meteo ERA5, no key, `WEATHER_ARCHIVE_BASE` overrides) or the forecast API's
+report of a past day (`'forecast'`); a day with neither falls back to our own readings (`'observed'`).
+`seasons` puts each `crop_history` row beside its window's rain and mean temperature (windows by harvest
+year: rabi Nov(y−1)–Apr(y), kharif May–Oct, zaid Mar–Jun; `complete: false` under 80 % coverage).
+`thisSeason` compares the season so far with the same dates in the two seasons before
+(`rainDiffPct`, `tempDiffC`; null when nothing fair to compare). `npm run weather:backfill -- [ids|all]`
+fills history immediately; the `backfill_weather_history` job (every 6 h) keeps it current.
+
+Tests run against the dev database, so every `pollWeather` call in a test passes `parcelIds` — an
+unscoped poll with a stub provider once wrote 23 °C onto every real farm.
+
+## Market prices — `/prices` (landowner, manager; read-only)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/prices?province` | FR2.10: one row per active crop — `price_pkr_per_40kg`, `input_cost_pkr_per_acre`, `effective_from`, `age_days`, `source`, `notes`, `status`, `latest_market {price_date, quotes, markets, median/low/high_pkr_per_40kg}`, `amis_coverage`. Without `province`, national figures only |
+| GET | `/prices/:cropId/history?province&days` | `daily` (Punjab mandi median / low / high per day) and `prices` (the `market_prices` rows that took effect). `days` 1–730, default 90 |
+| GET | `/prices/:cropId/markets?on` | Each mandi's quote for one day (default: the latest), per 40 kg and as quoted per 100 kg |
+
+`status` says how far to trust a figure: `live` (from AMIS within 7 days), `stale` (from AMIS, older),
+`manual` (an admin's figure), `placeholder` (the unverified seed value), `missing`. The data is the agro
+service's (`GET /api/v1/prices…`, proxied); nothing here writes a price. A worker gets 403. `province`
+must be one of the agro service's provinces, `cropId` a crop id — anything else is 422 before the call.
+
+**Where the numbers come from.** The `import_market_prices` job (every 6 h) asks the agro service to
+import from [AMIS.pk](http://www.amis.pk), the Punjab Agriculture Marketing Information Service: every
+mandi's daily auction quote is stored, and each crop's Punjab price becomes the **median fair-quality price
+(FQP)** across mandis that day, converted from Rs/100 kg to Rs/40 kg, with the input cost carried from the
+latest admin-entered price. An admin's price for the same crop and day is never overwritten. Sugarcane,
+berseem and soybean are not quoted by AMIS and stay admin-managed (`amis_coverage` says why).
+
+## Satellite — `/satellite` (read-only)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/satellite/parcels/:id` | Latest usable pass, its zones, `limitations`. `?pixels=false` drops the pixel array |
+| GET | `/satellite/parcels/:id/history` | Every pass, newest first, cloudy ones marked. `?limit=1..104` (default 26) |
+| GET | `/satellite/zones/:id` | One zone with its drop, likely cause and the action taken |
+
+Parcel access as everywhere else (owner or assigned manager; a stranger gets **404**). **Nothing here
+fetches imagery** — the `poll_satellite` job does, every six hours, visiting each parcel weekly (CON-8: the
+agent exposes no controls; a "refresh" button would let one user spend the whole imagery budget).
+The job's analysis runs in the internal satellite microservice, which no client can reach; its API
+(`/health`, `POST /api/v1/analyse`) is in [ml/satellite-service/README.md](../ml/satellite-service/README.md).
+
+`scene.pixels` is `[[lon, lat, ndvi, ndmi], …]` — positional, `ndmi` may be `null`. `acquired_on` is a
+plain `YYYY-MM-DD` (the satellite's date, not the fetch time). `limitations` is always non-empty and is
+meant to be shown verbatim: map age, a newer pass lost to cloud, a failed run, the 10 m pixel limit.
+A zone's `investigation_task` is `true` only when a task really exists.
 
 ## Plans & calendar — `/plans`
 
@@ -277,6 +458,57 @@ permanent. Do not add either.
 different answers and a progress bar cannot show both. The briefing claims nothing about crop health,
 because nothing measures it yet.
 
+## Billing & plan — `/billing` (landowner)
+
+Free (2 parcels) or Pro (PKR 4,500 / month: 8 parcels). Every feature — managers, satellite and the
+rest — is on both; the plans differ only in parcel count. Paid through **JazzCash's Mobile Wallet API**,
+one prepaid 30-day period at a time — nothing renews by itself. Limits and the price live in
+`billing/plans.js`; the plan is never taken from the app — only JazzCash's signed answer makes anyone Pro.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/billing` | `plan`, `planName`, `source` (`jazzcash`/`admin`/`default`/null), `paidUntil`, `wallet` (masked, `0300•••4567`), `pendingPayment {txnRefNo, amountPkr, createdAt}` or null, `canPay`, `limits`, `usage {parcels,managers}`, `pro {pricePkr, interval, periodDays, limits}`, `free`, `paymentsEnabled` |
+| POST | `/billing/pay` | Body `{ mobileNumber: "03XXXXXXXXX", cnicLast6: "123456" }` (422 field errors otherwise; `+92`/spaces accepted). The server makes the reference, takes the amount from `plans.js`, and calls JazzCash, which asks the landowner for their MPIN — the request is held open up to ~70 s. Answers `{ payment: { txnRefNo, amountPkr, status: paid\|pending\|failed, message }, billing }`. Paid adds 30 days from today or from the current `paidUntil`, whichever is later. 409 admin-given Pro, a full period already paid ahead, or `code: PAYMENT_PENDING` while an earlier payment may still be approved (3 min). 503 JazzCash credentials missing |
+| POST | `/billing/refresh` | Asks JazzCash (status inquiry) about the newest pending payment and settles it. Same answer shape; `payment: null` when nothing is pending |
+
+Limits are checked where things are added: `POST /parcels` counts against the plan's parcel limit. The
+manager and satellite checks (`POST /managers/*`, `GET /satellite/parcels/:id[/history]`) still read
+`plans.js`, but both plans allow them, so they never refuse today. A lapsed plan never deletes
+anything — only new parcels are refused.
+
+No callback URL is needed. A payment the app stopped waiting for is settled by `/billing/refresh` or by
+the hourly `billing_renewals` job, which also sends a reminder 3 days before `paidUntil`
+(`billing_expiring`) and a notice when it has passed (`billing_expired`). A payment settled twice
+extends Pro once. CNIC digits and full wallet numbers are never stored.
+
+## Help & support — `/support` (landowner, manager, worker)
+
+Self-service first, then a person. Every request is the caller's own; anyone else's is 404.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/support` | `{ contact {email,phone,hours}, faqs[], activeTickets }`. FAQs filtered to the caller's role; `question_ur`/`answer_ur` for the worker app. Contact comes from `SUPPORT_EMAIL` / `SUPPORT_PHONE` / `SUPPORT_HOURS` |
+| GET | `/support/tickets` | The caller's requests, latest activity first, resolved last, with `last_message` / `last_from_staff` |
+| POST | `/support/tickets` | `{ topic, subject, message, diagnostics?, attachmentId? }` → 201 with the conversation. **Server sets** `priority` (from the topic, raised by urgent words), `status`, `ref` and times; `diagnostics` is whitelisted to known keys plus the caller's role. 5 open requests max → 429 `code: TOO_MANY_REQUESTS`. The photo must be the caller's own `support_photo` upload |
+| GET | `/support/tickets/:id` | The request and its `messages[]` |
+| POST | `/support/tickets/:id/messages` | `{ body, attachmentId? }` — moves it back to `open`; on a resolved one, reopens it and clears the rating |
+| POST | `/support/tickets/:id/rating` | `{ rating 1–5, note? }` — 409 until resolved |
+
+Status: `open` (waiting on the team) → `answered` (waiting on the user) → `resolved`.
+
+## Help & support admin — `/admin/support` (role `admin`)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/support/tickets` | `?status=active\|open\|answered\|resolved&priority=&q=&limit=&offset=` (`q` matches subject, name, email or `#ref`). Open first, urgent first, longest waiting first. Plus `summary {open, answered, urgentOpen, avgRating, rated}` |
+| GET | `/admin/support/tickets/:id` | With the user's name, email, phone, role and the phone's diagnostics |
+| POST | `/admin/support/tickets/:id/messages` | `{ body }` → `answered`; `support_reply` notification plus an email copy |
+| POST | `/admin/support/tickets/:id/resolve` | `{ note? }` → `resolved`; `support_resolved` notification asks the user to rate. 409 if already resolved |
+| GET / POST | `/admin/support/faqs` | Every FAQ incl. hidden. POST `{ category, roles[], question, answer, questionUr?, answerUr?, sortOrder?, isPublished?, slug? }` |
+| PUT | `/admin/support/faqs/:id` | Partial update. FAQs are hidden (`isPublished: false`), never deleted |
+
+Support photos (`/attachments/:id/file`) are readable by the sender and by admins.
+
 ## Admin — `/admin` (role `admin`)
 
 | Method | Path | Notes |
@@ -288,6 +520,7 @@ because nothing measures it yet.
 | GET | `/admin/insights/jobs` | FR10.2 — the scheduler's real last run per job |
 | GET | `/admin/users`, `/admin/users/:id` | Search, filter, paginate |
 | PATCH | `/admin/users/:id/status` | Suspend / reactivate |
+| PUT | `/admin/users/:id/plan` | `{ pro: boolean }` — Pro without payment (landowners only, else 422). The user list and detail carry `plan` and `pro_granted` |
 
 The `insights/*` routes span **every** account and exist only here. The
 landowner-facing reports scope to `accessibleParcelIds`, which is empty for an
@@ -295,6 +528,13 @@ admin, so these are a separate query rather than the same one unscoped — and t
 role gate is the only thing between a manager and every landowner's finances.
 All read-only: the panel oversees, it never approves or rejects on a landowner's
 behalf.
+
+### Manager salary scale (admin)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/manager-salary-scale` | `{ current, history }` — every published version, newest first |
+| POST | `/admin/manager-salary-scale` | `{ bands: [{min_acres, max_acres\|null, monthly_salary_pkr}], note }`. Bands start at 0, follow on without gaps, last is open-ended (else 422 `bands`). Inserts a new version and moves live assignments still on the scale to their new band from today; hand-set salaries are untouched. Returns `reratedAssignments` |
 
 ## Agro admin proxy — `/admin/agro` (role `admin`)
 
@@ -304,7 +544,7 @@ A thin authenticated gateway to the private agro service. The service trusts onl
 | Pattern | Goes to |
 |---|---|
 | `GET /admin/agro/kb/<path>` | agro `/api/v1/<path>` — read-only, roots limited to `crops`, `zones`, `calendar`, `sources`, `health` |
-| `ANY /admin/agro/<path>` | agro `/api/v1/admin/<path>` — crops, calendar, zones/:id/crops, districts/:name, rotation-rules, training/{yields,prices,models,summary}, reload, audit |
+| `ANY /admin/agro/<path>` | agro `/api/v1/admin/<path>` — crops, calendar, zones/:id/crops, districts/:name, rotation-rules, training/{yields,prices,models,summary}, `training/prices/import-amis` (POST, runs the AMIS import now; up to 10 min), reload, audit |
 
 Path segments are re-encoded and dot segments rejected, so a path cannot climb out of the prefix.
 

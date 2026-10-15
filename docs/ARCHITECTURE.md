@@ -30,12 +30,29 @@ flowchart LR
   models, its own Alembic migrations and test suite — not because of load. It has no host port in
   `docker-compose.yml`. It trusts only `X-Service-Token`, and the caller's identity is always taken from
   the JWT the Node API verified, never from the request body (see `agro-admin.routes.js`).
+- **The satellite ML is its own microservice** — `ml/satellite-service` (FastAPI, own container,
+  own dependencies and tests), as the SRS asks for ML services. It is **stateless and database-free**:
+  the Node API sends what an analysis needs and stores what comes back, so it never touches the
+  `public` tables. It trusts only its own `X-Service-Token` and is published on loopback only
+  (`127.0.0.1:8001`) for host-run tests, never the LAN. It runs strategy steps 3–6 — fetching
+  Sentinel-2 (Earth Search or Earth Engine), NDVI/NDMI, removing healthy pixels, DBSCAN, and the
+  comparison that confirms a zone — as `POST /api/v1/analyse`. Node keeps steps 1–2 (the boundary needs
+  PostGIS) and step 7 (task, Risk Log, notification), and stores everything. See
+  [ml/satellite-service/README.md](../ml/satellite-service/README.md) and
+  [SATELLITE-SETUP.md](SATELLITE-SETUP.md).
 - **Two schemas, one database.** `public` is the Node API's; `agro_kb` belongs to the `agro_kb` role,
   created by `postgres/init/10-agro-kb.sql` on first volume creation. Neither writes the other's tables.
   This keeps transactional integrity available if the two ever need to be joined, without coupling the
   codebases.
 - **Inference on the phone.** Images never leave the device; the backend's `scan` module only records
   what the phone computed. This removes an upload path, a GPU dependency and a privacy question at once.
+  It also removes the failure the SRS cares most about: a 2 MB leaf photo on rural 3G is the one request
+  that would not complete, and diagnosis is the feature most likely to be wanted standing in a field.
+  The cost is a 21 MB model inside the APK and an accuracy ceiling set at build time — accepted, because
+  a diagnosis that arrives is worth more than a slightly better one that times out. The server still
+  records the result, so history, parcel records and admin counts are unaffected by where the maths ran.
+  A client could lie about a scan the same way it could lie about anything it computes; a scan claims no
+  money and no wage, so the check on it is only that the parcel is one the caller can reach.
 
 ## Request paths
 
@@ -101,12 +118,26 @@ models*.py Pydantic request/response models
 alembic/   migrations for agro_kb
 ```
 
+## Offline
+
+```
+screen → AppState ──(no signal)──▶ Outbox (documents/offline/<userId>/outbox.json + copied photos)
+                                     │  SyncService: every 30 s, on app resume, on reconnection
+                                     ▼
+                         repository → ApiService (Idempotency-Key = item id) → API
+ApiService.authGet ── success ──▶ OfflineCache (one JSON file per URL)  ◀── network failure: served instead
+```
+
+Connectivity is learned from the requests themselves (`ApiService.onReachability`), not a plugin. The
+server stays the authority: queued attendance keeps the phone's time only within 48 h and is marked
+`recorded_offline` for the manager; a retried request is answered from `idempotency_keys`, never re-run.
+
 ## Data ownership
 
 | Schema | Owner | Holds |
 |---|---|---|
 | `public` | Node API | users, otps, refresh_tokens, password_resets, pending_registrations, notification_preferences, parcels (+ PostGIS `boundary`), crop_history, scans, crop_recommendations |
-| `agro_kb` | agro service | crops, crops_history, national_zones, punjab_zones, districts, zone_districts, zone_crops, crop_calendar, yield_observations, market_prices, yield_models, rotation_rules, kb_audit, dataset_meta |
+| `agro_kb` | agro service | crops, crops_history, national_zones, punjab_zones, districts, zone_districts, zone_crops, crop_calendar, yield_observations, market_prices, mandi_prices, yield_models, rotation_rules, kb_audit, dataset_meta |
 
 Full column detail: [DATA-MODEL.md](DATA-MODEL.md).
 
@@ -138,10 +169,15 @@ Flag these in any report; they are decisions, not omissions.
 
 | SRS says | Built | Why |
 |---|---|---|
-| Firebase Auth + Firebase Realtime DB + FCM (OE-7, SI-6) | Own JWT access/refresh + bcrypt; PostgreSQL; no push layer yet | Role logic and lockout rules belong next to the user table, not split across a second identity provider. Push delivery is still an open slot — FCM can be added behind the notification module without changing auth. |
+| Firebase Auth + Firebase Realtime DB + FCM (OE-7, SI-6) | Own JWT access/refresh + bcrypt; PostgreSQL; **FCM for push only** (`notifications/push.provider.js`, `device_tokens`, app `data/push/push_service.dart`) | Role logic and lockout rules belong next to the user table, not split across a second identity provider. FCM is used purely as the delivery pipe behind `notify()`; it knows nothing about accounts. Off until configured — see [PUSH-SETUP.md](PUSH-SETUP.md). |
 | Firebase Storage for photos (SI-6) | Not yet built | Deferred with the task/expense modules that need it |
-| PASSCO API for live prices (FR2.10) | `market_prices` table, admin-managed | No public PASSCO API exists; the table and the admin UI are the mechanism, a fetcher can fill it later. **Current figures are placeholders.** |
+| PASSCO API for live prices (FR2.10) | AMIS.pk import into `mandi_prices` → median per crop in `market_prices` (Punjab) | No public PASSCO API exists. AMIS has no API either: its pages are parsed, and a page that is not the expected grid in Rs/100 kg is refused rather than stored. Plain HTTP (its TLS fails). Other provinces and three crops stay admin-managed. |
 | MVC (1.11) | Layered modules, not MVC | Matches the actual shape; recorded here so the two words are not read as a contradiction |
+| Google Earth Engine for Sentinel-2 (SI-4, OE-10) | Earth Engine when `GEE_PROJECT` + a service-account key are set; otherwise **Element 84 Earth Search** — the public STAC catalogue over the Sentinel-2 L2A COGs on AWS | Earth Engine needs a registered Google Cloud project; Earth Search needs nothing, so monitoring runs on real imagery from a fresh checkout. Same bands, cloud mask and per-pixel maths either way. The satellite service makes the choice; `SATELLITE_PROVIDER=gee\|earth-search\|off` pins it ([SATELLITE-SETUP.md](SATELLITE-SETUP.md)). Earth Search downloads tiles itself (~80 s a pass on a slow link), so it runs 5 parcels per wake-up with a 14-day first look-back |
+| Weather API (unnamed provider, ER28) | **Open-Meteo**, no key (`WEATHER_API_BASE` overrides) | Free for non-commercial use and needs no account, so weather works from a fresh checkout; daily figures come in Pakistan time |
+| Map search (FR2.4 registration) | **Photon** (OpenStreetMap) behind `GET /api/v1/places`, no key (`PLACES_API_BASE` overrides) | Built for search-as-you-type, which Nominatim's usage policy forbids; proxied so the app keeps one HTTP path (`ApiService`) and the answers are cached server-side |
+| Not in the SRS: billing | Free / Pro plans, paid through **JazzCash's Mobile Wallet API** (`billing/jazzcash.provider.js`), one prepaid 30-day period at a time | Added for the presentation. A local gateway, because Stripe does not onboard Pakistani businesses. The app sends only the wallet number and last 6 CNIC digits; the server calls JazzCash server-to-server (HMAC-SHA256 `pp_SecureHash` both ways), the landowner approves with their MPIN, and only JazzCash's signed answer or a status inquiry makes anyone Pro. JazzCash has no auto-renewing subscriptions, so nothing renews by itself; the `billing_renewals` job reminds before expiry. No callback URL, no WebView, no new dependency. See [BILLING-SETUP.md](BILLING-SETUP.md) |
+| U-Net autoencoder confirms anomaly clusters (ER10) | Two statistical checks: the zone is ≥ 0.15 NDVI below the rest of the parcel, or ≥ 20% lower than on the previous pass | There is no labelled Pakistani anomaly dataset to train one on. The stored `confirmation` says which check fired, so the rule is auditable |
 
 ## Environment
 

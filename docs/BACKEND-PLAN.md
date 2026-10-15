@@ -217,16 +217,28 @@ Closes the gap where accepting a recommendation currently records a choice and d
 - [x] Weather alerts write here immediately; satellite fills the same table in 8.3
 - [x] Tests: no mutating route exists; a resolved entry stays readable
 
-### 8.3 [ML GAP] Satellite monitoring (SRS M3)
-The backend contract can be built and tested now against a stub; the model slots in behind it.
-- [ ] Migration: `satellite_scans` (parcel_id, captured_at, ndvi_mean, ndmi_mean, cloud_pct, raster_ref),
-      `anomaly_zones` (scan_id, severity, area_hectares, centroid geometry(Point,4326), ndvi_value, cause_guess)
-- [ ] Internal endpoint for the pipeline to post results, guarded by a service token like the agro service
-- [ ] On anomaly: write `risk_log`, create a task with GPS + Maps link, assign to the parcel's manager,
-      notify both (ER9, ER10, FR3.4)
-- [ ] Writes `parcels.ndvi_score` — **currently a column nothing ever writes**
-- [ ] **[ML GAP]** Google Earth Engine client, Sentinel-2 fetch, NDVI/NDMI, U-Net autoencoder, DBSCAN clustering
-- [ ] Tests: post a stubbed anomaly → task created, assigned to the right manager, risk logged, both notified
+### 8.3 Satellite monitoring (SRS M3) — **done**, on real imagery
+Built in `backend/src/modules/satellite/` + `src/jobs/satellite.jobs.js`. The names below are the
+ones this section planned; the shipped schema uses different ones, noted inline.
+- [x] Migration `022_satellite.sql`: `satellite_scenes` (planned as `satellite_scans`),
+      `satellite_zones` (planned as `anomaly_zones`, with `centroid geometry(Point,4326)` as
+      specified), plus `satellite_parcel_status` for per-parcel retry (NFR-P3)
+- [x] No internal POST endpoint — the pipeline runs *inside* the API as the `poll_satellite` job,
+      so there is nothing to guard with a service token. `/satellite/*` is read-only (API.md)
+- [x] On anomaly: `risk_log` entry, task with the cluster centroid + Maps link, assigned to the
+      parcel's manager, both notified (ER9, ER10, FR3.4) — `satellite.jobs.actOnZone`
+- [x] Writes `parcels.ndvi_score` and `parcels.ndvi_observed_on`
+- [x] Sentinel-2 fetch, NDVI/NDMI, DBSCAN clustering, comparison — all in the `ml/satellite-service`
+      microservice (`POST /api/v1/analyse`, `dbscan-py-v1`; Earth Search with no account, or Earth
+      Engine when configured), called through `utils/satellite.client.js` from `satellite.strategy.js`
+- [ ] **[DIVERGENCE, not a gap]** U-Net autoencoder. No labelled Pakistani anomaly dataset exists
+      to train one. Replaced by two stated statistical checks (zone ≥ 0.15 NDVI below the rest of
+      the parcel, or ≥ 20% down since the previous pass), with the reason stored on the zone.
+      See ARCHITECTURE.md "Deliberate divergences from the SRS"
+- [x] Tests: `tests/satellite.{test,strategy.test}.js` in the backend (the service stood in for), and
+      `ml/satellite-service/tests/` (`pytest -q`) — the rules, DBSCAN, the COG reader, Earth Search,
+      Earth Engine's orchestration, checked against PostGIS `ST_ClusterDBSCAN`, `ST_Transform` and
+      `ST_SquareGrid`
 
 ### 8.4 [ML GAP] Disease knowledge base (SRS M6 FE-2/3/4/6)
 - [ ] Disease/pest/treatment tables in `agro_kb` + admin CRUD, mirroring the crop KB's versioning and audit
