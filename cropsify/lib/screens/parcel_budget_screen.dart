@@ -1,20 +1,35 @@
 import 'package:flutter/material.dart';
-import '../data/sample_data.dart';
+import 'package:provider/provider.dart';
+
 import '../models.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
 /// Budget detail for one parcel: its physical facts, how much of the cap is
 /// committed, and every expense booked against it this season.
+///
+/// The parcel and the expense list used to be looked up in `SampleData` by
+/// parcel *name*, so this screen showed invented spending under a real budget's
+/// heading. Both now come from [AppState], joined on `parcelId` — two parcels can
+/// share a name, and a name match would file one owner's money against the wrong
+/// field.
 class ParcelBudgetScreen extends StatelessWidget {
   final BudgetLine budget;
   const ParcelBudgetScreen({super.key, required this.budget});
 
   @override
   Widget build(BuildContext context) {
-    final matches = SampleData.parcels.where((p) => p.name == budget.name);
+    final app = context.watch<AppState>();
+
+    final matches = app.parcels.where((p) =>
+        budget.parcelId.isNotEmpty ? p.id == budget.parcelId : p.name == budget.name);
     final parcel = matches.isEmpty ? null : matches.first;
-    final expenses = SampleData.parcelExpenses(budget.name);
+
+    // Expenses carry a parcel name, not an id, so this matches on the parcel the
+    // budget resolved to rather than on the budget's own label.
+    final parcelName = parcel?.name ?? budget.name;
+    final expenses = app.expenses.where((e) => e.parcel == parcelName).toList();
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(

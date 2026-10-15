@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
+import '../data/models/task_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -14,6 +17,20 @@ class ManagerTaskDetailScreen extends StatefulWidget {
 
 class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
   final feedback = TextEditingController();
+  final _picker = ImagePicker();
+
+  /// The full task from the server — subtasks, proof count, why it was sent
+  /// back. Null for a sample task, and until it loads.
+  TaskModel? _detail;
+  bool _busy = false;
+
+  late final bool _live = context.read<AppState>().isLiveTask(widget.task);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_live) _loadDetail();
+  }
 
   @override
   void dispose() {
@@ -21,8 +38,123 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
     super.dispose();
   }
 
+  Future<void> _loadDetail() async {
+    try {
+      final d = await context.read<AppState>().taskDetail(widget.task.id);
+      if (!mounted) return;
+      setState(() {
+        _detail = d;
+        widget.task.subtasks
+          ..clear()
+          ..addAll(d.subtasks.map((s) => s.toSubtask()));
+      });
+    } catch (e) {
+      if (mounted) showToast(context, _messageOf(e));
+    }
+  }
+
+  static String _messageOf(Object e) =>
+      e is AppException ? e.message : 'Something went wrong. Check your connection and try again.';
+
+  /// Run a server action, showing the server's own refusal if there is one.
+  Future<bool> _run(Future<void> Function() action) async {
+    try {
+      await action();
+      return true;
+    } catch (e) {
+      if (mounted) showToast(context, _messageOf(e));
+      return false;
+    }
+  }
+
+  // Sample tasks only: the worker-review step exists in the demo, not on the
+  // server, where review is the landowner's alone.
   bool get _hasProof =>
       widget.task.status == TaskStatus.submitted || widget.task.status == TaskStatus.pendingReview;
+
+  Future<void> _addProof() async {
+    final XFile? file;
+    try {
+      file = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1600, imageQuality: 85);
+    } catch (e) {
+      if (mounted) showToast(context, 'Could not open the camera. $e');
+      return;
+    }
+    if (file == null || !mounted) return;
+    final app = context.read<AppState>();
+    setState(() => _busy = true);
+    var queued = false;
+    final ok = await _run(() async {
+      final updated = await app.attachTaskProof(widget.task, file!.path);
+      queued = updated == null;
+      if (mounted && updated != null) setState(() => _detail = updated);
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      showToast(context, queued
+          ? 'No signal — photo saved with its time and place, it uploads when you are back online'
+          : 'Photo attached as proof');
+    }
+  }
+
+  Future<void> _submit() async {
+    final app = context.read<AppState>();
+    setState(() => _busy = true);
+    var queued = false;
+    final ok = await _run(() async {
+      queued = await app.submitTaskForReview(widget.task, note: feedback.text);
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (ok) {
+      showToast(context, queued
+          ? 'No signal — it will be sent for review when you are back online'
+          : 'Submitted to the landowner for review');
+      Navigator.of(context).maybePop();
+    }
+  }
+
+  Future<void> _newSubtask() async {
+    final app = context.read<AppState>();
+    if (!_live) {
+      await app.addSubtask(widget.task, 'New subtask');
+      if (mounted) showToast(context, 'New subtask added — type its heading & details');
+      return;
+    }
+    final title = TextEditingController();
+    final details = TextEditingController();
+    final save = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('New subtask'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+                controller: title,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Heading')),
+            TextField(
+                controller: details,
+                maxLines: null,
+                decoration: const InputDecoration(labelText: 'Details (optional)')),
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(true), child: const Text('Add')),
+        ],
+      ),
+    );
+    final heading = title.text.trim();
+    final more = details.text.trim();
+    title.dispose();
+    details.dispose();
+    if (save != true || heading.isEmpty || !mounted) return;
+    await _run(() => app.addSubtask(widget.task, heading, details: more));
+  }
 
   void _openAssign() {
     final app = context.read<AppState>();
@@ -137,13 +269,16 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Kicker('Assigned worker', size: 8.5),
+                              // A real task is assigned to a manager, not a
+                              // worker; only the landowner can reassign it.
+                              Kicker(_live ? 'Assigned to' : 'Assigned worker', size: 8.5),
                               const SizedBox(height: 6),
-                              Text(t.worker.isEmpty ? 'Unassigned' : t.worker,
+                              Text(_live ? t.mgr : (t.worker.isEmpty ? 'Unassigned' : t.worker),
                                   style: AppText.serif(size: 20)),
                             ],
                           ),
                         ),
+                        if (!_live)
                         OutlinedButton(
                           onPressed: _openAssign,
                           style: OutlinedButton.styleFrom(
@@ -162,8 +297,8 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                   ...t.subtasks.map((s) => _SubtaskRow(
                         key: ObjectKey(s),
                         subtask: s,
-                        onToggle: () => app.toggleSubtask(t, s),
-                        onRemove: () => app.removeSubtask(t, s),
+                        onToggle: () => _run(() => app.toggleSubtask(t, s)),
+                        onRemove: () => _run(() => app.removeSubtask(t, s)),
                       )),
                   const SizedBox(height: 12),
                   OutlineActionButton(
@@ -172,12 +307,11 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                     icon: Icons.add,
                     color: AppColors.forest,
                     borderColor: const Color(0xFFCFC7B6),
-                    onTap: () {
-                      app.addSubtask(t, 'New subtask');
-                      showToast(context, 'New subtask added — type its heading & details');
-                    },
+                    onTap: _newSubtask,
                   ),
-                  if (_hasProof) ...[
+                  if (_live)
+                    ..._liveActions()
+                  else if (_hasProof) ...[
                     const SizedBox(height: 26),
                     const SectionHeaderRow(title: 'Worker photo proof'),
                     const SizedBox(height: 14),
@@ -234,11 +368,9 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                                 showToast(context, 'Add feedback so the worker knows what to fix');
                                 return;
                               }
-                              // Fire and forget is deliberate here: the manager
-                              // is requesting changes from a worker, not making
-                              // the landowner's approval decision, and AppState
-                              // puts the status back if the server refuses.
-                              app.rejectTask(t, reason: feedback.text).catchError((_) {});
+                              // Sample task only — a real one never reaches this
+                              // branch, so this changes the phone and nothing else.
+                              app.rejectTask(t, reason: feedback.text);
                               showToast(context, 'Changes requested — feedback sent to worker');
                               Navigator.of(context).maybePop();
                             },
@@ -276,6 +408,90 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// What a manager can actually do with a real task: photograph the work,
+  /// then send it to the landowner. Approving or rejecting is the landowner's
+  /// decision and the server refuses it from anyone else.
+  List<Widget> _liveActions() {
+    final d = _detail;
+
+    Widget notice(IconData icon, String text) => Padding(
+          padding: const EdgeInsets.only(top: 26),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 16, color: AppColors.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(text,
+                    style: AppText.sans(
+                        size: 13, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
+              ),
+            ],
+          ),
+        );
+
+    if (d == null) return [notice(Icons.hourglass_empty, 'Loading the task…')];
+    switch (d.status) {
+      case 'pending_review':
+        return [notice(Icons.schedule, 'Submitted — waiting for the landowner’s review.')];
+      case 'approved':
+        return [notice(Icons.lock_outline, 'Approved by the landowner. This task is closed.')];
+      case 'cancelled':
+        return [notice(Icons.lock_outline, 'Cancelled by the landowner.')];
+    }
+
+    final photos = d.attachmentCount;
+    return [
+      if (d.status == 'needs_redo' && (d.rejectionReason ?? '').isNotEmpty)
+        notice(Icons.reply, 'Sent back by the landowner: ${d.rejectionReason}'),
+      const SizedBox(height: 26),
+      const SectionHeaderRow(title: 'Photo proof'),
+      const SizedBox(height: 10),
+      Text(
+        photos == 0
+            ? 'No photo yet. The landowner needs one before they can review this.'
+            : '$photos photo${photos == 1 ? '' : 's'} attached.',
+        style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400),
+      ),
+      const SizedBox(height: 12),
+      OutlineActionButton(
+        label: 'Take photo',
+        height: 50,
+        icon: Icons.photo_camera_outlined,
+        color: AppColors.forest,
+        borderColor: const Color(0xFFCFC7B6),
+        onTap: _busy ? null : _addProof,
+      ),
+      const SizedBox(height: 22),
+      const SectionHeaderRow(title: 'Note for the landowner'),
+      const SizedBox(height: 12),
+      Container(
+        decoration: BoxDecoration(
+          border: Border.all(color: const Color(0xFFCFC7B6)),
+          borderRadius: BorderRadius.circular(3),
+          color: AppColors.card,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: TextField(
+          controller: feedback,
+          maxLines: 3,
+          style: AppText.sans(size: 14, weight: FontWeight.w400),
+          decoration: InputDecoration(
+            border: InputBorder.none,
+            hintText: 'What was done (optional)',
+            hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
+          ),
+        ),
+      ),
+      const SizedBox(height: 22),
+      PrimaryButton(
+        label: _busy ? 'Sending…' : 'Submit for review',
+        height: 56,
+        onTap: _busy ? null : _submit,
+      ),
+    ];
   }
 
   Widget _proofPhoto(Color color, String label) {
@@ -344,6 +560,9 @@ class _SubtaskRowState extends State<_SubtaskRow> {
               Expanded(
                 child: TextField(
                   controller: title,
+                  // A saved subtask is the instruction someone is working to;
+                  // editing it here would change the phone and not the record.
+                  readOnly: s.id != null,
                   onChanged: (v) => s.title = v,
                   style: AppText.sans(
                     size: 13.5,
@@ -371,6 +590,7 @@ class _SubtaskRowState extends State<_SubtaskRow> {
             padding: const EdgeInsets.only(left: 32, top: 2),
             child: TextField(
               controller: details,
+              readOnly: s.id != null,
               onChanged: (v) => s.details = v,
               maxLines: null,
               style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),

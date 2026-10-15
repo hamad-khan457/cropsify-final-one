@@ -1,3 +1,4 @@
+import '../../models.dart' show ChatContact;
 import '../api/api_config.dart';
 import '../api/api_service.dart';
 import '../models/farm_models.dart';
@@ -26,14 +27,53 @@ class FarmRepository {
 
   /// Open the conversation for a parcel, or return the existing one. A manager
   /// need not name anybody — the other side can only be that parcel's landowner.
-  Future<ThreadModel> openThread({required String parcelId, String? managerId}) async {
+  /// Start (or continue) the conversation with [userId] about [parcelId]. The
+  /// server decides whether the pair may talk: landowner ↔ manager ↔ worker.
+  /// [managerId] is the older name for the other person.
+  Future<ThreadModel> openThread({required String parcelId, String? userId, String? managerId}) async {
     final res = await _api.authPost(ApiConfig.threads, {
       'parcelId': parcelId,
+      if (userId != null) 'userId': userId,
       if (managerId != null) 'managerId': managerId,
     });
     final data = res['data'] as Map<String, dynamic>;
     return ThreadModel.fromJson(data['thread'] as Map<String, dynamic>);
   }
+
+  /// Everyone this user may start a conversation with, per parcel.
+  Future<List<ChatContact>> contacts() async {
+    final res = await _api.authGet(ApiConfig.messageContacts);
+    final list = (res['data'] as Map<String, dynamic>)['contacts'] as List? ?? const [];
+    return list.map((c) => ChatContact.fromJson(c as Map<String, dynamic>)).toList();
+  }
+
+  /// Upload a recorded voice message (.m4a); returns its attachment id.
+  Future<String> uploadVoice(String filePath, {String? idempotencyKey}) async {
+    final res = await _api.authPostFile(
+      ApiConfig.attachments,
+      filePath,
+      fieldName: 'file',
+      fields: const {'kind': 'voice_message'},
+      idempotencyKey: idempotencyKey,
+    );
+    final attachment = (res['data'] as Map<String, dynamic>)['attachment'] as Map<String, dynamic>;
+    return '${attachment['id']}';
+  }
+
+  Future<MessageModel> sendVoice(String threadId, String attachmentId, int durationMs,
+      {String? idempotencyKey}) async {
+    final res = await _api.authPost(ApiConfig.thread(threadId), {
+      'kind': 'voice',
+      'attachmentId': attachmentId,
+      'durationMs': durationMs,
+    }, idempotencyKey: idempotencyKey);
+    final data = res['data'] as Map<String, dynamic>;
+    return MessageModel.fromJson(data['message'] as Map<String, dynamic>);
+  }
+
+  /// A voice message's audio, to play it.
+  Future<List<int>> voiceBytes(String attachmentId) =>
+      _api.authGetBytes(ApiConfig.attachmentFile(attachmentId));
 
   /// Reading the thread marks the other side's messages read, server-side.
   ///
@@ -57,8 +97,9 @@ class FarmRepository {
     );
   }
 
-  Future<MessageModel> sendMessage(String threadId, String body) async {
-    final res = await _api.authPost(ApiConfig.thread(threadId), {'body': body.trim()});
+  Future<MessageModel> sendMessage(String threadId, String body, {String? idempotencyKey}) async {
+    final res = await _api.authPost(ApiConfig.thread(threadId), {'body': body.trim()},
+        idempotencyKey: idempotencyKey);
     final data = res['data'] as Map<String, dynamic>;
     return MessageModel.fromJson(data['message'] as Map<String, dynamic>);
   }
@@ -68,10 +109,20 @@ class FarmRepository {
 
   // ═══ Weather ════════════════════════════════════════════════════════════
 
+  /// Every parcel the user can see, with its latest reading — the switcher row.
+  Future<List<ParcelWeatherSummary>> weatherSummaries() async {
+    final res = await _api.authGet(ApiConfig.weatherParcels);
+    final list = (res['data'] as Map<String, dynamic>)['parcels'] as List? ?? const [];
+    return list
+        .map((p) => ParcelWeatherSummary.fromJson(p as Map<String, dynamic>))
+        .toList();
+  }
+
   /// Current conditions, the week ahead and anything outstanding.
   ///
-  /// Served from the cache the poller fills — this never waits on a third party.
-  /// Check `current.stale` before presenting the reading as now.
+  /// Served from the cache the poller fills; the server fetches afresh first
+  /// when the stored reading is over half an hour old. Check `current.stale`
+  /// before presenting the reading as now.
   Future<ParcelWeather> weatherFor(String parcelId, {int days = 7}) async {
     final res = await _api.authGet('${ApiConfig.parcelWeather(parcelId)}?days=$days');
     return ParcelWeather.fromJson(res['data'] as Map<String, dynamic>);
@@ -89,6 +140,23 @@ class FarmRepository {
     );
     final list = (res['data'] as Map<String, dynamic>)['alerts'] as List? ?? const [];
     return list.map((a) => WeatherAlert.fromJson(a as Map<String, dynamic>)).toList();
+  }
+
+  /// FR8.4 / FR8.9: advice for the parcel's crop and growth stage.
+  Future<WeatherAdvisory> weatherAdvisory(String parcelId) async {
+    final res = await _api.authGet(ApiConfig.weatherAdvisory(parcelId));
+    return WeatherAdvisory.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  /// FR8.6: past weather between two dates ('YYYY-MM-DD'), at most two years.
+  Future<WeatherHistory> weatherHistory(String parcelId, {String? from, String? to}) async {
+    final query = [
+      if (from != null) 'from=$from',
+      if (to != null) 'to=$to',
+    ].join('&');
+    final url = ApiConfig.weatherHistory(parcelId);
+    final res = await _api.authGet(query.isEmpty ? url : '$url?$query');
+    return WeatherHistory.fromJson(res['data'] as Map<String, dynamic>);
   }
 
   /// FR8.8: the card stays up until somebody says they have seen it.
@@ -186,6 +254,14 @@ class FarmRepository {
 
   Future<void> markNotificationRead(String id) =>
       _api.authPatch(ApiConfig.notificationRead(id), {});
+
+  /// This phone's push token, so notifications reach it when the app is closed.
+  Future<void> registerDevice(String token, String platform) =>
+      _api.authPost(ApiConfig.notificationDevices, {'token': token, 'platform': platform});
+
+  /// Sign-out: this phone stops receiving this user's notifications.
+  Future<void> unregisterDevice(String token) =>
+      _api.authDelete(ApiConfig.notificationDevices, {'token': token});
 
   Future<int> markAllNotificationsRead() async {
     final res = await _api.authPost(ApiConfig.notificationsReadAll, {});

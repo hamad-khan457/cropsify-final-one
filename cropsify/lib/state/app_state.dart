@@ -1,23 +1,62 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:latlong2/latlong.dart';
+import '../data/api/app_exception.dart';
+import '../data/api/api_config.dart';
 import '../data/api/api_service.dart';
+import '../data/device/device_label.dart';
+import '../data/ml/disease_detection_service.dart';
+import '../data/offline/local_store.dart';
+import '../data/offline/outbox.dart';
+import '../data/offline/sync_service.dart';
+import '../data/push/push_service.dart';
 import '../data/models/auth_user.dart';
+import '../data/models/billing.dart';
 import '../data/models/farm_models.dart';
+import '../data/models/device_session.dart';
 import '../data/models/finance_model.dart';
 import '../data/models/manager_model.dart';
+import '../data/models/manager_pay_model.dart';
 import '../data/models/parcel_model.dart';
+import '../data/models/place_model.dart';
+import '../data/models/price_model.dart';
+import '../data/models/satellite_model.dart';
+import '../data/models/support.dart';
+import '../data/models/scan_result_model.dart';
 import '../data/models/task_model.dart';
 import '../data/models/worker_model.dart';
 import '../data/repositories/auth_repository.dart';
+import '../data/repositories/billing_repository.dart';
 import '../data/repositories/farm_repository.dart';
 import '../data/repositories/finance_repository.dart';
 import '../data/repositories/manager_repository.dart';
 import '../data/repositories/parcel_repository.dart';
+import '../data/repositories/place_repository.dart';
+import '../data/repositories/price_repository.dart';
+import '../data/repositories/satellite_repository.dart';
+import '../data/repositories/scan_repository.dart';
+import '../data/repositories/support_repository.dart';
 import '../data/repositories/task_repository.dart';
 import '../data/repositories/worker_repository.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
+
+/// One row in a parcel picker: what a screen needs to offer a choice, without
+/// handing it the whole [ParcelModel]. Named so screens can pass it around
+/// rather than repeat the record's shape in every signature.
+typedef ParcelChoice = ({String id, String name, String? crop, bool canCreateTasks});
+
+/// A manager plus the caller's own parcels they are assigned to. The parcel
+/// names are the caller's, so the count means "yours", not "theirs".
+typedef MyManager = ({
+  ManagerModel manager,
+  List<String> parcelIds,
+  List<String> parcelNames,
+});
 
 /// Global reactive state shared across the app shell — the pieces of the
 /// original component's `state` that genuinely need to be seen from more
@@ -33,17 +72,32 @@ class AppState extends ChangeNotifier {
     FinanceRepository? finance,
     WorkerRepository? workers,
     FarmRepository? farm,
+    ScanRepository? scans,
+    SatelliteRepository? satellite,
+    PlaceRepository? places,
+    PriceRepository? prices,
+    BillingRepository? billing,
+    SupportRepository? support,
   })  : _auth = auth ?? AuthRepository(),
         _parcels = parcels ?? ParcelRepository(),
         _tasks = tasks ?? TaskRepository(),
         _managers = managers ?? ManagerRepository(),
         _finance = finance ?? FinanceRepository(),
         _workerRepo = workers ?? WorkerRepository(),
-        _farm = farm ?? FarmRepository() {
+        _farm = farm ?? FarmRepository(),
+        _scans = scans ?? ScanRepository(),
+        _satellite = satellite ?? SatelliteRepository(),
+        _places = places ?? PlaceRepository(),
+        _prices = prices ?? PriceRepository(),
+        _billingRepo = billing ?? BillingRepository(),
+        _supportRepo = support ?? SupportRepository() {
     // A refresh token rejected mid-flight means the session is gone; drop it
     // here so every listening screen reacts at once. Constructing AppState
     // must stay free of I/O -- widget tests build it with no platform channels.
     ApiService().onSessionExpired = _clearSession;
+    // Offline is learned from the requests themselves.
+    ApiService().onReachability = _onReachability;
+    ApiService().onServedFromCache = _onServedFromCache;
   }
 
   final AuthRepository _auth;
@@ -53,6 +107,17 @@ class AppState extends ChangeNotifier {
   final FinanceRepository _finance;
   final WorkerRepository _workerRepo;
   final FarmRepository _farm;
+  final ScanRepository _scans;
+  final SatelliteRepository _satellite;
+  final PlaceRepository _places;
+  final PriceRepository _prices;
+  final BillingRepository _billingRepo;
+  final SupportRepository _supportRepo;
+
+  /// The bundled TFLite model. Not a repository -- it reaches no network at
+  /// all -- but it is held here for the same reason the repositories are: so a
+  /// screen never touches it directly and sign-out can free it.
+  final DiseaseDetectionService _detector = DiseaseDetectionService();
 
   final String ownerName = 'Ahmed Raza';
   final String managerName = 'Bilal Khan';
@@ -171,9 +236,187 @@ class AppState extends ChangeNotifier {
 
   Future<void> forgotPassword(String email) => _auth.forgotPassword(email);
 
+  /// True while the user is signing out from this phone — so the app does not
+  /// mistake it for being logged out from elsewhere.
+  bool signingOut = false;
+
   Future<void> signOut({bool allDevices = false}) async {
-    await _auth.logout(allDevices: allDevices);
-    _clearSession();
+    signingOut = true;
+    try {
+      // Queued field work belongs to this user and is deleted with their
+      // offline copy, so give it one last chance to go.
+      if (outbox.pending.isNotEmpty && !isOffline) {
+        try {
+          await _sync.drain();
+        } catch (_) {}
+      }
+      await _stopPush();
+      await _auth.logout(allDevices: allDevices);
+      _clearSession();
+    } finally {
+      signingOut = false;
+    }
+  }
+
+  // ── Billing & plan ──────────────────────────────────────────────────────────
+
+  /// The landowner's plan as last fetched — the Profile row's "Free" / "Pro".
+  /// Null until fetched, and for managers and workers, who have no plan.
+  Billing? plan;
+
+  void _setPlan(Billing b) {
+    plan = b;
+    notifyListeners();
+  }
+
+  Future<Billing> billing() async {
+    final b = await _billingRepo.get();
+    _setPlan(b);
+    return b;
+  }
+
+  /// Pay for Pro, or renew it, from a JazzCash mobile account. The server asks
+  /// JazzCash, which asks the landowner for their MPIN on the phone. While the
+  /// answer is pending the server is asked again for a short while — the app
+  /// never decides by itself that a payment went through.
+  Future<BillingPaymentResult> payWithJazzCash({
+    required String mobileNumber,
+    required String cnicLast6,
+  }) async {
+    BillingPaymentResult r;
+    try {
+      r = await _billingRepo.pay(mobileNumber: mobileNumber, cnicLast6: cnicLast6);
+    } on AppException catch (e) {
+      // The request may have reached JazzCash before the connection dropped:
+      // ask the server how it went rather than call it failed.
+      if (!e.isNetwork) rethrow;
+      r = await _billingRepo.refresh();
+    }
+    for (var i = 0; i < 10 && r.isPending; i++) {
+      await Future<void>.delayed(const Duration(seconds: 3));
+      r = await _billingRepo.refresh();
+    }
+    _setPlan(r.billing);
+    return r;
+  }
+
+  /// "Check payment" on a pending payment: the server asks JazzCash.
+  Future<BillingPaymentResult> checkPayment() async {
+    final r = await _billingRepo.refresh();
+    _setPlan(r.billing);
+    return r;
+  }
+
+  // ── Help & support ──────────────────────────────────────────────────────────
+
+  /// Requests still waiting on someone — the Profile row's "1 open request".
+  int supportActive = 0;
+
+  void _setSupportActive(int n) {
+    if (n == supportActive) return;
+    supportActive = n;
+    notifyListeners();
+  }
+
+  /// FAQs for this role, how to reach the team, and how many requests are open.
+  Future<SupportHome> supportHome() async {
+    final h = await _supportRepo.home();
+    _setSupportActive(h.activeTickets);
+    return h;
+  }
+
+  Future<List<SupportTicket>> supportTickets() async {
+    final list = await _supportRepo.tickets();
+    _setSupportActive(list.where((t) => !t.isResolved).length);
+    return list;
+  }
+
+  Future<SupportTicket> supportTicket(String id) => _supportRepo.ticket(id);
+
+  Future<List<int>> supportPhoto(String attachmentId) => _supportRepo.photoBytes(attachmentId);
+
+  /// Send a request with what the phone knows about itself. Online only: the
+  /// page offers Call and Email when there is no signal, and both still work.
+  Future<SupportTicket> createSupportTicket({
+    required String topic,
+    required String subject,
+    required String message,
+    String? photoPath,
+  }) async {
+    final photoId = photoPath == null ? null : await _supportRepo.uploadPhoto(photoPath);
+    final t = await _supportRepo.create(
+      topic: topic,
+      subject: subject,
+      message: message,
+      diagnostics: await supportDiagnostics(),
+      attachmentId: photoId,
+    );
+    _setSupportActive(supportActive + 1);
+    return t;
+  }
+
+  Future<SupportTicket> replySupportTicket(String id, String body, {String? photoPath}) async {
+    final photoId = photoPath == null ? null : await _supportRepo.uploadPhoto(photoPath);
+    return _supportRepo.reply(id, body, attachmentId: photoId);
+  }
+
+  Future<SupportTicket> rateSupportTicket(String id, int rating, {String? note}) =>
+      _supportRepo.rate(id, rating, note: note);
+
+  /// What the team is told about this phone with every request, so nobody has
+  /// to ask "which phone, which version?". Shown to the user before sending.
+  Future<Map<String, Object?>> supportDiagnostics() async {
+    final label = await DeviceLabel.get();
+    final parts = label.split(' · ');
+    final waiting = outbox.items;
+    return {
+      'device': parts.first,
+      if (parts.length > 1) 'os': parts.sublist(1).join(' · '),
+      'appVersion': ApiConfig.appVersion,
+      'lang': lang,
+      'online': !isOffline,
+      if (lastSyncedAt != null) 'lastSyncedAt': lastSyncedAt!.toUtc().toIso8601String(),
+      'pendingSync': waiting.length,
+      'failedSync': waiting.where((i) => i.failed).length,
+      'pushEnabled': pushActive,
+    };
+  }
+
+  // ── Security & devices ──────────────────────────────────────────────────────
+
+  /// Every phone signed in to this account, this one first.
+  Future<List<DeviceSession>> deviceSessions() => _auth.sessions();
+
+  /// Log another phone out; it is sent to its login screen on its next request.
+  Future<void> logoutDevice(String sessionId) => _auth.logoutSession(sessionId);
+
+  /// Log out every phone except this one. Returns how many.
+  Future<int> logoutOtherDevices() => _auth.logoutOtherSessions();
+
+  DateTime? _locationReportedAt;
+
+  /// Tell the server which city this phone is in, for Security & devices —
+  /// at most once a day, and only when location permission was already given
+  /// (for parcel mapping or check-in). Never asks for it just for this.
+  Future<void> _reportDeviceLocation() async {
+    final last = _locationReportedAt;
+    if (last != null && DateTime.now().difference(last) < const Duration(hours: 24)) return;
+    try {
+      final perm = await Geolocator.checkPermission();
+      if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) return;
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 15)),
+      );
+      final place = await reversePlace(LatLng(pos.latitude, pos.longitude));
+      final city = place?.district ?? place?.area;
+      if (city == null || city.isEmpty) return;
+      await _auth.reportLocation('$city, Pakistan');
+      _locationReportedAt = DateTime.now();
+    } catch (_) {
+      // Approximate and optional: the server's own guess stands.
+    }
   }
 
   void _applyUser(AuthUser u) {
@@ -181,8 +424,228 @@ class AppState extends ChangeNotifier {
     // Admins have no mobile shell of their own; landowner is the closest fit.
     role = u.role == 'admin' ? 'landowner' : u.role;
     _resetChatGreeting();
-    bootstrap();
+    // This user's offline copy and queue first, so the first loads can fall
+    // back to the copy and queued work is never forgotten across restarts.
+    _openOffline(u.id).whenComplete(bootstrap);
   }
+
+  // ── Offline: cached data and the sync queue ─────────────────────────────────
+
+  /// Work done without a connection, waiting to be sent (saved on the phone).
+  final Outbox outbox = Outbox();
+  late final SyncService _sync = SyncService(outbox: outbox, execute: _runQueued);
+
+  /// True while requests are not reaching the server.
+  bool isOffline = false;
+
+  /// When the data on screen was saved, while it is being shown from the
+  /// offline copy. Null when it is live.
+  DateTime? offlineDataSavedAt;
+
+  /// The last time everything loaded from the server, or the queue emptied.
+  DateTime? lastSyncedAt;
+  bool syncing = false;
+  Timer? _syncTimer;
+
+  static const _syncEvery = Duration(seconds: 30);
+
+  Future<void> _openOffline(String userId) async {
+    try {
+      await LocalStore.instance.setUser(userId);
+      await outbox.load();
+    } catch (e) {
+      debugPrint('[offline] could not open the local store: $e');
+    }
+    _syncTimer ??= Timer.periodic(_syncEvery, (_) => _tick());
+    notifyListeners();
+  }
+
+  void _onReachability(bool reachable) {
+    if (reachable == !isOffline) return;
+    isOffline = !reachable;
+    if (reachable) {
+      offlineDataSavedAt = null;
+      // Back online: send what waited, then read everything fresh.
+      unawaited(syncNow());
+    }
+    notifyListeners();
+  }
+
+  void _onServedFromCache(DateTime savedAt) {
+    final shown = offlineDataSavedAt;
+    if (shown == null || savedAt.isBefore(shown)) offlineDataSavedAt = savedAt;
+  }
+
+  /// Every 30 seconds: send the queue if there is one, or — while offline —
+  /// knock once to find out whether the signal is back.
+  Future<void> _tick() async {
+    if (!isAuthenticated || syncing) return;
+    if (isOffline) {
+      try {
+        await _farm.notifications(); // a reply flips isOffline via _onReachability
+      } catch (_) {}
+      return;
+    }
+    if (outbox.pending.isNotEmpty) await syncNow();
+  }
+
+  /// Send everything waiting, then reload what it changed. Also the "Sync now"
+  /// button. Returns null when there was nothing to do or no session.
+  Future<SyncResult?> syncNow() async {
+    if (!isAuthenticated || syncing) return null;
+    syncing = true;
+    notifyListeners();
+    try {
+      final result = await _sync.drain();
+      if (!result.offline) {
+        await bootstrap();
+        if (!isOffline) lastSyncedAt = DateTime.now();
+      }
+      return result;
+    } finally {
+      syncing = false;
+      notifyListeners();
+    }
+  }
+
+  /// Queue a piece of field work and try to send it straight away (it may be a
+  /// momentary drop).
+  Future<OutboxItem> _queue(OutboxType type, Map<String, dynamic> payload,
+      {List<String> files = const []}) async {
+    final item = await outbox.add(type, payload, files: files);
+    notifyListeners();
+    unawaited(Future.delayed(const Duration(seconds: 2), _tick));
+    return item;
+  }
+
+  /// The user discards a queued item (sync screen).
+  Future<void> discardQueued(String id) async {
+    await outbox.remove(id);
+    notifyListeners();
+  }
+
+  /// The user tries a refused item again (sync screen).
+  Future<void> retryQueued(String id) async {
+    await outbox.retry(id);
+    notifyListeners();
+    await syncNow();
+  }
+
+  /// Send one queued item. Its id is the Idempotency-Key, so a retry of a
+  /// request that already reached the server is answered, not repeated.
+  Future<void> _runQueued(OutboxItem item) async {
+    final p = item.payload;
+    String file() {
+      final path = item.files.isEmpty ? null : item.files.first;
+      if (path == null || !File(path).existsSync()) {
+        throw const AppException('The photo or recording for this item is missing from the phone',
+            statusCode: 422);
+      }
+      return path;
+    }
+
+    switch (item.type) {
+      case OutboxType.checkIn:
+        await _workerRepo.checkIn(
+          lat: (p['lat'] as num?)?.toDouble(),
+          lng: (p['lng'] as num?)?.toDouble(),
+          occurredAt: item.createdAt,
+          idempotencyKey: item.id,
+        );
+      case OutboxType.checkOut:
+        await _workerRepo.checkOut(occurredAt: item.createdAt, idempotencyKey: item.id);
+      case OutboxType.jobDone:
+        await _tasks.setSubtaskDone(p['subtaskId'] as String, p['done'] as bool,
+            idempotencyKey: item.id);
+      case OutboxType.taskProof:
+        await _tasks.attachProof(
+          p['taskId'] as String,
+          file(),
+          lat: (p['lat'] as num?)?.toDouble(),
+          lng: (p['lng'] as num?)?.toDouble(),
+          capturedAt: item.createdAt,
+          uploadKey: p['uploadKey'] as String?,
+          linkKey: item.id,
+        );
+      case OutboxType.taskSubmit:
+        await _tasks.submit(p['taskId'] as String, note: p['note'] as String?, idempotencyKey: item.id);
+      case OutboxType.expense:
+        await _finance.submitExpense(
+          parcelId: p['parcelId'] as String,
+          category: p['category'] as String,
+          amountPkr: (p['amountPkr'] as num).toDouble(),
+          description: p['description'] as String,
+          receiptPath: file(),
+          vendorId: p['vendorId'] as String?,
+          uploadKey: p['uploadKey'] as String?,
+          idempotencyKey: item.id,
+        );
+      case OutboxType.text:
+        await _farm.sendMessage(p['threadId'] as String, p['body'] as String, idempotencyKey: item.id);
+      case OutboxType.voice:
+        final audioId = await _farm.uploadVoice(file(), idempotencyKey: p['uploadKey'] as String?);
+        await _farm.sendVoice(p['threadId'] as String, audioId, p['durationMs'] as int,
+            idempotencyKey: item.id);
+    }
+  }
+
+  /// Queued work drawn over data that came from the offline copy, so a check-in
+  /// or a ticked job does not appear to be undone when the screen reloads
+  /// before the queue has been sent.
+  void _overlayQueuedWork() {
+    for (final item in outbox.pending) {
+      switch (item.type) {
+        case OutboxType.checkIn:
+          workerCheckedIn = true;
+          _stampCheckInTime(item.createdAt);
+        case OutboxType.checkOut:
+          workerCheckedIn = false;
+        case OutboxType.jobDone:
+          for (final j in _jobItems ?? const <WorkerTaskModel>[]) {
+            if (j.id == item.payload['subtaskId']) {
+              j.status = item.payload['done'] == true ? TaskStatus.done : TaskStatus.assigned;
+            }
+          }
+        default:
+          break;
+      }
+    }
+  }
+
+  /// Expenses queued offline, shown at the top of the ledger as "Waiting to sync".
+  List<ExpenseItem> get _queuedExpenses => [
+        for (final item in outbox.items.where((i) => i.type == OutboxType.expense))
+          ExpenseItem(
+            id: item.id,
+            cat: item.payload['category'] as String? ?? '',
+            title: item.payload['description'] as String? ?? '',
+            amount: (item.payload['amountPkr'] as num?)?.round() ?? 0,
+            mgr: displayName,
+            parcel: item.payload['parcelName'] as String? ?? '',
+            date: 'Today',
+            dup: false,
+            status: item.failed ? 'Not sent' : 'Waiting to sync',
+          ),
+      ];
+
+  /// Messages queued for one conversation, as bubbles marked as waiting.
+  List<ChatBubble> queuedBubbles(String threadId) => [
+        for (final item in outbox.items.where((i) =>
+            (i.type == OutboxType.text || i.type == OutboxType.voice) &&
+            i.payload['threadId'] == threadId))
+          ChatBubble(
+            me: true,
+            text: item.payload['body'] as String? ?? '',
+            voice: item.type == OutboxType.voice,
+            durationMs: item.payload['durationMs'] as int?,
+            dur: item.type == OutboxType.voice
+                ? formatVoiceDuration(item.payload['durationMs'] as int? ?? 0)
+                : '',
+            at: item.createdAt,
+            sending: true,
+            outboxId: item.id,
+          ),
+      ];
 
   /// Load what this role needs, once, after sign-in or a restored session.
   ///
@@ -199,10 +662,15 @@ class AppState extends ChangeNotifier {
     if (!isAuthenticated) return;
 
     // Independent calls, so one slow endpoint does not hold up the rest.
-    final work = <Future<void>>[
+    final work = <Future<bool>>[
       _quietly(loadNotifications),
       _quietly(loadThreads),
     ];
+
+    // Not awaited and not in `work`: it can wait on the permission prompt.
+    unawaited(_startPush());
+    // Which city this phone is in, for Security & devices (only with permission).
+    unawaited(_reportDeviceLocation());
 
     switch (role) {
       case 'landowner':
@@ -221,25 +689,44 @@ class AppState extends ChangeNotifier {
           _quietly(loadWorkers),
           _quietly(loadFinance),
           _quietly(loadCalendar),
+          _quietly(loadRisks),
         ]);
       case 'worker':
         work.add(_quietly(loadMyWork));
     }
 
-    await Future.wait(work);
+    final ok = await Future.wait(work);
+    // Any failed step leaves its screens on sample data, which looks exactly
+    // like real data. The shell shows a banner while this is set.
+    loadFailed = ok.contains(false);
+    // Fresh from the server, not the offline copy: that is a sync.
+    if (!loadFailed && !isOffline) lastSyncedAt = DateTime.now();
+    notifyListeners();
   }
 
-  /// Run a loader and swallow its failure.
+  /// True when the last [bootstrap] could not load everything, so some screens
+  /// may be showing sample data to a signed-in user.
+  bool loadFailed = false;
+
+  /// Run a loader and swallow its failure, reporting whether it worked.
   ///
   /// The error is logged rather than dropped silently: a screen stuck on sample
   /// data with no trace of why is a bug that takes hours to find.
-  Future<void> _quietly(Future<void> Function() load) async {
+  Future<bool> _quietly(Future<void> Function() load) async {
     try {
       await load();
+      return true;
     } catch (e) {
       debugPrint('[AppState] bootstrap step failed: $e');
+      return false;
     }
   }
+
+  Future<({Map<String, dynamic>? preferences, Map<String, dynamic> channels})>
+      notificationPrefs() => _auth.notificationPrefs();
+
+  Future<Map<String, dynamic>?> updateNotificationPrefs(Map<String, dynamic> changes) =>
+      _auth.updateNotificationPrefs(changes);
 
   /// Re-read everything for the current role. Exposed for pull-to-refresh.
   Future<void> refreshAll() => bootstrap();
@@ -249,6 +736,8 @@ class AppState extends ChangeNotifier {
     // Everything server-backed goes back to null so the next user never sees
     // the last one's farm through a stale cache.
     myParcels = null;
+    plan = null;
+    supportActive = 0;
     myTasks = null;
     _taskItems = null;
     myExpenses = null;
@@ -260,8 +749,33 @@ class AppState extends ChangeNotifier {
     myAttendance = null;
     myWages = null;
     myWorkerId = null;
+    _jobItems = null;
+    loadFailed = false;
     assignedParcels = null;
     managerResults = null;
+    allManagers = null;
+    allManagersHasMore = false;
+    myManagers = null;
+    lastWeatherParcelId = null;
+    recentPlaces = const [];
+    shellReady = false;
+    pendingPushOpen = null;
+    // This user's offline copy, queue and queued photos leave the phone.
+    _syncTimer?.cancel();
+    _syncTimer = null;
+    outbox.clearMemory();
+    unawaited(LocalStore.instance.wipe());
+    isOffline = false;
+    offlineDataSavedAt = null;
+    lastSyncedAt = null;
+    _locationReportedAt = null;
+    // Downloaded voice messages belong to the user who heard them.
+    for (final path in _voiceFiles.values) {
+      try {
+        File(path).deleteSync();
+      } catch (_) {}
+    }
+    _voiceFiles.clear();
     budgets = const [];
     financeSummary = null;
     cropCalendar = const [];
@@ -270,7 +784,11 @@ class AppState extends ChangeNotifier {
     briefing = null;
     _serverUnread = 0;
     unreadMessages = 0;
+    scanHistory = null;
     _sessionRestored = true;
+    // The interpreter holds tens of megabytes; a signed-out app has no use
+    // for it and the next sign-in reloads it on first scan.
+    _detector.dispose();
     notifyListeners();
   }
 
@@ -306,7 +824,13 @@ class AppState extends ChangeNotifier {
   bool expensesLoading = false;
 
   final List<ExpenseItem> _sampleExpenses = SampleData.freshExpenses();
-  List<ExpenseItem> get expenses => _expenseItems ?? _sampleExpenses;
+  /// Queued (offline) expenses first, then the server's — or the sample list
+  /// before the first load.
+  List<ExpenseItem> get expenses {
+    final queued = _queuedExpenses;
+    final base = _expenseItems ?? _sampleExpenses;
+    return queued.isEmpty ? base : [...queued, ...base];
+  }
 
   /// Budgets with utilisation the server derived from approved expenses.
   List<BudgetModel> budgets = const [];
@@ -329,6 +853,16 @@ class AppState extends ChangeNotifier {
       expensesLoading = false;
       notifyListeners();
     }
+  }
+
+  /// The budget expenses on this parcel are counted against now — the newest
+  /// live one, which is the one the server changes when a manager is assigned
+  /// with a budget. Null if the parcel has none or finance has not loaded.
+  BudgetModel? budgetForParcel(String parcelId) {
+    for (final b in budgets) {
+      if (b.parcelId == parcelId) return b;
+    }
+    return null;
   }
 
   /// The backend row behind a view model, for calls that need the real status
@@ -381,13 +915,102 @@ class AppState extends ChangeNotifier {
   int _serverUnread = 0;
 
   final List<NotifItem> _sampleNotifs = List.of(SampleData.notifs);
+
+  /// Signed in, the feed is the server's — empty until it loads, never sample
+  /// rows: a made-up "vegetation drop" read as real is worse than a moment of
+  /// "Loading…". The samples are for the signed-out preview only.
   List<NotifItem> get notifs =>
-      myNotifications?.map((n) => n.toNotifItem()).toList() ?? _sampleNotifs;
+      myNotifications?.map((n) => n.toNotifItem()).toList() ??
+      (isAuthenticated ? const [] : _sampleNotifs);
 
   /// The badge. The server's count is authoritative — it is the true total, not
   /// the size of the page that happens to be loaded.
-  int get unreadNotifCount =>
-      myNotifications == null ? _sampleNotifs.where((n) => n.unread).length : _serverUnread;
+  int get unreadNotifCount => myNotifications != null
+      ? _serverUnread
+      : isAuthenticated
+          ? 0
+          : _sampleNotifs.where((n) => n.unread).length;
+
+  /// Tapping one notification. Shown as read at once; the server is told after.
+  Future<void> markNotifRead(String id) async {
+    final list = myNotifications;
+    if (list == null) return;
+    final i = list.indexWhere((n) => n.id == id);
+    if (i < 0 || list[i].isRead) return;
+    myNotifications = [
+      for (final n in list) n.id == id ? n.copyWith(isRead: true) : n,
+    ];
+    if (_serverUnread > 0) _serverUnread--;
+    notifyListeners();
+    try {
+      await _farm.markNotificationRead(id);
+    } on AppException {
+      // The next load corrects the badge; a tap must not fail over this.
+    }
+  }
+
+  // ── Push notifications ──────────────────────────────────────────────────────
+
+  final PushService _push = PushService();
+
+  /// True when this phone is registered for push. When it is not (Firebase not
+  /// set up, or permission refused), the shells fall back to re-reading the
+  /// feed every minute while the app is open.
+  bool get pushActive => _push.isActive;
+
+  /// Where a tapped phone notification opens; set by the app root, which owns
+  /// the navigator. Null until the root is built.
+  void Function(Map<String, dynamic> data)? onPushOpened;
+
+  /// Push opened before the root could handle it (app launched by the tap).
+  Map<String, dynamic>? pendingPushOpen;
+
+  /// True while the signed-in shell is on screen — the only place a tapped
+  /// notification can safely open from.
+  bool shellReady = false;
+
+  /// Called by AppShell once it is built: open a notification that launched
+  /// the app, now that there is somewhere to open it from.
+  void shellShown() {
+    shellReady = true;
+    final data = pendingPushOpen;
+    if (data == null) return;
+    pendingPushOpen = null;
+    onPushOpened?.call(data);
+  }
+
+  Future<void> _startPush() => _push.start(
+        onToken: (token, platform) async {
+          try {
+            await _farm.registerDevice(token, platform);
+          } on AppException catch (e) {
+            debugPrint('[push] could not register this phone: ${e.message}');
+          }
+        },
+        onMessage: () => _quietly(loadNotifications),
+        onOpen: (data) {
+          final handler = onPushOpened;
+          if (handler != null) {
+            handler(data);
+          } else {
+            pendingPushOpen = data;
+          }
+        },
+      );
+
+  /// Sign-out: tell the server this phone no longer belongs to the user, while
+  /// the session can still authenticate the request, then drop the token.
+  Future<void> _stopPush() async {
+    final token = await _push.currentToken();
+    if (token != null && isAuthenticated) {
+      try {
+        await _farm.unregisterDevice(token);
+      } on AppException {
+        // Offline: FCM reports the deleted token as dead and the server prunes it.
+      }
+    }
+    await _push.stop();
+  }
 
   Future<void> loadNotifications() async {
     if (!isAuthenticated) return;
@@ -507,7 +1130,9 @@ class AppState extends ChangeNotifier {
 
   /// File a claim. The receipt is uploaded first; the server refuses a claim
   /// without one (CON-9).
-  Future<bool> submitExpense({
+  /// Submitted, submitted but flagged as a possible duplicate, or queued on
+  /// the phone for lack of signal.
+  Future<ExpenseOutcome> submitExpense({
     required String parcelId,
     required String category,
     required double amountPkr,
@@ -515,17 +1140,34 @@ class AppState extends ChangeNotifier {
     required String receiptPath,
     String? vendorId,
   }) async {
-    final result = await _finance.submitExpense(
-      parcelId: parcelId,
-      category: category,
-      amountPkr: amountPkr,
-      description: description,
-      receiptPath: receiptPath,
-      vendorId: vendorId,
-    );
+    final ({ExpenseModel expense, bool flaggedDuplicate}) result;
+    try {
+      result = await _finance.submitExpense(
+        parcelId: parcelId,
+        category: category,
+        amountPkr: amountPkr,
+        description: description,
+        receiptPath: receiptPath,
+        vendorId: vendorId,
+      );
+    } on AppException catch (e) {
+      if (!e.isNetwork) rethrow;
+      // No signal: the claim and its receipt photo wait on the phone and show
+      // in the ledger as "Waiting to sync".
+      await _queue(OutboxType.expense, {
+        'parcelId': parcelId,
+        'parcelName': parcelChoices.where((c) => c.id == parcelId).firstOrNull?.name ?? '',
+        'category': category,
+        'amountPkr': amountPkr,
+        'description': description,
+        'vendorId': vendorId,
+        'uploadKey': newUuid(),
+      }, files: [receiptPath]);
+      return ExpenseOutcome.queued;
+    }
     await loadFinance();
     // Flagged, not blocked — the screen warns, the claim still stands.
-    return result.flaggedDuplicate;
+    return result.flaggedDuplicate ? ExpenseOutcome.flaggedDuplicate : ExpenseOutcome.submitted;
   }
 
   Future<void> setBudget({
@@ -551,6 +1193,28 @@ class AppState extends ChangeNotifier {
   /// Server parcels once loaded, sample parcels before sign-in / first load.
   List<Parcel> get parcels => myParcels?.map((p) => p.toParcel()).toList() ?? SampleData.parcels;
 
+  /// The parcels this user can pick from, whichever role they are.
+  ///
+  /// A landowner gets the ones they own; a manager gets the ones assigned to
+  /// them. `crop` is what is growing there (the disease scanner conditions on it)
+  /// and `canCreateTasks` is the flag the landowner set on the assignment — a
+  /// screen should disable rather than let the server answer 403.
+  ///
+  /// Empty before the matching load has run. Unlike [parcels] this does **not**
+  /// fall back to [SampleData]: a sample parcel id is not a real one, and a
+  /// picker offering one produces a request that can only fail.
+  List<ParcelChoice> get parcelChoices {
+    if (role == 'manager') {
+      return (assignedParcels ?? const [])
+          .map((p) => (id: p.parcelId, name: p.name, crop: p.activeCrop,
+                       canCreateTasks: p.canCreateTasks))
+          .toList();
+    }
+    return (myParcels ?? const [])
+        .map((p) => (id: p.id, name: p.name, crop: p.activeCrop, canCreateTasks: true))
+        .toList();
+  }
+
   Future<void> loadParcels() async {
     if (!isAuthenticated || parcelsLoading) return;
     parcelsLoading = true;
@@ -562,6 +1226,31 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  // ---- Place search (the parcel map) ----
+
+  /// Places matching a partial query, nearest [near] first — the map's centre,
+  /// so "Alipur" means the one the landowner is looking at.
+  Future<List<PlaceResult>> searchPlaces(String query, {LatLng? near}) =>
+      _places.search(query, lat: near?.latitude, lon: near?.longitude);
+
+  /// The named place nearest a point — names "my location".
+  Future<PlaceResult?> reversePlace(LatLng at) => _places.reverse(at.latitude, at.longitude);
+
+  /// The last few places picked on the parcel map, newest first. In memory only.
+  List<PlaceResult> recentPlaces = const [];
+
+  void rememberPlace(PlaceResult place) {
+    recentPlaces = [
+      place,
+      ...recentPlaces.where((p) => !(p.name == place.name && p.subtitle == place.subtitle)),
+    ].take(5).toList();
+  }
+
+  /// One parcel in full, including its crop history. The list endpoint does not
+  /// carry history, so a detail screen fetches this rather than rendering the
+  /// list row and filling the gaps with something invented.
+  Future<ParcelModel> parcelDetail(String id) => _parcels.getById(id);
 
   /// Saves a parcel to the backend and prepends it to [myParcels].
   /// Throws AppException on failure.
@@ -609,6 +1298,7 @@ class AppState extends ChangeNotifier {
     String? assignedTo,
     Priority priority = Priority.medium,
     DateTime? dueAt,
+    String recurrence = 'none',
   }) async {
     final created = await _tasks.create(
       parcelId: parcelId,
@@ -618,10 +1308,51 @@ class AppState extends ChangeNotifier {
       assignedTo: assignedTo,
       priority: priority.name.toLowerCase(),
       dueAt: dueAt,
+      recurrence: recurrence,
     );
     await loadTasks();
     return created;
   }
+
+  // ---- Disease scanning (FR6.1-FR6.3) ----
+
+  /// Scans recorded on the server, newest first. Null until [loadScanHistory]
+  /// has succeeded once.
+  List<ScanResultModel>? scanHistory;
+
+  /// The ten crops the model can be conditioned on. Empty until the model has
+  /// loaded, so a screen must call [prepareDetector] before offering the list.
+  List<String> get diseaseCrops => _detector.availableCrops;
+
+  /// Field accuracy without a declared crop, and with one. The gap between them
+  /// is large enough that the screen states it rather than hiding it.
+  double? get diseaseOpenAccuracy => _detector.openAccuracy;
+  double? get diseaseCropAccuracy => _detector.cropConditionedAccuracy;
+
+  /// Loads the model. Slow on first call (a 21 MB interpreter), instant after.
+  /// Throws [DiseaseModelUnavailable] when the weights are not in the build.
+  Future<void> prepareDetector() => _detector.init();
+
+  /// Classifies a leaf photo on this device. No image ever leaves the phone.
+  Future<ScanResultModel> diagnose(String imagePath, {String? crop}) =>
+      _detector.predict(imagePath, crop: crop);
+
+  /// Records a scan the device computed. Throws AppException if it cannot be
+  /// saved — the caller decides whether that is worth interrupting the farmer
+  /// for, since the diagnosis on screen is already valid without the server.
+  Future<ScanResultModel> recordScan(ScanResultModel result, {String? parcelId}) async {
+    final saved = await _scans.record(result, parcelId: parcelId);
+    (scanHistory ??= <ScanResultModel>[]).insert(0, saved);
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> loadScanHistory() async {
+    if (!isAuthenticated) return;
+    scanHistory = await _scans.history();
+    notifyListeners();
+  }
+
 
   // ---- Managers a landowner can hire ----
 
@@ -650,18 +1381,140 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Every verified manager on Cropsify — the directory the Managers tab lists
+  /// when nothing is typed. Kept apart from [managerResults] so a search does
+  /// not wipe it. Null until [loadAllManagers] has run.
+  List<ManagerModel>? allManagers;
+  bool allManagersLoading = false;
+
+  /// True when the last page came back full, so there may be more to fetch.
+  bool allManagersHasMore = false;
+
+  static const _managerPage = 50; // the server's maximum page size
+
+  /// First page, or the next one with [more].
+  Future<void> loadAllManagers({bool more = false}) async {
+    if (!isAuthenticated || allManagersLoading) return;
+    allManagersLoading = true;
+    notifyListeners();
+    try {
+      final offset = more ? (allManagers?.length ?? 0) : 0;
+      final page = await _managers.search(limit: _managerPage, offset: offset);
+      allManagers = more ? [...?allManagers, ...page] : page;
+      allManagersHasMore = page.length == _managerPage;
+    } finally {
+      allManagersLoading = false;
+      notifyListeners();
+    }
+  }
+
   /// Who is on a parcel now, with the limits set for each of them.
   Future<List<ManagerModel>> managersOnParcel(String parcelId) =>
       _managers.assignmentsFor(parcelId);
 
-  /// Give a manager access to a parcel. Landowner only — the server refuses
-  /// anyone else, whatever their permission level.
+  /// The managers working on **this landowner's** parcels, with which of them
+  /// each one covers. Null until [loadMyManagers] has run.
+  ///
+  /// There is no single endpoint for this — `GET /managers/assignments` is
+  /// per-parcel — so it fans out over the parcels and merges. A landowner has a
+  /// handful of parcels, and the calls run in parallel.
+  ///
+  /// Worth the fan-out rather than reusing `ManagerModel.assignedParcels`: that
+  /// counts the manager's parcels across the **whole platform**, so showing it
+  /// on a landowner's screen reads as "two of yours" when it may be none of
+  /// theirs.
+  List<MyManager>? myManagers;
+  bool myManagersLoading = false;
+
+  Future<void> loadMyManagers() async {
+    if (!isAuthenticated || myManagersLoading) return;
+    // Opened before the parcels arrived: fetch them rather than leave the
+    // screen waiting for a pull-to-refresh.
+    if (myParcels == null) {
+      try {
+        await loadParcels();
+      } on AppException {
+        return; // offline: the screen keeps its "pull down to load" note
+      }
+    }
+    final choices = parcelChoices;
+    if (choices.isEmpty) {
+      myManagers = const [];
+      notifyListeners();
+      return;
+    }
+
+    myManagersLoading = true;
+    notifyListeners();
+    try {
+      final lists = await Future.wait(
+        choices.map((c) async {
+          try {
+            return (parcel: c, managers: await _managers.assignmentsFor(c.id));
+          } on AppException {
+            // One unreachable parcel must not empty the whole screen.
+            return (parcel: c, managers: <ManagerModel>[]);
+          }
+        }),
+      );
+
+      final byId = <String, ManagerModel>{};
+      final parcelsFor = <String, List<ParcelChoice>>{};
+      for (final entry in lists) {
+        for (final m in entry.managers) {
+          byId[m.id] = m;
+          (parcelsFor[m.id] ??= <ParcelChoice>[]).add(entry.parcel);
+        }
+      }
+      myManagers = byId.values.map((m) {
+        final parcels = parcelsFor[m.id] ?? const <ParcelChoice>[];
+        return (
+          manager: m,
+          parcelIds: [for (final p in parcels) p.id],
+          parcelNames: [for (final p in parcels) p.name],
+        );
+      }).toList()
+        ..sort((a, b) => b.parcelNames.length.compareTo(a.parcelNames.length));
+    } finally {
+      myManagersLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// This landowner's entry for one manager, or null if they work on none of
+  /// this landowner's parcels.
+  MyManager? myManagerEntry(String managerId) {
+    for (final e in myManagers ?? const <MyManager>[]) {
+      if (e.manager.id == managerId) return e;
+    }
+    return null;
+  }
+
+  /// Whoever manages [parcelId] now, or null. A parcel has at most one manager.
+  MyManager? managerOfParcel(String parcelId) {
+    for (final e in myManagers ?? const <MyManager>[]) {
+      if (e.parcelIds.contains(parcelId)) return e;
+    }
+    return null;
+  }
+
+  /// A manager's full profile, with the contact details search leaves out.
+  Future<ManagerModel> managerProfile(String managerId) =>
+      _managers.profile(managerId);
+
+  /// Give a manager access to a parcel and set the parcel's budget. Landowner
+  /// only — the server refuses anyone else, whatever their permission level.
+  /// [replace] hands over a parcel that already has a manager; without it the
+  /// server refuses with `PARCEL_HAS_MANAGER`, since a parcel has one manager.
   Future<void> assignManager({
     required String parcelId,
     required String managerId,
+    required double budgetPkr,
     String permissionLevel = 'standard',
     double? maxExpenseAmount,
     bool canCreateTasks = true,
+    bool replace = false,
+    double? monthlySalaryPkr,
   }) async {
     await _managers.assign(
       parcelId: parcelId,
@@ -669,29 +1522,97 @@ class AppState extends ChangeNotifier {
       permissionLevel: permissionLevel,
       maxExpenseAmount: maxExpenseAmount,
       canCreateTasks: canCreateTasks,
+      budgetPkr: budgetPkr,
+      replace: replace,
+      monthlySalaryPkr: monthlySalaryPkr,
     );
-    notifyListeners();
+    // The "Hired" badge and the Ledger's budget both changed.
+    await _refreshAfterHandover(managers: true);
   }
 
+  /// Re-read what handing a parcel over changed. The handover itself already
+  /// succeeded, so a failed refresh must not be reported as a failed handover —
+  /// pull-to-refresh catches up.
+  Future<void> _refreshAfterHandover({required bool managers}) async {
+    try {
+      await Future.wait([if (managers) loadMyManagers(), loadFinance()]);
+    } on AppException {
+      // Stale until the next refresh; nothing the user needs to act on.
+    }
+  }
+
+  /// Remove a manager owed nothing. Owed salary -> [AppException] with code
+  /// `UNPAID_SALARY`; use [settleManager] instead.
   Future<void> removeManager(String assignmentId) async {
     await _managers.revokeAssignment(assignmentId);
-    notifyListeners();
+    await _refreshAfterHandover(managers: true);
   }
 
-  /// Invite somebody not yet on Cropsify. The token comes back once, for the
-  /// landowner to relay if the email does not arrive.
-  Future<({String invitationId, String token})> inviteManager({
+  // ---- Manager salary (server-computed; see ManagerPay) ----
+
+  Future<ManagerPay> managerPay(String assignmentId) => _managers.pay(assignmentId);
+
+  /// The signed-in manager's own salary on every parcel.
+  Future<MyPay> myPay() => _managers.myPay();
+
+  Future<SalarySuggestion> salarySuggestion(String parcelId) => _managers.salarySuggestion(parcelId);
+
+  Future<List<ManagerReview>> managerReviews(String managerId, {String? parcelId}) =>
+      _managers.reviews(managerId, parcelId: parcelId);
+
+  /// The tasks a manager was given on one parcel, newest first.
+  Future<List<TaskModel>> managerTasksOnParcel(String managerId, String parcelId, {int limit = 5}) =>
+      _tasks.list(parcelId: parcelId, assignedTo: managerId, limit: limit);
+
+  Future<void> setManagerSalary(String assignmentId,
+          {double? monthlySalaryPkr, String? reason, bool followScale = false}) =>
+      _managers.setSalary(assignmentId,
+          monthlySalaryPkr: monthlySalaryPkr, reason: reason, followScale: followScale);
+
+  Future<void> recordManagerPayment(String assignmentId, {
+    required double amountPkr,
+    required String method,
+    String? paidOn,
+    String? note,
+    String? receiptPath,
+  }) async {
+    final receiptId = receiptPath == null ? null : await _managers.uploadSalaryReceipt(receiptPath);
+    await _managers.recordPayment(assignmentId,
+        amountPkr: amountPkr, method: method, paidOn: paidOn, note: note,
+        receiptAttachmentId: receiptId);
+  }
+
+  Future<void> voidManagerPayment(String assignmentId, String paymentId, String reason) =>
+      _managers.voidPayment(assignmentId, paymentId, reason);
+
+  /// Pay what is owed and remove the manager in one step.
+  Future<void> settleManager(String assignmentId,
+      {required String method, String? note, String? receiptPath}) async {
+    final receiptId = receiptPath == null ? null : await _managers.uploadSalaryReceipt(receiptPath);
+    await _managers.settle(assignmentId, method: method, note: note, receiptAttachmentId: receiptId);
+    await _refreshAfterHandover(managers: true);
+  }
+
+  /// Emails an invitation to somebody not yet on Cropsify and sets the parcel's
+  /// budget. Returns once the mail server has accepted it — the server withdraws
+  /// the invitation (and leaves the budget alone) if it could not.
+  Future<({String invitationId, String token, String link})> inviteManager({
     required String parcelId,
-    String? email,
+    required String email,
+    required double budgetPkr,
     String? phone,
-    String permissionLevel = 'standard',
-  }) =>
-      _managers.invite(
-        parcelId: parcelId,
-        email: email,
-        phone: phone,
-        permissionLevel: permissionLevel,
-      );
+    double? monthlySalaryPkr,
+  }) async {
+    final sent = await _managers.invite(
+      parcelId: parcelId,
+      email: email,
+      phone: phone,
+      budgetPkr: budgetPkr,
+      monthlySalaryPkr: monthlySalaryPkr,
+    );
+    await _refreshAfterHandover(managers: false);
+    return sent;
+  }
 
   /// The scorecard. Check [ManagerPerformance.isPartial] before showing the
   /// headline number — the server reports how much of the weighting it could
@@ -762,7 +1683,9 @@ class AppState extends ChangeNotifier {
       phone: phone,
       skill: skill,
     );
-    await loadWorkers(parcelId: parcelId);
+    // The whole roster, not just this parcel's: the manager's list shows every
+    // parcel they run, and a filtered reload would drop the others from it.
+    await loadWorkers();
   }
 
   /// Correct a recorded day. The reason is mandatory (FR1.30) and is stored
@@ -778,75 +1701,162 @@ class AppState extends ChangeNotifier {
 
   Future<WageStatement> wagesFor(String workerId, {String? month}) =>
       _workerRepo.wages(workerId, month: month);
-  final List<TaskItem> mgrTasks = SampleData.freshMgrTasks();
-  final List<ExpenseItem> mgrExpenses = SampleData.freshMgrExpenses();
+  /// The manager's tasks: the same server list as [tasks], which the API scopes
+  /// to the parcels this manager is assigned to. The manager's own sample set
+  /// stands in only until it loads — it used to be the only thing ever shown.
+  final List<TaskItem> _sampleMgrTasks = SampleData.freshMgrTasks();
+  List<TaskItem> get mgrTasks => _taskItems ?? _sampleMgrTasks;
+
+  /// Likewise the expenses on this manager's parcels.
+  final List<ExpenseItem> _sampleMgrExpenses = SampleData.freshMgrExpenses();
+  List<ExpenseItem> get mgrExpenses => _expenseItems ?? _sampleMgrExpenses;
+
+  /// Whether [t] is a real task. A sample one has no server side, so actions on
+  /// it stay on the phone; a real one must never be changed only on the phone.
+  bool isLiveTask(TaskItem t) => myTasks != null && taskModelFor(t) != null;
+
+  /// One task with its subtasks, proof count and log. The list endpoint carries
+  /// none of those, so a detail screen asks for this.
+  Future<TaskModel> taskDetail(String id) => _tasks.getById(id);
 
   int get mgrSubmittedCount => mgrTasks.where((t) => t.status == TaskStatus.submitted).length;
   int get mgrActiveWorkers => workers.where((w) => w.present).length;
 
-  void addSubtask(TaskItem t, String title) {
+  Future<void> addSubtask(TaskItem t, String title, {String? details}) async {
     if (title.trim().isEmpty) return;
-    t.subtasks.add(Subtask(title: title.trim()));
+    if (!isLiveTask(t)) {
+      t.subtasks.add(Subtask(title: title.trim(), details: details?.trim() ?? ''));
+      notifyListeners();
+      return;
+    }
+    final created = await _tasks.addSubtask(t.id, title: title, details: details);
+    t.subtasks.add(created.toSubtask());
     notifyListeners();
   }
 
-  void toggleSubtask(TaskItem t, Subtask s) {
+  /// Ticked at once, put back if the server refuses.
+  Future<void> toggleSubtask(TaskItem t, Subtask s) async {
     s.done = !s.done;
     notifyListeners();
+    if (s.id == null) return;
+    try {
+      await _tasks.setSubtaskDone(s.id!, s.done);
+    } catch (_) {
+      s.done = !s.done;
+      notifyListeners();
+      rethrow;
+    }
   }
 
-  void removeSubtask(TaskItem t, Subtask s) {
+  Future<void> removeSubtask(TaskItem t, Subtask s) async {
+    final at = t.subtasks.indexOf(s);
     t.subtasks.remove(s);
     notifyListeners();
+    if (s.id == null) return;
+    try {
+      await _tasks.removeSubtask(s.id!);
+    } catch (_) {
+      t.subtasks.insert(at, s);
+      notifyListeners();
+      rethrow;
+    }
   }
 
+  /// Photograph the finished work and attach it to the task (FR5.14), with a
+  /// GPS fix when one can be had. No fix still uploads — the photo is evidence
+  /// either way, and the server records that the location is unknown.
+  /// Null when there was no signal: the photo is kept on the phone (copied out
+  /// of the camera's temporary folder) with the time and place it was taken,
+  /// and uploaded when the connection returns.
+  Future<TaskModel?> attachTaskProof(TaskItem t, String filePath) async {
+    final fix = await _currentFix();
+    try {
+      final updated = await _tasks.attachProof(t.id, filePath, lat: fix?.$1, lng: fix?.$2);
+      await loadTasks();
+      return updated;
+    } on AppException catch (e) {
+      if (!e.isNetwork) rethrow;
+      await _queue(OutboxType.taskProof, {
+        'taskId': t.id,
+        'taskTitle': t.title,
+        'lat': fix?.$1,
+        'lng': fix?.$2,
+        'uploadKey': newUuid(),
+      }, files: [filePath]);
+      return null;
+    }
+  }
+
+  /// Send the task to the landowner (FR5.17). The server refuses it without a
+  /// proof photo, and the screen shows that refusal rather than pretending.
+  /// Returns true when it was queued for lack of signal. A queued submit goes
+  /// after any proof photo queued before it — the queue keeps their order.
+  Future<bool> submitTaskForReview(TaskItem t, {String? note}) async {
+    final text = note?.trim().isEmpty ?? true ? null : note!.trim();
+    try {
+      await _tasks.submit(t.id, note: text);
+    } on AppException catch (e) {
+      if (!e.isNetwork) rethrow;
+      await _queue(OutboxType.taskSubmit, {'taskId': t.id, 'taskTitle': t.title, 'note': text});
+      return true;
+    }
+    await loadTasks();
+    return false;
+  }
+
+  // The four below change only the phone, so they are for sample data alone —
+  // the demo before sign-in. A real task, expense or worker is changed through
+  // the server or not at all: an edit that lives only on one phone is exactly
+  // the unverifiable record this app exists to replace.
+
   void assignWorker(TaskItem t, String workerName) {
+    _sampleOnly(isLiveTask(t), 'assignWorker');
     t.worker = workerName;
     if (t.status == TaskStatus.assigned) t.status = TaskStatus.inProgress;
     notifyListeners();
   }
 
   void markTaskDone(TaskItem t) {
+    _sampleOnly(isLiveTask(t), 'markTaskDone');
     t.status = TaskStatus.done;
     notifyListeners();
   }
 
-  void addMgrTask(TaskItem t) {
-    mgrTasks.insert(0, t);
-    notifyListeners();
-  }
-
-  void addMgrExpense(ExpenseItem x) {
-    mgrExpenses.insert(0, x);
-    notifyListeners();
-  }
-
-  void updateMgrExpense(ExpenseItem x, {required String cat, required String title, required int amount, required String parcel}) {
-    x.cat = cat;
-    x.title = title;
-    x.amount = amount;
-    x.parcel = parcel;
-    notifyListeners();
-  }
-
-  void deleteMgrExpense(ExpenseItem x) {
-    mgrExpenses.remove(x);
-    notifyListeners();
-  }
-
+  /// Tasks and expenses are evidence (FR5.10): the server has no delete for
+  /// either, so a real one cannot be removed from the phone.
   void deleteMgrTask(TaskItem t) {
+    _sampleOnly(isLiveTask(t), 'deleteMgrTask');
     mgrTasks.remove(t);
     notifyListeners();
   }
 
+  bool get mgrExpensesLive => myExpenses != null;
+
+  void deleteMgrExpense(ExpenseItem x) {
+    _sampleOnly(mgrExpensesLive, 'deleteMgrExpense');
+    mgrExpenses.remove(x);
+    notifyListeners();
+  }
+
   void addWorker(Worker w) {
+    _sampleOnly(isAuthenticated, 'addWorker');
     workers.add(w);
     notifyListeners();
   }
 
+  /// Fail loudly if a sample-only mutation reaches real data, rather than let
+  /// a screen show a change the server never heard about.
+  void _sampleOnly(bool live, String what) {
+    if (live) throw StateError('$what changes sample data only; use the API for real records');
+  }
+
   // ---- Worker ----
 
-  final List<WorkerTaskModel> workerTasks = SampleData.freshWorkerTasks();
+  /// The worker's own jobs from the server. Null until loaded, when the
+  /// sample set stands in — it used to be the only thing ever shown.
+  List<WorkerTaskModel>? _jobItems;
+  final List<WorkerTaskModel> _sampleWorkerTasks = SampleData.freshWorkerTasks();
+  List<WorkerTaskModel> get workerTasks => _jobItems ?? _sampleWorkerTasks;
   /// This worker's own month and pay. Null until loaded.
   List<AttendanceModel>? myAttendance;
   WageStatement? myWages;
@@ -866,17 +1876,35 @@ class AppState extends ChangeNotifier {
 
   Future<void> loadMyWork() async {
     if (!isAuthenticated) return;
+    // Jobs first and on their own: a worker can be given a job before anyone
+    // has registered them on the roster, and should still see it.
+    final jobs = await _tasks.mySubtasks();
+    _jobItems = jobs.map((j) => j.toWorkerTask()).toList();
+    _overlayQueuedWork();
+    notifyListeners();
+
     final workers = await _workerRepo.list();
-    // A worker sees only their own record; the first is theirs.
-    if (workers.isEmpty) return;
-    myWorkerId = workers.first.id;
+    // A worker sees only their own record; the first is theirs. None means no
+    // manager has registered them yet — not checked in, rather than the
+    // sample's default of checked in since 06:52.
+    if (workers.isEmpty) {
+      workerCheckedIn = false;
+      notifyListeners();
+      return;
+    }
+    final me = workers.first;
+    myWorkerId = me.id;
     final results = await Future.wait([
       _workerRepo.attendanceForMonth(myWorkerId!),
       _workerRepo.wages(myWorkerId!),
     ]);
     myAttendance = results[0] as List<AttendanceModel>;
     myWages = results[1] as WageStatement;
-    workerCheckedIn = myWorkers?.first.isPresentToday ?? workerCheckedIn;
+    // From this worker's own record. `myWorkers` is the manager's list and is
+    // never loaded for a worker, so reading it here left the sample default.
+    workerCheckedIn = me.isCheckedInNow;
+    if (me.todayCheckIn != null) _stampCheckInTime(me.todayCheckIn!.toLocal());
+    _overlayQueuedWork();
     notifyListeners();
   }
 
@@ -904,9 +1932,12 @@ class AppState extends ChangeNotifier {
   /// so the figure can never disagree with the record behind it — recomputing it
   /// on the phone would reintroduce exactly the dispute the statement exists to
   /// settle. These getters only pick the numbers out.
-  int get workerWage => myWages?.dailyWagePkr.round() ?? 1400;
+  ///
+  /// The 1400 × 24 figures are the sample's, for the demo before sign-in only;
+  /// signed in with no statement yet, the honest number is zero.
+  int get workerWage => myWages?.dailyWagePkr.round() ?? (isAuthenticated ? 0 : 1400);
 
-  int get workerDaysWorked => myWages?.daysWorked ?? 24;
+  int get workerDaysWorked => myWages?.daysWorked ?? (isAuthenticated ? 0 : 24);
 
   int get workerEarnedThisMonth =>
       myWages?.totalPkr.round() ?? (workerWage * workerDaysWorked);
@@ -933,8 +1964,12 @@ class AppState extends ChangeNotifier {
   /// with no coordinates and the server marks the geofence unknown, because
   /// "we could not check" is not "you were not there".
   Future<CheckInOutcome> toggleCheckIn() async {
-    // Signed out, or no worker record — the sample toggle, unchanged.
-    if (!isAuthenticated || (myWorkerId == null && myWorkers == null)) {
+    // Signed in with no worker record: nothing to check in against. Saying so
+    // beats a toggle that looks like attendance and records nothing.
+    if (isAuthenticated && myWorkerId == null) return CheckInOutcome.notRegistered;
+
+    // Signed out — the sample toggle, unchanged.
+    if (!isAuthenticated) {
       workerCheckedIn = !workerCheckedIn;
       if (workerCheckedIn) _stampCheckInTime();
       notifyListeners();
@@ -942,29 +1977,34 @@ class AppState extends ChangeNotifier {
     }
 
     if (workerCheckedIn) {
-      await checkOut();
+      try {
+        await checkOut();
+      } on AppException catch (e) {
+        if (!e.isNetwork) rethrow;
+        // No signal: the check-out keeps this moment and goes when it can.
+        await _queue(OutboxType.checkOut, const {});
+        workerCheckedIn = false;
+        notifyListeners();
+        return CheckInOutcome.queuedOut;
+      }
       return CheckInOutcome.checkedOut;
     }
 
-    double? lat;
-    double? lng;
+    // No fix is still a check-in, just an unverified one. GPS needs no signal.
+    final fix = await _currentFix();
+    final AttendanceModel record;
     try {
-      if (await Geolocator.isLocationServiceEnabled()) {
-        var perm = await Geolocator.checkPermission();
-        if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-        if (perm == LocationPermission.always || perm == LocationPermission.whileInUse) {
-          final pos = await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-          ).timeout(const Duration(seconds: 12));
-          lat = pos.latitude;
-          lng = pos.longitude;
-        }
-      }
-    } catch (_) {
-      // Left null: no fix is still a check-in, just an unverified one.
+      record = await checkIn(lat: fix?.$1, lng: fix?.$2);
+    } on AppException catch (e) {
+      if (!e.isNetwork) rethrow;
+      // No signal: recorded now, with this time and place, sent when it can —
+      // the server keeps the phone's time and marks it "recorded offline".
+      await _queue(OutboxType.checkIn, {'lat': fix?.$1, 'lng': fix?.$2});
+      workerCheckedIn = true;
+      _stampCheckInTime();
+      notifyListeners();
+      return CheckInOutcome.queuedIn;
     }
-
-    final record = await checkIn(lat: lat, lng: lng);
     _stampCheckInTime();
     notifyListeners();
 
@@ -975,22 +2015,68 @@ class AppState extends ChangeNotifier {
     };
   }
 
-  void _stampCheckInTime() {
-    final now = TimeOfDay.now();
+  /// Where the phone is, or null when that cannot be had — location off,
+  /// permission refused, or no fix inside 12 seconds. Callers treat null as
+  /// "unknown", never as a failure.
+  Future<(double, double)?> _currentFix() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return null;
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
+      if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) return null;
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+      ).timeout(const Duration(seconds: 12));
+      return (pos.latitude, pos.longitude);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _stampCheckInTime([DateTime? at]) {
+    final now = at == null ? TimeOfDay.now() : TimeOfDay.fromDateTime(at);
     final h = now.hourOfPeriod == 0 ? 12 : now.hourOfPeriod;
     workerSince = '${h.toString().padLeft(2, '0')}:'
         '${now.minute.toString().padLeft(2, '0')} '
         '${now.period == DayPeriod.am ? 'AM' : 'PM'}';
   }
 
+  // Sample jobs only: the start/submit-proof steps exist in the demo. A real
+  // job is marked done or not done, which is all the server lets a worker change.
   void startWorkerTask(WorkerTaskModel t) {
+    _sampleOnly(t.live, 'startWorkerTask');
     t.status = TaskStatus.inProgress;
     notifyListeners();
   }
 
   void submitWorkerTask(WorkerTaskModel t) {
+    _sampleOnly(t.live, 'submitWorkerTask');
     t.status = TaskStatus.submitted;
     notifyListeners();
+  }
+
+  /// Report a real job done, or not done after all. Shown at once, put back if
+  /// the server refuses.
+  Future<void> setJobDone(WorkerTaskModel t, bool done) async {
+    final previous = t.status;
+    t.status = done ? TaskStatus.done : TaskStatus.assigned;
+    notifyListeners();
+    try {
+      await _tasks.setSubtaskDone(t.id, done);
+    } on AppException catch (e) {
+      if (e.isNetwork) {
+        // No signal: the tick stays, and is sent when there is one.
+        await _queue(OutboxType.jobDone, {'subtaskId': t.id, 'done': done});
+        return;
+      }
+      t.status = previous;
+      notifyListeners();
+      rethrow;
+    } catch (_) {
+      t.status = previous;
+      notifyListeners();
+      rethrow;
+    }
   }
 
   // ---- Messaging ----
@@ -1000,8 +2086,12 @@ class AppState extends ChangeNotifier {
   int unreadMessages = 0;
 
   final List<ThreadInfo> _sampleThreads = SampleData.threads;
+
+  /// Signed in, only real conversations — never the sample threads, which would
+  /// read as people this user has actually spoken to.
   List<ThreadInfo> get threads =>
-      myThreads?.map((t) => t.toThreadInfo()).toList() ?? _sampleThreads;
+      myThreads?.map((t) => t.toThreadInfo()).toList() ??
+      (isAuthenticated ? const [] : _sampleThreads);
 
   Future<void> loadThreads() async {
     if (!isAuthenticated) return;
@@ -1016,10 +2106,13 @@ class AppState extends ChangeNotifier {
   Future<ThreadInfo> openThread(String threadId) async {
     final result = await _farm.messages(threadId);
     await loadThreads();
-    return result.thread.toThreadInfo(
+    final info = result.thread.toThreadInfo(
       messages: result.messages,
       myUserId: user?.id,
     );
+    // Messages written offline, still waiting, at the end of the conversation.
+    info.messages.addAll(queuedBubbles(threadId));
+    return info;
   }
 
   Future<void> sendMessage(String threadId, String body) async {
@@ -1033,12 +2126,133 @@ class AppState extends ChangeNotifier {
     return thread;
   }
 
+  /// Who this user may start a conversation with: landowner ↔ manager ↔ worker,
+  /// one row per person and parcel. The server decides; this only shows it.
+  Future<List<ChatContact>> chatContacts() => _farm.contacts();
+
+  /// Open (or continue) the conversation with a contact, as the list row the
+  /// thread screen starts from.
+  Future<ThreadInfo> startConversation(ChatContact contact) async {
+    final thread = await _farm.openThread(parcelId: contact.parcelId, userId: contact.userId);
+    await loadThreads();
+    final row = myThreads?.where((t) => t.id == thread.id).firstOrNull;
+    return row?.toThreadInfo() ??
+        ThreadInfo(
+          id: thread.id,
+          name: contact.name,
+          sub: contact.parcelName,
+          initials: contact.initials,
+          role: contact.role,
+        );
+  }
+
+  /// Send a recorded voice message: upload the audio, then the message. The
+  /// bubble shows at once and is taken back if either step fails.
+  Future<void> sendThreadVoice(ThreadInfo thread, String filePath, int durationMs) async {
+    final pending = ChatBubble(
+      me: true,
+      voice: true,
+      durationMs: durationMs,
+      dur: formatVoiceDuration(durationMs),
+      at: DateTime.now(),
+      sending: true,
+    );
+    thread.messages.add(pending);
+    notifyListeners();
+    try {
+      final audioId = await _farm.uploadVoice(filePath);
+      await _farm.sendVoice(thread.id, audioId, durationMs);
+      final i = thread.messages.indexOf(pending);
+      if (i >= 0) {
+        thread.messages[i] = ChatBubble(
+          me: true,
+          voice: true,
+          audioId: audioId,
+          durationMs: durationMs,
+          dur: pending.dur,
+          at: pending.at,
+        );
+      }
+      notifyListeners();
+      await loadThreads();
+    } on AppException catch (e) {
+      final i = thread.messages.indexOf(pending);
+      if (!e.isNetwork) {
+        if (i >= 0) thread.messages.removeAt(i);
+        notifyListeners();
+        rethrow;
+      }
+      // No signal: the recording is copied into the outbox and sent later.
+      final item = await _queue(OutboxType.voice, {
+        'threadId': thread.id,
+        'durationMs': durationMs,
+        'to': thread.name,
+        'uploadKey': newUuid(),
+      }, files: [filePath]);
+      if (i >= 0) {
+        thread.messages[i] = ChatBubble(
+          me: true,
+          voice: true,
+          durationMs: durationMs,
+          dur: pending.dur,
+          at: pending.at,
+          sending: true,
+          outboxId: item.id,
+        );
+      }
+      notifyListeners();
+    } catch (_) {
+      thread.messages.remove(pending);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// A voice message's audio as a local file, downloaded once and kept in the
+  /// app's cache — replaying it costs nothing, and it plays offline afterwards.
+  final Map<String, String> _voiceFiles = {};
+
+  Future<String> voiceFile(String audioId) async {
+    final cached = _voiceFiles[audioId];
+    if (cached != null && File(cached).existsSync()) return cached;
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/voice_$audioId.m4a');
+    if (!file.existsSync()) {
+      await file.writeAsBytes(await _farm.voiceBytes(audioId), flush: true);
+    }
+    return _voiceFiles[audioId] = file.path;
+  }
+
+  // ---- Satellite crop health ----
+
+  /// What the scheduled satellite agent last measured for one parcel. Read-only
+  /// by design: there is no way to make it fetch imagery on demand (CON-8).
+  /// Check `stale` and `limitations` before presenting the map as today's field.
+  Future<SatelliteHealth> satelliteHealth(String parcelId) => _satellite.health(parcelId);
+
+  /// A parcel's drawn boundary, whichever role is signed in: the landowner's own
+  /// parcels, else the ones assigned to this manager. Empty when unknown — the
+  /// satellite map then frames the measured pixels without an outline.
+  List<LatLng> boundaryFor(String parcelId) =>
+      myParcels?.where((p) => p.id == parcelId).firstOrNull?.coordinates ??
+      assignedParcels?.where((p) => p.parcelId == parcelId).firstOrNull?.coordinates ??
+      const [];
+
+  Future<List<SatelliteScene>> satelliteHistory(String parcelId) => _satellite.history(parcelId);
+
   // ---- Weather, calendar, risks and the dashboard ----
 
-  /// Weather is cached per parcel on the server and polled every 30 minutes, so
-  /// this never waits on a third party. Check `current.stale` before presenting
-  /// the reading as now.
+  /// Weather is cached per parcel on the server and polled every 30 minutes; a
+  /// reading older than that is fetched afresh when asked for. Check
+  /// `current.stale` before presenting the reading as now.
   Future<ParcelWeather> weatherFor(String parcelId) => _farm.weatherFor(parcelId);
+
+  /// Every visible parcel's latest reading, for the weather screen's switcher.
+  Future<List<ParcelWeatherSummary>> weatherSummaries() => _farm.weatherSummaries();
+
+  /// The parcel the weather screen last showed, so it reopens there. In memory
+  /// only — a fresh launch starts from the first parcel.
+  String? lastWeatherParcelId;
 
   Future<List<SprayWindow>> sprayWindows(String parcelId) => _farm.sprayWindows(parcelId);
 
@@ -1047,6 +2261,32 @@ class AppState extends ChangeNotifier {
 
   Future<void> acknowledgeWeatherAlert(String alertId) async {
     await _farm.acknowledgeAlert(alertId);
+    notifyListeners();
+  }
+
+  /// FR8.4 / FR8.9: advice for the parcel's crop and growth stage.
+  Future<WeatherAdvisory> weatherAdvisory(String parcelId) => _farm.weatherAdvisory(parcelId);
+
+  /// FR8.6: past weather, summarised on the server.
+  Future<WeatherHistory> weatherHistory(String parcelId, {String? from, String? to}) =>
+      _farm.weatherHistory(parcelId, from: from, to: to);
+
+  /// FR2.10: the price every crop is costed at, with its source and age.
+  Future<PriceBoard> priceBoard({String? province}) => _prices.board(province: province);
+
+  /// Daily Punjab mandi prices for one crop.
+  Future<PriceHistory> priceHistory(String cropId, {int days = 90}) =>
+      _prices.history(cropId, days: days);
+
+  /// Each mandi's quote for one crop on the latest day AMIS has.
+  Future<MandiQuotes> mandiQuotes(String cropId) => _prices.markets(cropId);
+
+  /// Weather banners the manager has closed this session (FR1.26: dismissible
+  /// per session). In memory only — the alert itself stays until acknowledged.
+  final Set<String> dismissedWeatherBanners = {};
+
+  void dismissWeatherBanner(String alertId) {
+    dismissedWeatherBanners.add(alertId);
     notifyListeners();
   }
 
@@ -1059,9 +2299,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<List<SeasonalPlan>> plans({String? parcelId}) => _farm.plans(parcelId: parcelId);
+  Future<List<SeasonalPlan>> plans({String? parcelId, String? status}) =>
+      _farm.plans(parcelId: parcelId, status: status);
 
   /// FR5.5: turn a due activity into real work, in one tap.
+  /// The calendar for one parcel, without touching the shared [cropCalendar].
+  /// A detail screen scoping to its own parcel must not empty the dashboard's
+  /// view of every parcel.
+  Future<List<PlanActivity>> calendarFor({String? parcelId}) =>
+      _farm.calendar(parcelId: parcelId);
+
   Future<void> createTaskFromActivity(String activityId) async {
     await _farm.createTaskFromActivity(activityId);
     await Future.wait([loadCalendar(), loadTasks()]);
@@ -1102,7 +2349,9 @@ class AppState extends ChangeNotifier {
     final body = text.trim();
     if (body.isEmpty) return;
 
-    final bubble = ChatBubble(me: true, text: body);
+    // Marked as sending, so a refresh of the conversation that lands before the
+    // server has it does not wipe it from the screen.
+    final bubble = ChatBubble(me: true, text: body, at: DateTime.now(), sending: true);
     thread.messages.add(bubble);
     notifyListeners();
 
@@ -1111,7 +2360,24 @@ class AppState extends ChangeNotifier {
 
     try {
       await _farm.sendMessage(thread.id, body);
+      final i = thread.messages.indexOf(bubble);
+      if (i >= 0) thread.messages[i] = ChatBubble(me: true, text: body, at: bubble.at);
+      notifyListeners();
       await loadThreads();
+    } on AppException catch (e) {
+      final i = thread.messages.indexOf(bubble);
+      if (!e.isNetwork) {
+        if (i >= 0) thread.messages.removeAt(i);
+        notifyListeners();
+        rethrow;
+      }
+      // No signal: it waits in the outbox and goes when the connection returns.
+      final item = await _queue(OutboxType.text, {'threadId': thread.id, 'body': body, 'to': thread.name});
+      if (i >= 0) {
+        thread.messages[i] =
+            ChatBubble(me: true, text: body, at: bubble.at, sending: true, outboxId: item.id);
+      }
+      notifyListeners();
     } catch (_) {
       thread.messages.remove(bubble);
       notifyListeners();
@@ -1119,16 +2385,6 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Voice notes are local only.
-  ///
-  /// There is no audio upload on the server — `/attachments` takes images and
-  /// PDFs — so this stays a mock rather than pretending to send something that
-  /// would never arrive. Recording belongs with the Urdu worker interface
-  /// (CON-5), which is not built yet.
-  void sendThreadVoiceNote(ThreadInfo thread, {String dur = '0:04'}) {
-    thread.messages.add(ChatBubble(me: true, voice: true, dur: dur));
-    notifyListeners();
-  }
 
   // ---- Advisor / Work Helper chat ----
 
@@ -1175,6 +2431,8 @@ class AppState extends ChangeNotifier {
 /// Four outcomes rather than a bool, because "recorded but outside the farm"
 /// and "recorded but we could not tell" are different facts and the worker is
 /// owed the right one.
+enum ExpenseOutcome { submitted, flaggedDuplicate, queued }
+
 enum CheckInOutcome {
   /// Inside the parcel, or within the tolerance of its edge.
   verified,
@@ -1185,8 +2443,18 @@ enum CheckInOutcome {
   /// Recorded with no fix. Not checked is not the same as failed.
   unverified,
 
+  /// No signal: the check-in is saved on the phone with its time and place,
+  /// and sent as soon as there is a connection.
+  queuedIn,
+
+  /// No signal: the check-out is saved and sent later, at its real time.
+  queuedOut,
+
   checkedOut,
 
-  /// No backend record behind this worker; the sample toggle ran.
+  /// Signed out; the sample toggle ran.
   sample,
+
+  /// Signed in, but no manager has registered this worker on a farm yet.
+  notRegistered,
 }

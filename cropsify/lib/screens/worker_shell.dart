@@ -64,7 +64,7 @@ class WorkerShell extends StatelessWidget {
                   _LangButton(label: rtl ? 'EN' : 'اردو', rtl: rtl, onTap: app.toggleLang),
                   const SizedBox(width: 14),
                   _iconBtn(Icons.notifications_none,
-                      badge: true,
+                      badge: app.unreadNotifCount > 0,
                       onTap: () => Navigator.of(context)
                           .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
                   const SizedBox(width: 14),

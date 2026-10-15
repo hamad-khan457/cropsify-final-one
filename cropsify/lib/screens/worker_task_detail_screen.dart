@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -121,6 +122,18 @@ class WorkerTaskDetailScreen extends StatelessWidget {
                       ),
                     ],
 
+                    if (task.live && task.status == TaskStatus.done) ...[
+                      const SizedBox(height: 22),
+                      _Banner(
+                        bg: const Color(0xFFF6EFDD),
+                        border: const Color(0xFFE6D6AE),
+                        icon: Icons.check,
+                        iconColor: AppColors.amber,
+                        text: rtl ? 'مکمل — مینیجر جانچ کرے گا' : 'Marked done — your manager will check it',
+                        style: body(13, const Color(0xFF7A5A1A)),
+                      ),
+                    ],
+
                     if (task.status == TaskStatus.approved) ...[
                       const SizedBox(height: 22),
                       _Banner(
@@ -172,7 +185,9 @@ class WorkerTaskDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
                 decoration:
                     const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
-                child: switch (task.status) {
+                child: task.live
+                    ? _liveFooter(context, rtl)
+                    : switch (task.status) {
                   TaskStatus.assigned => PrimaryButton(
                       label: rtl ? 'کام شروع کریں' : 'Start task',
                       height: 56,
@@ -206,6 +221,51 @@ class WorkerTaskDetailScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// A real job: the worker reports it done, or not done after all. Photo
+  /// proof is filed by the manager on the task — the server has no upload for
+  /// a worker, who cannot reach the parcel the task belongs to.
+  Widget _liveFooter(BuildContext context, bool rtl) {
+    if (task.status == TaskStatus.approved) {
+      return OutlineActionButton(
+        label: '‹',
+        height: 56,
+        color: AppColors.muted,
+        borderColor: AppColors.hair,
+        fontSize: 11,
+        track: .14,
+        onTap: () => Navigator.of(context).maybePop(),
+      );
+    }
+    final done = task.status == TaskStatus.done;
+    Future<void> toggle() async {
+      try {
+        await context.read<AppState>().setJobDone(task, !done);
+      } catch (e) {
+        if (context.mounted) {
+          showToast(context, e is AppException ? e.message : (rtl ? 'محفوظ نہیں ہوا' : 'Could not save. Try again.'));
+        }
+      }
+    }
+
+    return done
+        ? OutlineActionButton(
+            label: rtl ? 'ابھی مکمل نہیں' : 'Not done yet',
+            height: 56,
+            color: AppColors.muted,
+            borderColor: AppColors.hair,
+            fontSize: 11,
+            track: .14,
+            onTap: toggle,
+          )
+        : PrimaryButton(
+            label: rtl ? 'مکمل کریں' : 'Mark done',
+            height: 56,
+            fontSize: 11,
+            track: .14,
+            onTap: toggle,
+          );
   }
 }
 

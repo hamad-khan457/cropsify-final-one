@@ -1,20 +1,60 @@
 import 'package:flutter/material.dart';
-import '../data/sample_data.dart';
+import 'package:provider/provider.dart';
+
+import '../data/api/app_exception.dart';
+import '../data/models/farm_models.dart';
 import '../models.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'crop_plan_screen.dart';
 
-/// Lists only the parcels whose crop has no seasonal schedule yet — the entry
-/// point into the AI crop-plan recommendation flow.
-class PlanPickerScreen extends StatelessWidget {
+/// Parcels with no seasonal plan yet — the entry point into the crop
+/// recommendation flow.
+///
+/// "Unplanned" used to mean "this parcel's crop is missing from a hardcoded map
+/// of sample schedules", which had nothing to do with whether a plan existed. It
+/// now means what it says: no **active** row in `seasonal_plans`, read from
+/// `GET /plans?status=active` in one request rather than one per parcel.
+class PlanPickerScreen extends StatefulWidget {
   const PlanPickerScreen({super.key});
 
   @override
+  State<PlanPickerScreen> createState() => _PlanPickerScreenState();
+}
+
+class _PlanPickerScreenState extends State<PlanPickerScreen> {
+  List<SeasonalPlan>? plans;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    if (!app.isAuthenticated) return;
+    try {
+      final list = await app.plans(status: 'active');
+      if (mounted) setState(() => plans = list);
+    } on AppException catch (e) {
+      // Without the plan list there is no way to tell planned from unplanned, so
+      // listing every parcel as "no plan yet" would be a guess. Say so instead.
+      if (mounted) setState(() => _error = e.message);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final unplanned = SampleData.parcels
-        .where((p) => !SampleData.cropSchedules.containsKey(p.crop))
+    final app = context.watch<AppState>();
+    final plannedParcelIds =
+        (plans ?? const <SeasonalPlan>[]).map((p) => p.parcelId).toSet();
+    final unplanned = app.parcels
+        .where((p) => !plannedParcelIds.contains(p.id))
         .toList();
+    final ready = plans != null || !app.isAuthenticated;
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -29,7 +69,28 @@ class PlanPickerScreen extends StatelessWidget {
                   Text('Parcels without a seasonal plan. Choose one to see AI crop recommendations.',
                       style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
                   const SizedBox(height: 8),
-                  if (unplanned.isEmpty)
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 10),
+                      child: Text(
+                        'Could not check which parcels already have a plan. '
+                        '$_error',
+                        textAlign: TextAlign.center,
+                        style: AppText.sans(
+                            size: 12.5, color: AppColors.amber,
+                            weight: FontWeight.w400, height: 1.6),
+                      ),
+                    )
+                  else if (!ready)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 56),
+                      child: Center(
+                        child: Text('Checking your parcels...',
+                            style: AppText.sans(
+                                size: 12.5, color: AppColors.faint, weight: FontWeight.w400)),
+                      ),
+                    )
+                  else if (unplanned.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 10),
                       child: Column(
@@ -42,7 +103,8 @@ class PlanPickerScreen extends StatelessWidget {
                         ],
                       ),
                     ),
-                  ...unplanned.map((p) => _UnplannedParcelCard(parcel: p)),
+                  if (_error == null && ready)
+                    ...unplanned.map((p) => _UnplannedParcelCard(parcel: p)),
                 ],
               ),
             ),

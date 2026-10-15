@@ -35,15 +35,23 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
   bool _loading = false;
   bool _accepting = false;
 
-  Parcel get _parcel =>
-      widget.parcel ??
-      SampleData.parcels.firstWhere((e) => e.name == 'Green Acres', orElse: () => SampleData.parcels.first);
+  late final Parcel _parcel;
 
   @override
   void initState() {
     super.initState();
     final app = context.read<AppState>();
     _landowner = app.role == 'landowner';
+
+    // Opened without a parcel, fall back to one of the user's own rather than to
+    // a parcel named in SampleData. Defaulting to a sample parcel sent a signed-in
+    // landowner down the demo path on their own account, with plausible crops and
+    // margins for land that is not theirs.
+    _parcel = widget.parcel ??
+        (app.myParcels?.isNotEmpty == true
+            ? app.myParcels!.first.toParcel()
+            : SampleData.parcels.first);
+
     _live = app.isAuthenticated && (app.myParcels?.any((m) => m.id == _parcel.id) ?? false);
     if (_live && _landowner) {
       _loading = true;
@@ -151,6 +159,12 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
                   const SizedBox(height: 8),
                   if (_live && !_landowner)
                     const _Notice(message: 'Crop recommendations are available to landowners only.')
+                  // Said before the cards are read as advice about real land.
+                  else if (!_live && options.isNotEmpty)
+                    const _Notice(
+                        message: 'Example plan. These crops, yields and margins are '
+                            'illustrative — register a parcel and run the '
+                            'recommendation on it for figures that apply to your land.')
                   else if (_loading)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 56),

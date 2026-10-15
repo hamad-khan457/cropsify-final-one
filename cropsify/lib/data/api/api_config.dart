@@ -20,6 +20,10 @@ class ApiConfig {
 
   static const int port = 5000;
 
+  /// This build's version, sent with support requests so the team knows which
+  /// app the problem is in. Keep in step with `version:` in pubspec.yaml.
+  static const String appVersion = '1.0.0+1';
+
   /// 10.0.2.2 is how the Android emulator reaches the host machine's loopback.
   /// iOS simulators share the host's network stack, so localhost is correct there.
   static String get _host {
@@ -41,6 +45,11 @@ class ApiConfig {
   static String get login             => '$base/auth/login';
   static String get refresh           => '$base/auth/refresh';
   static String get logout            => '$base/auth/logout';
+  // Security & devices
+  static String get sessions                => '$base/auth/sessions';
+  static String session(String id)          => '$base/auth/sessions/$id';
+  static String get sessionsLogoutOthers    => '$base/auth/sessions/logout-others';
+  static String get sessionLocation         => '$base/auth/sessions/current/location';
   static String get forgotPassword    => '$base/auth/forgot-password';
   static String get forgotPasswordOtp => '$base/auth/forgot-password-otp';
   static String get resetPassword     => '$base/auth/reset-password';
@@ -55,6 +64,19 @@ class ApiConfig {
   static String get parcels               => '$base/parcels';
   static String parcel(String id)         => '$base/parcels/$id';
   static String parcelHistory(String id)  => '$base/parcels/$id/history';
+
+  // ── Places (the parcel map's search) ────────────────────────────────────────
+  static String get placesSearch          => '$base/places/search';
+  // Billing & plan
+  static String get billing               => '$base/billing';
+  static String get billingPay            => '$base/billing/pay';
+  static String get billingRefresh        => '$base/billing/refresh';
+  static String get support               => '$base/support';
+  static String get supportTickets        => '$base/support/tickets';
+  static String supportTicket(String id)  => '$base/support/tickets/$id';
+  static String supportReply(String id)   => '$base/support/tickets/$id/messages';
+  static String supportRating(String id)  => '$base/support/tickets/$id/rating';
+  static String get placesReverse         => '$base/places/reverse';
 
   // ── Scan ────────────────────────────────────────────────────────────────────
   static String get scanPredict => '$base/scan/predict';
@@ -74,6 +96,7 @@ class ApiConfig {
   static String taskSubtasks(String id)     => '$base/tasks/$id/subtasks';
   static String taskAttachments(String id)  => '$base/tasks/$id/attachments';
   static String subtask(String id)          => '$base/tasks/subtasks/$id';
+  static String get mySubtasks              => '$base/tasks/subtasks/mine';
   static String get taskReports             => '$base/tasks/reports';
 
   // ── Managers ────────────────────────────────────────────────────────────────
@@ -83,8 +106,18 @@ class ApiConfig {
   static String get managerInvitations            => '$base/managers/invitations';
   static String managerInvitation(String id)      => '$base/managers/invitations/$id';
   static String get managerMyParcels              => '$base/managers/me/parcels';
+  static String managerProfile(String id)         => '$base/managers/$id';
   static String managerPerformance(String id)     => '$base/managers/$id/performance';
   static String managerRatings(String id)         => '$base/managers/$id/ratings';
+  // Salary (one assignment = one manager on one parcel)
+  static String managerPay(String assignmentId)        => '$base/managers/assignments/$assignmentId/pay';
+  static String managerSalary(String assignmentId)     => '$base/managers/assignments/$assignmentId/salary';
+  static String managerPayments(String assignmentId)   => '$base/managers/assignments/$assignmentId/payments';
+  static String managerPaymentVoid(String assignmentId, String paymentId) =>
+      '$base/managers/assignments/$assignmentId/payments/$paymentId/void';
+  static String managerSettle(String assignmentId)     => '$base/managers/assignments/$assignmentId/settle';
+  static String get managerMyPay                       => '$base/managers/me/pay';
+  static String get managerSalarySuggestion            => '$base/managers/salary-suggestion';
 
   // ── Attachments (task proof, expense receipts) ──────────────────────────────
   static String get attachments             => '$base/attachments';
@@ -118,13 +151,26 @@ class ApiConfig {
   static String thread(String id)            => '$base/messages/threads/$id';
   static String threadRead(String id)        => '$base/messages/threads/$id/read';
   static String get messagesUnread           => '$base/messages/unread-count';
+  static String get messageContacts          => '$base/messages/contacts';
 
   // ── Weather ─────────────────────────────────────────────────────────────────
+  static String get weatherParcels           => '$base/weather/parcels';
   static String parcelWeather(String id)     => '$base/weather/parcels/$id';
   static String sprayWindows(String id)      => '$base/weather/parcels/$id/spray-windows';
   static String weatherHistory(String id)    => '$base/weather/parcels/$id/history';
+  static String weatherAdvisory(String id)   => '$base/weather/parcels/$id/advisory';
   static String get weatherAlerts            => '$base/weather/alerts';
   static String weatherAck(String id)        => '$base/weather/alerts/$id/acknowledge';
+
+  // ── Market prices (FR2.10) ─────────────────────────────────────────────────
+  static String get prices                   => '$base/prices';
+  static String priceHistory(String cropId)  => '$base/prices/$cropId/history';
+  static String priceMarkets(String cropId)  => '$base/prices/$cropId/markets';
+
+  // ── Satellite monitoring (read-only: imagery is fetched by the agent) ───────
+  static String satelliteHealth(String id)   => '$base/satellite/parcels/$id';
+  static String satelliteHistory(String id)  => '$base/satellite/parcels/$id/history';
+  static String satelliteZone(String id)     => '$base/satellite/zones/$id';
 
   // ── Seasonal plans & crop calendar ──────────────────────────────────────────
   static String get plans                    => '$base/plans';
@@ -141,6 +187,7 @@ class ApiConfig {
   static String notificationRead(String id)  => '$base/notifications/$id/read';
   static String get notificationsReadAll     => '$base/notifications/read-all';
   static String get notificationsUnread      => '$base/notifications/unread-count';
+  static String get notificationDevices      => '$base/notifications/devices';
 
   // ── Dashboard, briefing and the risk log ────────────────────────────────────
   static String get dashboard                => '$base/dashboard';

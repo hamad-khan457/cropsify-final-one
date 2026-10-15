@@ -1,0 +1,74 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:cropsify/data/models/task_model.dart';
+import 'package:cropsify/data/models/worker_model.dart';
+import 'package:cropsify/models.dart';
+
+/// The worker's own screens read two things that were wrong before: whether
+/// they are on the farm right now, and which jobs are theirs.
+void main() {
+  group('WorkerModel.isCheckedInNow', () {
+    Map<String, dynamic> row({String? status, String? inAt, String? outAt}) => {
+          'id': 'w1',
+          'parcel_id': 'p1',
+          'full_name': 'Abdul Rehman',
+          'daily_wage_pkr': '900.00',
+          'today_status': status,
+          'today_check_in': inAt,
+          'today_check_out': outAt,
+        };
+
+    test('is true between check-in and check-out', () {
+      final w = WorkerModel.fromJson(row(status: 'present', inAt: '2026-10-02T03:00:00Z'));
+      expect(w.isCheckedInNow, isTrue);
+    });
+
+    test('is false after check-out, though the worker was present today', () {
+      // isPresentToday stays true all day; offering a second check-out here is
+      // what the server refuses with a 422.
+      final w = WorkerModel.fromJson(row(
+          status: 'present', inAt: '2026-10-02T03:00:00Z', outAt: '2026-10-02T12:00:00Z'));
+      expect(w.isPresentToday, isTrue);
+      expect(w.isCheckedInNow, isFalse);
+    });
+
+    test('is false with no attendance today', () {
+      expect(WorkerModel.fromJson(row()).isCheckedInNow, isFalse);
+    });
+  });
+
+  group('WorkerJobModel', () {
+    final json = <String, dynamic>{
+      'id': 's1',
+      'task_id': 't1',
+      'title': 'Weed the east block',
+      'details': 'Rows 1 to 12',
+      'is_done': false,
+      'task_title': 'Clear weeds before urea',
+      'task_status': 'in_progress',
+      'priority': 'high',
+      'due_at': '2026-10-05T09:00:00.000Z',
+      'parcel_name': 'Plot A',
+    };
+
+    test('maps to a live worker job keyed by the subtask id', () {
+      final t = WorkerJobModel.fromJson(json).toWorkerTask();
+      expect(t.id, 's1');
+      expect(t.live, isTrue);
+      expect(t.titleEn, 'Weed the east block');
+      expect(t.parcelEn, 'Plot A');
+      expect(t.priority, Priority.high);
+      expect(t.status, TaskStatus.assigned);
+      expect(t.insEn, contains('Rows 1 to 12'));
+    });
+
+    test('a done job reads as done, and an approved task as approved', () {
+      expect(WorkerJobModel.fromJson({...json, 'is_done': true}).toWorkerTask().status,
+          TaskStatus.done);
+      expect(
+          WorkerJobModel.fromJson({...json, 'is_done': true, 'task_status': 'approved'})
+              .toWorkerTask()
+              .status,
+          TaskStatus.approved);
+    });
+  });
+}

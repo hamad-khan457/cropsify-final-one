@@ -1,3 +1,5 @@
+import 'package:latlong2/latlong.dart';
+
 import '../../models.dart';
 
 /// A manager as the search endpoint returns them (`/api/v1/managers/search`),
@@ -9,6 +11,10 @@ import '../../models.dart';
 class ManagerModel {
   final String id;
   final String fullName;
+
+  /// Only on a profile (`/managers/:id`) or an assignment row — search results
+  /// leave it out so the directory cannot be scraped for addresses.
+  final String? email;
   final String? phone;
   final String? location;
   final int? yearsExperience;
@@ -31,6 +37,7 @@ class ManagerModel {
   const ManagerModel({
     required this.id,
     required this.fullName,
+    this.email,
     this.phone,
     this.location,
     this.yearsExperience,
@@ -53,6 +60,7 @@ class ManagerModel {
       // id as `manager_id` and its own id as `id`, so the two are read apart.
       id: '${j['manager_id'] ?? j['id']}',
       fullName: j['full_name'] as String? ?? '',
+      email: j['email'] as String?,
       phone: j['phone'] as String?,
       location: j['location'] as String?,
       yearsExperience: _i(j['years_experience']),
@@ -185,6 +193,10 @@ class AssignedParcel {
   final bool canCreateTasks;
   final String? ownerName;
 
+  /// The drawn boundary. Sent here because `GET /parcels/:id` is the owner's
+  /// alone, and the manager's satellite map draws the outline from it.
+  final List<LatLng> coordinates;
+
   const AssignedParcel({
     required this.parcelId,
     required this.name,
@@ -196,6 +208,7 @@ class AssignedParcel {
     this.maxExpenseAmount,
     this.canCreateTasks = true,
     this.ownerName,
+    this.coordinates = const [],
   });
 
   factory AssignedParcel.fromJson(Map<String, dynamic> j) => AssignedParcel(
@@ -209,7 +222,20 @@ class AssignedParcel {
         maxExpenseAmount: _d(j['max_expense_amount']),
         canCreateTasks: j['can_create_tasks'] != false,
         ownerName: j['owner_name'] as String?,
+        coordinates: _coords(j['coordinates']),
       );
+}
+
+/// `[{lat, lng}, ...]` as the parcel was drawn; malformed points are dropped.
+List<LatLng> _coords(dynamic raw) {
+  if (raw is! List) return const [];
+  final out = <LatLng>[];
+  for (final c in raw.whereType<Map>()) {
+    final lat = _d(c['lat']);
+    final lng = _d(c['lng']);
+    if (lat != null && lng != null) out.add(LatLng(lat, lng));
+  }
+  return out;
 }
 
 // DECIMAL arrives as a String through the pg driver, so every number is parsed

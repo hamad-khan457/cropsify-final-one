@@ -47,5 +47,16 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Cropsify centres the map on your position so you can mark your field boundary.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Cropsify photographs a leaf to diagnose crop disease on this device. The photo is not uploaded.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Cropsify reads a leaf photo you choose to diagnose crop disease on this device. The photo is not uploaded.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Cropsify records voice messages you send to your manager, landowner or workers.</string>
+	<!-- Push notifications: lets a data message wake the app in the background. -->
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

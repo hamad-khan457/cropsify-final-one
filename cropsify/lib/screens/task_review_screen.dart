@@ -117,18 +117,36 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                       Expanded(child: _photo(const Color(0xFF44583C), t.when, mirrored: true)),
                     ],
                   ),
+                  // The criteria the landowner actually set. This used to be one
+                  // invented sentence shown on every task — the reviewer's whole
+                  // basis for approving or rejecting somebody's day of work, made
+                  // up. When none was set, say so: an empty standard is a reason
+                  // to look at the photos, not a reason to be told a fake one.
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     margin: const EdgeInsets.only(top: 16),
                     decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line), bottom: BorderSide(color: AppColors.line))),
-                    child: Text.rich(TextSpan(
-                      style: AppText.sans(size: 12.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.6),
-                      children: const [
-                        TextSpan(text: 'Success criteria — ', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
-                        TextSpan(text: 'even coverage across the field, no visible spillage, before-and-after photos attached.'),
-                      ],
-                    )),
+                    child: t.successCriteria.isEmpty
+                        ? Text(
+                            'No success criteria were set for this task. Judge it on '
+                            'the instructions and the proof above.',
+                            style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6),
+                          )
+                        : Text.rich(TextSpan(
+                            style: AppText.sans(size: 12.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.6),
+                            children: [
+                              const TextSpan(text: 'Success criteria — ', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                              TextSpan(text: t.successCriteria),
+                            ],
+                          )),
                   ),
+                  if (t.details.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    const Kicker('Instructions given', size: 9, track: .2),
+                    const SizedBox(height: 8),
+                    Text(t.details,
+                        style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+                  ],
                   if (rejecting) ...[
                     const SizedBox(height: 18),
                     const Kicker('Rejection feedback (required)', color: AppColors.clay, size: 9.5, track: .2),

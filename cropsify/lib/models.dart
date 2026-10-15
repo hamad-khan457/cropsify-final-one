@@ -94,10 +94,12 @@ extension TaskStatusX on TaskStatus {
 }
 
 class Subtask {
+  /// The server's id. Null for a sample subtask, which has no server side.
+  final String? id;
   String title;
   String details;
   bool done;
-  Subtask({required this.title, this.details = '', this.done = false});
+  Subtask({this.id, required this.title, this.details = '', this.done = false});
 }
 
 enum Priority { high, medium, low }
@@ -128,6 +130,12 @@ class TaskItem {
   final String due;
   final String from;
   final String details;
+
+  /// What the landowner said "done" looks like. Empty when they did not say —
+  /// which the review screen states, rather than inventing criteria to judge
+  /// someone's work against.
+  final String successCriteria;
+
   String worker;
   final List<Subtask> subtasks;
   TaskItem({
@@ -143,6 +151,7 @@ class TaskItem {
     this.due = '',
     this.from = '',
     this.details = '',
+    this.successCriteria = '',
     this.worker = '',
     List<Subtask>? subtasks,
   }) : subtasks = subtasks ?? [];
@@ -193,6 +202,15 @@ class NotifItem {
   final String tag;
   final IconData icon;
   final Color tone;
+
+  /// The server row behind it, and its type — what a tap is routed on. Null
+  /// for sample rows, which open nothing.
+  final String? id;
+  final String? type;
+
+  /// What it is about (a thread id for a message), so a tap can open it.
+  final String? entityId;
+
   const NotifItem({
     required this.title,
     required this.body,
@@ -201,6 +219,9 @@ class NotifItem {
     required this.tag,
     required this.icon,
     required this.tone,
+    this.id,
+    this.type,
+    this.entityId,
   });
 
   NotifItem copyWith({bool? unread}) => NotifItem(
@@ -211,6 +232,9 @@ class NotifItem {
         tag: tag,
         icon: icon,
         tone: tone,
+        id: id,
+        type: type,
+        entityId: entityId,
       );
 }
 
@@ -225,7 +249,29 @@ class BudgetLine {
   final int spent;
   final int cap;
   final int pct;
-  const BudgetLine({required this.name, required this.spent, required this.cap, required this.pct});
+
+  /// Which parcel and season this allocation belongs to. Empty on the sample
+  /// rows. The detail screen joins on [parcelId] rather than [name]: two parcels
+  /// may share a name, and matching text would show one parcel's spending under
+  /// the other's heading.
+  final String parcelId;
+  final String season;
+
+  /// Committed but not yet approved, and utilisation if it all were. This is the
+  /// number that says whether the owner is about to overspend.
+  final int pending;
+  final int projectedPct;
+
+  const BudgetLine({
+    required this.name,
+    required this.spent,
+    required this.cap,
+    required this.pct,
+    this.parcelId = '',
+    this.season = '',
+    this.pending = 0,
+    this.projectedPct = 0,
+  });
   Color get color => pct >= 85 ? AppColors.clay : (pct >= 70 ? AppColors.amber : AppColors.moss);
 }
 
@@ -348,6 +394,9 @@ class WorkerTaskModel {
   String? fbEn;
   String? fbUr;
   String fbBy;
+
+  /// A real job from the server, whose id is a subtask id. False for sample.
+  final bool live;
   WorkerTaskModel({
     required this.id,
     required this.titleEn,
@@ -361,6 +410,7 @@ class WorkerTaskModel {
     this.fbEn,
     this.fbUr,
     this.fbBy = '',
+    this.live = false,
   });
 }
 
@@ -385,7 +435,33 @@ class ChatBubble {
   final bool voice;
   final String text;
   final String dur;
-  const ChatBubble({required this.me, this.voice = false, this.text = '', this.dur = ''});
+
+  /// A voice message's audio (an attachment id) and length. Null for text, and
+  /// for a recording that is still uploading.
+  final String? audioId;
+  final int? durationMs;
+
+  /// Sent at, for the time under the bubble. Null for sample bubbles.
+  final DateTime? at;
+
+  /// True while an outgoing message is on its way to the server.
+  final bool sending;
+
+  /// Set when the message is queued offline (the outbox item's id): it goes
+  /// when the signal returns, and survives the app being closed meanwhile.
+  final String? outboxId;
+
+  const ChatBubble({
+    required this.me,
+    this.voice = false,
+    this.text = '',
+    this.dur = '',
+    this.audioId,
+    this.durationMs,
+    this.at,
+    this.sending = false,
+    this.outboxId,
+  });
 }
 
 class ThreadInfo {
@@ -397,5 +473,60 @@ class ThreadInfo {
 
   /// Unread count; drives the clay dot on the conversation list.
   final int unread;
-  ThreadInfo({required this.id, required this.name, required this.sub, required this.initials, this.unread = 0, List<ChatBubble>? messages}) : messages = messages ?? [];
+
+  /// The other person's role in this conversation — 'landowner', 'manager' or
+  /// 'worker' — and the last line ("Voice message · 0:12" for audio). The list
+  /// rows carry no messages, so the preview is its own field.
+  final String role;
+  final String preview;
+
+  ThreadInfo({
+    required this.id,
+    required this.name,
+    required this.sub,
+    required this.initials,
+    this.unread = 0,
+    this.role = '',
+    this.preview = '',
+    List<ChatBubble>? messages,
+  }) : messages = messages ?? [];
+}
+
+/// Someone the signed-in user may start a conversation with, and the parcel
+/// that connects them (`/messages/contacts`).
+class ChatContact {
+  final String userId;
+  final String name;
+  final String role;
+  final String parcelId;
+  final String parcelName;
+
+  const ChatContact({
+    required this.userId,
+    required this.name,
+    required this.role,
+    required this.parcelId,
+    required this.parcelName,
+  });
+
+  factory ChatContact.fromJson(Map<String, dynamic> j) => ChatContact(
+        userId: '${j['user_id']}',
+        name: j['full_name'] as String? ?? '',
+        role: j['role'] as String? ?? '',
+        parcelId: '${j['parcel_id']}',
+        parcelName: j['parcel_name'] as String? ?? '',
+      );
+
+  String get initials {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+}
+
+/// 65000 → "1:05".
+String formatVoiceDuration(int ms) {
+  final s = (ms / 1000).round();
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }

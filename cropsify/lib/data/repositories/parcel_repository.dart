@@ -19,6 +19,18 @@ class ParcelRepository {
 
   /// [soilType] and [irrigation] must already be backend codes
   /// (see [ParcelModel.soilCodes] / [ParcelModel.irrigationCodes]).
+  /// One parcel in full, including its crop history — the list endpoint does
+  /// not select that, so a detail screen has to ask for it.
+  ///
+  /// Note this is owner-scoped on the server (`findByIdAndOwner`), unlike the
+  /// rest of the parcel-scoped modules which go through `parcel.access.js`. A
+  /// manager gets a 404 here even on a parcel they are assigned to.
+  Future<ParcelModel> getById(String id) async {
+    final res = await _api.authGet(ApiConfig.parcel(id));
+    final data = res['data'] as Map<String, dynamic>;
+    return ParcelModel.fromJson(data['parcel'] as Map<String, dynamic>);
+  }
+
   Future<ParcelModel> createParcel({
     required String name,
     String? location,

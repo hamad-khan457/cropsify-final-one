@@ -50,12 +50,15 @@ class FinanceRepository {
     required String description,
     required String receiptPath,
     String? vendorId,
+    String? uploadKey,
+    String? idempotencyKey,
   }) async {
     final upload = await _api.authPostFile(
       ApiConfig.attachments,
       receiptPath,
       fieldName: 'file',
       fields: {'kind': 'expense_receipt'},
+      idempotencyKey: uploadKey,
     );
     final attachment =
         (upload['data'] as Map<String, dynamic>)['attachment'] as Map<String, dynamic>;
@@ -69,7 +72,7 @@ class FinanceRepository {
       'description': description.trim(),
       'receiptAttachmentId': attachment['id'],
       if (vendorId != null) 'vendorId': vendorId,
-    });
+    }, idempotencyKey: idempotencyKey);
 
     final data = res['data'] as Map<String, dynamic>;
     return (

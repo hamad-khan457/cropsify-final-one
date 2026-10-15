@@ -206,6 +206,15 @@ String _checkInMessage(CheckInOutcome outcome, bool rtl) => switch (outcome) {
       CheckInOutcome.unverified => rtl
           ? 'حاضری لگ گئی — جی پی ایس دستیاب نہیں تھا'
           : 'Checked in — GPS was unavailable, so the location is unconfirmed',
+      CheckInOutcome.queuedIn => rtl
+          ? 'سگنل نہیں — حاضری فون میں محفوظ ہے، سگنل آتے ہی بھیج دی جائے گی'
+          : 'No signal — check-in saved on the phone with this time, it will be sent when you are back online',
+      CheckInOutcome.queuedOut => rtl
+          ? 'سگنل نہیں — چھٹی کا وقت محفوظ ہے، بعد میں بھیج دیا جائے گا'
+          : 'No signal — check-out saved with this time, it will be sent when you are back online',
       CheckInOutcome.checkedOut => rtl ? 'چھٹی ہو گئی' : 'Checked out',
       CheckInOutcome.sample => rtl ? 'حاضری لگ گئی' : 'Checked in',
+      CheckInOutcome.notRegistered => rtl
+          ? 'آپ ابھی کسی فارم پر رجسٹر نہیں — مینیجر سے کہیں کہ آپ کو اس فون نمبر سے رجسٹر کرے'
+          : 'You are not on a farm’s roster yet — ask your manager to register you with this phone number',
     };

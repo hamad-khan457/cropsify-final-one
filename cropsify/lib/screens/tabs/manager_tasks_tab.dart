@@ -119,12 +119,16 @@ class _TaskCard extends StatelessWidget {
           else
             Row(
               children: [
-                _action(Icons.edit_outlined, 'Edit', AppColors.brassDeep, openDetail),
-                const SizedBox(width: 20),
-                _action(Icons.delete_outline, 'Remove', AppColors.clay, () {
-                  context.read<AppState>().deleteMgrTask(task);
-                  showToast(context, 'Task removed');
-                }),
+                _action(Icons.edit_outlined, 'Open', AppColors.brassDeep, openDetail),
+                // A real task is evidence and the server has no delete for it;
+                // removing it here would only hide it on this phone.
+                if (!context.read<AppState>().isLiveTask(task)) ...[
+                  const SizedBox(width: 20),
+                  _action(Icons.delete_outline, 'Remove', AppColors.clay, () {
+                    context.read<AppState>().deleteMgrTask(task);
+                    showToast(context, 'Task removed');
+                  }),
+                ],
               ],
             ),
         ],

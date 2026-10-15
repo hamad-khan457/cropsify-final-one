@@ -22,14 +22,22 @@ Default host is `10.0.2.2` (emulator → host loopback). `.vscode/launch.json` h
 
 | Wired to the API | Still `SampleData` |
 |---|---|
-| auth (register, OTP, login, refresh, logout, password reset) | tasks, manager tasks, worker tasks |
-| parcels (list, create — with server-measured area) | workers, attendance, payments |
-| crop recommendations (repository exists) | expenses, budgets |
-| | messages/threads, notifications |
-| | weather, health map, AI assistant |
+| auth, parcels (list + detail + crop history), tasks — landowner, manager (proof + submit) and worker | AI assistant chat (`ai_chat_screen`, `advisor_tab`) |
+| managers (search, assign, invite, rate, performance), manager salary — parcel → manager screen (`parcel_manager_screen.dart`) and the manager's My pay (`my_pay_screen.dart`) | |
+| workers, attendance, wages — incl. the worker's own record and jobs (`/tasks/subtasks/mine`) | |
+| expenses, budgets, notifications (feed has no sample fallback once signed in) | |
+| messaging — landowner ↔ manager ↔ worker, text + voice (`thread_screen.dart`, `widgets/voice_message.dart`); no sample threads once signed in | |
+| phone push — `data/push/push_service.dart` (FCM), off until Firebase is set up: [../docs/PUSH-SETUP.md](../docs/PUSH-SETUP.md) | |
+| weather, seasonal plans & calendar, risks, dashboard & briefing, satellite health map (no sample fallback) | |
+| disease scan (on-device model + `/scan`) | |
+| settings: Help & support (`screens/support/`, `/support`; Call/Email use `url_launcher`) | |
+| settings: Security & devices, Billing & plan (JazzCash wallet payment, `screens/jazzcash_pay_sheet.dart`): [../docs/BILLING-SETUP.md](../docs/BILLING-SETUP.md) | |
 
-`lib/state/app_state.dart` is the authority: fields initialised from `SampleData.*` are not real.
-A screen that renders convincing data proves nothing. See
+**But "wired" does not mean "showing real data right now."** Every getter on `AppState` falls back to
+`SampleData` until its first successful load — `tasks`, `expenses`, `workers`, `parcels` all read
+`_serverList ?? _sampleList`. That fallback is deliberate (a farmer on a dead connection sees the app,
+not a crash) and it means **a screen rendering convincing data proves nothing**. Check whether the
+matching `load*()` has run. `lib/state/app_state.dart` is the authority. See
 [../docs/SRS-COVERAGE.md](../docs/SRS-COVERAGE.md).
 
 ## Layering
@@ -42,6 +50,7 @@ screen → AppState → repository → ApiService
 lib/data/api/          ApiService (envelope + token refresh), ApiConfig, AppException, TokenStorage
 lib/data/models/       fromJson; snake_case in, camelCase fields out
 lib/data/repositories/ one per backend module; returns models, throws AppException
+lib/data/ml/           on-device TFLite inference; reaches no network, held by AppState like a repository
 lib/state/app_state.dart   single ChangeNotifier, provided at the root
 lib/screens/, lib/screens/tabs/, lib/widgets/, lib/theme.dart
 ```
@@ -51,6 +60,31 @@ Navigation is imperative `MaterialPageRoute` — **no named routes**.
 
 ## Traps
 
+- **Offline data is real data from the last sync; sample data only appears before the first ever load.**
+  `ApiService.authGet` saves every good GET and serves it on a network failure (`OfflineCache`), so a
+  getter's `?? SampleData` fallback is now rarely reached. Field actions that can run offline catch
+  `AppException.isNetwork`, queue an `OutboxItem` (its id is the request's `Idempotency-Key`) and keep the
+  optimistic state; `_overlayQueuedWork()` re-applies queued work after a reload from the cache. Anything new
+  that must work without signal follows that pattern; decisions (approvals) stay online-only.
+
+- **Notification taps route on `type`, never on the display tag.** `screens/notification_router.dart`
+  `targetFor(type, role)` is the one mapping, used by the list and by tapped phone notifications. The old
+  screen matched `'Weather'` against tags that are `'WEATHER'`, and every tap silently went "back".
+- **`record` is pinned to 5.2.0 / `record_android` 1.3.0 / `record_platform_interface` <1.3.** Newer
+  `record_android` reads `flutter.compileSdkVersion`, which the Flutter 3.24 Gradle plugin does not give
+  plugins, and the APK build fails. Lift the pins together after a Flutter upgrade.
+- **`device_info_plus`** names the phone for Security & devices (`data/device/device_label.dart`), sent as
+  `deviceName` on login/OTP sign-in. A 401 with `code: SESSION_ENDED` means this phone was logged out from
+  another one: `ApiService` clears the tokens and `main.dart` returns to the login screen with a message.
+- **A JazzCash payment holds `POST /billing/pay` open while the landowner enters their MPIN** (up to
+  ~70 s server-side), so `BillingRepository.pay` passes an 80 s `timeout` to `ApiService.authPost`; every
+  other call keeps the 15 s default. The app never decides a payment went through: a pending result is
+  polled through `/billing/refresh`, and a network error during `pay` is followed by a refresh, not
+  reported as a failure. A 402 `code: PLAN_LIMIT` (`AppException.isPlanLimit`) goes to `screens/plan_limit_prompt.dart`, never a
+  plain toast, so the landowner is offered the way to Pro.
+- **`lib/firebase_options.dart` is a placeholder** until `flutterfire configure` replaces it. Push code must
+  keep working when Firebase is absent (`initFirebase()` returns false) — the app has to build and run
+  without anyone's Firebase project.
 - **`DECIMAL` arrives as a String.** The `pg` driver stringifies decimals, so `area_acres` is `"1.040"`,
   not `1.04`. Every numeric field goes through `_d()` / `double.tryParse`. Skipping this gives silently
   wrong comparisons, not a crash.
@@ -64,12 +98,27 @@ Navigation is imperative `MaterialPageRoute` — **no named routes**.
   local estimate as the stored truth.
 - **`AppState` is a shared edit surface.** Run `python ../tools/repo-index/repograph.py shared AppState`
   and read the real dependents before changing it.
+- **A button that shows a toast is not a feature.** Several screens once "created" a task, "sent" an
+  invitation, "saved" a rating and "submitted" an expense by calling `showToast` and popping. The backend
+  endpoint existed in every case. When touching a form, check what its submit handler actually calls
+  before assuming the flow works.
+- **Pickers must not offer `SampleData` rows.** A sample parcel id is not a UUID, so a form built on one
+  can only produce a failed request — or, worse, one that matches a real row by *name*. `AppState`
+  exposes [ParcelChoice] via `parcelChoices` for exactly this; it deliberately does **not** fall back to
+  sample data the way `parcels` does.
 - **Urdu worker strings are hardcoded.** There is no i18n layer, no TTS, no voice guidance yet. Do not
   introduce a partial localisation for one screen — either do it properly across the worker role or
   stay consistent with what exists.
-- **The TFLite disease model is not wired in.** `ml/model/*.tflite` and `ml/flutter/*.dart` exist, there
-  is no `tflite_flutter` dependency in `pubspec.yaml` and nothing in `lib/` imports it. The scan screen
-  is a shell.
+- **The disease model's weights are gitignored here.** `assets/ml/label.json` is committed;
+  `assets/ml/*.tflite` is not, because the same 21 MB already lives in `ml/model/`. A fresh clone must
+  run `cp ml/model/cropsify_disease_b3_fp16.tflite cropsify/assets/ml/` before `flutter run`, or the
+  scan screen shows a "model unavailable" panel naming that exact command.
+- **Never normalise the scan input.** `label.json` says `[0,255] float32`. Dividing by 255 the way most
+  TFLite examples do silently halves accuracy — no error, just worse answers.
+- **Crop conditioning renormalises inside one crop.** Passing `crop:` narrows the model to that crop's
+  classes and rescales the scores, which turns a wrong crop into a *confident* wrong answer. That is why
+  `ScanResultModel.openTopCrop` exists and why the screen prints a warning when it is set. Do not drop it
+  to simplify the model.
 
 ## Static-analysis blind spots
 

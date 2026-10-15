@@ -2,6 +2,8 @@ import '../api/api_config.dart';
 import '../api/api_service.dart';
 import '../api/token_storage.dart';
 import '../models/auth_user.dart';
+import '../device/device_label.dart';
+import '../models/device_session.dart';
 
 /// Wraps the /auth endpoints and owns token persistence.
 ///
@@ -49,6 +51,8 @@ class AuthRepository {
       'email': email.trim(),
       'otp': otp.trim(),
       'otpType': _otpTypeRegistration,
+      // Signing up signs this phone in: Security & devices lists it by name.
+      'deviceName': await DeviceLabel.get(),
     });
     final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
     await _persist(session);
@@ -70,6 +74,8 @@ class AuthRepository {
     final res = await _api.post(ApiConfig.login, {
       'identifier': id.contains('@') ? id.toLowerCase() : normalizePhone(id),
       'password': password,
+      // "Samsung Galaxy A51 · Android 13" — how Security & devices names it.
+      'deviceName': await DeviceLabel.get(),
     });
     final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
     await _persist(session);
@@ -92,6 +98,28 @@ class AuthRepository {
         'newPassword': newPassword,
       });
 
+  // ── Security & devices ─────────────────────────────────────────────────────
+
+  /// Every phone signed in to this account, this one first.
+  Future<List<DeviceSession>> sessions() async {
+    final res = await _api.authGet(ApiConfig.sessions);
+    final list = (res['data'] as Map<String, dynamic>)['sessions'] as List? ?? const [];
+    return list.map((s) => DeviceSession.fromJson(s as Map<String, dynamic>)).toList();
+  }
+
+  /// Log one other phone out. It is refused on its very next request.
+  Future<void> logoutSession(String id) => _api.authDelete(ApiConfig.session(id));
+
+  /// Log out every phone except this one. Returns how many were logged out.
+  Future<int> logoutOtherSessions() async {
+    final res = await _api.authPost(ApiConfig.sessionsLogoutOthers, {});
+    return int.tryParse('${(res['data'] as Map<String, dynamic>)['count']}') ?? 0;
+  }
+
+  /// This phone's city, named from its GPS ("Islamabad, Pakistan").
+  Future<void> reportLocation(String location) =>
+      _api.authPut(ApiConfig.sessionLocation, {'location': location});
+
   /// Revokes the refresh token server-side, then clears local storage.
   /// Local state is cleared even if the network call fails — the user asked to
   /// be signed out, and leaving tokens behind would be worse than a stale row.
@@ -113,6 +141,28 @@ class AuthRepository {
 
   /// Restores a session from the keystore on cold start. Returns null when
   /// there is nothing stored or the refresh token is no longer accepted.
+  /// The stored notification preferences (FR1.9), as the server's snake_case
+  /// row. Null when none were ever saved — the table's defaults then apply.
+  /// The saved switches (`preferences`, null before the first save) and which
+  /// channels the server can deliver on right now (`channels`: push, email,
+  /// sms, phone) — so the screen can say why a switch that is on does nothing.
+  Future<({Map<String, dynamic>? preferences, Map<String, dynamic> channels})>
+      notificationPrefs() async {
+    final res = await _api.authGet(ApiConfig.notifications);
+    final data = res['data'] as Map<String, dynamic>;
+    return (
+      preferences: data['preferences'] as Map<String, dynamic>?,
+      channels: (data['channels'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{},
+    );
+  }
+
+  /// Change some preferences. Send only the fields being changed; the server
+  /// keeps the rest.
+  Future<Map<String, dynamic>?> updateNotificationPrefs(Map<String, dynamic> changes) async {
+    final res = await _api.authPut(ApiConfig.notifications, changes);
+    return (res['data'] as Map<String, dynamic>)['preferences'] as Map<String, dynamic>?;
+  }
+
   Future<AuthUser?> restoreSession() async {
     if (!await TokenStorage.hasSession) return null;
     try {

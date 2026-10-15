@@ -140,6 +140,7 @@ class TaskModel {
       due: dueAt != null ? _shortDate(dueAt!) : '',
       from: source,
       details: instructions ?? '',
+      successCriteria: successCriteria ?? '',
       worker: '',
       subtasks: subtasks.map((s) => s.toSubtask()).toList(),
     );
@@ -204,7 +205,76 @@ class SubtaskModel {
       );
 
   Subtask toSubtask() =>
-      Subtask(title: title, details: details ?? '', done: isDone);
+      Subtask(id: id, title: title, details: details ?? '', done: isDone);
+}
+
+/// A worker's own job, from `GET /tasks/subtasks/mine`: one subtask plus the
+/// parts of its task a worker needs, since they cannot open the task itself.
+class WorkerJobModel {
+  final String id;
+  final String taskId;
+  final String title;
+  final String? details;
+  final bool isDone;
+  final String taskTitle;
+  final String taskStatus;
+  final String priority;
+  final DateTime? dueAt;
+  final String? parcelName;
+
+  const WorkerJobModel({
+    required this.id,
+    required this.taskId,
+    required this.title,
+    required this.isDone,
+    required this.taskTitle,
+    required this.taskStatus,
+    required this.priority,
+    this.details,
+    this.dueAt,
+    this.parcelName,
+  });
+
+  factory WorkerJobModel.fromJson(Map<String, dynamic> j) => WorkerJobModel(
+        id: '${j['id']}',
+        taskId: '${j['task_id']}',
+        title: j['title'] as String? ?? '',
+        details: j['details'] as String?,
+        isDone: j['is_done'] == true,
+        taskTitle: j['task_title'] as String? ?? '',
+        taskStatus: j['task_status'] as String? ?? 'pending',
+        priority: j['priority'] as String? ?? 'medium',
+        dueAt: _date(j['due_at']),
+        parcelName: j['parcel_name'] as String?,
+      );
+
+  /// The worker screens' view model. The job's own text is shown in both
+  /// languages as written: there is no translation layer, and inventing an Urdu
+  /// rendering of someone's instruction would be worse than showing theirs.
+  WorkerTaskModel toWorkerTask() {
+    final instructions = [
+      taskTitle,
+      if ((details ?? '').trim().isNotEmpty) details!.trim(),
+    ].join('\n\n');
+    return WorkerTaskModel(
+      id: id,
+      titleEn: title,
+      titleUr: title,
+      parcelEn: parcelName ?? '—',
+      parcelUr: parcelName ?? '—',
+      priority: switch (priority) {
+        'high' || 'urgent' => Priority.high,
+        'low' => Priority.low,
+        _ => Priority.medium,
+      },
+      status: taskStatus == 'approved'
+          ? TaskStatus.approved
+          : (isDone ? TaskStatus.done : TaskStatus.assigned),
+      insEn: instructions,
+      insUr: instructions,
+      live: true,
+    );
+  }
 }
 
 /// One entry from the task's append-only lifecycle log (FR5.10).

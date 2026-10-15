@@ -1,15 +1,38 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
+import '../data/models/farm_models.dart';
+import '../data/models/manager_model.dart';
+import '../data/models/parcel_model.dart';
+import '../data/models/satellite_model.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/satellite_field_map.dart';
 import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
 import 'manager_performance_screen.dart';
+import 'parcel_manager_screen.dart';
+import 'satellite_fullscreen_screen.dart';
 import 'seasonal_calendar_screen.dart';
+import 'weather_screen.dart';
 
+/// One parcel, in detail.
+///
+/// The overview and map came from the parcel row and were real. The other two
+/// tabs were not: history rendered the same `SampleData.parcelHistory` for every
+/// parcel, and the manager section looked the manager up in a sample map and fell
+/// back to **`SampleData.managers.first`** when it found nothing — so a landowner
+/// could be shown a stranger as the manager of their own land, and tap through to
+/// that person's scorecard.
+///
+/// Both now come from the server: `GET /parcels/:id` carries `crop_history`, and
+/// `GET /managers/assignments?parcelId=` is who is actually on it.
 class ParcelDetailScreen extends StatefulWidget {
   final Parcel parcel;
   const ParcelDetailScreen({super.key, required this.parcel});
@@ -20,7 +43,77 @@ class ParcelDetailScreen extends StatefulWidget {
 class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   String tab = 'overview';
 
-  void _openHealth() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HealthMapScreen()));
+  /// The full row, fetched because the list row carries no crop history.
+  ParcelModel? detail;
+  List<ManagerModel>? managers;
+  String? _loadError;
+
+  /// This parcel's active seasonal plans. Null until loaded — and for a sample
+  /// parcel, whose "plan" is decided by the sample schedule instead.
+  List<SeasonalPlan>? _activePlans;
+
+  /// The latest satellite pass, for the overview banner. Loaded on its own: a
+  /// Free-plan parcel (satellite is Pro) or a failed call must not take the rest
+  /// of the screen down — the banner then just says there is no map.
+  SatelliteHealth? _satellite;
+  bool _satelliteTried = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    if (!app.isAuthenticated) return;
+    _loadSatellite(app);
+    try {
+      final results = await Future.wait([
+        app.parcelDetail(widget.parcel.id),
+        app.managersOnParcel(widget.parcel.id),
+        app.plans(parcelId: widget.parcel.id, status: 'active'),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        detail = results[0] as ParcelModel;
+        managers = results[1] as List<ManagerModel>;
+        _activePlans = results[2] as List<SeasonalPlan>;
+      });
+    } on AppException catch (e) {
+      if (mounted) setState(() => _loadError = e.message);
+    }
+  }
+
+  Future<void> _loadSatellite(AppState app) async {
+    try {
+      final h = await app.satelliteHealth(widget.parcel.id);
+      if (mounted) setState(() { _satellite = h; _satelliteTried = true; });
+    } on AppException {
+      if (mounted) setState(() => _satelliteTried = true);
+    }
+  }
+
+  List<LatLng> get _boundary {
+    final d = detail;
+    if (d != null && d.coordinates.isNotEmpty) return d.coordinates;
+    return context.read<AppState>().myParcels?.where((p) => p.id == widget.parcel.id).firstOrNull?.coordinates
+        ?? const [];
+  }
+
+  void _openFullscreen(SatelliteHealth h, SatelliteScene scene) => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SatelliteFullscreenScreen(
+            parcelName: widget.parcel.name,
+            health: h,
+            scene: scene,
+            boundary: _boundary,
+          ),
+        ),
+      );
+
+  void _openHealth() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => HealthMapScreen(parcelId: widget.parcel.id)));
 
   @override
   Widget build(BuildContext context) {
@@ -89,42 +182,94 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     );
   }
 
+  /// The latest pass's NDVI over the satellite photo; a tap opens it full
+  /// screen. Without a pass it keeps the hatched placeholder and says why, and a
+  /// tap goes to the crop-health map, which explains in full.
+  Widget _satelliteBanner() {
+    final h = _satellite;
+    final scene = h?.scene;
+    final hasMap = h != null && scene != null && scene.pixels.isNotEmpty;
+    final String label;
+    if (scene != null) {
+      final age = h!.ageDays;
+      label = 'Satellite NDVI — ${scene.acquiredOn}'
+          '${age == null ? '' : age == 0 ? ' · today' : age == 1 ? ' · 1 day ago' : ' · $age days ago'}';
+    } else {
+      label = _satelliteTried ? 'Satellite — no map yet' : 'Satellite';
+    }
+    return Container(
+      height: 190,
+      clipBehavior: Clip.hardEdge,
+      decoration: const BoxDecoration(color: satelliteBackdrop),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: hasMap
+                ? SatelliteFieldMap(
+                    scene: scene,
+                    zones: h.zones,
+                    health: h,
+                    boundary: _boundary,
+                    onTap: () => _openFullscreen(h, scene),
+                  )
+                : GestureDetector(
+                    onTap: _openHealth,
+                    child: const CustomPaint(painter: _SatelliteTexture()),
+                  ),
+          ),
+          IgnorePointer(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: hasMap ? AppColors.forest.withOpacity(.78) : null,
+                    border: Border.all(color: _band.withOpacity(.4)),
+                  ),
+                  child: Text(label.toUpperCase(),
+                      style: AppText.kicker(color: _band, size: 8.5, letterSpacing: .16)),
+                ),
+              ),
+            ),
+          ),
+          if (hasMap)
+            Positioned(
+              top: 10,
+              right: 10,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  color: AppColors.forest.withOpacity(.78),
+                  child: const Icon(Icons.open_in_full, size: 14, color: _band),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _tab(String id, String label) {
     final on = tab == id;
     return InkWell(
       onTap: () => setState(() => tab = id),
       child: Container(
         padding: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? AppColors.ink : Colors.transparent, width: 1.5))),
-        child: Text(label.toUpperCase(), style: AppText.kicker(color: on ? AppColors.ink : AppColors.faint, size: 9.5, letterSpacing: .16)),
+        decoration: BoxDecoration(
+            border: Border(
+                bottom: BorderSide(color: on ? AppColors.ink : Colors.transparent, width: 1.5))),
+        child: Text(label.toUpperCase(),
+            style: AppText.kicker(
+                color: on ? AppColors.ink : AppColors.faint, size: 9.5, letterSpacing: .16)),
       ),
     );
   }
 
   List<Widget> _overview(Parcel p) {
     return [
-      Container(
-        height: 150,
-        clipBehavior: Clip.hardEdge,
-        decoration: const BoxDecoration(color: Color(0xFF2A3D30)),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: CustomPaint(painter: _SatelliteTexture())),
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(border: Border.all(color: _band.withOpacity(.4))),
-                  child: Text('SATELLITE — UPDATED 2H AGO',
-                      style: AppText.kicker(color: _band, size: 8.5, letterSpacing: .16)),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+      _satelliteBanner(),
       const SizedBox(height: 18),
       Container(
         color: AppColors.line,
@@ -150,12 +295,28 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
         ),
       ),
       const SizedBox(height: 18),
-      PrimaryButton(label: 'Open crop-health map', height: 52, fontSize: 10, track: .22, onTap: _openHealth),
-      if (SampleData.cropSchedules.containsKey(p.crop))
+      PrimaryButton(
+          label: 'Open crop-health map', height: 52, fontSize: 10, track: .22, onTap: _openHealth),
+      const SizedBox(height: 10),
+      // This parcel's weather, not whichever one the weather screen showed last.
+      OutlineActionButton(
+        label: 'Weather & spray windows',
+        icon: Icons.wb_sunny_outlined,
+        height: 48,
+        fontSize: 10,
+        color: AppColors.forest,
+        borderColor: AppColors.hair,
+        onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => WeatherScreen(parcelId: widget.parcel.id))),
+      ),
+      // Signed in, "active" means an accepted plan on the server — not that the
+      // crop's name happens to match one of the sample schedules.
+      if (_activePlans?.isNotEmpty ??
+          (!context.read<AppState>().isAuthenticated && SampleData.cropSchedules.containsKey(p.crop)))
         _CropPlanActiveRow(
-          crop: p.crop,
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: p.crop, parcel: p))),
+          crop: _activePlans?.first.cropName ?? p.crop,
+          onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: p.crop, parcel: p))),
         )
       else
         _NoCropPlanCard(
@@ -190,8 +351,11 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
             const SizedBox(height: 14),
             Text('Vegetation trend, 30 days', style: AppText.serif(size: 22)),
             const SizedBox(height: 8),
-            Text('Open the crop-health map for the full satellite overlay and flagged anomaly zones.',
-                textAlign: TextAlign.center, style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
+            Text(
+                'Open the crop-health map for the full satellite overlay and flagged anomaly zones.',
+                textAlign: TextAlign.center,
+                style: AppText.sans(
+                    size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
             const SizedBox(height: 18),
             // `padding:13px 20px` on an intrinsic-width button — not a
             // full-width action bar.
@@ -214,83 +378,156 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   }
 
   List<Widget> _history() {
-    return SampleData.parcelHistory
-        .map((h) => Container(
-              padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 2),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+    final app = context.read<AppState>();
+
+    if (!app.isAuthenticated) {
+      // Before sign-in there is nothing to fetch; the sample rows are the only
+      // thing to show and they are labelled as such.
+      return [
+        _note("Sample history - sign in to see this parcel's own record."),
+        ...SampleData.parcelHistory.map((h) => _historyRow(h.t, h.d)),
+      ];
+    }
+    if (_loadError != null) return [_note(_loadError!)];
+    if (detail == null) return [_note("Loading this parcel's history...")];
+
+    final seasons = detail!.cropHistory;
+    if (seasons.isEmpty) {
+      return [
+        _note('No past seasons recorded for this parcel yet. Cultivation history '
+            'is what the crop recommendation reads for rotation, so it is worth '
+            'adding.'),
+      ];
+    }
+    return seasons
+        .map((h) => _historyRow(
+              '${h.cropName} - ${h.yieldLabel}',
+              [h.label, if (h.notes != null && h.notes!.isNotEmpty) h.notes!].join(' - '),
+            ))
+        .toList();
+  }
+
+  Widget _note(String text) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 22),
+        child: Text(text,
+            style: AppText.sans(
+                size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
+      );
+
+  Widget _historyRow(String title, String detailLine) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 2),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Container(
+                width: 7,
+                height: 7,
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.brass)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: AppText.sans(size: 13, weight: FontWeight.w600)),
+                const SizedBox(height: 3),
+                Kicker(detailLine, size: 10.5, track: .1),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _managers() {
+    final app = context.watch<AppState>();
+
+    // Recent work on this parcel, from the tasks the app already holds. Real, and
+    // more use than a fixed list of sentences: it is what actually happened.
+    final activity = app.tasks.where((t) => t.parcel == widget.parcel.name).take(6).toList();
+
+    return [
+      const Kicker('Managers on this parcel', size: 9, track: .2),
+      const SizedBox(height: 10),
+      if (!app.isAuthenticated)
+        _note('Sign in to see who manages this parcel.')
+      else if (_loadError != null)
+        _note(_loadError!)
+      else if (managers == null)
+        _note('Loading...')
+      else if (managers!.isEmpty)
+        _note('Nobody is assigned to this parcel yet. Assign a manager from the '
+            'Managers screen - an absent landowner with no manager has nobody to '
+            'act on a task.')
+      else
+        for (final mgr in managers!)
+          InkWell(
+            // An assignment row: open the manager as they are on this parcel —
+            // salary, payments, tasks, reviews, removal. The scorecard is one tap on.
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute(
+                    builder: (_) => mgr.assignmentId == null
+                        ? ManagerPerformanceScreen(manager: mgr)
+                        : ParcelManagerScreen(
+                            manager: mgr,
+                            assignmentId: mgr.assignmentId!,
+                            parcelId: widget.parcel.id,
+                            parcelName: widget.parcel.name,
+                          )))
+                .then((_) => _load()),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
+              decoration:
+                  const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.brass)),
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
+                    child: Center(child: Text(mgr.initials, style: AppText.serif(size: 14))),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(h.t, style: AppText.sans(size: 13, weight: FontWeight.w600)),
+                        Text(mgr.fullName, style: AppText.serif(size: 19, height: 1.1)),
                         const SizedBox(height: 3),
-                        Kicker(h.d, size: 10.5, track: .1),
+                        Text(
+                          [
+                            // The one setting a landowner chooses; levels are not shown.
+                            mgr.maxExpenseAmount == null
+                                ? 'no spending limit'
+                                : 'limit PKR ${mgr.maxExpenseAmount!.toStringAsFixed(0)}',
+                            mgr.avgRating == null
+                                ? 'unrated'
+                                : 'rating ${mgr.avgRating!.toStringAsFixed(1)}',
+                          ].join(' - ').toUpperCase(),
+                          style: AppText.kicker(size: 9, letterSpacing: .12),
+                        ),
                       ],
                     ),
                   ),
+                  const Icon(Icons.chevron_right, size: 14, color: Color(0xFFC3CBC4)),
                 ],
               ),
-            ))
-        .toList();
-  }
-
-  List<Widget> _managers() {
-    final p = widget.parcel;
-    final id = SampleData.parcelManagerId[p.name];
-    final mgr = SampleData.managers.firstWhere(
-      (m) => m.id == id,
-      orElse: () => SampleData.managers.first,
-    );
-    final activity = SampleData.parcelActivity[p.name] ??
-        const [HistoryEntry(t: 'No recent activity', d: '—')];
-    return [
-      const Kicker('Manager for this parcel', size: 9, track: .2),
-      const SizedBox(height: 10),
-      InkWell(
-        onTap: () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => ManagerPerformanceScreen(manager: mgr))),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                child: Center(child: Text(mgr.initials, style: AppText.serif(size: 14))),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(mgr.name, style: AppText.serif(size: 19, height: 1.1)),
-                    const SizedBox(height: 3),
-                    Text('${mgr.exp} · rating ${mgr.rating.toStringAsFixed(1)}'.toUpperCase(),
-                        style: AppText.kicker(size: 9, letterSpacing: .12)),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right, size: 14, color: Color(0xFFC3CBC4)),
-            ],
+            ),
           ),
-        ),
-      ),
       const SizedBox(height: 22),
-      const SectionHeaderRow(title: 'Activity in this field', titleSize: 20),
+      const SectionHeaderRow(title: 'Recent tasks on this field', titleSize: 20),
       const SizedBox(height: 4),
+      if (activity.isEmpty) _note('No tasks on this parcel yet.'),
       ...activity.map((a) => Container(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+            decoration:
+                const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -307,9 +544,17 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(a.t, style: AppText.sans(size: 13, weight: FontWeight.w600)),
+                      Text(a.title, style: AppText.sans(size: 13, weight: FontWeight.w600)),
                       const SizedBox(height: 3),
-                      Kicker(a.d, size: 9, track: .1),
+                      Kicker(
+                        [
+                          a.status.label,
+                          if (a.due.isNotEmpty) 'due ${a.due}',
+                          if (a.mgr.isNotEmpty) a.mgr,
+                        ].join(' - '),
+                        size: 9,
+                        track: .1,
+                      ),
                     ],
                   ),
                 ),
@@ -334,7 +579,8 @@ class _CropPlanActiveRow extends StatelessWidget {
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.hair), borderRadius: BorderRadius.circular(3)),
+          decoration: BoxDecoration(
+              border: Border.all(color: AppColors.hair), borderRadius: BorderRadius.circular(3)),
           child: Row(
             children: [
               Expanded(
@@ -374,7 +620,8 @@ class _NoCropPlanCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               "This parcel has no seasonal plan. Get an AI recommendation matched to its soil and this season's prices.",
-              style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
+              style: AppText.sans(
+                  size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
             ),
             const SizedBox(height: 12),
             PrimaryButton(

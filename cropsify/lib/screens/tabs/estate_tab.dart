@@ -10,6 +10,7 @@ import '../add_parcel_screen.dart';
 import '../health_map_screen.dart';
 import '../managers_screen.dart';
 import '../plan_picker_screen.dart';
+import '../market_prices_screen.dart';
 import '../weather_screen.dart';
 
 class EstateTab extends StatelessWidget {
@@ -30,6 +31,18 @@ class EstateTab extends StatelessWidget {
             (d.totalAcres.round().toString(), 'Acres'),
             ('${d.weatherAlerts + d.openRisks}', 'Alerts'),
           ];
+
+    // The Risk Log is what the system spotted and what it already did about it
+    // (FR3.5). Before sign-in there is none, and the design's sample alerts stand
+    // in; after sign-in an empty list means nothing is wrong, which is worth
+    // saying rather than padding with invented warnings.
+    final signedIn = app.isAuthenticated;
+    final alerts = signedIn
+        ? app.risks.where((r) => r.status == 'open' || r.status == 'assigned')
+            .take(4)
+            .map(_alertFromRisk)
+            .toList()
+        : SampleData.alerts;
 
     final headline = d == null
         ? 'Four parcels across the southern Punjab.'
@@ -88,7 +101,7 @@ class EstateTab extends StatelessWidget {
         ],
         const SizedBox(height: 24),
         _KpiGrid(dashboard: d, reviewCount: app.reviewCount,
-                 alertCount: SampleData.alerts.length),
+                 alertCount: alerts.length),
         const SizedBox(height: 30),
         SectionHeaderRow(
           title: 'Alerts',
@@ -97,7 +110,14 @@ class EstateTab extends StatelessWidget {
             child: Text('VIEW ALL', style: AppText.kicker(color: AppColors.brass, size: 9.5, letterSpacing: .18)),
           ),
         ),
-        ...SampleData.alerts.map((a) => _AlertCard(
+        if (alerts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text('Nothing needs your attention right now.',
+                style: AppText.sans(
+                    size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+          ),
+        ...alerts.map((a) => _AlertCard(
               alert: a,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HealthMapScreen())),
             )),
@@ -108,18 +128,71 @@ class EstateTab extends StatelessWidget {
           onAdd: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddParcelScreen())),
           onPlan: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlanPickerScreen())),
           onWeather: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeatherScreen())),
+          onPrices: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MarketPricesScreen())),
         ),
         _TeamRow(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagersScreen())),
         ),
         const SizedBox(height: 30),
         const SectionHeaderRow(title: 'Field log'),
-        ...SampleData.activity.map((f) => _FieldLogRow(entry: f)),
+        // What actually happened, from the notification feed. The old list was
+        // four fixed sentences that never changed however the farm was running.
+        if (signedIn && app.notifs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text('No activity recorded yet.',
+                style: AppText.sans(
+                    size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+          ),
+        ...(signedIn
+                ? app.notifs.take(6).map(_activityFromNotif)
+                : SampleData.activity)
+            .map((f) => _FieldLogRow(entry: f)),
       ],
       ),
     );
   }
 }
+
+/// A Risk Log row in the shape the alert card renders.
+///
+/// Severity drives the tone, and `actionTaken` is preferred over `detail` for the
+/// body: what the system already did is more use to a landowner than a restated
+/// description of the problem.
+({String type, String sev, String title, String desc, IconData icon, Color tone})
+    _alertFromRisk(RiskEntry r) {
+  final tone = switch (r.severity) {
+    'critical' => AppColors.clay,
+    'high' => AppColors.clay,
+    'medium' => AppColors.amber,
+    _ => AppColors.slate,
+  };
+  final icon = switch (r.source) {
+    'weather' => Icons.cloud_outlined,
+    'disease' => Icons.coronavirus_outlined,
+    'satellite' => Icons.satellite_alt_outlined,
+    _ => Icons.warning_amber_outlined,
+  };
+  return (
+    type: r.source,
+    sev: r.severity,
+    title: r.headline,
+    desc: [
+      if (r.parcelName != null) r.parcelName!,
+      r.actionTaken ?? r.detail ?? 'No action taken yet.',
+    ].join(' — '),
+    icon: icon,
+    tone: tone,
+  );
+}
+
+/// A notification in the shape the field-log row renders.
+ActivityEntry _activityFromNotif(NotifItem n) => ActivityEntry(
+      who: n.title,
+      act: n.body,
+      t: n.time,
+      i: n.title.isEmpty ? '?' : n.title.characters.first.toUpperCase(),
+    );
 
 class _MorningBriefing extends StatelessWidget {
   final VoidCallback onReview;
@@ -367,13 +440,15 @@ class _Shortcuts extends StatelessWidget {
   final VoidCallback onAdd;
   final VoidCallback onPlan;
   final VoidCallback onWeather;
-  const _Shortcuts({required this.onAdd, required this.onPlan, required this.onWeather});
+  final VoidCallback onPrices;
+  const _Shortcuts({required this.onAdd, required this.onPlan, required this.onWeather, required this.onPrices});
   @override
   Widget build(BuildContext context) {
     final items = [
       ('Register parcel', Icons.add, onAdd),
       ('Crop plan', Icons.eco_outlined, onPlan),
       ('Weather', Icons.wb_sunny_outlined, onWeather),
+      ('Mandi prices', Icons.storefront_outlined, onPrices),
     ];
     return Container(
       decoration: BoxDecoration(

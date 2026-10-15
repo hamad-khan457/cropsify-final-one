@@ -1,0 +1,134 @@
+enum ScanStatus { healthy, warning, danger }
+
+ScanStatus scanStatusFromString(String value) {
+  switch (value) {
+    case 'healthy': return ScanStatus.healthy;
+    case 'danger':  return ScanStatus.danger;
+    default:        return ScanStatus.warning;
+  }
+}
+
+String scanStatusToString(ScanStatus status) => switch (status) {
+      ScanStatus.healthy => 'healthy',
+      ScanStatus.warning => 'warning',
+      ScanStatus.danger  => 'danger',
+    };
+
+class ScanCandidate {
+  final String disease;
+  final String rawLabel;
+  final double confidence;
+  final ScanStatus status;
+
+  const ScanCandidate({
+    required this.disease,
+    required this.rawLabel,
+    required this.confidence,
+    required this.status,
+  });
+
+  factory ScanCandidate.fromJson(Map<String, dynamic> j) => ScanCandidate(
+        disease:    j['disease'] as String,
+        rawLabel:   j['raw_label'] as String,
+        confidence: (j['confidence'] as num).toDouble(),
+        status:     scanStatusFromString(j['status'] as String? ?? 'warning'),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'disease':    disease,
+        'raw_label':  rawLabel,
+        'confidence': confidence,
+        'status':     scanStatusToString(status),
+      };
+}
+
+/// One disease scan — either just computed on this device, or read back from
+/// `/scan/history`.
+///
+/// [toSubmitJson] is the exact shape `backend/src/modules/scan/scan.validators.js`
+/// accepts. [openTopCrop] deliberately stays out of it: it describes how this
+/// device reached the answer, not the answer, and the server has no column for it.
+class ScanResultModel {
+  /// Server id. Null until the scan has been recorded.
+  final String? id;
+  final String  disease;
+  final String  rawLabel;
+  final double  confidence;
+  final ScanStatus status;
+  final String? crop;
+  final String? parcelId;
+  final List<ScanCandidate> top5;
+  final DateTime scanTime;
+
+  /// Set when the crop was supplied but the unconstrained model favoured a
+  /// *different* crop's disease. Crop conditioning renormalises inside the
+  /// chosen crop, so a wrong crop yields a confident wrong answer with nothing
+  /// on the face of it to show — this is that missing signal.
+  final String? openTopCrop;
+
+  const ScanResultModel({
+    required this.disease,
+    required this.rawLabel,
+    required this.confidence,
+    required this.status,
+    required this.scanTime,
+    this.id,
+    this.crop,
+    this.parcelId,
+    this.top5 = const [],
+    this.openTopCrop,
+  });
+
+  bool get crossesCrop => openTopCrop != null;
+
+  factory ScanResultModel.fromApi(Map<String, dynamic> j) => ScanResultModel(
+        id:         j['id'] == null ? null : '${j['id']}',
+        disease:    j['disease'] as String,
+        rawLabel:   j['raw_label'] as String,
+        confidence: (j['confidence'] as num).toDouble(),
+        status:     scanStatusFromString(j['status'] as String? ?? 'warning'),
+        crop:       j['crop'] as String?,
+        parcelId:   j['parcel_id'] == null ? null : '${j['parcel_id']}',
+        top5: (j['top5'] as List? ?? [])
+            .map((e) => ScanCandidate.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        scanTime: j['created_at'] != null
+            ? DateTime.parse(j['created_at'] as String).toLocal()
+            : DateTime.now(),
+      );
+
+  /// The locally computed result, plus what the server added when it was
+  /// recorded. Everything else is kept from this object rather than re-read from
+  /// the response: the server echoes the same numbers back, and [openTopCrop]
+  /// only exists here.
+  ScanResultModel withServerId(String? id, {String? parcelId}) => ScanResultModel(
+        id: id,
+        disease: disease,
+        rawLabel: rawLabel,
+        confidence: confidence,
+        status: status,
+        crop: crop,
+        parcelId: parcelId ?? this.parcelId,
+        top5: top5,
+        scanTime: scanTime,
+        openTopCrop: openTopCrop,
+      );
+
+  Map<String, dynamic> toSubmitJson({String? parcelId}) => {
+        'disease':    disease,
+        'rawLabel':   rawLabel,
+        'confidence': confidence,
+        'status':     scanStatusToString(status),
+        if (crop != null) 'crop': crop,
+        if ((parcelId ?? this.parcelId) != null) 'parcelId': parcelId ?? this.parcelId,
+        'top5': top5.map((c) => c.toJson()).toList(),
+      };
+
+  String get timeAgo {
+    final diff = DateTime.now().difference(scanTime);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inHours   < 1) return '${diff.inMinutes} min ago';
+    if (diff.inDays    < 1) return '${diff.inHours}h ago';
+    return '${diff.inDays}d ago';
+  }
+}

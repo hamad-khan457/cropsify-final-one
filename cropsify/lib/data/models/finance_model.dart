@@ -163,6 +163,10 @@ class BudgetModel {
         spent: spentPkr.round(),
         cap: amountPkr.round(),
         pct: utilisationPct,
+        parcelId: parcelId,
+        season: season,
+        pending: pendingPkr.round(),
+        projectedPct: projectedPct,
       );
 }
 

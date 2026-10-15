@@ -1,6 +1,7 @@
 import '../api/api_config.dart';
 import '../api/api_service.dart';
 import '../models/manager_model.dart';
+import '../models/manager_pay_model.dart';
 
 /// Wraps `/managers`.
 ///
@@ -18,6 +19,7 @@ class ManagerRepository {
     String? crop,
     double? minRating,
     int limit = 20,
+    int offset = 0,
   }) async {
     final params = <String>[
       if (query != null && query.trim().isNotEmpty) 'q=${Uri.encodeComponent(query.trim())}',
@@ -26,9 +28,17 @@ class ManagerRepository {
       if (crop != null && crop.trim().isNotEmpty) 'crop=${Uri.encodeComponent(crop.trim())}',
       if (minRating != null) 'minRating=$minRating',
       'limit=$limit',
+      if (offset > 0) 'offset=$offset',
     ];
     final res = await _api.authGet('${ApiConfig.managerSearch}?${params.join('&')}');
     return _managers(res, 'managers');
+  }
+
+  /// One manager's full profile, including the contact details search omits.
+  Future<ManagerModel> profile(String managerId) async {
+    final res = await _api.authGet(ApiConfig.managerProfile(managerId));
+    final data = res['data'] as Map<String, dynamic>;
+    return ManagerModel.fromJson(data['manager'] as Map<String, dynamic>);
   }
 
   /// Who is currently on a parcel, with the limits set for each of them.
@@ -40,13 +50,22 @@ class ManagerRepository {
   /// Give a manager access to a parcel.
   ///
   /// [permissionLevel] is `view_only`, `standard` or `full`;
-  /// [maxExpenseAmount] null means no spending ceiling.
+  /// [maxExpenseAmount] null means no spending ceiling. [budgetPkr] sets the
+  /// parcel's budget (the live one, or a new one for the current season — the
+  /// server decides which).
+  ///
+  /// A parcel has one manager. If it already has one, the server refuses with
+  /// code `PARCEL_HAS_MANAGER` unless [replace] is set, in which case the current
+  /// manager's access is closed in the same step.
   Future<ManagerModel> assign({
     required String parcelId,
     required String managerId,
     String permissionLevel = 'standard',
     double? maxExpenseAmount,
     bool canCreateTasks = true,
+    double? budgetPkr,
+    bool replace = false,
+    double? monthlySalaryPkr,
   }) async {
     final res = await _api.authPost(ApiConfig.managerAssignments, {
       'parcelId': parcelId,
@@ -54,6 +73,9 @@ class ManagerRepository {
       'permissionLevel': permissionLevel,
       if (maxExpenseAmount != null) 'maxExpenseAmount': maxExpenseAmount,
       'canCreateTasks': canCreateTasks,
+      if (budgetPkr != null) 'budgetPkr': budgetPkr,
+      if (replace) 'replace': true,
+      if (monthlySalaryPkr != null) 'monthlySalaryPkr': monthlySalaryPkr,
     });
     final data = res['data'] as Map<String, dynamic>;
     return ManagerModel.fromJson(data['assignment'] as Map<String, dynamic>);
@@ -89,21 +111,36 @@ class ManagerRepository {
   ///
   /// The returned token is shown exactly once, so the landowner can pass the
   /// link on themselves if the email never arrives. It cannot be read back.
-  Future<({String invitationId, String token})> invite({
+  /// Creates an invitation and returns the single-use link.
+  ///
+  /// [link] is built by the server, not here: the app has no way to know the web
+  /// app's origin, and rebuilding the URL client-side would drift the first time
+  /// the web app moves.
+  Future<({String invitationId, String token, String link})> invite({
     required String parcelId,
     String? email,
     String? phone,
-    String permissionLevel = 'standard',
+    double? maxExpenseAmount,
+    double? budgetPkr,
+    double? monthlySalaryPkr,
   }) async {
+    // No permission level: the server's default ('standard') applies to every
+    // manager, invited or assigned.
     final res = await _api.authPost(ApiConfig.managerInvitations, {
       'parcelId': parcelId,
       if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
-      'permissionLevel': permissionLevel,
+      if (maxExpenseAmount != null) 'maxExpenseAmount': maxExpenseAmount,
+      if (budgetPkr != null) 'budgetPkr': budgetPkr,
+      if (monthlySalaryPkr != null) 'monthlySalaryPkr': monthlySalaryPkr,
     });
     final data = res['data'] as Map<String, dynamic>;
     final invitation = data['invitation'] as Map<String, dynamic>;
-    return (invitationId: '${invitation['id']}', token: '${data['token']}');
+    return (
+      invitationId: '${invitation['id']}',
+      token: '${data['token']}',
+      link: '${data['link'] ?? ''}',
+    );
   }
 
   Future<List<Map<String, dynamic>>> invitations() async {
@@ -145,6 +182,83 @@ class ManagerRepository {
         'parcelId': parcelId,
         'stars': stars,
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+      });
+
+  /// Monthly star ratings, newest first, optionally for one parcel.
+  Future<List<ManagerReview>> reviews(String managerId, {String? parcelId}) async {
+    final url = parcelId == null
+        ? ApiConfig.managerRatings(managerId)
+        : '${ApiConfig.managerRatings(managerId)}?parcelId=$parcelId';
+    final res = await _api.authGet(url);
+    final list = (res['data'] as Map<String, dynamic>)['ratings'] as List? ?? const [];
+    return list.map((r) => ManagerReview.fromJson(r as Map<String, dynamic>)).toList();
+  }
+
+  // -- Salary ------------------------------------------------------------------
+  // Every money figure comes back from the server; nothing is computed here.
+
+  Future<ManagerPay> pay(String assignmentId) async {
+    final res = await _api.authGet(ApiConfig.managerPay(assignmentId));
+    return ManagerPay.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  Future<MyPay> myPay() async {
+    final res = await _api.authGet(ApiConfig.managerMyPay);
+    return MyPay.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  /// What the admin's scale pays for a parcel's measured area.
+  Future<SalarySuggestion> salarySuggestion(String parcelId) async {
+    final res = await _api.authGet('${ApiConfig.managerSalarySuggestion}?parcelId=$parcelId');
+    return SalarySuggestion.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  /// A new salary from today, with the reason the manager will see - or, with
+  /// [followScale], back onto the admin's scale.
+  Future<void> setSalary(String assignmentId,
+          {double? monthlySalaryPkr, String? reason, bool followScale = false}) =>
+      _api.authPut(ApiConfig.managerSalary(assignmentId), {
+        if (followScale) 'followScale': true,
+        if (monthlySalaryPkr != null) 'monthlySalaryPkr': monthlySalaryPkr,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      });
+
+  /// Upload a photo of a salary receipt; returns the attachment id.
+  Future<String> uploadSalaryReceipt(String filePath) async {
+    final upload = await _api.authPostFile(ApiConfig.attachments, filePath,
+        fieldName: 'file', fields: {'kind': 'salary_receipt'});
+    final attachment = (upload['data'] as Map<String, dynamic>)['attachment'] as Map<String, dynamic>;
+    return '${attachment['id']}';
+  }
+
+  Future<void> recordPayment(String assignmentId, {
+    required double amountPkr,
+    required String method,
+    String? paidOn,
+    String? note,
+    String? receiptAttachmentId,
+  }) =>
+      _api.authPost(ApiConfig.managerPayments(assignmentId), {
+        'amountPkr': amountPkr,
+        'method': method,
+        if (paidOn != null) 'paidOn': paidOn,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        if (receiptAttachmentId != null) 'receiptAttachmentId': receiptAttachmentId,
+      });
+
+  Future<void> voidPayment(String assignmentId, String paymentId, String reason) =>
+      _api.authPost(ApiConfig.managerPaymentVoid(assignmentId, paymentId), {'reason': reason.trim()});
+
+  /// Pay exactly what is owed (the server's figure) and remove the manager.
+  Future<void> settle(String assignmentId, {
+    required String method,
+    String? note,
+    String? receiptAttachmentId,
+  }) =>
+      _api.authPost(ApiConfig.managerSettle(assignmentId), {
+        'method': method,
+        if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+        if (receiptAttachmentId != null) 'receiptAttachmentId': receiptAttachmentId,
       });
 
   List<ManagerModel> _managers(Map<String, dynamic> res, String key) {

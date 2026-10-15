@@ -103,10 +103,10 @@ class TaskRepository {
 
   /// Submit for the landowner's review. Refused with 422 unless at least one
   /// proof photo is attached (FR5.17).
-  Future<TaskModel> submit(String id, {String? note}) async {
+  Future<TaskModel> submit(String id, {String? note, String? idempotencyKey}) async {
     final res = await _api.authPost(ApiConfig.taskSubmit(id), {
       if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
-    });
+    }, idempotencyKey: idempotencyKey);
     return _task(res);
   }
 
@@ -139,10 +139,19 @@ class TaskRepository {
     return SubtaskModel.fromJson(data['subtask'] as Map<String, dynamic>);
   }
 
-  Future<SubtaskModel> setSubtaskDone(String subtaskId, bool done) async {
-    final res = await _api.authPatch(ApiConfig.subtask(subtaskId), {'isDone': done});
+  Future<SubtaskModel> setSubtaskDone(String subtaskId, bool done, {String? idempotencyKey}) async {
+    final res = await _api.authPatch(ApiConfig.subtask(subtaskId), {'isDone': done},
+        idempotencyKey: idempotencyKey);
     final data = res['data'] as Map<String, dynamic>;
     return SubtaskModel.fromJson(data['subtask'] as Map<String, dynamic>);
+  }
+
+  /// The signed-in worker's own jobs: subtasks assigned to their login. Needs
+  /// no parcel access, which a worker does not have.
+  Future<List<WorkerJobModel>> mySubtasks() async {
+    final res = await _api.authGet(ApiConfig.mySubtasks);
+    final list = (res['data'] as Map<String, dynamic>)['subtasks'] as List? ?? const [];
+    return list.map((j) => WorkerJobModel.fromJson(j as Map<String, dynamic>)).toList();
   }
 
   Future<void> removeSubtask(String subtaskId) =>
@@ -151,7 +160,18 @@ class TaskRepository {
   /// Upload a photo and attach it as proof, in two steps the way the backend
   /// expects: upload first, then link. Split so a flaky connection cannot lose
   /// both — a photo that uploaded but did not attach can be attached again.
-  Future<TaskModel> attachProof(String taskId, String filePath, {double? lat, double? lng}) async {
+  ///
+  /// [capturedAt]: when the photo was taken — for a queued photo that is not
+  /// now. [uploadKey] / [linkKey]: idempotency keys for the two requests.
+  Future<TaskModel> attachProof(
+    String taskId,
+    String filePath, {
+    double? lat,
+    double? lng,
+    DateTime? capturedAt,
+    String? uploadKey,
+    String? linkKey,
+  }) async {
     final upload = await _api.authPostFile(
       ApiConfig.attachments,
       filePath,
@@ -162,15 +182,16 @@ class TaskRepository {
         'kind': 'task_proof',
         if (lat != null) 'lat': '$lat',
         if (lng != null) 'lng': '$lng',
-        'capturedAt': DateTime.now().toUtc().toIso8601String(),
+        'capturedAt': (capturedAt ?? DateTime.now()).toUtc().toIso8601String(),
       },
+      idempotencyKey: uploadKey,
     );
     final attachment =
         (upload['data'] as Map<String, dynamic>)['attachment'] as Map<String, dynamic>;
 
     final res = await _api.authPost(ApiConfig.taskAttachments(taskId), {
       'attachmentId': attachment['id'],
-    });
+    }, idempotencyKey: linkKey);
     return _task(res);
   }
 

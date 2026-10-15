@@ -77,20 +77,35 @@ class WorkerRepository {
   /// check-in, recorded with an unknown geofence rather than refused. Outside
   /// the boundary the server records it and flags it too (ER20) — the result
   /// carries `is_within_geofence` so the screen can say which happened.
-  Future<AttendanceModel> checkIn({String? parcelId, double? lat, double? lng}) async {
+  ///
+  /// [occurredAt] and [idempotencyKey] are set by the offline queue: the time
+  /// the worker really checked in, and the key that makes a retry harmless.
+  Future<AttendanceModel> checkIn({
+    String? parcelId,
+    double? lat,
+    double? lng,
+    DateTime? occurredAt,
+    String? idempotencyKey,
+  }) async {
     final res = await _api.authPost(ApiConfig.workerCheckIn, {
       if (parcelId != null) 'parcelId': parcelId,
       if (lat != null) 'lat': lat,
       if (lng != null) 'lng': lng,
-    });
+      if (occurredAt != null) 'occurredAt': occurredAt.toUtc().toIso8601String(),
+    }, idempotencyKey: idempotencyKey);
     final data = res['data'] as Map<String, dynamic>;
     return AttendanceModel.fromJson(data['attendance'] as Map<String, dynamic>);
   }
 
-  Future<AttendanceModel> checkOut({String? parcelId}) async {
+  Future<AttendanceModel> checkOut({
+    String? parcelId,
+    DateTime? occurredAt,
+    String? idempotencyKey,
+  }) async {
     final res = await _api.authPost(ApiConfig.workerCheckOut, {
       if (parcelId != null) 'parcelId': parcelId,
-    });
+      if (occurredAt != null) 'occurredAt': occurredAt.toUtc().toIso8601String(),
+    }, idempotencyKey: idempotencyKey);
     return _attendance(res);
   }
 

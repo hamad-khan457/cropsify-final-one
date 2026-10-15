@@ -7,8 +7,73 @@ import '../widgets/common.dart';
 import 'logout_sheet.dart';
 import 'settings_detail_screen.dart';
 
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  /// How many phones are logged in to this account, and whether push is on —
+  /// read from the server each time the profile opens. Null until then (or
+  /// offline), when the row shows nothing rather than a made-up figure.
+  int? _devices;
+  bool? _pushOn;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    if (!app.isAuthenticated) return;
+    try {
+      final sessions = await app.deviceSessions();
+      if (mounted) setState(() => _devices = sessions.length);
+    } catch (_) {}
+    try {
+      final prefs = (await app.notificationPrefs()).preferences;
+      if (mounted) setState(() => _pushOn = prefs?['push_alerts'] != false);
+    } catch (_) {}
+    if (app.role == 'landowner') {
+      try {
+        await app.billing(); // kept on AppState as app.plan
+      } catch (_) {}
+    }
+    try {
+      await app.supportHome(); // kept on AppState as app.supportActive
+    } catch (_) {}
+  }
+
+  /// The grey text at the end of each row: what is actually true now.
+  String _subtitle(String row, String sample, AppState app) {
+    if (!app.isAuthenticated) return sample; // the signed-out preview
+    return switch (row) {
+      'Language' => app.lang == 'ur' ? 'اردو' : 'English',
+      'Notifications' => _pushOn == null ? '' : (_pushOn! ? 'On' : 'Off'),
+      'Offline & sync' => app.isOffline
+          ? 'Offline'
+          : app.outbox.length > 0
+              ? '${app.outbox.length} waiting'
+              : 'Up to date',
+      'Security & devices' => _devices == null
+          ? ''
+          : _devices == 1
+              ? '1 device'
+              : '$_devices devices',
+      'Billing & plan' => app.plan == null ? '' : (app.plan!.isPro ? 'Pro' : 'Free'),
+      'Help & support' => app.supportActive == 0
+          ? ''
+          : app.supportActive == 1
+              ? '1 open request'
+              : '${app.supportActive} open requests',
+      _ => sample,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -42,17 +107,24 @@ class ProfileScreen extends StatelessWidget {
                         const SizedBox(height: 9),
                         Kicker(app.headerRole, size: 9.5, track: .2),
                         const SizedBox(height: 8),
-                        Text('${app.displayName.toLowerCase().replaceAll(' ', '.')}@email.com', style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+                        Text(app.user?.email ?? '${app.displayName.toLowerCase().replaceAll(' ', '.')}@email.com',
+                            style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
                       ],
                     ),
                   ),
-                  ...SampleData.settingsRows.map((r) {
+                  // Only landowners have a plan; managers and workers work under theirs.
+                  ...SampleData.settingsRows
+                      .where((r) => r.$1 != 'Billing & plan' || !app.isAuthenticated || app.role == 'landowner')
+                      .map((r) {
                     final isLang = r.$1 == 'Language';
                     return InkWell(
                         onTap: isLang
                             ? app.toggleLang
+                            // Re-read on return: a device logged out or a switch
+                            // flipped in there changes the figure here.
                             : () => Navigator.of(context)
-                                .push(MaterialPageRoute(builder: (_) => SettingsDetailScreen(title: r.$1))),
+                                .push(MaterialPageRoute(builder: (_) => SettingsDetailScreen(title: r.$1)))
+                                .then((_) => _load()),
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 2),
                           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
@@ -61,7 +133,7 @@ class ProfileScreen extends StatelessWidget {
                               Icon(r.$3, size: 17, color: AppColors.moss),
                               const SizedBox(width: 15),
                               Expanded(child: Text(r.$1, style: AppText.sans(size: 13, weight: FontWeight.w600))),
-                              Text(isLang ? (app.lang == 'ur' ? 'اردو' : 'English') : r.$2,
+                              Text(_subtitle(r.$1, r.$2, app),
                                   style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
                               const SizedBox(width: 15),
                               const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),

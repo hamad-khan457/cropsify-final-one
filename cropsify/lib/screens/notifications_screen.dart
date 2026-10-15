@@ -1,58 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../data/api/app_exception.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'health_map_screen.dart';
-import 'managers_screen.dart';
-import 'messages_screen.dart';
-import 'weather_screen.dart';
+import 'notification_router.dart';
 
-class NotificationsScreen extends StatelessWidget {
+/// The notification feed. Re-read every time it opens and on pull-down, so it
+/// shows what arrived while the app was in the background; tapping a row marks
+/// it read and opens what it is about (notification_router.dart).
+class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
-  /// Where each notification lands, mirroring the mock's `openNotif(tag)`:
-  /// satellite/weather/manager alerts open their own screen, while task and
-  /// ledger alerts drop back onto the shell with that tab selected.
-  void _open(BuildContext context, String tag) {
-    final app = context.read<AppState>();
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
 
-    // Tab indices differ per shell, so each role gets its own mapping. A null
-    // entry means the tag has no home in that shell and opens a screen below.
-    final tabForRole = switch (app.role) {
-      // Today · Tasks · Workers · Ledger · Field
-      'manager' => const {'Task': 1, 'Ledger': 3, 'Managers': 2, 'Satellite': 4},
-      // Today · My tasks · Attendance · Wallet
-      'worker' => const {'Task': 1, 'Ledger': 3},
-      // Estate · Portfolio · Tasks · Ledger · Advisor
-      _ => const {'Task': 2, 'Ledger': 3},
-    };
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+  }
 
-    final tab = tabForRole[tag];
-    if (tab != null) {
-      switch (app.role) {
-        case 'manager':
-          app.setManagerTab(tab);
-        case 'worker':
-          app.setWorkerTab(tab);
-        default:
-          app.setLandownerTab(tab);
-      }
-      Navigator.of(context).popUntil((r) => r.isFirst);
-      return;
-    }
-
-    switch (tag) {
-      case 'Satellite':
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HealthMapScreen()));
-      case 'Weather':
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeatherScreen()));
-      case 'Managers':
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagersScreen()));
-      case 'Message':
-        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()));
-      default:
-        Navigator.of(context).maybePop();
+  Future<void> _refresh() async {
+    try {
+      await context.read<AppState>().loadNotifications();
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.message);
     }
   }
 
@@ -93,13 +68,39 @@ class NotificationsScreen extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ListView.builder(
+              child: RefreshIndicator(
+                color: AppColors.brass,
+                onRefresh: _refresh,
+                child: notifs.isEmpty
+                    ? ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(22, 40, 22, 30),
+                        children: [
+                          const Icon(Icons.notifications_none, size: 30, color: AppColors.faint),
+                          const SizedBox(height: 12),
+                          Text(
+                            app.myNotifications == null ? 'Loading…' : 'Nothing yet',
+                            textAlign: TextAlign.center,
+                            style: AppText.serif(size: 20),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Tasks, expenses, weather and crop alerts will appear here — '
+                            'and on your phone as they happen.',
+                            textAlign: TextAlign.center,
+                            style: AppText.sans(
+                                size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.6),
+                          ),
+                        ],
+                      )
+                    : ListView.builder(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
                 itemCount: notifs.length,
                 itemBuilder: (context, i) {
                   final n = notifs[i];
                   return InkWell(
-                    onTap: () => _open(context, n.tag),
+                    onTap: () => openNotificationFrom(context, id: n.id, type: n.type, entityId: n.entityId),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 2),
                       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
@@ -137,6 +138,7 @@ class NotificationsScreen extends StatelessWidget {
                     ),
                   );
                 },
+              ),
               ),
             ),
           ],

@@ -25,10 +25,16 @@ class WorkerModel {
   /// Today's attendance, joined on by the list endpoint.
   final String? todayStatus;
   final DateTime? todayCheckIn;
+  final DateTime? todayCheckOut;
 
   /// True inside the fence, false outside, **null when the parcel has no
   /// boundary drawn**. Not checked is not the same as failed.
   final bool? todayWithinGeofence;
+
+  /// Today's check-in was made with no signal and sent later: the time is the
+  /// phone's, within the server's 48-hour window. Shown so the manager can
+  /// check it, and override it if it looks wrong (FR1.30).
+  final bool todayRecordedOffline;
 
   final double? avgRating;
   final int daysPresentThisMonth;
@@ -46,7 +52,9 @@ class WorkerModel {
     this.shiftStart = '08:00',
     this.todayStatus,
     this.todayCheckIn,
+    this.todayCheckOut,
     this.todayWithinGeofence,
+    this.todayRecordedOffline = false,
     this.avgRating,
     this.daysPresentThisMonth = 0,
   });
@@ -64,16 +72,23 @@ class WorkerModel {
         shiftStart: '${j['shift_start'] ?? '08:00'}',
         todayStatus: j['today_status'] as String?,
         todayCheckIn: _date(j['today_check_in']),
+        todayCheckOut: _date(j['today_check_out']),
         // Read with `is` rather than `== true`: null must survive as null.
         todayWithinGeofence: j['today_within_geofence'] is bool
             ? j['today_within_geofence'] as bool
             : null,
+        todayRecordedOffline: j['today_recorded_offline'] == true,
         avgRating: _d(j['avg_rating']),
         daysPresentThisMonth: _i(j['days_present_this_month']) ?? 0,
       );
 
   bool get isPresentToday =>
       todayStatus == 'present' || todayStatus == 'late';
+
+  /// On the farm right now: checked in today and not yet out. Not the same as
+  /// [isPresentToday], which stays true after check-out — a worker who has gone
+  /// home must be offered check-in, not a second check-out the server refuses.
+  bool get isCheckedInNow => todayCheckIn != null && todayCheckOut == null;
 
   /// Checked in, but the GPS put them outside the farm (ER20). Distinct from
   /// [todayWithinGeofence] being null, which means it could not be checked.
@@ -95,7 +110,9 @@ class WorkerModel {
         days: daysPresentThisMonth,
         wage: dailyWagePkr.round(),
         present: isPresentToday,
-        checkIn: todayCheckIn == null ? '—' : _clock(todayCheckIn!),
+        checkIn: todayCheckIn == null
+            ? '—'
+            : '${_clock(todayCheckIn!)}${todayRecordedOffline ? ' · recorded offline' : ''}',
         // The screen shows a GPS note; a mismatch is the thing worth surfacing.
         gps: todayWithinGeofence == null
             ? '—'
@@ -130,6 +147,9 @@ class AttendanceModel {
   final String? overrideReason;
   final String? fullName;
 
+  /// Made with no signal and sent later — the times are the phone's.
+  final bool recordedOffline;
+
   const AttendanceModel({
     required this.id,
     required this.workerId,
@@ -146,6 +166,7 @@ class AttendanceModel {
     this.overrideBy,
     this.overrideReason,
     this.fullName,
+    this.recordedOffline = false,
   });
 
   factory AttendanceModel.fromJson(Map<String, dynamic> j) => AttendanceModel(
@@ -165,6 +186,7 @@ class AttendanceModel {
         overrideBy: j['override_by'] as String?,
         overrideReason: j['override_reason'] as String?,
         fullName: j['full_name'] as String?,
+        recordedOffline: j['recorded_offline'] == true,
       );
 
   bool get present => status == 'present' || status == 'late';
