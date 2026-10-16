@@ -68,6 +68,23 @@ def test_recommend_is_disabled_without_a_configured_token(client, monkeypatch):
                        json=OKARA).status_code == 401
 
 
+def test_revenue_is_before_costs_and_the_ranking_uses_profit(client):
+    body = recommend(client, **OKARA_RABI, limit=15, suitability_weight=0.0)
+    costed = [r for r in body["recommendations"] if r["economics"]]
+    assert len(costed) > 3
+    for r in costed:
+        e = r["economics"]
+        assert e["labels"]["gross_revenue"] == "revenue before costs"
+        assert e["profit_pkr_per_acre"] == pytest.approx(
+            e["gross_revenue_pkr_per_acre"] - e["input_cost_pkr_per_acre"], abs=1)
+        # The starter data's costs are placeholders, and the response says so.
+        assert e["input_cost_is_placeholder"] is True
+    profits = [max(0, r["economics"]["profit_pkr_per_acre"]) for r in costed]
+    assert profits == sorted(profits, reverse=True)
+    # Ranked by profit, not by revenue: a crop with more revenue can rank lower.
+    assert any("revenue before costs - input cost" in w for w in body["warnings"])
+
+
 def test_every_stage_contributes_to_each_recommendation(client):
     body = recommend(client, **OKARA_RABI, area_acres=12.5)
     assert body["resolution"]["district"] == "Okara"
@@ -263,69 +280,142 @@ def test_import_is_all_or_nothing(client, kb):
 
 
 # --------------------------------------------------------------------------- #
-# Train -> recommend -> roll back
+# Stage 2: official yields are read live; the trained model is the fallback
 # --------------------------------------------------------------------------- #
 
-def test_retraining_on_edited_data_changes_recommendations(client, kb):
-    seed_model = client.get(f"{API}/admin/training/summary", headers=AUTH).json()["active_model"]
-    baseline = by_crop(recommend(client, **OKARA, limit=15))["wheat"]["yield_estimate"]
-    assert baseline["basis"] == "national"
+def _wheat_estimate(client, **extra) -> dict:
+    return by_crop(recommend(client, **OKARA, limit=15, **extra))["wheat"]["yield_estimate"]
 
+
+def test_district_yields_are_live_and_wheat_switches_to_the_model(client, kb):
+    baseline = _wheat_estimate(client, target_year=2026)
+    assert (baseline["basis"], baseline["method"]) == ("national", "national_avg_4yr")
+
+    four = [wheat_observation(year=y, yield_kg_per_acre=kg)
+            for y, kg in ((2022, 1500), (2023, 1550), (2024, 1600), (2025, 1650))]
+    r = admin(client, "POST", "/yields/import", observations=four)
+    assert r.status_code == 201, r.text
+    ids = r.json()["ids"]
+    try:
+        # Live at once - no retrain. Four harvests are too few for the wheat trend.
+        est = _wheat_estimate(client, target_year=2026)
+        assert (est["basis"], est["method"]) == ("district", "district_avg_4yr")
+        assert est["kg_per_acre"] == pytest.approx(1575) and est["years_used"] == [2022, 2023, 2024, 2025]
+        assert (est["p10_kg_per_acre"], est["p90_kg_per_acre"]) == (1500, 1650)
+        assert any("needs 5 district harvests" in n for n in est["notes"])
+
+        # A harvest from the target year itself is not history yet.
+        assert _wheat_estimate(client, target_year=2025)["years_used"] == [2022, 2023, 2024]
+
+        more = [wheat_observation(year=y, yield_kg_per_acre=kg) for y, kg in ((2020, 1400), (2021, 1450))]
+        r = admin(client, "POST", "/yields/import", observations=more)
+        assert r.status_code == 201, r.text
+        ids += r.json()["ids"]
+        body = recommend(client, **OKARA, limit=15, target_year=2026, area_acres=10)
+        wheat = by_crop(body)["wheat"]
+        est = wheat["yield_estimate"]
+        assert (est["basis"], est["method"]) == ("district", "wheat_model")
+        assert est["wheat_model"]["mode"] == "trend_only" and est["wheat_model"]["ratio"] == 1.0
+        # A perfect 50 kg/acre/year line: 2026 lands on 1700.
+        assert est["kg_per_acre"] == pytest.approx(1700, abs=0.1)
+        assert est["p10_kg_per_acre"] < est["kg_per_acre"] < est["p90_kg_per_acre"]
+        assert body["pipeline"]["wheat_model"]["loaded"] is True
+        # trend_only: the LightGBM ratio is not applied, so it is not called model output.
+        assert est["method_label"].startswith("district trend")
+
+        parcel = wheat["economics"]["parcel"]
+        assert parcel["production_40kg"] == pytest.approx(1700 / 40 * 10, abs=0.1)
+        low, high = parcel["gross_revenue_range_pkr"]["p10"], parcel["gross_revenue_range_pkr"]["p90"]
+        assert low < parcel["gross_revenue_pkr"] < high
+    finally:
+        for row_id in ids:
+            assert admin(client, "DELETE", f"/yields/{row_id}").status_code == 200
+    assert _wheat_estimate(client, target_year=2026) == baseline
+
+
+def test_model_versions_can_be_trained_and_rolled_back(client, kb):
+    seed_model = client.get(f"{API}/admin/training/summary", headers=AUTH).json()["active_model"]
     rows = [wheat_observation(year=y, yield_kg_per_acre=kg)
             for y, kg in ((2021, 1500), (2022, 1550), (2023, 1600), (2024, 1650))]
-    assert admin(client, "POST", "/yields/import", observations=rows).status_code == 201
-    summary = client.get(f"{API}/admin/training/summary", headers=AUTH).json()
-    assert summary["training_data_changed_since_active_model"] is True
-    wheat_row = next(c for c in summary["crops"] if c["crop_id"] == "wheat")
-    assert wheat_row["active_observations"] == 5 and wheat_row["has_current_price"]
+    r = admin(client, "POST", "/yields/import", observations=rows)
+    assert r.status_code == 201
+    ids = r.json()["ids"]
+    try:
+        summary = client.get(f"{API}/admin/training/summary", headers=AUTH).json()
+        assert summary["training_data_changed_since_active_model"] is True
+        wheat_row = next(c for c in summary["crops"] if c["crop_id"] == "wheat")
+        assert wheat_row["active_observations"] == 5 and wheat_row["has_current_price"]
 
-    # Editing the data alone changes nothing: recommendations follow the active model.
-    assert by_crop(recommend(client, **OKARA, limit=15))["wheat"]["yield_estimate"] == baseline
+        start = last_audit_id(kb)
+        r = admin(client, "POST", "/models", notes="with Okara district yields")
+        assert r.status_code == 201, r.text
+        trained = r.json()["record"]
+        assert "params" not in trained and trained["is_active"] is True
+        assert trained["training_rows"] == 25
+        assert trained["metrics"]["cross_validation"]["evaluated_rows"] == 5
+        assert trained["metrics"]["selected_k"] in yield_model.K_GRID
+        assert client.get(f"{API}/admin/training/summary",
+                          headers=AUTH).json()["training_data_changed_since_active_model"] is False
+        assert recommend(client, **OKARA)["pipeline"]["yield_model"]["id"] == trained["id"]
 
-    start = last_audit_id(kb)
-    r = admin(client, "POST", "/models", notes="with Okara district yields")
-    assert r.status_code == 201, r.text
-    trained = r.json()["record"]
-    assert "params" not in trained and trained["is_active"] is True
-    assert trained["training_rows"] == 25
-    assert trained["metrics"]["cross_validation"]["evaluated_rows"] == 5
-    assert trained["metrics"]["selected_k"] in yield_model.K_GRID
-    assert client.get(f"{API}/admin/training/summary",
-                      headers=AUTH).json()["training_data_changed_since_active_model"] is False
+        assert admin(client, "POST", f"/models/{seed_model['id']}/activate").status_code == 200
+        r = admin(client, "POST", "/models", activate=False)
+        assert r.status_code == 201 and r.json()["record"]["is_active"] is False
+        assert recommend(client, **OKARA)["pipeline"]["yield_model"]["id"] == seed_model["id"]
 
-    body = recommend(client, **OKARA, limit=15)
-    estimate = by_crop(body)["wheat"]["yield_estimate"]
-    assert body["pipeline"]["yield_model"]["id"] == trained["id"]
-    assert estimate["basis"] == "district" and estimate["kg_per_acre"] > baseline["kg_per_acre"]
-    assert estimate["observations"] == {"crop": 5, "province": 4, "district": 4}
-
-    # Roll back to the seed model, then train without activating.
-    assert admin(client, "POST", f"/models/{seed_model['id']}/activate").status_code == 200
-    assert by_crop(recommend(client, **OKARA, limit=15))["wheat"]["yield_estimate"] == baseline
-    r = admin(client, "POST", "/models", activate=False)
-    assert r.status_code == 201 and r.json()["record"]["is_active"] is False
-    assert recommend(client, **OKARA)["pipeline"]["yield_model"]["id"] == seed_model["id"]
-
-    models = client.get(f"{API}/admin/training/models", headers=AUTH).json()
-    assert [m["is_active"] for m in models].count(True) == 1
-    assert "params" in client.get(f"{API}/admin/training/models/{trained['id']}", headers=AUTH).json()
-    assert [(a.action, a.table_name) for a in audit_rows_since(kb, start)] == [
-        ("train", "yield_models"), ("activate", "yield_models"), ("train", "yield_models")]
+        models = client.get(f"{API}/admin/training/models", headers=AUTH).json()
+        assert [m["is_active"] for m in models].count(True) == 1
+        assert "params" in client.get(f"{API}/admin/training/models/{trained['id']}",
+                                      headers=AUTH).json()
+        assert [(a.action, a.table_name) for a in audit_rows_since(kb, start)] == [
+            ("train", "yield_models"), ("activate", "yield_models"), ("train", "yield_models")]
+    finally:
+        for row_id in ids:
+            assert admin(client, "DELETE", f"/yields/{row_id}").status_code == 200
 
 
-def test_without_an_active_model_crops_rank_on_suitability(client, kb):
+def test_yields_do_not_need_an_active_model(client, kb):
     with kb.begin() as conn:
         active_id = conn.scalar(select(t.yield_models.c.id).where(t.yield_models.c.is_active))
         conn.execute(update(t.yield_models).values(is_active=False))
     try:
         body = recommend(client, **OKARA, limit=15)
         assert body["pipeline"]["yield_model"] is None
-        assert any("no trained yield model" in w for w in body["warnings"])
-        recs = body["recommendations"]
-        assert all(r["economics"] is None and "an active yield model" in r["missing"] for r in recs)
-        assert [r["rank_score"] for r in recs] == [r["suitability"]["score"] for r in recs]
+        assert all(r["economics"] and r["yield_estimate"]["method"] == "national_avg_4yr"
+                   for r in body["recommendations"])
     finally:
         assert admin(client, "POST", f"/models/{active_id}/activate").status_code == 200
+
+
+def test_without_official_yields_the_figure_is_a_default_estimate(client, kb):
+    with kb.begin() as conn:
+        conn.execute(text("UPDATE yield_observations SET active = false"))
+    try:
+        body = recommend(client, **OKARA, limit=15)
+        recs = body["recommendations"]
+        assert recs
+        for r in recs:
+            y = r["yield_estimate"]
+            # Never labelled as model output: it is the starter data's indicative value.
+            assert (y["method"], y["basis"]) == ("default_estimate", "default")
+            assert y["method_label"] == "default estimate (no official district data)"
+            assert "model" not in y["method_label"]
+            assert any("not a model prediction" in n for n in y["notes"])
+        assert any("default estimate" in w for w in body["warnings"])
+
+        with kb.begin() as conn:
+            active_id = conn.scalar(select(t.yield_models.c.id).where(t.yield_models.c.is_active))
+            conn.execute(update(t.yield_models).values(is_active=False))
+        try:
+            recs = recommend(client, **OKARA, limit=15)["recommendations"]
+            assert all(r["economics"] is None and "yield figures for this crop" in r["missing"]
+                       for r in recs)
+            assert [r["rank_score"] for r in recs] == [r["suitability"]["score"] for r in recs]
+        finally:
+            assert admin(client, "POST", f"/models/{active_id}/activate").status_code == 200
+    finally:
+        with kb.begin() as conn:
+            conn.execute(text("UPDATE yield_observations SET active = true"))
 
 
 def test_training_needs_active_observations(client, kb):

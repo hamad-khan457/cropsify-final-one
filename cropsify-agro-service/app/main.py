@@ -26,6 +26,7 @@ from app.data_loader import DataIntegrityError, get_store
 from app.models import HealthResponse
 from app.routers import (admin, admin_training, calendar, crops, filter as filter_router,
                          prices, recommend, zones)
+from app.services import wheat_model
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(SERVICE_NAME)
@@ -78,8 +79,11 @@ def health():
     except DataIntegrityError as exc:
         return HealthResponse(status=f"unhealthy: {exc}", service=SERVICE_NAME,
                               version=SERVICE_VERSION, datasets={})
+    # A wheat model that will not load degrades wheat to the 4-year average; it is
+    # reported here, not fatal - every other crop is unaffected.
     return HealthResponse(status="ok", service=SERVICE_NAME,
-                          version=SERVICE_VERSION, datasets=store.counts())
+                          version=SERVICE_VERSION, datasets=store.counts(),
+                          wheat_model=wheat_model.status())
 
 
 @app.get(f"{API_PREFIX}/sources", tags=["meta"],
