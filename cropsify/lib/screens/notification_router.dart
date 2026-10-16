@@ -60,7 +60,9 @@ NotificationTarget targetFor(String? type, String role) {
       manager ? const TabTarget(4) : const ScreenTarget(ScreenKind.managers),
     // Salary news: the manager's Ledger tab, where My pay sits.
     'salary_paid' || 'salary_changed' => manager ? const TabTarget(3) : const NoTarget(),
-    'calendar_activity_due' || 'calendar_rescheduled' => TabTarget(manager ? 4 : 0),
+    'calendar_activity_due' || 'calendar_rescheduled' || 'plan_started' => TabTarget(manager ? 4 : 0),
+    // A season waiting for its manager: the landowner's next step is to pick one.
+    'plan_awaiting_manager' => const ScreenTarget(ScreenKind.managers),
     'daily_briefing' => const TabTarget(0),
     'support_reply' || 'support_resolved' => const ScreenTarget(ScreenKind.support),
     _ => const NoTarget(),

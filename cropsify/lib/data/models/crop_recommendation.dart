@@ -2,8 +2,12 @@
 /// stored it (`/api/v1/recommendations`).
 ///
 /// The agro service screens the parcel's agro-ecological zone for feasible
-/// crops, estimates each one's yield with its trained model, costs it at the
-/// current market price, and ranks by suitability blended with profit.
+/// crops, estimates each one's yield (the wheat model for wheat, otherwise the
+/// 4-year district average of official yields), costs it at the current market
+/// price, and ranks by suitability blended with profit.
+///
+/// The accept response adds the season it started: [planStatus] is 'active', or
+/// 'awaiting_manager' when the parcel has nobody to run it ([needsManager]).
 class CropRecommendation {
   final String id;
   final String parcelId;
@@ -15,6 +19,13 @@ class CropRecommendation {
   final List<String> warnings;
   final List<RecommendedCrop> crops;
 
+  /// Set on the accept response only.
+  final String? planId;
+  final String? planStatus;
+  final bool needsManager;
+  final int tasksCreated;
+  final String? planConflict;
+
   const CropRecommendation({
     required this.id,
     required this.parcelId,
@@ -25,11 +36,17 @@ class CropRecommendation {
     this.acceptedCropId,
     this.warnings = const [],
     this.crops = const [],
+    this.planId,
+    this.planStatus,
+    this.needsManager = false,
+    this.tasksCreated = 0,
+    this.planConflict,
   });
 
   factory CropRecommendation.fromJson(Map<String, dynamic> j) {
     final resolution = j['resolution'] as Map<String, dynamic>?;
     final request = j['request'] as Map<String, dynamic>?;
+    final plan = j['plan'] as Map<String, dynamic>?;
     return CropRecommendation(
       id: '${j['id']}',
       parcelId: '${j['parcelId']}',
@@ -42,6 +59,11 @@ class CropRecommendation {
       crops: (j['recommendations'] as List? ?? const [])
           .map((e) => RecommendedCrop.fromJson(e as Map<String, dynamic>))
           .toList(),
+      planId: plan?['id'] as String?,
+      planStatus: j['planStatus'] as String? ?? plan?['status'] as String?,
+      needsManager: j['needsManager'] == true,
+      tasksCreated: _i(j['tasksCreated']) ?? 0,
+      planConflict: j['planConflict'] as String?,
     );
   }
 
@@ -64,6 +86,20 @@ class RecommendedCrop {
   final List<String> missing;
   final double? kgPerAcre;
   final double? maundsPerAcre;
+
+  /// A bad and a good year, in 40 kg per acre. For wheat they are the model's
+  /// tested P10/P90; for an average, the lowest and highest harvest it covers.
+  final double? lowMaundsPerAcre;
+  final double? highMaundsPerAcre;
+
+  /// How the yield was worked out: wheat_model, district_avg_4yr,
+  /// province_avg_4yr, national_avg_4yr or default_estimate.
+  final String? yieldMethod;
+
+  /// The wheat model's mode: 'trend_only' until Pakistani weather exists, when
+  /// its weather ratio is not applied and the figure is the district trend.
+  final String? wheatModelMode;
+  final int? harvestYear;
   final double? pricePer40kg;
   final double? inputCostPerAcre;
   final int? profitPerAcre;
@@ -71,6 +107,15 @@ class RecommendedCrop {
   /// Whole-parcel totals, present when the parcel has an area.
   final int? parcelInputCost;
   final int? parcelProfit;
+  final double? parcelProduction40kg;
+  /// Revenue before costs, for the whole parcel.
+  final int? parcelRevenue;
+
+  /// Revenue before costs, per acre.
+  final int? revenuePerAcre;
+
+  /// The input cost (and so the profit) is the starter data's indicative figure.
+  final bool inputCostIsPlaceholder;
   final String? sowingLabel;
   final String? harvestLabel;
 
@@ -87,11 +132,20 @@ class RecommendedCrop {
     this.missing = const [],
     this.kgPerAcre,
     this.maundsPerAcre,
+    this.lowMaundsPerAcre,
+    this.highMaundsPerAcre,
+    this.yieldMethod,
+    this.wheatModelMode,
+    this.harvestYear,
     this.pricePer40kg,
     this.inputCostPerAcre,
     this.profitPerAcre,
     this.parcelInputCost,
     this.parcelProfit,
+    this.parcelProduction40kg,
+    this.parcelRevenue,
+    this.revenuePerAcre,
+    this.inputCostIsPlaceholder = false,
     this.sowingLabel,
     this.harvestLabel,
   });
@@ -115,17 +169,38 @@ class RecommendedCrop {
       missing: _strings(j['missing']),
       kgPerAcre: _d(estimate?['kg_per_acre']),
       maundsPerAcre: _d(estimate?['maunds_per_acre']),
+      lowMaundsPerAcre: _per40(estimate?['p10_kg_per_acre']),
+      highMaundsPerAcre: _per40(estimate?['p90_kg_per_acre']),
+      yieldMethod: estimate?['method'] as String?,
+      wheatModelMode: (estimate?['wheat_model'] as Map<String, dynamic>?)?['mode'] as String?,
+      harvestYear: _i(estimate?['harvest_year']),
       pricePer40kg: _d(economics?['price_pkr_per_40kg']),
       inputCostPerAcre: _d(economics?['input_cost_pkr_per_acre']),
       profitPerAcre: _i(economics?['profit_pkr_per_acre']),
       parcelInputCost: _i(parcel?['input_cost_pkr']),
       parcelProfit: _i(parcel?['profit_pkr']),
+      parcelProduction40kg: _d(parcel?['production_40kg']),
+      parcelRevenue: _i(parcel?['gross_revenue_pkr']),
+      revenuePerAcre: _i(economics?['gross_revenue_pkr_per_acre']),
+      inputCostIsPlaceholder: economics?['input_cost_is_placeholder'] == true,
       sowingLabel: (calendar?['sowing'] as Map<String, dynamic>?)?['label'] as String?,
       harvestLabel: (calendar?['harvest'] as Map<String, dynamic>?)?['label'] as String?,
     );
   }
 
   bool get isCosted => profitPerAcre != null;
+
+  /// "District trend" / "4-yr district average" — said beside the yield, so the
+  /// figure can be questioned rather than taken on trust. Only a figure a model
+  /// actually computed is called model output.
+  String? get yieldMethodLabel => switch (yieldMethod) {
+        'wheat_model' => wheatModelMode == 'trend_only' ? 'District trend' : 'Wheat model',
+        'district_avg_4yr' => '4-yr district average',
+        'province_avg_4yr' => '4-yr province average',
+        'national_avg_4yr' => '4-yr national average',
+        'default_estimate' => 'Default estimate (no official district data)',
+        _ => null,
+      };
 
   static const _numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
@@ -134,5 +209,6 @@ class RecommendedCrop {
 }
 
 double? _d(dynamic v) => v == null ? null : double.tryParse(v.toString());
+double? _per40(dynamic kg) => _d(kg) == null ? null : _d(kg)! / 40;
 int? _i(dynamic v) => _d(v)?.round();
 List<String> _strings(dynamic v) => (v as List? ?? const []).map((e) => '$e').toList();

@@ -8,6 +8,8 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'invite_manager_screen.dart';
+import 'managers_screen.dart';
 import 'seasonal_calendar_screen.dart';
 
 /// AI crop plan for one parcel.
@@ -90,8 +92,9 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
     final plan = _plan;
     if (plan != null) {
       setState(() => _accepting = true);
+      CropRecommendation accepted;
       try {
-        await _repo.accept(plan.id, option.key);
+        accepted = await _repo.accept(plan.id, option.key);
         if (!mounted) return;
         // The parcel's active crop changed on the server.
         context.read<AppState>().loadParcels();
@@ -101,10 +104,57 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
       } finally {
         if (mounted) setState(() => _accepting = false);
       }
+      if (!mounted) return;
+      if (accepted.planConflict != null) {
+        showToast(context, '${accepted.planConflict}. Close that season before starting another.');
+        return;
+      }
+      // Nobody to run the season yet: it is saved and waits. Opening an empty
+      // calendar here would read as a season under way when nothing will happen.
+      if (accepted.needsManager) {
+        await _askForManager(option.crop);
+        return;
+      }
+      if (accepted.tasksCreated > 0) {
+        showToast(context,
+            'Season started — ${accepted.tasksCreated} task${accepted.tasksCreated == 1 ? '' : 's'} '
+            'for the next two weeks sent to your manager');
+      }
     }
     if (!mounted) return;
     Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: option.crop, parcel: _parcel)));
+  }
+
+  /// The pop-up for a season saved with no manager on the parcel.
+  Future<void> _askForManager(String crop) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.paper,
+        title: Text('Assign a manager', style: AppText.serif(size: 22)),
+        content: Text(
+            'Your $crop season on ${_parcel.name} is planned. Assign a manager to this parcel '
+            'and the plan starts automatically — they get the first two weeks of tasks the '
+            'moment they join.',
+            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop('later'), child: const Text('Later')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop('invite'), child: const Text('Invite someone')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop('choose'), child: const Text('Choose a manager')),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    switch (choice) {
+      case 'choose':
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagersScreen()));
+      case 'invite':
+        await Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => InviteManagerScreen(parcelId: _parcel.id)));
+      default:
+        showToast(context, 'Saved. The season starts when a manager joins ${_parcel.name}.');
+    }
   }
 
   @override
@@ -227,6 +277,9 @@ class _PlanView {
   final int match;
   final String? note;
 
+  /// How the yield was worked out, its range and the parcel's harvest.
+  final String? yieldNote;
+
   const _PlanView({
     required this.key,
     required this.numeral,
@@ -237,6 +290,7 @@ class _PlanView {
     required this.profit,
     required this.match,
     this.note,
+    this.yieldNote,
   });
 
   factory _PlanView.sample(CropPlanOption p) => _PlanView(
@@ -255,6 +309,19 @@ class _PlanView {
     final perAcre = c.parcelProfit == null;
     final unit = perAcre ? ' /ac' : '';
     final maunds = c.maundsPerAcre;
+    final low = c.lowMaundsPerAcre;
+    final high = c.highMaundsPerAcre;
+    final production = c.parcelProduction40kg;
+    final yieldNote = [
+      if (c.yieldMethodLabel != null) c.yieldMethodLabel!,
+      if (low != null && high != null && high > low)
+        '${low.toStringAsFixed(0)}–${high.toStringAsFixed(0)} mnd/ac bad to good year',
+      if (production != null) '≈ ${production.round()} × 40 kg on this parcel',
+      if (c.harvestYear != null) '${c.harvestYear} harvest',
+      if ((c.parcelRevenue ?? c.revenuePerAcre) != null)
+        'Revenue before costs ${money(c.parcelRevenue ?? c.revenuePerAcre!)}${c.parcelRevenue == null ? ' /ac' : ''}',
+      if (c.inputCostIsPlaceholder) 'input cost is an indicative placeholder',
+    ].join(' · ');
     return _PlanView(
       key: c.cropId,
       numeral: c.numeral,
@@ -267,6 +334,7 @@ class _PlanView {
       note: c.isCosted
           ? (c.penalties.isNotEmpty ? c.penalties.first : c.reasons.firstOrNull)
           : 'Not costed yet — needs ${c.missing.join(' and ')}',
+      yieldNote: yieldNote.isEmpty ? null : yieldNote,
     );
   }
 
@@ -373,6 +441,11 @@ class _PlanCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (p.yieldNote != null) ...[
+              const SizedBox(height: 10),
+              Text(p.yieldNote!,
+                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
+            ],
             if (p.note != null) ...[
               const SizedBox(height: 10),
               Text(p.note!,

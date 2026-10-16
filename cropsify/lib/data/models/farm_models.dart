@@ -1032,6 +1032,8 @@ class NotificationModel {
         'message_received' => (icon: Icons.chat_bubble_outline, tone: AppColors.forest, tag: 'MESSAGE'),
         'calendar_activity_due' => (icon: Icons.event_outlined, tone: AppColors.brassDeep, tag: 'CALENDAR'),
         'calendar_rescheduled' => (icon: Icons.event_repeat_outlined, tone: AppColors.amber, tag: 'CALENDAR'),
+        'plan_started' => (icon: Icons.event_available_outlined, tone: AppColors.forest, tag: 'SEASON'),
+        'plan_awaiting_manager' => (icon: Icons.person_search_outlined, tone: AppColors.amber, tag: 'SEASON'),
         'daily_briefing' => (icon: Icons.wb_sunny_outlined, tone: AppColors.brassDeep, tag: 'BRIEFING'),
         'manager_assigned' => (icon: Icons.person_add_alt, tone: AppColors.forest, tag: 'MANAGER'),
         _ => (icon: Icons.notifications_none, tone: AppColors.moss, tag: 'UPDATE'),
