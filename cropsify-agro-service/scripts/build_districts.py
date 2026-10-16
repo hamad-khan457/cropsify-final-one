@@ -177,6 +177,9 @@ PROVINCE_OVERRIDES = {
     "Muzaffarabad": "Azad Jammu & Kashmir", "Poonch": "Azad Jammu & Kashmir",
     "Bagh": "Azad Jammu & Kashmir", "Murree": "Punjab",
     "Karachi South": "Sindh", "Karachi West": "Sindh",
+    # In zones AEZ-III / AEZ-X, which fall back to Punjab, but not Punjab districts.
+    "Mirpur Khas": "Sindh", "Umerkot": "Sindh", "Tharparkar": "Sindh",
+    "Barkhan": "Balochistan", "Kohlu": "Balochistan", "Musakhel": "Balochistan",
 }
 
 

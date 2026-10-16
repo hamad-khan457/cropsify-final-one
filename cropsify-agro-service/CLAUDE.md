@@ -37,8 +37,13 @@ alembic/        migrations for agro_kb
    **nearest district headquarters**. Not polygon containment — see the limitation below.
 2. **Feasibility** — soil texture, pH, salinity (EC), water availability, sowing window, crop rotation.
    Produces a scored shortlist **with reasons**.
-3. **Yield** — expected kg/acre from the active trained model, reduced by the FAO-33 water-stress response.
-4. **Economics** — `yield × price per 40 kg − input cost per acre`, scaled by `area_acres`.
+3. **Yield** — expected kg/acre for the crop's next harvest year (`district_yield.py`): the wheat model
+   (`wheat_model.py`, trend × LightGBM ratio, `trend_only` until Pakistani weather exists) for wheat with
+   5+ district harvests, else the 4-year district → province → national average of the official yields
+   (`scripts/import_district_yields.py`). The trained model is only a fallback for a crop with no yields.
+   Reduced by the FAO-33 water-stress response.
+4. **Economics** — `yield × price per 40 kg − input cost per acre`, scaled by `area_acres`, with a P10–P90
+   revenue range.
 5. **Ranking** — `w × suitability + (1 − w) × profit / best profit`.
 
 ## Non-negotiables
@@ -73,3 +78,9 @@ alembic/        migrations for agro_kb
   `GET /prices` reports the quote count. Mapping AMIS commodities to crops is `amis.CROP_COMMODITIES` —
   each commodity must be on the same product basis as the crop's yield row (paddy, phutti, dry chilli).
 - **Yield observations are sparse.** Treat model confidence accordingly and keep surfacing it.
+- **The wheat model has no Pakistani weather.** It runs `trend_only` (ratio 1.0); the P10–P90 range is
+  the model's global tested error, not a Pakistani one. Say so wherever the figure is shown.
+- **District rows follow the knowledge base's province.** When an admin corrects a district's province,
+  the next import moves its yield rows with it (`_follow_district_provinces`). Province and national
+  fallbacks are computed from the source's own provinces. Six border districts that `build_districts.py`
+  used to file under Punjab are now overridden there.

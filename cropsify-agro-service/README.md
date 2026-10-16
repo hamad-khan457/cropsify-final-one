@@ -11,9 +11,9 @@ It is the **Cropsify crop recommendation microservice**. `POST /api/v1/recommend
 
 | Stage | What happens | Where |
 |---|---|---|
-| 1. Feasibility screen | zone + parcel soil, pH, salinity, water, sowing calendar → scored shortlist with reasons | `app/services/filters.py` (`/filter` on its own) |
-| 2. Yield model | expected kg/acre from the **active trained model**, cut by the FAO-33 water-stress response | `app/services/yield_model.py` |
-| 3. Economics | yield × market price per 40 kg − input cost per acre (+ whole-parcel totals) | `app/services/economics.py` |
+| 1. Feasibility screen | zone (the Punjab sub-zone where there is one, else the national zone) + season and sowing window + parcel soil, pH, salinity, water, rotation → scored shortlist with reasons | `app/services/filters.py` (`/filter` on its own) |
+| 2. Yield | expected kg/acre for the crop's **next harvest year**: the **wheat model** (trend × ratio, P10–P90) for wheat in a district with 5+ harvests, otherwise the **4-year average** of official yields — district, then province, then national. The trained model is only a fallback for a crop with no yields. Cut by the FAO-33 water-stress response | `app/services/district_yield.py`, `app/services/wheat_model.py` |
+| 3. Economics | yield × market price per 40 kg − input cost per acre, × the parcel's area (production in 40 kg units, revenue range from P10/P90) | `app/services/recommend.py`, `app/services/economics.py` |
 | 4. Ranking | `w × suitability + (1 − w) × profit / best profit` → the top crops | `app/services/recommend.py` |
 
 Only the Node gateway calls it. The gateway lets **landowners only** ask for recommendations, and **admins only** reach the `/admin` API that edits the knowledge base, the yield **training data** and market prices, and trains / activates yield models.
@@ -150,15 +150,54 @@ Takes every `/filter` field plus `area_acres`, `limit` (default 3), `shortlist_s
 - **NPK is deliberately not a feasibility input.** A nutrient deficit is a reason to budget fertiliser, not to reject a crop; the parcel's N, P and K are kept for the costing stage.
 - **Zone crop lists are load-bearing.** A crop missing from a zone's list is never considered there. `GET /admin/zones/coverage` lists, per zone, the active crops it leaves out.
 
-### The yield model
+### Stage 2: where the yield comes from
 
-`yield_observations` is the training data: reported yields (kg/acre) per crop and year, nationally, for a province or for a district. The model is **partial pooling over national → province → district plus a per-crop linear trend**: a district with many observations is trusted near its own average, one with a single observation is pulled back towards its province, and a province towards the nation (weight `n / (n + k)`). Training picks `k` by cross-validation (leave-one-out up to 300 rows, 10-fold above) and stores the fitted parameters with MAE, RMSE, MAPE, R² and the improvement over a crop-mean baseline in `yield_models`. A trained model is a JSONB row, so replicas share it with no model files. Exactly one model is active; switching back to an older one is a rollback.
+`yield_observations` holds the official **district crop yields** — MNFSR *Crops Area & Production
+(District Wise)* 2021-22 to 2024-25 for every province, plus the Punjab Crop Reporting Service's wheat
+estimates back to 2016-17 — loaded by `scripts/import_district_yields.py` from
+`data/district_yields/` (see the README there for sources and quality checks). The importer stores the
+**harvest year** (2016-17 → 2017), converts t/ha to kg/acre on the product basis AMIS prices are quoted
+on (milled rice → paddy ×1.5, lint → seed cotton ×3; `data/district_yields/crop_map.json`), and writes
+province and national rows as **total production / total area**, including districts the knowledge base
+lacks. It only ever adds, so the container runs it on every start; its first run marks the placeholder
+seed rows inactive. Rows are read on every request, so an admin's correction is live at once.
+
+For each shortlisted crop, `district_yield.estimate` picks:
+
+- **Wheat with ≥ 5 district harvests** (every Punjab district) → **the wheat model**
+  (`app/services/wheat_model.py`, artifacts in `artifacts/wheat/`). *Trend* = a straight line through
+  the district's last ≤ 10 harvests, projected to the harvest year and held to 0.8 × min … 1.2 × max.
+  *Ratio* = a LightGBM regressor (CY-Bench, 27 countries, 2001–2024) predicting yield ÷ trend from the
+  60 days of weather before sowing, soil, latitude and — run once per past season — the in-season
+  weather. **There is no Pakistani weather history yet, so it runs `trend_only`**: ratio 1.0 and
+  P10/P90 = trend × (1 + the model's 10th/90th residual percentile), the range that held the real yield
+  81% of the time in testing. Faisalabad, 2026 harvest: 3.83 t/ha = 38.7 × 40 kg/acre (P10 2.69,
+  P90 5.02). `GET /health` reports the model version.
+- **Anything else** → the average of the latest 4 harvests at the finest level that has them: the
+  district (≥ 2 harvests), then the province, then Pakistan. The range is the lowest and highest of
+  those harvests.
+- **No official district data at all** (berseem: the source only publishes "Fodder") → a
+  **default estimate**, `method: default_estimate`, read from the trained fallback model's parameters,
+  which for such a crop hold only the starter data's indicative figure. It is never labelled as model
+  output, and the response warns.
+
+In `trend_only` mode the wheat figure is labelled *district trend*, not model output, because the
+LightGBM ratio is not applied. Money fields carry `labels`: `gross_revenue_*` is **revenue before
+costs**, `profit_*` is revenue before costs − input cost, and the ranking uses profit (blended with
+suitability by `suitability_weight`). `input_cost_is_placeholder` is true while the input cost is still
+the starter data's figure — today, for every crop — and the response warns.
+
+Every estimate says which (`method`, `basis`, `years_used`, `sources`, `notes`).
+
+### The trained fallback model
+
+`yield_observations` is also its training data: reported yields (kg/acre) per crop and year, nationally, for a province or for a district. The model is **partial pooling over national → province → district plus a per-crop linear trend**: a district with many observations is trusted near its own average, one with a single observation is pulled back towards its province, and a province towards the nation (weight `n / (n + k)`). Training picks `k` by cross-validation (leave-one-out up to 300 rows, 10-fold above) and stores the fitted parameters with MAE, RMSE, MAPE, R² and the improvement over a crop-mean baseline in `yield_models`. A trained model is a JSONB row, so replicas share it with no model files. Exactly one model is active; switching back to an older one is a rollback.
 
 Then the parcel's water: when `available_water_mm` is below the crop's minimum need, yield is scaled by FAO-33, `Ya/Ym = 1 − Ky (1 − ETa/ETm)`, using each crop's `yield_response_factor_ky`.
 
 ### The starter data is a placeholder
 
-`data/yield_observations.json` and `data/market_prices.json` hold **one indicative national figure per crop** so the pipeline runs end to end on a fresh install. They are **not verified statistics** — every row says so in its `source`. Replace them in the admin panel with district and province yields (Crop Reporting Service Punjab, Pakistan Bureau of Statistics) and current prices and costs (AMIS, market committees), then train. With one row per crop the model cannot cross-validate and every estimate carries a low-evidence note.
+`data/yield_observations.json` and `data/market_prices.json` hold **one indicative national figure per crop** so the pipeline runs end to end on a fresh install; the district-yield import retires the yield rows on its first run. They are **not verified statistics** — every row says so in its `source`. Replace them in the admin panel with district and province yields (Crop Reporting Service Punjab, Pakistan Bureau of Statistics) and current prices and costs (AMIS, market committees), then train. With one row per crop the model cannot cross-validate and every estimate carries a low-evidence note.
 
 ### Admin API for the pipeline
 
