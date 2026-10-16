@@ -15,7 +15,9 @@ const { escalateOverdueTasks, spawnRecurringTasks } = require('./task.jobs');
 const { autoCheckOutWorkers } = require('./worker.jobs');
 const { pollWeather, backfillWeatherHistory } = require('./weather.jobs');
 const { pollSatellite } = require('./satellite.jobs');
-const { suggestUpcomingActivities, rescheduleForWeather } = require('./plan.jobs');
+const {
+  suggestUpcomingActivities, assignUpcomingActivities, rescheduleForWeather,
+} = require('./plan.jobs');
 const { sendDailyBriefings } = require('./briefing.jobs');
 const { sendEmailDigests } = require('./digest.jobs');
 const { importMarketPrices } = require('./price.jobs');
@@ -41,6 +43,8 @@ const JOBS = {
   poll_satellite:         { everyMinutes: 360, run: pollSatellite },
   reschedule_for_weather: { everyMinutes: 180, run: rescheduleForWeather },
   suggest_activities:     { everyMinutes: 360, run: suggestUpcomingActivities },
+  // The rolling fortnight: running seasons' activities become the manager's tasks.
+  assign_activities:      { everyMinutes: 360, run: assignUpcomingActivities },
   // Checks every half hour and only acts at 07:00 local, so a restart cannot
   // miss the window and nobody is woken at midnight.
   daily_briefings:        { everyMinutes: 30, run: sendDailyBriefings },

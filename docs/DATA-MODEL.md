@@ -136,7 +136,12 @@ evapotranspiration) drives the irrigation advice, `mean_c` the history, and `hou
 rain chance, rain) the spray windows.
 
 **`seasonal_plans`, `plan_activities`** — generated from the recommendation's stored snapshot, not a
-fresh agro call, so the plan matches the decision the landowner actually accepted. `original_date` never
+fresh agro call, so the plan matches the decision the landowner actually accepted. `status` is `active`,
+`awaiting_manager` (accepted on a parcel with no manager — it starts by itself, `activated_at` set, when
+one joins; a late start moves the pending activities by the delay), `completed` or `abandoned`; one live
+(`active` or `awaiting_manager`) plan per parcel (migration 038). Activities due within 14 days of a
+running season are turned into tasks for the manager (`plan.service.assignWindow`, the
+`assign_activities` job). `original_date` never
 changes; the gap between it and `scheduled_date` is what makes a weather reschedule visible as a change
 (FR8.5).
 
@@ -218,7 +223,7 @@ Defined in `cropsify-agro-service/app/tables.py` (SQLAlchemy Core, no ORM).
 | `districts` | 124 districts with **headquarters centroids**, not polygons |
 | `zone_districts`, `zone_crops` | zone ↔ district and zone ↔ crop suitability mappings |
 | `crop_calendar` | PARC sowing/harvest windows per crop per zone |
-| `yield_observations` | training rows for the yield model |
+| `yield_observations` | official district yields (MNFSR / Punjab CRS, by harvest year) plus province and national rows aggregated from them; read live by the yield stage and used to train the fallback model |
 | `market_prices` | price per 40 kg + input cost per acre, from a date. Punjab rows are derived daily from AMIS (`source` = the AMIS label, median FQP across mandis); other rows are admin-entered, and the national seed rows are still **placeholders** |
 | `mandi_prices` | raw AMIS.pk quotes: commodity, mandi, day, min / max / FQP in Rs/100 kg, `crop_id` it is pooled into. Unique per source, commodity, mandi and day — a re-import corrects the day (migration 0007) |
 | `yield_models` | trained model versions + fitted parameters; one is active |

@@ -51,9 +51,11 @@ async function listAssignments(req, res, next) {
 
 async function assign(req, res, next) {
   try {
-    const { assignment, budget, replaced } = await service.assignManager(req.user.sub, req.body);
-    return success(res, { assignment, budget, replaced },
-      replaced ? `Manager assigned in place of ${replaced.manager_name}` : 'Manager assigned', 201);
+    const { assignment, budget, replaced, planStarted } =
+      await service.assignManager(req.user.sub, req.body);
+    const message = replaced ? `Manager assigned in place of ${replaced.manager_name}` : 'Manager assigned';
+    return success(res, { assignment, budget, replaced, planStarted },
+      planStarted ? `${message} — the waiting season has started` : message, 201);
   } catch (err) { next(err); }
 }
 

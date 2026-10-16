@@ -5,7 +5,8 @@
  * supplies the clock. Both must be safe to run twice — see src/jobs/index.js.
  */
 const repo = require('../modules/plans/plan.repository');
-const { SUGGEST_WITHIN_DAYS } = require('../modules/plans/plan.service');
+const planService = require('../modules/plans/plan.service');
+const { SUGGEST_WITHIN_DAYS, TASK_WINDOW_DAYS } = planService;
 const { managersOfParcel } = require('../modules/parcels/parcel.access');
 const { query } = require('../config/database');
 const notifications = require('../modules/notifications/notification.service');
@@ -48,6 +49,37 @@ async function suggestUpcomingActivities({ withinDays = SUGGEST_WITHIN_DAYS } = 
     suggested.push(activity.id);
   }
   return { due: due.length, suggested: suggested.length, ids: suggested };
+}
+
+/**
+ * The rolling task window: every pending activity of a running season that comes
+ * within TASK_WINDOW_DAYS becomes a task for the parcel's manager.
+ *
+ * The season's start makes the first fortnight's tasks (plan.service); this keeps
+ * the window moving. A parcel with no manager is skipped - its activities stay
+ * suggestions for the landowner (suggestUpcomingActivities) until someone is
+ * there to do them.
+ *
+ * Idempotent through the activity claim in assignWindow: a second run, or one
+ * overlapping a season start, finds nothing left to claim.
+ */
+async function assignUpcomingActivities({ withinDays = TASK_WINDOW_DAYS } = {}) {
+  const due = await repo.findPendingWithin(withinDays);
+  const plans = new Map();
+  for (const activity of due) {
+    if (!plans.has(activity.plan_id)) {
+      plans.set(activity.plan_id, { id: activity.plan_id, parcel_id: activity.parcel_id });
+    }
+  }
+
+  let created = 0;
+  let unmanaged = 0;
+  for (const plan of plans.values()) {
+    const [managerId] = await managersOfParcel(plan.parcel_id);
+    if (!managerId) { unmanaged += 1; continue; }
+    created += await planService.assignWindow(plan, managerId, { withinDays });
+  }
+  return { due: due.length, plans: plans.size, created, unmanagedPlans: unmanaged };
 }
 
 /**
@@ -129,6 +161,11 @@ async function rescheduleForWeather({ now = new Date() } = {}) {
         reason: `Moved from ${activity.scheduled_date}: ${alert.headline}`,
       });
       if (!updated) continue;
+      // Already a task: the manager's list must show the new day, not the old one.
+      if (updated.task_id) {
+        await require('../modules/tasks/task.service').moveAgentTaskDue(
+          updated.task_id, new Date(`${target}T09:00:00.000Z`), updated.reschedule_reason);
+      }
 
       const [{ rows: owner }, managers] = await Promise.all([
         query('SELECT owner_id, name FROM parcels WHERE id = $1', [alert.parcel_id]),
@@ -151,5 +188,6 @@ async function rescheduleForWeather({ now = new Date() } = {}) {
 }
 
 module.exports = {
-  suggestUpcomingActivities, rescheduleForWeather, WEATHER_SENSITIVE, MAX_SHIFT_DAYS,
+  suggestUpcomingActivities, assignUpcomingActivities, rescheduleForWeather,
+  WEATHER_SENSITIVE, MAX_SHIFT_DAYS,
 };

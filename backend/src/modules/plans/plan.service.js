@@ -8,6 +8,18 @@ const { agroRequest, recommendToken } = require('../../utils/agro.client');
 /** FR5.5: how far ahead an activity is turned into a task suggestion. */
 const SUGGEST_WITHIN_DAYS = 3;
 
+/**
+ * How far ahead a running season's activities become tasks for the manager: on
+ * the day the season starts, and then by the assign_activities job as each one
+ * comes into range. Two weeks is enough to plan labour and buy inputs, short
+ * enough that a weather reschedule rarely has to chase a task already made.
+ */
+const TASK_WINDOW_DAYS = 14;
+
+const isoDay = (d) => d.toISOString().slice(0, 10);
+const daysBetween = (fromIso, toIso) => Math.round(
+  (Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86400000);
+
 function notFound(what = 'Plan') {
   return Object.assign(new Error(`${what} not found`), { statusCode: 404 });
 }
@@ -41,20 +53,70 @@ async function fetchCropDetail(cropId) {
 }
 
 /**
+ * One plan activity as a task, through the tasks module, so the assignment rules,
+ * the lifecycle log and the notification behave exactly as for a task the
+ * landowner typed out.
+ */
+async function taskForActivity(activity, parcelId, overrides = {}) {
+  const taskService = require('../tasks/task.service');
+  const task = await taskService.createAgentTask({
+    parcelId,
+    title: overrides.title || activity.title,
+    instructions: overrides.instructions || activity.details,
+    priority: overrides.priority || 'medium',
+    source: 'calendar',
+    dueAt: new Date(`${activity.scheduled_date}T09:00:00.000Z`),
+    assignedTo: overrides.assignedTo || null,
+  });
+  const updated = await repo.setActivityStatus(activity.id, 'task_created', { taskId: task.id });
+  return { task, activity: updated };
+}
+
+/**
+ * Turn every pending activity of a running season due within the window into a
+ * task for `managerId`. Each activity is claimed first, so this and the job can
+ * run together without making two tasks for one activity.
+ *
+ * @returns {Promise<number>} tasks created
+ */
+async function assignWindow(plan, managerId, { withinDays = TASK_WINDOW_DAYS } = {}) {
+  const due = await repo.findPendingWithin(withinDays, { planId: plan.id });
+  let created = 0;
+  for (const activity of due) {
+    if (!await repo.claimForTask(activity.id)) continue;
+    try {
+      await taskForActivity(activity, plan.parcel_id, { assignedTo: managerId });
+      created += 1;
+    } catch (err) {
+      console.error('[plans] could not create the task for activity', activity.id, err.message);
+      await repo.releaseClaim(activity.id);
+    }
+  }
+  return created;
+}
+
+/**
  * Turn an accepted recommendation into a dated season (FR2.12, ER12).
+ *
+ * With a manager on the parcel the season starts now: the next fortnight's
+ * activities become their tasks. Without one it is saved as 'awaiting_manager'
+ * and starts by itself when a manager joins (activateAwaitingPlan) — the app
+ * tells the landowner so (`needsManager`).
  *
  * Called from recommendation.service after the acceptance is recorded. Never
  * throws into that path: the landowner's choice is saved either way, and a plan
  * that failed to generate can be regenerated. Losing the acceptance because the
  * calendar maths tripped would be the worse failure.
  *
- * @returns {Promise<{plan: object, activities: object[]}|null>}
+ * @returns {Promise<{plan: object, activities: object[], needsManager: boolean,
+ *                    tasksCreated: number}|null>}
  */
 async function createFromRecommendation({ recommendation, cropId, userId, parcel }) {
   try {
     const existing = await repo.findPlanByRecommendation(recommendation.id);
     if (existing) {
-      return { plan: existing, activities: await repo.activitiesForPlan(existing.id) };
+      return { plan: existing, activities: await repo.activitiesForPlan(existing.id),
+               needsManager: existing.status === 'awaiting_manager', tasksCreated: 0 };
     }
 
     const choice = (recommendation.result?.recommendations || [])
@@ -66,8 +128,11 @@ async function createFromRecommendation({ recommendation, cropId, userId, parcel
       areaAcres: parcel.area_acres === null || parcel.area_acres === undefined
         ? null : Number(parcel.area_acres),
     });
+    const managers = await managersOfParcel(parcel.id);
+    const status = managers.length ? 'active' : 'awaiting_manager';
 
     const plan = await repo.createPlan({
+      status,
       parcelId: parcel.id,
       recommendationId: recommendation.id,
       cropId,
@@ -84,20 +149,85 @@ async function createFromRecommendation({ recommendation, cropId, userId, parcel
     // The parcel already has a live plan. The landowner has to close that season
     // before starting another, and doing it silently for them would be wrong.
     if (!plan) {
-      return { plan: null, conflict: 'A plan is already running on this parcel' };
+      return { plan: null,
+               conflict: 'A plan is already running or waiting for a manager on this parcel' };
     }
 
-    const managers = await managersOfParcel(parcel.id);
-    await notifications.notifyMany(managers, 'calendar_activity_due', {
+    if (status === 'awaiting_manager') {
+      await notifications.notify(parcel.owner_id || userId, 'plan_awaiting_manager', {
+        title: `Assign a manager to start ${choice.crop_name} on ${parcel.name}`,
+        body: 'The season is planned. It starts automatically, with tasks for the next two '
+          + 'weeks, as soon as a manager joins this parcel.',
+        entityType: 'plan',
+        entityId: plan.id,
+      });
+      return { plan, activities: await repo.activitiesForPlan(plan.id),
+               needsManager: true, tasksCreated: 0 };
+    }
+
+    const tasksCreated = await assignWindow(plan, managers[0]);
+    await notifications.notifyMany(managers, 'plan_started', {
       title: `Season planned: ${choice.crop_name} on ${parcel.name}`,
-      body: `Sowing from ${generated.sowingDate}, harvest around ${generated.harvestDate}.`,
+      body: `Sowing from ${generated.sowingDate}, harvest around ${generated.harvestDate}. `
+        + `${tasksCreated} task(s) for the next two weeks are on your list.`,
       entityType: 'plan',
       entityId: plan.id,
     });
 
-    return { plan, activities: await repo.activitiesForPlan(plan.id) };
+    return { plan, activities: await repo.activitiesForPlan(plan.id),
+             needsManager: false, tasksCreated };
   } catch (err) {
     console.error('[plans] generation failed', err.message);
+    return null;
+  }
+}
+
+/**
+ * A manager has just joined the parcel: start the season that was waiting for one.
+ *
+ * Called by the managers module after an assignment, an accepted invitation and a
+ * registration that claimed one. Best effort, and it never throws: the manager's
+ * access is already granted, and failing that because a plan could not start
+ * would be the worse outcome. A plan whose sowing date has passed while it waited
+ * moves forward by the delay, and says so.
+ *
+ * @returns {Promise<{plan: object, tasksCreated: number, shiftedDays: number}|null>}
+ */
+async function activateAwaitingPlan(parcelId, managerId, { today = new Date() } = {}) {
+  try {
+    const waiting = await repo.findAwaitingPlan(parcelId);
+    if (!waiting) return null;
+
+    const late = Math.max(0, daysBetween(waiting.sowing_date, isoDay(today)));
+    const plan = await repo.activatePlan(waiting.id, late
+      ? { shiftDays: late,
+          reason: `Started ${late} day(s) after the planned sowing: the season waited for a manager` }
+      : {});
+    if (!plan) return null;   // started by a concurrent call
+
+    const tasksCreated = await assignWindow(plan, managerId);
+    const { rows } = await query('SELECT owner_id, name FROM parcels WHERE id = $1', [parcelId]);
+    const parcelName = rows[0]?.name || 'the parcel';
+    await notifications.notify(managerId, 'plan_started', {
+      title: `Season started: ${plan.crop_name} on ${parcelName}`,
+      body: `Sowing from ${plan.sowing_date}. ${tasksCreated} task(s) for the next two weeks `
+        + 'are on your list.',
+      entityType: 'plan',
+      entityId: plan.id,
+    });
+    if (rows[0]?.owner_id) {
+      await notifications.notify(rows[0].owner_id, 'plan_started', {
+        title: `${plan.crop_name} on ${parcelName} has started`,
+        body: late
+          ? `Your manager has joined. The season was moved ${late} day(s) later to start today.`
+          : 'Your manager has joined and has the first tasks.',
+        entityType: 'plan',
+        entityId: plan.id,
+      });
+    }
+    return { plan, tasksCreated, shiftedDays: late };
+  } catch (err) {
+    console.error('[plans] could not start the waiting plan', parcelId, err.message);
     return null;
   }
 }
@@ -183,21 +313,10 @@ async function createTaskFromActivity(userId, activityId, overrides = {}) {
   }
   if (activity.plan_status !== 'active') throw invalid('That season is closed');
 
-  const taskService = require('../tasks/task.service');
   const managers = await managersOfParcel(activity.parcel_id);
-
-  const task = await taskService.createAgentTask({
-    parcelId: activity.parcel_id,
-    title: overrides.title || activity.title,
-    instructions: overrides.instructions || activity.details,
-    priority: overrides.priority || 'medium',
-    source: 'calendar',
-    dueAt: new Date(`${activity.scheduled_date}T09:00:00.000Z`),
-    assignedTo: overrides.assignedTo || managers[0] || null,
+  return taskForActivity(activity, activity.parcel_id, {
+    ...overrides, assignedTo: overrides.assignedTo || managers[0] || null,
   });
-
-  const updated = await repo.setActivityStatus(activityId, 'task_created', { taskId: task.id });
-  return { task, activity: updated };
 }
 
 async function abandonPlan(userId, planId) {
@@ -205,7 +324,10 @@ async function abandonPlan(userId, planId) {
   if (!plan) throw notFound();
   // Ending a season is the landowner's call, not a manager's.
   await assertParcelAccess(userId, plan.parcel_id, 'owner');
-  if (plan.status !== 'active') throw invalid('That season is already closed');
+  // A season still waiting for its manager can be dropped too, freeing the parcel.
+  if (!['active', 'awaiting_manager'].includes(plan.status)) {
+    throw invalid('That season is already closed');
+  }
   return repo.setPlanStatus(planId, 'abandoned');
 }
 
@@ -218,8 +340,9 @@ async function completePlan(userId, planId) {
 }
 
 module.exports = {
-  createFromRecommendation, listPlans, getPlan, calendar,
+  createFromRecommendation, activateAwaitingPlan, assignWindow, taskForActivity,
+  listPlans, getPlan, calendar,
   rescheduleActivity, setActivityStatus, createTaskFromActivity,
   abandonPlan, completePlan,
-  SUGGEST_WITHIN_DAYS,
+  SUGGEST_WITHIN_DAYS, TASK_WINDOW_DAYS,
 };

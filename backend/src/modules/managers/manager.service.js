@@ -106,6 +106,15 @@ function search(filters) {
  * this asks for 'owner' rather than 'manage'.
  */
 /**
+ * A manager has joined a parcel: start the season that was waiting for one.
+ * Required lazily — plans reach back into managers through parcel access — and
+ * it never throws, so the manager's access stands whatever happens to the plan.
+ */
+function startWaitingPlan(parcelId, managerId) {
+  return require('../plans/plan.service').activateAwaitingPlan(parcelId, managerId);
+}
+
+/**
  * Give a parcel its manager. A parcel already managed by someone else is refused
  * unless `replace` is set, in which case the current manager's access is closed
  * in the same transaction — the parcel is never left with two, or with none.
@@ -143,8 +152,11 @@ async function assignManager(userId, { parcelId, managerId, permissionLevel, max
     entityType: 'parcel',
     entityId: parcelId,
   });
+  const started = await startWaitingPlan(parcelId, managerId);
 
-  return { assignment: { ...assignment, manager_name: manager.full_name }, budget, replaced };
+  return { assignment: { ...assignment, manager_name: manager.full_name }, budget, replaced,
+           planStarted: started ? { planId: started.plan.id, tasksCreated: started.tasksCreated }
+             : null };
 }
 
 async function updateAssignment(userId, assignmentId, changes) {
@@ -377,6 +389,7 @@ async function acceptInvitation(userId, token) {
     entityType: 'parcel',
     entityId: invitation.parcel_id,
   });
+  await startWaitingPlan(invitation.parcel_id, userId);
   return assignment;
 }
 
@@ -413,6 +426,7 @@ async function claimInvitationsForNewManager(userId, email) {
           entityType: 'parcel',
           entityId: invitation.parcel_id,
         });
+        await startWaitingPlan(invitation.parcel_id, userId);
       }
     }
     return claimed;

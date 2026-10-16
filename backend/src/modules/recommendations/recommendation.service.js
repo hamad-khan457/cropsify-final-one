@@ -193,6 +193,11 @@ async function acceptCrop(id, userId, cropId) {
     plan: planResult?.plan || null,
     planActivities: planResult?.activities || [],
     planConflict: planResult?.conflict || null,
+    // 'active' or 'awaiting_manager'. A waiting plan starts by itself when a
+    // manager joins the parcel; the app says so rather than opening an empty season.
+    planStatus: planResult?.plan?.status || null,
+    needsManager: Boolean(planResult?.needsManager),
+    tasksCreated: planResult?.tasksCreated || 0,
   };
 }
 

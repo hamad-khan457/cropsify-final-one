@@ -171,6 +171,19 @@ async function createAgentTask({ parcelId, title, instructions, priority = 'high
   return task;
 }
 
+/**
+ * Move a system-made task's due date because the plan behind it moved (a weather
+ * reschedule). A finished task is left alone; the move is logged on the task.
+ */
+async function moveAgentTaskDue(taskId, dueAt, note) {
+  const task = await repo.findById(taskId);
+  if (!task || TERMINAL.includes(task.status) || task.status === 'done') return null;
+  const updated = await repo.updateFields(taskId, { dueAt });
+  await repo.addEvent(taskId, { action: 'rescheduled', fromStatus: task.status,
+                                toStatus: task.status, note });
+  return updated;
+}
+
 async function listTasks(userId, filters) {
   const { accessibleParcelIds } = require('../parcels/parcel.access');
   let parcelIds = await accessibleParcelIds(userId);
@@ -440,7 +453,7 @@ async function deleteTemplate(userId, id) {
 }
 
 module.exports = {
-  createTask, createAgentTask, listTasks, getTask, updateTask,
+  createTask, createAgentTask, moveAgentTaskDue, listTasks, getTask, updateTask,
   changeStatus, submitForReview, approve, reject,
   addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof,
   report, createTemplate, listTemplates, deleteTemplate,

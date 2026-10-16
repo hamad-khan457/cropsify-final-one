@@ -47,6 +47,8 @@ const TYPES = {
   message_received:     { severity: 'routine' },
   calendar_activity_due:{ severity: 'routine' },
   calendar_rescheduled: { severity: 'routine' },
+  plan_started:         { severity: 'routine' },
+  plan_awaiting_manager:{ severity: 'routine' },
   weather_alert:        { severity: 'urgent'  },
   satellite_anomaly:    { severity: 'urgent'  },
   disease_detected:     { severity: 'urgent'  },

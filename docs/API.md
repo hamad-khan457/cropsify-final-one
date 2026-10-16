@@ -144,12 +144,21 @@ Answers are cached in memory for 24 h (500 queries), keyed by the query and the 
 | POST | `/recommendations` | Runs the pipeline for a parcel and stores the result |
 | GET | `/recommendations` | List, newest first |
 | GET | `/recommendations/:id` | One stored recommendation |
-| POST | `/recommendations/:id/accept` | Records `accepted_crop_id` + `accepted_at` |
+| POST | `/recommendations/:id/accept` | Records `accepted_crop_id` + `accepted_at` and lays out the season: adds `plan`, `planActivities`, `planStatus` (`active` / `awaiting_manager`), `needsManager`, `tasksCreated`, `planConflict` |
 
 The request sent to the agro service is built from the **parcel row**, not from client input — soil,
 pH, EC, irrigation, boundary and `area_acres` all come from the database (`recommendation.service.js`).
-Accepting a plan currently only records the choice; it does **not** yet generate a seasonal calendar
-(SRS FR2.12 / ER12 — see [SRS-COVERAGE.md](SRS-COVERAGE.md#module-2--land-portfolio--crop-planning)).
+Accepting generates the seasonal plan (FR2.12 / ER12). With a manager on the parcel it starts at once
+and every activity due in the next 14 days becomes a task assigned to them; without one it is saved as
+`awaiting_manager`, `needsManager: true` tells the app to ask for a manager, and the plan starts by
+itself when one is assigned (`POST /managers/assignments` then returns `planStarted`), accepts an
+invitation, or registers with an invited email. Each `yield_estimate` carries `method`
+(`wheat_model`, `district_avg_4yr`, `province_avg_4yr`, `national_avg_4yr`, `default_estimate` — no
+official district data, never labelled as model output),
+`p10_kg_per_acre` / `p90_kg_per_acre` and `harvest_year`; `economics.parcel` adds `production_40kg` and
+`gross_revenue_range_pkr`. `gross_revenue_*` is **revenue before costs** (`economics.labels` says so);
+`profit_*` = revenue before costs − input cost, and is what the ranking uses.
+`economics.input_cost_is_placeholder` flags the starter data's indicative input costs.
 
 ## Scan — `/scan` (authenticated)
 
