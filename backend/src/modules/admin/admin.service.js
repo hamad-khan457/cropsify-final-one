@@ -41,6 +41,59 @@ async function getStats() {
 
 
 // ---------------------------------------------------------------------------
+// Admin audit log (NFR-S5)
+// ---------------------------------------------------------------------------
+
+const auditRepo = require('./admin.audit.repository');
+
+/** `admin` is the verified JWT payload ({ sub, email }), never request input. */
+function recordAudit(admin, entry, client = null) {
+  return auditRepo.insert(client, { adminId: admin.sub, adminEmail: admin.email, ...entry });
+}
+
+async function listAudit({ action, targetId, page = 1, limit = 50 }) {
+  const safePage  = Math.max(1, parseInt(page, 10) || 1);
+  const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
+  const { entries, total } = await auditRepo.list({
+    action, targetId, limit: safeLimit, offset: (safePage - 1) * safeLimit,
+  });
+  return {
+    entries,
+    pagination: { total, page: safePage, limit: safeLimit, pages: Math.ceil(total / safeLimit) },
+  };
+}
+
+/** Pro without payment, recorded. The grant happens first: a refused grant leaves no entry. */
+async function grantPlan(admin, userId, pro) {
+  const billingService = require('../billing/billing.service');
+  const billing = await billingService.grant(userId, pro);
+  await recordAudit(admin, {
+    action: pro ? 'plan.grant' : 'plan.revoke',
+    targetType: 'user',
+    targetId: userId,
+    detail: { plan: billing.plan, source: billing.source },
+  });
+  return billing;
+}
+
+async function publishSalaryScale(admin, body) {
+  const managerPay = require('../managers/manager.pay.service');
+  const result = await managerPay.publishScale(admin.sub, body);
+  await recordAudit(admin, {
+    action: 'salary_scale.publish',
+    targetType: 'salary_scale',
+    reason: String(body.note).trim(),
+    detail: {
+      scaleId: result.scale.id,
+      bands: result.scale.bands,
+      reratedAssignments: result.reratedAssignments,
+    },
+  });
+  return result;
+}
+
+
+// ---------------------------------------------------------------------------
 // Platform oversight (FR10.2, FR10.5, FR10.6, FR10.7)
 // ---------------------------------------------------------------------------
 
@@ -167,4 +220,5 @@ module.exports = {
   taskInsights,
   financeInsights,
   platformActivity,
-  jobHealth, listUsers, getUserById, setUserStatus, getStats };
+  jobHealth, listUsers, getUserById, setUserStatus, getStats,
+  recordAudit, listAudit, grantPlan, publishSalaryScale };

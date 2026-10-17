@@ -2,7 +2,7 @@ const { Router } = require('express');
 const controller = require('./admin.controller');
 const { authenticate } = require('../../middleware/auth.middleware');
 const { authorize }    = require('../../middleware/role.middleware');
-const { body, param }  = require('express-validator');
+const { body, param, query } = require('express-validator');
 const { validate }     = require('../../middleware/validate.middleware');
 
 const router = Router();
@@ -49,6 +49,21 @@ router.post(
   ],
   validate,
   controller.publishSalaryScale,
+);
+
+// NFR-S5: every recorded admin action, newest first. Read-only — the table
+// itself refuses UPDATE and DELETE.
+router.get(
+  '/audit',
+  [
+    query('action').optional().isIn(['user.deactivate', 'user.activate', 'plan.grant', 'plan.revoke',
+      'salary_scale.publish']).withMessage('Unknown action'),
+    query('targetId').optional().isUUID().withMessage('targetId must be a UUID'),
+    query('page').optional().isInt({ min: 1 }),
+    query('limit').optional().isInt({ min: 1, max: 100 }),
+  ],
+  validate,
+  controller.listAudit,
 );
 
 module.exports = router;

@@ -1,5 +1,4 @@
 const adminService = require('./admin.service');
-const billingService = require('../billing/billing.service');
 const managerPay = require('../managers/manager.pay.service');
 const { success } = require('../../utils/response.utils');
 
@@ -35,8 +34,15 @@ async function setUserStatus(req, res, next) {
 
 async function setUserPlan(req, res, next) {
   try {
-    const billing = await billingService.grant(req.params.id, req.body.pro);
+    const billing = await adminService.grantPlan(req.user, req.params.id, req.body.pro);
     return success(res, { billing }, req.body.pro ? 'Pro granted' : 'Pro removed');
+  } catch (err) { next(err); }
+}
+
+async function listAudit(req, res, next) {
+  try {
+    const { action, targetId, page, limit } = req.query;
+    return success(res, await adminService.listAudit({ action, targetId, page, limit }), 'Admin audit log');
   } catch (err) { next(err); }
 }
 
@@ -76,13 +82,13 @@ async function getSalaryScale(req, res, next) {
 
 async function publishSalaryScale(req, res, next) {
   try {
-    const data = await managerPay.publishScale(req.user.sub, req.body);
+    const data = await adminService.publishSalaryScale(req.user, req.body);
     return success(res, data, 'Salary scale published', 201);
   } catch (err) { next(err); }
 }
 
 module.exports = {
-  getSalaryScale, publishSalaryScale,
+  getSalaryScale, publishSalaryScale, listAudit,
   taskInsights,
   financeInsights,
   platformActivity,

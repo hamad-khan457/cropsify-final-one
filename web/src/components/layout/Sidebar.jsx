@@ -9,6 +9,7 @@ const NAV = [
   { to: '/financial-oversight', icon: MoneyIcon,    label: 'Financial oversight' },
   { to: '/manager-salary-scale', icon: MoneyIcon,   label: 'Manager salary scale' },
   { to: '/support',             icon: HelpIcon,     label: 'Help & support' },
+  { to: '/audit-log',           icon: TableIcon,    label: 'Audit log' },
   { section: 'Crop recommendation' },
   { to: '/crop-pipeline',  icon: PipelineIcon, label: 'Pipeline & models' },
   { to: '/training-data',  icon: TableIcon,    label: 'Training data' },

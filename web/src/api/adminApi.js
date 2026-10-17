@@ -37,4 +37,10 @@ export const adminApi = {
     const { data } = await api.post('/admin/manager-salary-scale', { bands, note });
     return data.data; // { scale, reratedAssignments }
   },
+
+  // NFR-S5: the admin audit trail, newest first.
+  getAuditLog: async (params = {}) => {
+    const { data } = await api.get('/admin/audit', { params });
+    return data.data; // { entries, pagination }
+  },
 };
