@@ -549,8 +549,9 @@ Support photos (`/attachments/:id/file`) are readable by the sender and by admin
 | GET | `/admin/insights/activity` | FR10.5 — what exists on the platform |
 | GET | `/admin/insights/jobs` | FR10.2 — the scheduler's real last run per job |
 | GET | `/admin/users`, `/admin/users/:id` | Search, filter, paginate |
-| PATCH | `/admin/users/:id/status` | Suspend / reactivate |
-| PUT | `/admin/users/:id/plan` | `{ pro: boolean }` — Pro without payment (landowners only, else 422). The user list and detail carry `plan` and `pro_granted` |
+| PATCH | `/admin/users/:id/status` | FR10.7. `{ isActive: boolean, reason }`; `reason` is required both ways (5–500 chars, else 422). The change and its audit entry commit together; deactivating revokes every session. The user is emailed the reason afterwards, and a mail failure never undoes the change. 400 on the admin's own account. `/admin/users/:id` returns `status_reason`, `status_changed_at`, `status_changed_by` |
+| PUT | `/admin/users/:id/plan` | `{ pro: boolean }` — Pro without payment (landowners only, else 422). Audited as `plan.grant` / `plan.revoke`; a refused grant leaves no entry. The user list and detail carry `plan` and `pro_granted` |
+| GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish` |
 
 The `insights/*` routes span **every** account and exist only here. The
 landowner-facing reports scope to `accessibleParcelIds`, which is empty for an

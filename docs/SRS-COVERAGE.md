@@ -159,6 +159,7 @@ that would walk them.
 | 4 | Safety & IPM | **Partial** | Steps run cultural → biological → chemical, and the chemical step carries the registered-products / label-dose / PHI warning. No PPE or re-entry guidance |
 | 5 | Detection & treatment history | **Partial** | `scans` table + `GET /scan/history` store every detection with its top-5 and crop. No treatment record, no before/after, no effectiveness rating |
 | 6 | Preventive recommendations | **None** | |
+| FR6.6, ER26 | Low-confidence handling | **Done** | Below 60% (`ScanResultModel.lowConfidenceBelow`) the result is labelled uncertain, treatment and the treatment task are withheld, and the screen offers a tap-to-call to the Punjab Agriculture helpline (0800-17000) |
 
 **Accuracy is stated, not hidden.** `label.json` reports 75.1% field accuracy across all 67 classes and
 90.3% when the crop is given, so the screen asks for the crop and prints both numbers. Crop conditioning
@@ -212,7 +213,7 @@ The PARC-derived knowledge base the assistant is meant to retrieve from (FR9.6) 
 
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
-| 1 | User management | **Done** | `admin` module + `Users.jsx`; search, filter, suspend/reactivate, pagination |
+| 1 | User management | **Done** | `admin` module + `Users.jsx`; search, filter, pagination. Suspend/reactivate needs a reason, which is emailed to the user and kept in the audit log (FR10.7) |
 | 2 | Content moderation | **None** | |
 | 3 | System configuration | **None** | No API-key/feature-flag panel |
 | 4 | Knowledge base management | **Done** | `agro-admin` proxy + `KnowledgeBase.jsx`, `TrainingData.jsx`, `MarketPrices.jsx`, `CropPipeline.jsx`. Versioning and `kb_audit` are in place (satisfies NFR-S5 for this surface) |
@@ -258,7 +259,7 @@ sign-out sheet.
 | Live market prices (PASSCO) | FR2.10, ER13 | **Partial.** No public PASSCO API exists; AMIS.pk (Punjab mandis) is scraped every 6 h into `mandi_prices`, and each crop's Punjab price is the median FQP that day (18 of 21 crops). App screen `market_prices_screen.dart` shows the price, its status and every mandi's quote. Not covered: other provinces (national placeholder until an admin enters one), sugarcane/berseem/soybean, harvest-time price forecasting, input costs (still admin figures) |
 | AES-256 at-rest encryption | NFR-S3 | **None.** Passwords are bcrypt-hashed; other sensitive columns are plaintext |
 | Offline caching for workers | OE-9, FR5.22 | **Done, and wider.** Every role's screens show the last-synced data offline (read cache in `ApiService.authGet`, per user, wiped on sign-out) with an "Offline · data from 2 h ago" banner. Field work queues on the phone (`data/offline/outbox.dart`) and syncs automatically: worker check-in/out (phone's time, bounded 48 h, marked `recorded_offline`), job ticks, proof photos, task submit, expenses with receipts, text and voice messages. Retries are safe (`Idempotency-Key`). Landowner approvals stay online-only |
-| Data-at-rest audit for app tables | NFR-S5 | **Partial.** `kb_audit` covers the knowledge base only; no audit on user/financial tables |
+| Admin action audit log | NFR-S5 | **Done for admin actions.** `admin_audit_log` (migration 039) records suspensions, plan grants and salary-scale publishes with admin, target, reason and detail; a trigger makes it append-only at the database. Panel: `AuditLog.jsx`. Knowledge-base edits stay in `kb_audit`. Landowner/manager edits to financial tables are not audited beyond their own append-only histories |
 
 ## What to build next
 

@@ -212,6 +212,16 @@ an admin's edit survives replays), `category`, `roles TEXT[]`, `question`/`answe
 **`support_messages`** — the conversation: `from_staff`, `body`, optional `attachment_id` (kind
 `support_photo`, added to `attachments_kind_check` by this migration).
 
+### Admin audit (migration 039)
+
+**`admin_audit_log`** — NFR-S5. One row per admin action that changes someone else's account or the
+platform's money rules: `admin_id` (from the verified JWT) and a snapshot of `admin_email`, `action`
+(`user.deactivate` / `user.activate` / `plan.grant` / `plan.revoke` / `salary_scale.publish`),
+`target_type` + `target_id`, `reason`, `detail JSONB`, `created_at`. **Append-only at the database:**
+the `trg_admin_audit_immutable` trigger refuses `UPDATE` and `DELETE`, even from a direct SQL session.
+No foreign key to `users` on purpose — removing an account neither deletes its trail nor is blocked by
+it. Knowledge-base edits keep their own trail in `agro_kb.kb_audit`.
+
 ### Still not built
 
 No tables for disease knowledge or assistant chat sessions.
