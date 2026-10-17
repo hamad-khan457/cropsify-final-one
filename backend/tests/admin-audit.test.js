@@ -119,6 +119,98 @@ describe('salary scale publishes are recorded', () => {
   });
 });
 
+describe('suspending and reactivating (FR10.7)', () => {
+  const mailer = require('../src/utils/email.utils');
+  let sent;
+  beforeEach(() => { sent = jest.spyOn(mailer, 'sendAccountStatusEmail').mockResolvedValue(); });
+  afterEach(() => jest.restoreAllMocks());
+
+  const statusOf = async (id) =>
+    (await pool.query('SELECT is_active FROM users WHERE id = $1', [id])).rows[0].is_active;
+
+  it('refuses a change with no reason, and changes nothing', async () => {
+    const res = await as(admin).patch(`/api/v1/admin/users/${manager.id}/status`, { isActive: false });
+    expect(res.status).toBe(422);
+    expect(res.body.errors.some((e) => e.field === 'reason')).toBe(true);
+    expect(await statusOf(manager.id)).toBe(true);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('refuses a reason too short to mean anything', async () => {
+    const res = await as(admin).patch(`/api/v1/admin/users/${manager.id}/status`,
+      { isActive: false, reason: 'no' });
+    expect(res.status).toBe(422);
+    expect(await statusOf(manager.id)).toBe(true);
+  });
+
+  it('deactivates with a reason: audited, sessions revoked, user emailed', async () => {
+    const { randomUUID } = require('crypto');
+    await pool.query(
+      `INSERT INTO refresh_tokens (user_id, token_hash, expires_at, session_id)
+       VALUES ($1, $2, NOW() + INTERVAL '1 day', $3)`,
+      [manager.id, `audit-${randomUUID()}`, randomUUID()],
+    );
+
+    const reason = 'Repeated fake expense receipts reported by the landowner';
+    const res = await as(admin).patch(`/api/v1/admin/users/${manager.id}/status`,
+      { isActive: false, reason });
+    expect(res.status).toBe(200);
+    expect(res.body.data.user.is_active).toBe(false);
+    expect(await statusOf(manager.id)).toBe(false);
+
+    const rows = await rowsFor(manager.id);
+    expect(rows.map((r) => r.action)).toEqual(['user.deactivate']);
+    expect(rows[0].reason).toBe(reason);
+    expect(rows[0].admin_id).toBe(admin.id);
+
+    const live = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM refresh_tokens WHERE user_id = $1 AND is_revoked = FALSE',
+      [manager.id]);
+    expect(live.rows[0].n).toBe(0);
+
+    expect(sent).toHaveBeenCalledWith(manager.email,
+      expect.objectContaining({ isActive: false, reason }));
+  });
+
+  it('shows the reason on the user detail', async () => {
+    const res = await as(admin).get(`/api/v1/admin/users/${manager.id}`);
+    expect(res.body.data.user.status_reason).toMatch(/fake expense receipts/);
+    expect(res.body.data.user.status_changed_by).toBe(admin.email);
+  });
+
+  it('reactivates with a reason too', async () => {
+    const res = await as(admin).patch(`/api/v1/admin/users/${manager.id}/status`,
+      { isActive: true, reason: 'Landowner withdrew the complaint' });
+    expect(res.status).toBe(200);
+    expect(await statusOf(manager.id)).toBe(true);
+    expect((await rowsFor(manager.id)).map((r) => r.action))
+      .toEqual(['user.deactivate', 'user.activate']);
+    expect(sent).toHaveBeenCalledWith(manager.email, expect.objectContaining({ isActive: true }));
+  });
+
+  it('still suspends when the email cannot be sent', async () => {
+    sent.mockRejectedValue(new Error('SMTP down'));
+    const res = await as(admin).patch(`/api/v1/admin/users/${manager.id}/status`,
+      { isActive: false, reason: 'Testing with the mail server down' });
+    expect(res.status).toBe(200);
+    expect(await statusOf(manager.id)).toBe(false);
+  });
+
+  it('will not let an admin change their own status', async () => {
+    const res = await as(admin).patch(`/api/v1/admin/users/${admin.id}/status`,
+      { isActive: false, reason: 'Trying to lock myself out' });
+    expect(res.status).toBe(400);
+    expect(await rowsFor(admin.id)).toHaveLength(0);
+  });
+
+  it('escapes the reason in the email', () => {
+    const { html } = mailer.buildAccountStatusEmail(
+      { name: 'Asif Khalil', isActive: false, reason: '<script>x</script>' });
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+  });
+});
+
 describe('tamper-proofing', () => {
   it('refuses UPDATE and DELETE even from a direct SQL session', async () => {
     const [row] = await rowsFor(owner.id);

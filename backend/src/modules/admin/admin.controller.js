@@ -26,8 +26,8 @@ async function getUserById(req, res, next) {
 
 async function setUserStatus(req, res, next) {
   try {
-    const { isActive } = req.body;
-    const user = await adminService.setUserStatus(req.user.sub, req.params.id, isActive);
+    const { isActive, reason } = req.body;
+    const user = await adminService.setUserStatus(req.user, req.params.id, isActive, reason);
     return success(res, { user }, `User ${isActive ? 'activated' : 'deactivated'} successfully`);
   } catch (err) { next(err); }
 }

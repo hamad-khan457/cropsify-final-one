@@ -253,7 +253,34 @@ async function sendEmailChangedNotice(to, newEmail, name) {
   });
 }
 
+/**
+ * FR10.7: the user is told when an admin suspends or restores their account,
+ * and why. The reason is the admin's own words, so it is escaped.
+ */
+function buildAccountStatusEmail({ name, isActive, reason }) {
+  const greeting = name ? `<p>Hello ${escapeHtml(name.split(' ')[0])},</p>` : '';
+  const body = isActive
+    ? `<p>Your Cropsify account has been <strong>reactivated</strong>. You can sign in again.</p>`
+    : `<p>Your Cropsify account has been <strong>deactivated</strong> by an administrator.
+         You have been signed out of every device and cannot sign in until it is reactivated.</p>`;
+  return {
+    subject: isActive ? 'Cropsify — Your account was reactivated' : 'Cropsify — Your account was deactivated',
+    html: `
+      ${greeting}
+      ${body}
+      <p><strong>Reason:</strong> ${escapeHtml(reason)}</p>
+      <p>If you think this is a mistake, reply to this email or contact Cropsify support.</p>
+    `,
+  };
+}
+
+async function sendAccountStatusEmail(to, details) {
+  const { subject, html } = buildAccountStatusEmail(details);
+  await transporter.sendMail({ from: FROM, to, subject, html });
+}
+
 module.exports = {
+  buildAccountStatusEmail, sendAccountStatusEmail,
   sendEmailChangeOtpEmail, sendEmailChangedNotice,
   buildSupportReplyEmail, sendSupportReplyEmail,
   sendOtpEmail, sendPasswordResetEmail, sendPasswordResetOtpEmail, sendManagerInviteEmail,

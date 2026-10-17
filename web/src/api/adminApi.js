@@ -16,8 +16,9 @@ export const adminApi = {
     return data.data.user;
   },
 
-  setUserStatus: async (id, isActive) => {
-    const { data } = await api.patch(`/admin/users/${id}/status`, { isActive });
+  // FR10.7: reason is required both ways; the server emails it to the user.
+  setUserStatus: async (id, isActive, reason) => {
+    const { data } = await api.patch(`/admin/users/${id}/status`, { isActive, reason });
     return data.data.user;
   },
 

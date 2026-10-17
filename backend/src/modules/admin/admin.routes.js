@@ -23,7 +23,13 @@ router.get('/users',          controller.listUsers);
 router.get('/users/:id',      controller.getUserById);
 router.patch(
   '/users/:id/status',
-  [body('isActive').isBoolean().withMessage('isActive must be boolean')],
+  [
+    param('id').isUUID().withMessage('id must be a UUID'),
+    body('isActive').isBoolean().withMessage('isActive must be boolean').toBoolean(),
+    // FR10.7: the reason is mandatory both ways, and it is emailed to the user.
+    body('reason').trim().isLength({ min: 5, max: 500 })
+      .withMessage('Say why, in at least 5 characters — the user will see this'),
+  ],
   validate,
   controller.setUserStatus,
 );

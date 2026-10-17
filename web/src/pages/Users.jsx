@@ -33,15 +33,24 @@ export default function Users() {
 
   const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value, page: 1 }));
 
-  const toggleStatus = async (user) => {
+  // FR10.7: a reason is required both ways; the server emails it to the user
+  // and records it in the audit log. Resolves true when the change went through.
+  const toggleStatus = async (user, reason) => {
     setActionLoading(true);
     try {
-      const updated = await adminApi.setUserStatus(user.id, !user.is_active);
-      toast.success(`User ${updated.is_active ? 'activated' : 'deactivated'}`);
-      setSelected((prev) => prev ? { ...prev, is_active: updated.is_active } : null);
+      const updated = await adminApi.setUserStatus(user.id, !user.is_active, reason);
+      toast.success(`User ${updated.is_active ? 'activated' : 'deactivated'} — they have been emailed`);
+      setSelected((prev) => prev ? {
+        ...prev,
+        is_active: updated.is_active,
+        status_reason: reason,
+        status_changed_at: new Date().toISOString(),
+      } : null);
       fetchUsers(filters);
+      return true;
     } catch (err) {
       toast.error(err.message);
+      return false;
     } finally {
       setActionLoading(false);
     }
@@ -291,18 +300,82 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
         </div>
       )}
 
+      {/* Why the account is in its current state */}
+      {user.status_reason && (
+        <div className={`rounded-lg px-3 py-2 border ${user.is_active ? 'bg-gray-50 border-gray-200' : 'bg-red-50 border-red-200'}`}>
+          <p className="text-xs font-semibold text-gray-500 uppercase">
+            {user.is_active ? 'Last reactivated' : 'Deactivated'}
+            {user.status_changed_at && ` · ${format(new Date(user.status_changed_at), 'dd MMM yyyy HH:mm')}`}
+          </p>
+          <p className="text-sm text-gray-800 mt-0.5">{user.status_reason}</p>
+        </div>
+      )}
+
       {/* Actions */}
+      <StatusAction key={user.id} user={user} onToggleStatus={onToggleStatus} loading={loading} />
+    </div>
+  );
+}
+
+const MIN_REASON = 5;
+
+function StatusAction({ user, onToggleStatus, loading }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const verb = user.is_active ? 'Deactivate' : 'Activate';
+  const valid = reason.trim().length >= MIN_REASON;
+
+  const submit = async () => {
+    if (!valid) return;
+    if (await onToggleStatus(user, reason.trim())) {
+      setOpen(false);
+      setReason('');
+    }
+  };
+
+  if (!open) {
+    return (
       <div className="pt-2 border-t border-gray-200">
         <button
-          onClick={() => onToggleStatus(user)}
-          disabled={loading}
+          onClick={() => setOpen(true)}
           className={`btn w-full ${user.is_active ? 'btn-danger' : 'btn-primary'}`}
         >
-          {loading
-            ? 'Processing…'
-            : user.is_active
-              ? 'Deactivate Account'
-              : 'Activate Account'}
+          {verb} Account
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="pt-3 border-t border-gray-200 space-y-2">
+      <label className="text-xs font-semibold text-gray-500 uppercase" htmlFor="status-reason">
+        Reason (required)
+      </label>
+      <textarea
+        id="status-reason"
+        className="input min-h-20"
+        maxLength={500}
+        autoFocus
+        placeholder={user.is_active
+          ? 'e.g. Repeated fake expense receipts reported by the landowner'
+          : 'e.g. Issue resolved after review'}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+      />
+      <p className="text-xs text-gray-400">
+        This reason is emailed to {user.email} and kept in the audit log.
+        {user.is_active && ' They will be signed out of every device.'}
+      </p>
+      <div className="flex gap-2">
+        <button className="btn-secondary flex-1" onClick={() => { setOpen(false); setReason(''); }} disabled={loading}>
+          Cancel
+        </button>
+        <button
+          onClick={submit}
+          disabled={loading || !valid}
+          className={`btn flex-1 ${user.is_active ? 'btn-danger' : 'btn-primary'}`}
+        >
+          {loading ? 'Processing…' : `${verb} & email user`}
         </button>
       </div>
     </div>

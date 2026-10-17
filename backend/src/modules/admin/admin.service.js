@@ -20,19 +20,50 @@ async function listUsers({ search, role, status, page = 1, limit = 20 }) {
 async function getUserById(id) {
   const user = await repo.getUserById(id);
   if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
-  return user;
+  // Why the account is in its current state, when an admin put it there.
+  const change = await auditRepo.latestStatusChange(id);
+  return {
+    ...user,
+    status_reason: change ? change.reason : null,
+    status_changed_at: change ? change.created_at : null,
+    status_changed_by: change ? change.admin_email : null,
+  };
 }
 
-async function setUserStatus(adminId, targetId, isActive) {
-  if (adminId === targetId) {
+/**
+ * FR10.7: suspend or reactivate with a reason the user is told.
+ *
+ * The status change and its audit entry commit together — a suspension with no
+ * record of who did it, or a record of one that did not happen, is not possible.
+ * The email goes after the commit and its failure is only logged: a mail server
+ * being down must not undo, or block, a suspension.
+ */
+async function setUserStatus(admin, targetId, isActive, reason) {
+  if (admin.sub === targetId) {
     throw Object.assign(new Error('Cannot change your own status'), { statusCode: 400 });
   }
-  const user = await repo.setUserStatus(targetId, isActive);
-  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+  const { transaction } = require('../../config/database');
+  const user = await transaction(async (client) => {
+    const updated = await repo.setUserStatus(targetId, isActive, client);
+    if (!updated) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+    await recordAudit(admin, {
+      action: isActive ? 'user.activate' : 'user.deactivate',
+      targetType: 'user',
+      targetId,
+      reason,
+    }, client);
+    return updated;
+  });
 
   // Revoke all sessions when deactivating
   if (!isActive) await authRepo.revokeAllUserTokens(targetId);
-  return user;
+
+  if (user.email) {
+    const { sendAccountStatusEmail } = require('../../utils/email.utils');
+    sendAccountStatusEmail(user.email, { name: user.full_name, isActive, reason })
+      .catch((err) => console.error('[admin] account status email failed', err.message));
+  }
+  return { ...user, status_reason: reason };
 }
 
 async function getStats() {

@@ -59,11 +59,12 @@ async function getUserById(id) {
   return rows[0] || null;
 }
 
-async function setUserStatus(id, isActive) {
-  const { rows } = await query(
+async function setUserStatus(id, isActive, client = null) {
+  const run = client ? client.query.bind(client) : query;
+  const { rows } = await run(
     `UPDATE users SET is_active = $2, updated_at = NOW()
      WHERE id = $1
-     RETURNING id, full_name, email, role, is_active, is_verified`,
+     RETURNING id, full_name, email, role, is_active, is_verified, created_at`,
     [id, isActive],
   );
   return rows[0] || null;
