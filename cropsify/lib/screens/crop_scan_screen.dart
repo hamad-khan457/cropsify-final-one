@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api/app_exception.dart';
 import '../data/ml/disease_detection_service.dart';
@@ -29,6 +30,9 @@ import '../widgets/common.dart';
 ///   accuracy from ~75% to ~90%, so the screen asks — and when the crop is given
 ///   but the unconstrained model favoured a different crop entirely, it says so
 ///   instead of showing a renormalised 95%.
+/// * **A guess.** Below [ScanResultModel.lowConfidenceBelow] the result is
+///   labelled uncertain, no treatment is shown, and the farmer is given the
+///   helpline below to call instead (FR6.6, ER26).
 class CropScanScreen extends StatefulWidget {
   /// Pre-selects a parcel when the scan was opened from one.
   final String? parcelId;
@@ -39,6 +43,12 @@ class CropScanScreen extends StatefulWidget {
 }
 
 enum _Phase { idle, scanning, result }
+
+/// Where an uncertain diagnosis is referred (ER26). The Punjab Agriculture
+/// Department's free farmer helpline.
+const _helplineName = 'Punjab Agriculture helpline';
+const _helplineDisplay = '0800-17000';
+const _helplineDial = '080017000';
 
 class _CropScanScreenState extends State<CropScanScreen> {
   final _picker = ImagePicker();
@@ -471,16 +481,21 @@ class _CropScanScreenState extends State<CropScanScreen> {
   }
 
   Widget _resultBlock(ScanResultModel r, List<ParcelChoice> targets) {
-    final tone = switch (r.status) {
-      ScanStatus.healthy => AppColors.moss,
-      ScanStatus.warning => AppColors.amber,
-      ScanStatus.danger => AppColors.clay,
-    };
-    final kicker = switch (r.status) {
-      ScanStatus.healthy => 'NO DISEASE FOUND',
-      ScanStatus.warning => 'DETECTED',
-      ScanStatus.danger => 'DETECTED — ACT SOON',
-    };
+    final uncertain = r.isLowConfidence;
+    final tone = uncertain
+        ? AppColors.amber
+        : switch (r.status) {
+            ScanStatus.healthy => AppColors.moss,
+            ScanStatus.warning => AppColors.amber,
+            ScanStatus.danger => AppColors.clay,
+          };
+    final kicker = uncertain
+        ? 'UNCERTAIN'
+        : switch (r.status) {
+            ScanStatus.healthy => 'NO DISEASE FOUND',
+            ScanStatus.warning => 'DETECTED',
+            ScanStatus.danger => 'DETECTED — ACT SOON',
+          };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -505,6 +520,29 @@ class _CropScanScreenState extends State<CropScanScreen> {
             ],
           ),
         ),
+
+        // FR6.6 / ER26: a low score is a guess. Say so, withhold the treatment
+        // below, and give the farmer someone to call.
+        if (uncertain) ...[
+          const SizedBox(height: 14),
+          _notice(
+            'The model is not sure — ${r.confidence.toStringAsFixed(0)}% is below the '
+            '${ScanResultModel.lowConfidenceBelow.toStringAsFixed(0)}% it needs. '
+            'Retake the photo in daylight, close to one affected leaf, with the crop '
+            'selected above. If it stays uncertain, call the $_helplineName before '
+            'spraying anything.',
+            AppColors.amber,
+            AppColors.amberWash,
+          ),
+          const SizedBox(height: 10),
+          OutlineActionButton(
+            label: 'Call $_helplineDisplay',
+            height: 48,
+            color: AppColors.amber,
+            borderColor: AppColors.amber.withOpacity(.45),
+            onTap: _callHelpline,
+          ),
+        ],
 
         // The one warning this screen exists to give. Crop conditioning
         // renormalises inside the chosen crop, so a wrong crop produces a
@@ -541,9 +579,17 @@ class _CropScanScreenState extends State<CropScanScreen> {
             ),
         ],
 
-        if (r.status != ScanStatus.healthy) ...[
+        if (r.status != ScanStatus.healthy && !uncertain) ...[
           const SizedBox(height: 22),
           _treatmentBlock(r),
+        ],
+        if (r.status != ScanStatus.healthy && uncertain) ...[
+          const SizedBox(height: 22),
+          Text(
+            'Treatment is hidden until a clearer photo confirms the disease. '
+            'A wrong spray costs money and can harm the crop.',
+            style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
+          ),
         ],
 
         const SizedBox(height: 14),
@@ -556,14 +602,16 @@ class _CropScanScreenState extends State<CropScanScreen> {
         ),
 
         const SizedBox(height: 16),
-        if (r.status != ScanStatus.healthy)
+        // No treatment task off an uncertain result: it would carry steps for a
+        // disease the model could not confirm.
+        if (r.status != ScanStatus.healthy && !uncertain)
           PrimaryButton(
             label: _parcelId == null ? 'Pick a parcel to open a task' : 'Create treatment task',
             height: 54,
             loading: _taskCreating,
             onTap: _parcelId == null || _taskCreating ? null : _createTask,
           ),
-        if (r.status != ScanStatus.healthy && _parcelId == null && targets.isNotEmpty) ...[
+        if (r.status != ScanStatus.healthy && !uncertain && _parcelId == null && targets.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text('A task belongs to a parcel. Scan again with one selected to open one.',
               style: AppText.sans(
@@ -718,6 +766,16 @@ class _CropScanScreenState extends State<CropScanScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _callHelpline() async {
+    var opened = false;
+    try {
+      opened = await launchUrl(Uri(scheme: 'tel', path: _helplineDial));
+    } catch (_) {
+      opened = false;
+    }
+    if (!opened && mounted) showToast(context, 'No phone app found — dial $_helplineDisplay');
   }
 
   Widget _notice(String text, Color ink, Color wash) {

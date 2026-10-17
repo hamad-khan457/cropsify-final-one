@@ -81,6 +81,12 @@ class ScanResultModel {
 
   bool get crossesCrop => openTopCrop != null;
 
+  /// FR6.6 / ER26: below this the result is shown as uncertain, treatment is
+  /// withheld and the farmer is pointed to a helpline instead.
+  static const double lowConfidenceBelow = 60.0;
+
+  bool get isLowConfidence => confidence < lowConfidenceBelow;
+
   factory ScanResultModel.fromApi(Map<String, dynamic> j) => ScanResultModel(
         id:         j['id'] == null ? null : '${j['id']}',
         disease:    j['disease'] as String,
