@@ -1,9 +1,9 @@
 const { query, transaction } = require('../../config/database');
 
-const SUB_COLS = `user_id, plan, paid_until, wallet_label, granted_by_admin,
+const SUB_COLS = `user_id, plan, paid_until, granted_by_admin,
                   reminded_for, expired_notified_for, created_at, updated_at`;
-const PAY_COLS = `id, user_id, txn_ref_no, amount_pkr, status, response_code, response_message,
-                  retrieval_ref, wallet_label, paid_until_after, created_at, completed_at`;
+const PAY_COLS = `id, user_id, txn_ref_no, provider_ref, amount_pkr, status, response_code, response_message,
+                  paid_until_after, created_at, completed_at`;
 
 async function find(userId) {
   const { rows } = await query(`SELECT ${SUB_COLS} FROM subscriptions WHERE user_id = $1`, [userId]);
@@ -23,14 +23,23 @@ async function setGrant(userId, granted) {
 
 // ── Payments ─────────────────────────────────────────────────────────────────
 
-async function createPayment({ userId, txnRefNo, amountPkr, walletLabel }) {
+async function createPayment({ userId, txnRefNo, amountPkr }) {
   const { rows } = await query(
-    `INSERT INTO payments (user_id, txn_ref_no, amount_pkr, wallet_label)
-     VALUES ($1, $2, $3, $4)
+    `INSERT INTO payments (user_id, txn_ref_no, amount_pkr)
+     VALUES ($1, $2, $3)
      RETURNING ${PAY_COLS}`,
-    [userId, txnRefNo, amountPkr, walletLabel],
+    [userId, txnRefNo, amountPkr],
   );
   return rows[0];
+}
+
+/** Safepay's tracker for the payment, once it has given one. */
+async function setProviderRef(txnRefNo, providerRef) {
+  const { rows } = await query(
+    `UPDATE payments SET provider_ref = $2 WHERE txn_ref_no = $1 RETURNING ${PAY_COLS}`,
+    [txnRefNo, providerRef],
+  );
+  return rows[0] || null;
 }
 
 async function findPayment(txnRefNo) {
@@ -38,7 +47,12 @@ async function findPayment(txnRefNo) {
   return rows[0] || null;
 }
 
-/** The newest payment still waiting for JazzCash's answer. */
+async function findByProviderRef(providerRef) {
+  const { rows } = await query(`SELECT ${PAY_COLS} FROM payments WHERE provider_ref = $1`, [providerRef]);
+  return rows[0] || null;
+}
+
+/** The newest payment still waiting for Safepay's answer. */
 async function latestPending(userId) {
   const { rows } = await query(
     `SELECT ${PAY_COLS} FROM payments
@@ -49,7 +63,7 @@ async function latestPending(userId) {
   return rows[0] || null;
 }
 
-/** Pending payments at least `seconds` old — for the job to ask JazzCash about. */
+/** Pending payments at least `seconds` old — for the job to ask Safepay about. */
 async function stalePending(seconds, userIds = null) {
   const { rows } = await query(
     `SELECT ${PAY_COLS} FROM payments
@@ -63,7 +77,7 @@ async function stalePending(seconds, userIds = null) {
 }
 
 /**
- * Record JazzCash's answer for a payment.
+ * Record Safepay's answer for a payment.
  *
  * 'paid' turns a pending row paid and moves Pro on by `days` — from the current
  * end date if Pro is still running, from now if not — in one transaction. The
@@ -76,24 +90,22 @@ async function settlePayment(txnRefNo, result, days) {
     if (result.status === 'paid') {
       const paid = await client.query(
         `UPDATE payments
-            SET status = 'paid', response_code = $2, response_message = $3,
-                retrieval_ref = COALESCE($4, retrieval_ref), completed_at = NOW()
+            SET status = 'paid', response_code = $2, response_message = $3, completed_at = NOW()
           WHERE txn_ref_no = $1 AND status = 'pending'
-          RETURNING user_id, wallet_label`,
-        [txnRefNo, result.code, result.message, result.retrievalRef],
+          RETURNING user_id`,
+        [txnRefNo, result.code, result.message],
       );
       if (!paid.rows[0]) return null;
-      const { user_id: userId, wallet_label: walletLabel } = paid.rows[0];
+      const userId = paid.rows[0].user_id;
       const sub = await client.query(
-        `INSERT INTO subscriptions (user_id, plan, paid_until, wallet_label)
-         VALUES ($1, 'pro', NOW() + make_interval(days => $3), $2)
+        `INSERT INTO subscriptions (user_id, plan, paid_until)
+         VALUES ($1, 'pro', NOW() + make_interval(days => $2))
          ON CONFLICT (user_id) DO UPDATE SET
-           plan         = 'pro',
-           paid_until   = GREATEST(COALESCE(subscriptions.paid_until, NOW()), NOW()) + make_interval(days => $3),
-           wallet_label = COALESCE(EXCLUDED.wallet_label, subscriptions.wallet_label),
-           updated_at   = NOW()
+           plan       = 'pro',
+           paid_until = GREATEST(COALESCE(subscriptions.paid_until, NOW()), NOW()) + make_interval(days => $2),
+           updated_at = NOW()
          RETURNING ${SUB_COLS}`,
-        [userId, walletLabel, days],
+        [userId, days],
       );
       await client.query(
         'UPDATE payments SET paid_until_after = $2 WHERE txn_ref_no = $1',
@@ -105,21 +117,19 @@ async function settlePayment(txnRefNo, result, days) {
     if (result.status === 'failed') {
       await client.query(
         `UPDATE payments
-            SET status = 'failed', response_code = $2, response_message = $3,
-                retrieval_ref = COALESCE($4, retrieval_ref), completed_at = NOW()
+            SET status = 'failed', response_code = $2, response_message = $3, completed_at = NOW()
           WHERE txn_ref_no = $1 AND status = 'pending'`,
-        [txnRefNo, result.code, result.message, result.retrievalRef],
+        [txnRefNo, result.code, result.message],
       );
       return null;
     }
 
-    // Still pending: keep JazzCash's latest word for the record.
+    // Still pending: keep Safepay's latest word for the record.
     await client.query(
       `UPDATE payments
-          SET response_code = COALESCE($2, response_code), response_message = COALESCE($3, response_message),
-              retrieval_ref = COALESCE($4, retrieval_ref)
+          SET response_code = COALESCE($2, response_code), response_message = COALESCE($3, response_message)
         WHERE txn_ref_no = $1 AND status = 'pending'`,
-      [txnRefNo, result.code, result.message, result.retrievalRef],
+      [txnRefNo, result.code, result.message],
     );
     return null;
   });
@@ -204,7 +214,9 @@ module.exports = {
   find,
   setGrant,
   createPayment,
+  setProviderRef,
   findPayment,
+  findByProviderRef,
   latestPending,
   stalePending,
   settlePayment,

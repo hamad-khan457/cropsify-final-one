@@ -1,0 +1,74 @@
+{
+  "enable_model": false,
+  "created": "2026-10-17T04:47:03.206751+00:00",
+  "weather_source": "AgERA5 v2.0 (CDS sis-agrometeorological-indicators-timeseries)",
+  "weather_until": "2026-10-08",
+  "calendar_used": {
+    "Punjab": [
+      314,
+      115
+    ],
+    "Sindh": [
+      309,
+      91
+    ],
+    "Khyber Pakhtunkhwa": [
+      314,
+      135
+    ],
+    "Balochistan": [
+      319,
+      121
+    ]
+  },
+  "soil_values": {
+    "awc": 13.875,
+    "bulk_density": 1.504,
+    "drainage_class": 5.0
+  },
+  "soil_note": "median of IN training districts (no Pakistani WISE extraction)",
+  "backtest": [
+    {
+      "method": "Trend only (today)",
+      "n": 111.0,
+      "RMSE": 0.3079,
+      "MAPE": 0.0828
+    },
+    {
+      "method": "Model, actual season weather",
+      "n": 111.0,
+      "RMSE": 0.3066,
+      "MAPE": 0.0812
+    },
+    {
+      "method": "Model, pre-sowing P50",
+      "n": 111.0,
+      "RMSE": 0.3249,
+      "MAPE": 0.088
+    }
+  ],
+  "p10_p90_coverage": 0.963963963963964,
+  "rmse_gain_vs_trend": -0.0552127314063009,
+  "rule": "enable only if the pre-sowing P50 beats trend_only on the Pakistani backtest",
+  "trend_calibration": {
+    "method": "bias-corrected district trend",
+    "applies_to": "districts with a trend (5+ yield years; currently Punjab)",
+    "p10_factor": 0.9555,
+    "p50_factor": 1.0738,
+    "p90_factor": 1.2291,
+    "years_used": [
+      2020,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "n_cases": 185,
+    "forward_only_error": {
+      "trend": "10.2%",
+      "corrected": "8.1%"
+    },
+    "forward_only_coverage": "80%",
+    "note": "Recompute every year when new official yields arrive (re-run steps 8 + calibration)."
+  }
+}

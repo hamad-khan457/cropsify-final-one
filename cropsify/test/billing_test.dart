@@ -10,7 +10,6 @@ void main() {
         'planName': 'Cropsify Free',
         'source': null,
         'paidUntil': null,
-        'wallet': null,
         'pendingPayment': null,
         'canPay': true,
         'limits': {'parcels': 2, 'managers': null, 'satellite': true},
@@ -41,19 +40,17 @@ void main() {
       expect(b.paymentsEnabled, isTrue);
     });
 
-    test('Pro paid through JazzCash has a paid-until date and the wallet that paid', () {
+    test('Pro paid through Safepay has a paid-until date', () {
       final b = Billing.fromJson({
         'plan': 'pro',
         'planName': 'Cropsify Pro',
-        'source': 'jazzcash',
+        'source': 'paid',
         'paidUntil': DateTime.now().toUtc().add(const Duration(days: 3)).toIso8601String(),
-        'wallet': '0300•••4567',
         'canPay': true,
         'limits': {'parcels': 8, 'managers': null, 'satellite': true},
         'usage': {'parcels': 3, 'managers': 2},
       });
       expect(b.isPaid, isTrue);
-      expect(b.wallet, '0300•••4567');
       expect(b.paidUntil!.isUtc, isFalse); // shown in the phone's time
       expect(b.endsSoon, isTrue);
       expect(b.limits.managers, isNull);
@@ -67,7 +64,23 @@ void main() {
       expect(b.endsSoon, isFalse);
     });
 
-    test('a pending payment is read from POST /billing/pay', () {
+    test('a checkout from POST /billing/checkout carries the Safepay link', () {
+      final c = BillingCheckout.fromJson({
+        'txnRefNo': 'T2026101512000012345',
+        'amountPkr': 4500,
+        'checkoutUrl': 'https://sandbox.api.getsafepay.com/embedded/?tracker=track_x',
+        'billing': {
+          'plan': 'free',
+          'planName': 'Cropsify Free',
+          'pendingPayment': {'txnRefNo': 'T2026101512000012345', 'amountPkr': 4500},
+        },
+      });
+      expect(c.checkoutUrl, startsWith('https://sandbox.api.getsafepay.com/'));
+      expect(c.billing.hasPendingPayment, isTrue);
+      expect(c.billing.isPro, isFalse);
+    });
+
+    test('a pending payment is read from POST /billing/refresh', () {
       final r = BillingPaymentResult.fromJson({
         'payment': {'txnRefNo': 'T2026101512000012345', 'amountPkr': 4500, 'status': 'pending', 'message': null},
         'billing': {
@@ -81,17 +94,17 @@ void main() {
       expect(r.billing.isPro, isFalse);
     });
 
-    test('a declined payment carries JazzCash’s reason; a refresh with nothing pending has no status', () {
+    test('a declined payment carries Safepay’s reason; a refresh with nothing pending has no status', () {
       final failed = BillingPaymentResult.fromJson({
-        'payment': {'status': 'failed', 'message': 'Insufficient balance'},
+        'payment': {'status': 'failed', 'message': 'The payment was cancelled'},
         'billing': {'plan': 'free', 'planName': 'Cropsify Free'},
       });
       expect(failed.isFailed, isTrue);
-      expect(failed.message, 'Insufficient balance');
+      expect(failed.message, 'The payment was cancelled');
 
       final idle = BillingPaymentResult.fromJson({
         'payment': null,
-        'billing': {'plan': 'pro', 'planName': 'Cropsify Pro', 'source': 'jazzcash'},
+        'billing': {'plan': 'pro', 'planName': 'Cropsify Pro', 'source': 'paid'},
       });
       expect(idle.status, isNull);
       expect(idle.billing.isPaid, isTrue);

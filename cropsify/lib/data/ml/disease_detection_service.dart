@@ -129,8 +129,7 @@ class DiseaseDetectionService {
     // Decoding a 12 MP photo and building 270k floats takes long enough to drop
     // frames, so it happens off the UI isolate. Inference itself is already off
     // it via IsolateInterpreter.
-    final size = _inputSize;
-    final input = await Isolate.run(() => _prepareInput(imagePath, size));
+    final input = await _prepareInputInIsolate(imagePath, _inputSize);
     final output = [List.filled(classes.length, 0.0)];
 
     await _isolateInterpreter!.run(input, output);
@@ -223,6 +222,16 @@ class DiseaseDetectionService {
     _interpreter = null;
   }
 }
+
+/// Builds the closure for [Isolate.run] outside any instance method.
+///
+/// A closure written inside [DiseaseDetectionService.predict] shares that
+/// method's context, which holds `this` — and `this` holds the
+/// [IsolateInterpreter] and its `ReceivePort`, which cannot cross isolates.
+/// Created here, the closure captures only the path and the size.
+Future<List<List<List<List<double>>>>> _prepareInputInIsolate(
+        String imagePath, int inputSize) =>
+    Isolate.run(() => _prepareInput(imagePath, inputSize));
 
 /// Top-level so it can run in an isolate: a closure capturing `this` could not.
 ///

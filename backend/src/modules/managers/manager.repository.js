@@ -9,7 +9,7 @@ const ASSIGNMENT_COLUMNS = `id, parcel_id, manager_id, assigned_by, permission_l
 
 async function getProfile(userId) {
   const { rows } = await query(
-    `SELECT u.id, u.full_name, u.email, u.phone,
+    `SELECT u.id, u.full_name, u.email, u.phone, u.qualification, u.photo_id,
             mp.location, mp.years_experience, mp.specializations, mp.bio, mp.is_available
      FROM users u
      LEFT JOIN manager_profiles mp ON mp.user_id = u.id
@@ -46,7 +46,7 @@ async function upsertProfile(userId, { location, yearsExperience, specialization
  */
 async function search({ q, location, crop, minRating, limit = 20, offset = 0 }) {
   const { rows } = await query(
-    `SELECT u.id, u.full_name, u.phone,
+    `SELECT u.id, u.full_name, u.phone, u.qualification, u.photo_id,
             mp.location, mp.years_experience, mp.specializations, mp.bio, mp.is_available,
             (SELECT ROUND(AVG(stars)::numeric, 1) FROM manager_ratings r WHERE r.manager_id = u.id)
               AS avg_rating,
@@ -204,7 +204,8 @@ async function revokeAssignment(id) {
 async function listAssignmentsForParcel(parcelId) {
   const { rows } = await query(
     `SELECT pm.${ASSIGNMENT_COLUMNS.split(', ').join(', pm.')},
-            u.full_name, u.email, u.phone, mp.location, mp.years_experience
+            u.full_name, u.email, u.phone, u.qualification, u.photo_id,
+            mp.location, mp.years_experience
      FROM parcel_managers pm
      JOIN users u ON u.id = pm.manager_id
      LEFT JOIN manager_profiles mp ON mp.user_id = u.id

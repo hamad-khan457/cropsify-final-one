@@ -1,9 +1,9 @@
 /**
- * Pro paid through JazzCash, kept honest without anyone opening the app.
+ * Pro paid through Safepay, kept honest without anyone opening the app.
  *
- *  - A payment the app stopped waiting for (phone locked, connection lost) is
- *    asked about by reference, and settled — Pro switches on even if the
- *    landowner never comes back to the billing screen.
+ *  - A checkout the landowner never came back from (browser closed, phone
+ *    locked) is asked about by its tracker, and settled — Pro switches on even
+ *    if they never return to the billing screen.
  *  - Nothing renews by itself, so a reminder goes out a few days before paid Pro
  *    ends, and a notice when it has ended. Each once per paid period.
  *

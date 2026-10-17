@@ -1,0 +1,1540 @@
+{
+ "generated_from": "ml/knowledge/crop_pest_disease_control.csv",
+ "safety_note": "Use only products registered in Pakistan; follow label dose and pre-harvest interval (PHI).",
+ "treatments": {
+  "chili__curl_virus": {
+   "record_id": "GAP013",
+   "source_crop": "Chili",
+   "crop_specific": true,
+   "category": "Viral disease (whitefly-transmitted)",
+   "standard_name": "Chilli leaf curl virus",
+   "causal_agent": "Chilli leaf curl begomovirus; vector whitefly Bemisia tabaci",
+   "symptoms": "Upward curling, puckering and crinkling of leaves, shortened internodes, bushy stunted plants, few flowers and fruits.",
+   "threshold": "Whitefly 2 per leaf (Punjab, chillies)",
+   "cultural": [
+    "Resistant/tolerant varieties.",
+    "Nursery under insect-proof net.",
+    "Rogue infected plants early.",
+    "Border rows of maize/sorghum as a barrier.",
+    "Remove weed hosts.",
+    "Avoid planting next to cotton/tomato with heavy whitefly."
+   ],
+   "biological": "Chrysoperla cards; neem oil; conserve whitefly parasitoids.",
+   "chemical": "No cure for the virus; control whitefly with imidacloprid/thiamethoxam seedling drench then flonicamid, pyriproxyfen, spirotetramat or acetamiprid.",
+   "chemical_safety": true,
+   "data_note": "Leaf curl in chilli can also be caused by thrips (upward curl) and mites (downward curl) — the 'murda' complex; check undersides before deciding (spinetoram for thrips, abamectin/sulphur for mites).",
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/chilli_diseases_5.html",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "chili__leaf_spot": {
+   "record_id": "GAP014",
+   "source_crop": "Chili",
+   "crop_specific": true,
+   "category": "Fungal / bacterial disease",
+   "standard_name": "Chilli leaf spot (Cercospora frog-eye / bacterial leaf spot)",
+   "causal_agent": "Cercospora capsici; Xanthomonas euvesicatoria (bacterial)",
+   "symptoms": "Cercospora: round spots with grey-white centres and dark margins ('frog-eye'), leaf drop. Bacterial: small water-soaked spots turning brown with yellow halo, often raised on leaf underside.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use clean seed.",
+    "Rotation (no solanaceous crops 2–3 years).",
+    "Remove infected leaves and crop debris.",
+    "Wider spacing.",
+    "Avoid overhead irrigation."
+   ],
+   "biological": "Bacillus subtilis or Pseudomonas fluorescens sprays.",
+   "chemical": "Fungal: mancozeb, chlorothalonil or difenoconazole/azoxystrobin at 10–14 day intervals. Bacterial: copper oxychloride or copper hydroxide (with mancozeb for better effect).",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://plantix.net/en/library/plant-diseases/100085/chilli-cercospora-leaf-spot/",
+    "https://agritech.tnau.ac.in/crop_protection/chilli_diseases_5.html"
+   ]
+  },
+  "citrus__canker": {
+   "record_id": "GAP015",
+   "source_crop": "Citrus",
+   "crop_specific": true,
+   "category": "Bacterial disease",
+   "standard_name": "Citrus canker",
+   "causal_agent": "Xanthomonas citri subsp. citri",
+   "symptoms": "Raised corky brown lesions with yellow halo on leaves, twigs and fruit; premature leaf and fruit drop; severe on lemons, grapefruit and young flush.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Plant canker-free nursery stock.",
+    "Prune and burn infected twigs in dry weather and disinfect tools.",
+    "Windbreaks reduce wind-driven spread.",
+    "Control citrus leaf miner, whose tunnels let the bacteria in.",
+    "Avoid overhead irrigation."
+   ],
+   "biological": null,
+   "chemical": "Copper oxychloride or copper hydroxide sprays on each new flush and at fruit set (about every 3–4 weeks in rainy periods); control leaf miner on flush with imidacloprid, abamectin or spinosad.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/citrus_diseases_3.html",
+    "https://asj.mnsuam.edu.pk/index.php/asj/article/download/94/73"
+   ]
+  },
+  "citrus__greening": {
+   "record_id": "GAP001",
+   "source_crop": "Citrus",
+   "crop_specific": true,
+   "category": "Bacterial disease (vector-borne)",
+   "standard_name": "Citrus greening (Huanglongbing, HLB)",
+   "causal_agent": "Candidatus Liberibacter asiaticus; vector Asian citrus psyllid (Diaphorina citri)",
+   "symptoms": "Blotchy, asymmetric yellow mottling across leaf veins; yellow shoots; small, lopsided, poorly coloured bitter fruit with aborted seeds; twig dieback and tree decline.",
+   "threshold": "Disease: on appearance (no cure). Psyllid vector: 6 psylla per leaf (Punjab)",
+   "cultural": [
+    "No cure once a tree is infected. Plant only certified disease-free nursery plants raised under insect-proof screen.",
+    "Survey orchards regularly and uproot and destroy infected trees (they are a source for the whole block).",
+    "Remove Murraya (kamini/orange jasmine) hedges near orchards as they host the psyllid.",
+    "Balanced nutrition and irrigation keep infected trees productive longer but do not cure them."
+   ],
+   "biological": "Conserve and release the psyllid parasitoid Tamarixia radiata; ladybirds, lacewings and spiders also feed on psyllid nymphs.",
+   "chemical": "Manage the vector during each new flush (spring, monsoon, autumn): soil drench of imidacloprid or thiamethoxam on young trees, or foliar thiamethoxam, spirotetramat, lambda-cyhalothrin or horticultural mineral oil on flush; coordinate sprays across neighbouring orchards.",
+   "chemical_safety": true,
+   "data_note": "Confirm suspected HLB by laboratory PCR test; zinc/manganese deficiency can look similar but is symmetric about the midrib.",
+   "mapping_note": null,
+   "sources": [
+    "https://swfrec.ifas.ufl.edu/hlb/database/pdf/5_Azhar_13.pdf",
+    "https://biocontrolfornature.ucr.edu/blog/2010/10/28/tracking-down-asian-citrus-psyllid-pakistan",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "citrus__leaf_spot": {
+   "record_id": "GAP016",
+   "source_crop": "Citrus",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Citrus leaf spot (Alternaria brown spot / greasy spot)",
+   "causal_agent": "Alternaria alternata (tangerine pathotype); Mycosphaerella (Zasmidium) citri",
+   "symptoms": "Alternaria: brown-black spots with yellow halos on young leaves and fruit, shoot blight and leaf drop (mandarin types). Greasy spot: yellow-brown blister-like spots on the underside, turning dark and greasy; leaf drop.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Prune to open the canopy.",
+    "Collect and destroy fallen leaves.",
+    "Avoid excess nitrogen and frequent overhead irrigation.",
+    "Balanced nutrition."
+   ],
+   "biological": null,
+   "chemical": "Copper oxychloride or copper hydroxide on spring flush; for Alternaria, azoxystrobin, pyraclostrobin or difenoconazole alternated with copper during wet weather.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://citrusindustry.net/2026/09/04/strategic-management-alternaria-brown-spot-citrus-scab/",
+    "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/osceola/documents/4-h/Citrus-Diseases-Pests-Deficiencies-Presentation.pdf"
+   ]
+  },
+  "cotton__bacterial_blight": {
+   "record_id": "PD0288",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "category": "Bacterial disease",
+   "standard_name": "Bacterial blight / leaf spot",
+   "causal_agent": "Xanthomonas / Pseudomonas spp.",
+   "symptoms": "Water-soaked angular spots turning brown, leaf blight and streaks; ooze in humid weather.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Disease-free seed.",
+    "Resistant varieties.",
+    "Avoid excess nitrogen and field-to-field water flow.",
+    "Remove infected debris."
+   ],
+   "biological": null,
+   "chemical": "Copper-based bactericides (copper oxychloride/hydroxide) at first symptoms (Punjab recommends copper fungicides for rice BLB).",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__curl_virus": {
+   "record_id": "PD0287",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "category": "Viral disease",
+   "standard_name": "Cotton leaf curl virus (CLCuV)",
+   "causal_agent": "Cotton leaf curl begomovirus complex",
+   "symptoms": "Upward/downward leaf curling, vein thickening, leaf enations; stunting and low yield.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow tolerant varieties recommended for the area.",
+    "Avoid early (Feb–Mar) sowing outside advice.",
+    "Remove infected plants and weed hosts.",
+    "Avoid excess nitrogen."
+   ],
+   "biological": null,
+   "chemical": "Manage the whitefly vector with Punjab-recommended products (see whitefly row).",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__fusarium_wilt": {
+   "record_id": "PD0285",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Fusarium wilt",
+   "causal_agent": "Fusarium oxysporum (forma speciales)",
+   "symptoms": "Yellowing from lower leaves, one-sided wilting, brown discoloration inside stem vascular tissue; plants die.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow resistant varieties.",
+    "Long rotation with non-hosts.",
+    "Deep summer ploughing.",
+    "Remove and burn wilted plants.",
+    "Avoid moving infested soil."
+   ],
+   "biological": "Trichoderma and Pseudomonas fluorescens with FYM; seed treatment.",
+   "chemical": "No curative fungicide; seed treatment thiophanate-methyl or carbendazim reduces early infection; drench patches.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_1-chickpea-diseases-and-their-management.html",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__herbicide_damage": {
+   "record_id": "GAP002",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "category": "Abiotic disorder (chemical injury)",
+   "standard_name": "Herbicide injury / drift",
+   "causal_agent": "Drift or residue of 2,4-D, dicamba or other auxin herbicides; glyphosate; PPO or other contact herbicides; contaminated sprayer tanks",
+   "symptoms": "Auxin herbicides: cupped or strap-shaped leaves with parallel veins, twisted terminals, fused leaves. Glyphosate: yellowing of new growth, square/boll shedding. Contact herbicides: speckled or bronze burn spots on exposed leaves. Damage often follows a spray-pattern or field-edge gradient.",
+   "threshold": "Not applicable — assess new growth 7–14 days after injury before deciding",
+   "cultural": [
+    "There is no antidote. Keep the crop growing with normal irrigation and a light nitrogen top-dressing.",
+    "Do not re-spray or replant early — cotton often outgrows mild auxin injury, so judge recovery on new nodes and fruit retention. Prevention: use a separate sprayer for 2,4-D/hormone herbicides or triple-rinse with a tank cleaner.",
+    "Do not spray in wind, heat or calm early-morning inversions.",
+    "Use low-drift nozzles and keep buffer zones from cotton.",
+    "Read the planting restrictions on herbicides used in the previous crop."
+   ],
+   "biological": null,
+   "chemical": "No chemical cure. Avoid extra herbicide or growth-regulator sprays on stressed plants.",
+   "chemical_safety": false,
+   "data_note": "Record date, wind and neighbouring sprays; take photos and samples if a claim against a neighbour's drift is needed.",
+   "mapping_note": null,
+   "sources": [
+    "https://utia.tennessee.edu/publications/wp-content/uploads/sites/269/2023/10/W291-B.pdf",
+    "https://www.dtnpf.com/agriculture/web/ag/crops/article/2018/06/06/guide-dealing-damage-dicamba-2-4-d"
+   ]
+  },
+  "cotton__leaf_hopper": {
+   "record_id": "PD0280",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "category": "Insect pest",
+   "standard_name": "Jassid / leafhopper",
+   "causal_agent": "Cicadellidae (e.g. Amrasca biguttula)",
+   "symptoms": "Nymphs and adults suck sap from leaf undersides; leaf margins yellow then brown and curl downward ('hopper burn').",
+   "threshold": "1 adult/nymph per leaf",
+   "cultural": [
+    "Grow hairy/tolerant varieties.",
+    "Balanced fertilization.",
+    "Remove weed hosts.",
+    "Avoid dense canopy."
+   ],
+   "biological": "Conserve spiders, lacewings and Anagrus egg parasitoids; neem-based sprays.",
+   "chemical": "At threshold (cotton 1 nymph/adult per leaf; maize 5/leaf): imidacloprid, thiamethoxam, acetamiprid or flonicamid.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__leaf_variegation": {
+   "record_id": "GAP003",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "category": "Disorder (diagnose cause)",
+   "standard_name": "Leaf variegation / mottling",
+   "causal_agent": "Several causes: genetic chimera (harmless), nutrient deficiency (Mg, Mn, Zn, K), early virus infection (cotton leaf curl, tobacco streak), herbicide or chemical injury",
+   "symptoms": "Irregular light-green, yellow or white patches and mottling on leaves.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Diagnose first: (1) patches on single plants scattered at random and stable over time → genetic chimera, no action.",
+    "(2) interveinal yellowing on older leaves → magnesium/potash deficiency, on young leaves → zinc/manganese/iron, confirm with soil or leaf test.",
+    "(3) mottling with vein thickening, leaf curling or enations → virus: rogue infected plants early and control whitefly.",
+    "(4) pattern across the field or along a spray path → herbicide injury (see herbicide injury). Correct nutrition with balanced fertilizer and good irrigation."
+   ],
+   "biological": "For virus cases, conserve whitefly natural enemies and use Chrysoperla cards.",
+   "chemical": "Nutrient cause: foliar magnesium sulphate (about 1%), zinc sulphate (about 0.5%) or a chelated micronutrient mix. Virus cause: no cure; control whitefly with Punjab-recommended products (flonicamid, pyriproxyfen, spirotetramat, diafenthiuron).",
+   "chemical_safety": true,
+   "data_note": "This is a symptom, not a single disease: check which of the patterns above matches before spraying anything.",
+   "mapping_note": null,
+   "sources": [
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ]
+  },
+  "maize__leaf_blight": {
+   "record_id": "PD0338",
+   "source_crop": "Maize",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Leaf spot / leaf blight",
+   "causal_agent": "Alternaria, Cercospora, Helminthosporium, Septoria, Colletotrichum spp.",
+   "symptoms": "Circular to irregular brown/black spots, often with concentric rings or yellow halo; spots merge and leaves dry.",
+   "threshold": "On appearance / monitor (no published threshold found)",
+   "cultural": [
+    "Use healthy seed.",
+    "Rotation.",
+    "Destroy crop debris.",
+    "Avoid overhead irrigation and dense canopy.",
+    "Balanced nutrition (potash)."
+   ],
+   "biological": "Trichoderma/Bacillus subtilis sprays and seed treatment.",
+   "chemical": "Mancozeb 80 WP, chlorothalonil, propineb, copper oxychloride or azoxystrobin+difenoconazole at first symptoms; repeat at 10–14 days if weather is humid.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Maize%20Observation.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "maize__leaf_spot": {
+   "record_id": "PD0338",
+   "source_crop": "Maize",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Leaf spot / leaf blight",
+   "causal_agent": "Alternaria, Cercospora, Helminthosporium, Septoria, Colletotrichum spp.",
+   "symptoms": "Circular to irregular brown/black spots, often with concentric rings or yellow halo; spots merge and leaves dry.",
+   "threshold": "On appearance / monitor (no published threshold found)",
+   "cultural": [
+    "Use healthy seed.",
+    "Rotation.",
+    "Destroy crop debris.",
+    "Avoid overhead irrigation and dense canopy.",
+    "Balanced nutrition (potash)."
+   ],
+   "biological": "Trichoderma/Bacillus subtilis sprays and seed treatment.",
+   "chemical": "Mancozeb 80 WP, chlorothalonil, propineb, copper oxychloride or azoxystrobin+difenoconazole at first symptoms; repeat at 10–14 days if weather is humid.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Maize%20Observation.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "maize__rust": {
+   "record_id": "GAP017",
+   "source_crop": "Maize",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Maize rust (common rust / southern rust)",
+   "causal_agent": "Puccinia sorghi (common rust); P. polysora (southern rust)",
+   "symptoms": "Elongated cinnamon-brown pustules on both leaf surfaces (common rust) or small orange pustules mainly on the upper surface (southern rust); severe infection dries leaves before grain fill.",
+   "threshold": "On appearance; spray when pustules appear on the ear leaf or above before tasseling in susceptible hybrids",
+   "cultural": [
+    "Grow resistant hybrids.",
+    "Timely sowing.",
+    "Balanced nitrogen and potash.",
+    "Destroy volunteer maize."
+   ],
+   "biological": null,
+   "chemical": "Triazole or strobilurin fungicides — propiconazole, tebuconazole, azoxystrobin or pyraclostrobin(+triazole) — at first pustules on upper leaves, repeat after 14 days if wet.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://extensionpubs.unl.edu/publication/g1680/na/html/view"
+   ]
+  },
+  "mango__anthracnose": {
+   "record_id": "PD0559",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Anthracnose / dieback",
+   "causal_agent": "Colletotrichum spp.",
+   "symptoms": "Sunken dark lesions on leaves, twigs, flowers and fruits; blossom blight; fruit rot after harvest.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Prune and burn dead twigs and infected parts.",
+    "Collect fallen debris.",
+    "Avoid wounds.",
+    "Hot-water treatment of mango fruit (52 °C for 5 min) before storage."
+   ],
+   "biological": "Bacillus subtilis.",
+   "chemical": "Copper oxychloride or mancozeb during flushing/flowering; carbendazim/thiophanate-methyl, azoxystrobin or difenoconazole at panicle and fruit set.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Mango-Revised-Sept2011.pdf",
+    "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Mango-diseases-and-their-management.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "mango__canker": {
+   "record_id": "GAP018",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "category": "Bacterial disease",
+   "standard_name": "Mango bacterial canker / black spot",
+   "causal_agent": "Xanthomonas citri pv. mangiferaeindicae",
+   "symptoms": "Angular black water-soaked leaf spots with yellow halos; raised black cankers on twigs; star-shaped cracked black lesions on fruit with gum; fruit drop.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use clean budwood and nursery plants.",
+    "Prune and burn infected twigs and destroy fallen fruit.",
+    "Windbreaks.",
+    "Avoid wounding during harvest."
+   ],
+   "biological": null,
+   "chemical": "Copper oxychloride or copper hydroxide sprays at new flush, flowering and fruit set, roughly monthly in wet weather.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://apps.lucidcentral.org/pppw_v10/pdf/web_full/mango_bacterial_black_spot_213.pdf",
+    "https://edis.ifas.ufl.edu/publication/HS1369/pdf"
+   ]
+  },
+  "mango__cutting_weevil": {
+   "record_id": "GAP019",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "category": "Insect pest (chewing)",
+   "standard_name": "Mango leaf-cutting weevil",
+   "causal_agent": "Deporaus marginatus",
+   "symptoms": "Adults lay eggs in tender new leaves then cut them off near the base; the ground below is littered with cut leaves; young trees lose new flush.",
+   "threshold": "On appearance during new flush",
+   "cultural": [
+    "Collect and burn the cut leaves on the ground daily (eggs and grubs are inside).",
+    "Plough/hoe under the canopy.",
+    "Time management to flush periods."
+   ],
+   "biological": "Conserve natural enemies.",
+   "chemical": "Spray a pyrethroid (e.g. lambda-cyhalothrin) or other registered insecticide on new flush when cut leaves appear.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://databases.nbair.res.in/insectpests/Deporaus-marginatus.php"
+   ]
+  },
+  "mango__dieback": {
+   "record_id": "PD0559",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Anthracnose / dieback",
+   "causal_agent": "Colletotrichum spp.",
+   "symptoms": "Sunken dark lesions on leaves, twigs, flowers and fruits; blossom blight; fruit rot after harvest.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Prune and burn dead twigs and infected parts.",
+    "Collect fallen debris.",
+    "Avoid wounds.",
+    "Hot-water treatment of mango fruit (52 °C for 5 min) before storage."
+   ],
+   "biological": "Bacillus subtilis.",
+   "chemical": "Copper oxychloride or mancozeb during flushing/flowering; carbendazim/thiophanate-methyl, azoxystrobin or difenoconazole at panicle and fruit set.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Mango-Revised-Sept2011.pdf",
+    "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Mango-diseases-and-their-management.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "mango__gall_midge": {
+   "record_id": "GAP004",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "category": "Insect pest (gall-forming)",
+   "standard_name": "Mango gall midge",
+   "causal_agent": "Procontarinia spp. (e.g. P. mangiferae, P. matteiana) — Cecidomyiidae",
+   "symptoms": "Small raised wart-like galls on leaves (and sometimes on inflorescences and young fruit); heavily galled leaves curl, yellow and drop, reducing photosynthesis; flower-feeding species cause flower and fruit drop.",
+   "threshold": "10 galls per leaf (Punjab Agriculture Department)",
+   "cultural": [
+    "Larvae drop to the soil to pupate, so hoe or plough under the canopy after leaf/flower flushes and before rains to destroy pupae.",
+    "Collect and destroy fallen galled leaves.",
+    "Prune and burn heavily galled shoots.",
+    "Avoid irregular flushing with balanced fertilizer and irrigation.",
+    "Monitor new flushes with emergence traps or by counting galls."
+   ],
+   "biological": "Conserve parasitic wasps (Platygastridae, Eulophidae) that attack gall midge larvae; avoid unnecessary broad-spectrum sprays.",
+   "chemical": "At the start of a new flush or panicle emergence, when adults emerge: a systemic insecticide such as imidacloprid or thiamethoxam, or a soil-surface application under the canopy to target emerging adults; repeat only if new galls keep appearing.",
+   "chemical_safety": true,
+   "data_note": "Several Procontarinia species were recently recorded in Pakistan's mango belt; Montana State University work describes their damage patterns and monitoring.",
+   "mapping_note": null,
+   "sources": [
+    "https://scholarworks.montana.edu/handle/1/13500",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "mango__powdery_mildew": {
+   "record_id": "PD0558",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Powdery mildew",
+   "causal_agent": "Erysiphales (Erysiphe, Podosphaera, Blumeria, Oidium spp.)",
+   "symptoms": "White powdery growth on leaves, stems and flowers; leaves yellow and dry; in mango flowers and young fruits drop.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Resistant varieties.",
+    "Adequate spacing and pruning for airflow.",
+    "Avoid excess nitrogen.",
+    "Remove infected shoots."
+   ],
+   "biological": "Bacillus subtilis or Ampelomyces products; potassium bicarbonate; neem oil.",
+   "chemical": "At panicle emergence and again after 15 days: wettable sulphur 80 WP (not above ~35 °C), hexaconazole, difenoconazole or tebuconazole.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://ipm.ucanr.edu/agriculture/apple/powdery-mildew/",
+    "https://ipm.ucanr.edu/PMG/PESTNOTES",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Mango-Revised-Sept2011.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "mango__sooty_mould": {
+   "record_id": "GAP005",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "category": "Fungal disease (secondary)",
+   "standard_name": "Sooty mould",
+   "causal_agent": "Capnodium, Meliola and other sooty fungi growing on honeydew",
+   "symptoms": "Black velvety coating on leaves, twigs and fruit that can be rubbed off; reduces photosynthesis and fruit appearance. It follows honeydew from mango hoppers, mealybugs, scales or aphids.",
+   "threshold": "On appearance; treat the honeydew-producing insect at its own threshold (mango hopper 5 per leaf or 10 per panicle; scale 50 per leaf)",
+   "cultural": [
+    "Control the insects that produce honeydew first (mango hopper, mealybug, scale).",
+    "Prune to open the canopy and improve air and light.",
+    "Band trunks against mealybug nymphs in December."
+   ],
+   "biological": "Conserve natural enemies of hoppers, mealybugs and scales.",
+   "chemical": "Spray a dilute starch (maida) solution — about 1 kg starch boiled in 5 L water, diluted to 20 L — which dries and peels off with the mould (TNAU); add an insecticide against the honeydew producer (e.g. imidacloprid or thiamethoxam for hoppers). Fungicides alone do not solve the problem.",
+   "chemical_safety": true,
+   "data_note": "Sooty mould is a symptom of an insect problem: it goes away once the mango hoppers, mealybugs or scales producing the honeydew are controlled.",
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/mango_7.html",
+    "https://apps.lucidcentral.org/pppw_v10/pdf/web_full/sooty_moulds_051.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "potato__early_blight": {
+   "record_id": "PD0195",
+   "source_crop": "Potato (White)",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Early blight",
+   "causal_agent": "Alternaria solani",
+   "symptoms": "Brown spots with concentric rings ('target spots') on older leaves, stem lesions and fruit/tuber lesions.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Rotation.",
+    "Remove infected debris.",
+    "Balanced fertilization (especially potash).",
+    "Mulching."
+   ],
+   "biological": "Bacillus subtilis.",
+   "chemical": "Mancozeb, chlorothalonil or propineb protectant sprays; difenoconazole or azoxystrobin when spreading.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "potato__late_blight": {
+   "record_id": "PD0197",
+   "source_crop": "Potato (White)",
+   "crop_specific": true,
+   "category": "Oomycete (water mould) disease",
+   "standard_name": "Late blight",
+   "causal_agent": "Phytophthora infestans",
+   "symptoms": "Water-soaked spots that turn brown-black, white mould on leaf underside in humid weather; rapid collapse of foliage; tuber and fruit rot.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Certified disease-free seed.",
+    "Destroy cull piles.",
+    "Proper earthing up.",
+    "Dehaulm 2–3 weeks before harvest.",
+    "Avoid susceptible varieties.",
+    "Plant early."
+   ],
+   "biological": null,
+   "chemical": "Preventive protectants before symptoms at 7-day intervals: mancozeb, propineb or chlorothalonil (500–700 g/acre); in high-risk weather switch to premixes metalaxyl-M+mancozeb or cymoxanil+mancozeb (700 g/acre) or mandipropamid 250 SC (200 ml/acre); never under-dose metalaxyl (PAU).",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pau.edu/potato/lb_mang.php",
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__bacterial_blight": {
+   "record_id": "PD0417",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "category": "Bacterial disease",
+   "standard_name": "Bacterial blight / leaf spot",
+   "causal_agent": "Xanthomonas / Pseudomonas spp.",
+   "symptoms": "Water-soaked angular spots turning brown, leaf blight and streaks; ooze in humid weather.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Disease-free seed.",
+    "Resistant varieties.",
+    "Avoid excess nitrogen and field-to-field water flow.",
+    "Remove infected debris."
+   ],
+   "biological": null,
+   "chemical": "Copper-based bactericides (copper oxychloride/hydroxide) at first symptoms (Punjab recommends copper fungicides for rice BLB).",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__blast": {
+   "record_id": "PD0419",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Rice blast",
+   "causal_agent": "Magnaporthe oryzae",
+   "symptoms": "Spindle-shaped lesions with grey centres on leaves; neck rot causes white/broken panicles.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Resistant varieties.",
+    "Avoid excess nitrogen.",
+    "Keep 3–4 inches water in the field if drained (Punjab).",
+    "Destroy infected straw."
+   ],
+   "biological": "Pseudomonas fluorescens.",
+   "chemical": "On appearance, per acre (Punjab): kasugamycin 6 WP 250 g, trifloxystrobin+tebuconazole 75 WG 65 g, azoxystrobin 25 SC 200 ml or difenoconazole 250 EC 125 ml.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__leaf_spot": {
+   "record_id": "PD0418",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Leaf spot / leaf blight",
+   "causal_agent": "Alternaria, Cercospora, Helminthosporium, Septoria, Colletotrichum spp.",
+   "symptoms": "Circular to irregular brown/black spots, often with concentric rings or yellow halo; spots merge and leaves dry.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use healthy seed.",
+    "Rotation.",
+    "Destroy crop debris.",
+    "Avoid overhead irrigation and dense canopy.",
+    "Balanced nutrition (potash)."
+   ],
+   "biological": "Trichoderma/Bacillus subtilis sprays and seed treatment.",
+   "chemical": "Mancozeb 80 WP, chlorothalonil, propineb, copper oxychloride or azoxystrobin+difenoconazole at first symptoms; repeat at 10–14 days if weather is humid.",
+   "chemical_safety": true,
+   "data_note": "Portal lists 'Rust' and 'Leaf yellowing' for rice; rice has no important rust, so treated as brown leaf spot (Punjab).",
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__rot": {
+   "record_id": "PD0420",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Root rot / collar rot / damping off / stem rot",
+   "causal_agent": "Rhizoctonia, Fusarium, Pythium, Phytophthora, Sclerotium, Macrophomina spp.",
+   "symptoms": "Seedlings collapse (damping off), roots and collar rot, plants yellow and wilt, stem base discoloured.",
+   "threshold": "On appearance / monitor (no published threshold found)",
+   "cultural": [
+    "Well-drained raised beds.",
+    "Avoid over-irrigation and waterlogging.",
+    "Rotation.",
+    "Remove and burn infected plants.",
+    "Solarize nursery beds.",
+    "Use healthy seed."
+   ],
+   "biological": "Seed/soil treatment with Trichoderma harzianum/viride or Pseudomonas fluorescens; mix in FYM before sowing.",
+   "chemical": "Seed treatment thiophanate-methyl (Topsin-M) or carbendazim (as in the KP portal), or metalaxyl for Pythium/Phytophthora; soil drench at disease patches.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": "Matched to the rice foot-rot entry; the model's 'rot' class may also cover sheath rot, which a local adviser should confirm.",
+   "sources": [
+    "https://zarat.kp.gov.pk/crops",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html"
+   ]
+  },
+  "rice__smut": {
+   "record_id": "PD0415",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Smut (loose / flag / head / whip)",
+   "causal_agent": "Ustilago, Urocystis, Sporisorium spp.",
+   "symptoms": "Black powdery spore masses replacing ears/heads, or black streaks in leaves (flag smut); whip-like black shoot in sugarcane.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use certified clean seed/setts.",
+    "Uproot and burn smutted plants before spores spread.",
+    "Resistant varieties.",
+    "Rotation."
+   ],
+   "biological": null,
+   "chemical": "Seed treatment with a systemic fungicide (tebuconazole, carboxin+thiram, difenoconazole) before sowing; hot-water treatment of cane setts.",
+   "chemical_safety": true,
+   "data_note": "Portal lists 'Karnal Bunt' under rice; the rice equivalent is kernel smut (Tilletia barclayana) / false smut.",
+   "mapping_note": null,
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__tungro": {
+   "record_id": "PD0406",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "category": "Insect pest",
+   "standard_name": "Plant hoppers / leafhoppers (rice)",
+   "causal_agent": "Nilaparvata lugens, Sogatella furcifera, Nephotettix spp.",
+   "symptoms": "Hopperburn in circular patches; vectors of tungro (green leafhopper).",
+   "threshold": "15/plant (Jul–Aug); 20/plant (Sep–Oct) or 7–10 per net",
+   "cultural": [
+    "Alternate wetting and drying.",
+    "Avoid excess nitrogen and dense planting.",
+    "Leave alleys every 2–3 m."
+   ],
+   "biological": "Conserve spiders and mirid bugs (Cyrtorhinus); avoid early broad-spectrum sprays.",
+   "chemical": "At threshold (15–20 per plant): pymetrozine, dinotefuran or buprofezin directed at the plant base.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": "Tungro is a virus with no cure. Treatment is controlling the green leafhopper that spreads it and uprooting infected hills early.",
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__banded_chlorosis": {
+   "record_id": "GAP006",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Abiotic disorder (cold injury)",
+   "standard_name": "Banded chlorosis",
+   "causal_agent": "Low-temperature (cold/frost) injury to the young spindle leaves",
+   "symptoms": "Pale yellow-white transverse bands across leaves, at the same height on many leaves; tissue in the bands may die and tear in wind.",
+   "threshold": "Not applicable",
+   "cultural": [
+    "No treatment is needed: leaves formed after the cold spell grow normally and the crop recovers. Give a light irrigation before forecast frost nights (moist soil holds heat).",
+    "Top-dress nitrogen to speed recovery.",
+    "In frost-prone areas choose cold-tolerant varieties and avoid very late planting."
+   ],
+   "biological": null,
+   "chemical": "No chemical control.",
+   "chemical_safety": false,
+   "data_note": "Can be confused with nutrient deficiency; banded chlorosis appears as horizontal bands, not along veins.",
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ]
+  },
+  "sugarcane__brown_rust": {
+   "record_id": "PD0481",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Rust",
+   "causal_agent": "Puccinia / Uromyces / Phakopsora spp.",
+   "symptoms": "Orange-brown or yellow pustules on leaves/stems that release powdery spores; premature leaf drying.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow resistant varieties.",
+    "Timely sowing.",
+    "Remove volunteer plants and alternate hosts.",
+    "Balanced nitrogen."
+   ],
+   "biological": null,
+   "chemical": "On appearance: propiconazole 25 EC, tebuconazole, hexaconazole or tebuconazole+trifloxystrobin.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__dried": {
+   "record_id": "GAP007",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Disorder (diagnose cause)",
+   "standard_name": "Drying / dried cane",
+   "causal_agent": "Several causes: water stress, red rot, wilt, termites, root or stem borers, root rot, smut, rodents",
+   "symptoms": "Leaves dry from tips and margins; whole stools or canes wither and dry.",
+   "threshold": "Termites: 10% damage; borers: 10% attacked canes; rodents: 5 live burrows per acre (Punjab)",
+   "cultural": [
+    "Diagnose by uprooting and splitting a few dried canes: (1) red internal tissue with white bands and sour smell → red rot: uproot and burn clumps, do not ratoon, use healthy setts.",
+    "(2) hollow, purple-brown pith without white bands → wilt.",
+    "(3) tunnels with frass → borers.",
+    "(4) eaten roots or soil-filled canes → termites.",
+    "(5) healthy tissue and dry soil → water stress: irrigate and mulch with trash."
+   ],
+   "biological": "Trichoderma with FYM for root-rot/wilt fields; Trichogramma cards for borers.",
+   "chemical": "Depends on cause: termites — fipronil or imidacloprid in irrigation water; borers — carbofuran 3G 12–14 kg/acre where above threshold (Punjab); root drying from soil fungi — thiophanate-methyl drench (KP field advice). No chemical cure for red rot or water stress.",
+   "chemical_safety": true,
+   "data_note": "This is a symptom, not a single disease: split a dried cane and match what you see to a cause above before treating.",
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://zarat.kp.gov.pk",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "sugarcane__grassy_shoot": {
+   "record_id": "GAP008",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Phytoplasma disease",
+   "standard_name": "Grassy shoot disease (GSD)",
+   "causal_agent": "Sugarcane grassy shoot phytoplasma; spread mainly through infected setts and by leafhoppers",
+   "symptoms": "Numerous thin, pale yellow-white grass-like tillers from one stool; no millable canes; worse in ratoons.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use setts from disease-free nurseries or tissue-culture seedlings.",
+    "Uproot and burn affected clumps early.",
+    "Do not ratoon infected fields.",
+    "Keep fields free of weed hosts."
+   ],
+   "biological": null,
+   "chemical": "No chemical cure. Heat therapy of seed setts before planting — moist hot air at 54 °C for 2.5 hours or aerated steam at 50 °C for 1 hour (TNAU) — kills the phytoplasma in setts; control leafhopper vectors with imidacloprid or thiamethoxam where they are abundant.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_d8.html",
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ]
+  },
+  "sugarcane__leaf_spot": {
+   "record_id": "PD0482",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Leaf spot / leaf blight",
+   "causal_agent": "Alternaria, Cercospora, Helminthosporium, Septoria, Colletotrichum spp.",
+   "symptoms": "Circular to irregular brown/black spots, often with concentric rings or yellow halo; spots merge and leaves dry.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use healthy seed.",
+    "Rotation.",
+    "Destroy crop debris.",
+    "Avoid overhead irrigation and dense canopy.",
+    "Balanced nutrition (potash)."
+   ],
+   "biological": "Trichoderma/Bacillus subtilis sprays and seed treatment.",
+   "chemical": "Mancozeb 80 WP, chlorothalonil, propineb, copper oxychloride or azoxystrobin+difenoconazole at first symptoms; repeat at 10–14 days if weather is humid.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__pokkah_boeng": {
+   "record_id": "GAP009",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Pokkah boeng",
+   "causal_agent": "Fusarium verticillioides (F. moniliforme), F. sacchari and related Fusarium spp.",
+   "symptoms": "Chlorotic, wrinkled, twisted and shortened young leaves at the top; leaf bases narrow; in severe cases top rot and 'knife-cut' lesions on the stalk. Common in hot humid weather after a dry spell.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow tolerant varieties.",
+    "Avoid excess nitrogen.",
+    "Ensure drainage.",
+    "Remove and burn badly affected tops/canes."
+   ],
+   "biological": "Trichoderma / Bacillus applications are being studied but are not yet standard.",
+   "chemical": "At first symptoms spray carbendazim 0.1%, copper oxychloride 0.2% or mancozeb 0.3% (TNAU), 2–3 sprays at about 15-day intervals.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_pokkah_boeng.html",
+    "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11677414/"
+   ]
+  },
+  "sugarcane__red_rot": {
+   "record_id": "PD0479",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Red rot (sugarcane)",
+   "causal_agent": "Colletotrichum falcatum",
+   "symptoms": "Leaves dry from tips; split cane shows red tissue with white cross-bands and sour smell.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow resistant varieties.",
+    "Use healthy setts from disease-free nurseries.",
+    "Uproot and burn infected clumps.",
+    "Avoid ratooning infected fields.",
+    "Rotation."
+   ],
+   "biological": "Trichoderma sett treatment.",
+   "chemical": "Sett treatment with thiophanate-methyl/carbendazim before planting (KP field advice uses thiophanate-methyl for root drying).",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Sugarcane-diseases-and-their-management.pdf",
+    "https://zarat.kp.gov.pk/crops",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "sugarcane__rust": {
+   "record_id": "PD0481",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Rust",
+   "causal_agent": "Puccinia / Uromyces / Phakopsora spp.",
+   "symptoms": "Orange-brown or yellow pustules on leaves/stems that release powdery spores; premature leaf drying.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow resistant varieties.",
+    "Timely sowing.",
+    "Remove volunteer plants and alternate hosts.",
+    "Balanced nitrogen."
+   ],
+   "biological": null,
+   "chemical": "On appearance: propiconazole 25 EC, tebuconazole, hexaconazole or tebuconazole+trifloxystrobin.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__sett_rot": {
+   "record_id": "GAP010",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Sett rot / pineapple disease",
+   "causal_agent": "Ceratocystis paradoxa (Thielaviopsis paradoxa)",
+   "symptoms": "Planted setts rot before or soon after germination; cut ends turn red then black inside with a pineapple smell; poor, gappy germination.",
+   "threshold": "Poor germination in patches",
+   "cultural": [
+    "Plant when soil is warm and moist but not waterlogged.",
+    "Avoid planting in cold or very wet soil.",
+    "Use healthy 2–3 bud setts and plant soon after cutting.",
+    "Avoid damaging setts.",
+    "Improve drainage.",
+    "Gap-fill from a nursery."
+   ],
+   "biological": "Trichoderma sett treatment.",
+   "chemical": "Dip setts before planting in carbendazim (about 0.1%) or propiconazole for 10–15 minutes.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://celkau.in/crops/cashcrops/Sugarcane/setrot.php",
+    "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_d7.html",
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ]
+  },
+  "sugarcane__smut": {
+   "record_id": "PD0483",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Smut (loose / flag / head / whip)",
+   "causal_agent": "Ustilago, Urocystis, Sporisorium spp.",
+   "symptoms": "Black powdery spore masses replacing ears/heads, or black streaks in leaves (flag smut); whip-like black shoot in sugarcane.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use certified clean seed/setts.",
+    "Uproot and burn smutted plants before spores spread.",
+    "Resistant varieties.",
+    "Rotation."
+   ],
+   "biological": null,
+   "chemical": "Seed treatment with a systemic fungicide (tebuconazole, carboxin+thiram, difenoconazole) before sowing; hot-water treatment of cane setts.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__yellow_disease": {
+   "record_id": "GAP020",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "category": "Viral disease (aphid-transmitted)",
+   "standard_name": "Sugarcane yellow leaf disease",
+   "causal_agent": "Sugarcane yellow leaf virus (SCYLV); spread by infected setts and the aphid Melanaphis sacchari",
+   "symptoms": "Yellowing of the midrib on the leaf underside, spreading to the blade; later the leaves turn yellow and dry from the tip; stunting and lower sugar.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Plant setts from healthy, virus-free nurseries (meristem/tissue culture).",
+    "Tolerant varieties.",
+    "Rogue badly affected clumps.",
+    "Avoid ratooning infected fields.",
+    "Adequate nutrition and irrigation."
+   ],
+   "biological": "Conserve aphid predators.",
+   "chemical": "No cure for the virus; control aphids where numerous with imidacloprid or thiamethoxam.",
+   "chemical_safety": true,
+   "data_note": "Similar yellowing can come from nitrogen deficiency or waterlogging; midrib yellowing on the leaf underside is the key sign.",
+   "mapping_note": null,
+   "sources": [
+    "https://sugarcane.icar.gov.in/wp-content/uploads/2022/08/YLD.pdf"
+   ]
+  },
+  "tomato__curl_virus": {
+   "record_id": "GAP021",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "category": "Viral disease (whitefly-transmitted)",
+   "standard_name": "Tomato leaf curl virus (ToLCV)",
+   "causal_agent": "Tomato leaf curl begomoviruses; vector whitefly Bemisia tabaci",
+   "symptoms": "Leaves curl upward/inward, crinkle and thicken, veins may yellow; plants stunted and bushy with few fruits.",
+   "threshold": "Whitefly 2–5 per leaf",
+   "cultural": [
+    "Resistant/tolerant hybrids.",
+    "Nursery under insect-proof net.",
+    "Rogue infected plants.",
+    "Barrier crop of maize/sorghum.",
+    "Remove weed hosts.",
+    "Crop-free period between plantings.",
+    "Yellow sticky traps."
+   ],
+   "biological": "Chrysoperla cards; neem oil; conserve parasitoids.",
+   "chemical": "No cure; control whitefly with imidacloprid/thiamethoxam drench at transplanting followed by flonicamid, pyriproxyfen, spirotetramat or acetamiprid; rotate.",
+   "chemical_safety": true,
+   "data_note": "Closely related to tomato yellow leaf curl (TYLCV); management is the same.",
+   "mapping_note": null,
+   "sources": [
+    "https://ipm.ifas.ufl.edu/pdfs/TYLCV.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ]
+  },
+  "tomato__early_blight": {
+   "record_id": "PD0221",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Early blight",
+   "causal_agent": "Alternaria solani",
+   "symptoms": "Brown spots with concentric rings ('target spots') on older leaves, stem lesions and fruit/tuber lesions.",
+   "threshold": "On appearance / monitor (no published threshold found)",
+   "cultural": [
+    "Rotation.",
+    "Remove infected debris.",
+    "Balanced fertilization (especially potash).",
+    "Mulching."
+   ],
+   "biological": "Bacillus subtilis.",
+   "chemical": "Mancozeb, chlorothalonil or propineb protectant sprays; difenoconazole or azoxystrobin when spreading.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "tomato__late_blight": {
+   "record_id": "PD0224",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "category": "Oomycete (water mould) disease",
+   "standard_name": "Late blight",
+   "causal_agent": "Phytophthora infestans",
+   "symptoms": "Water-soaked spots that turn brown-black, white mould on leaf underside in humid weather; rapid collapse of foliage; tuber and fruit rot.",
+   "threshold": "On appearance / monitor (no published threshold found)",
+   "cultural": [
+    "Certified disease-free seed.",
+    "Destroy cull piles.",
+    "Proper earthing up.",
+    "Dehaulm 2–3 weeks before harvest.",
+    "Avoid susceptible varieties.",
+    "Plant early."
+   ],
+   "biological": null,
+   "chemical": "Preventive protectants before symptoms at 7-day intervals: mancozeb, propineb or chlorothalonil (500–700 g/acre); in high-risk weather switch to premixes metalaxyl-M+mancozeb or cymoxanil+mancozeb (700 g/acre) or mandipropamid 250 SC (200 ml/acre); never under-dose metalaxyl (PAU).",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pau.edu/potato/lb_mang.php",
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "tomato__leaf_spot": {
+   "record_id": "PD0225",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Leaf spot / leaf blight",
+   "causal_agent": "Alternaria, Cercospora, Helminthosporium, Septoria, Colletotrichum spp.",
+   "symptoms": "Circular to irregular brown/black spots, often with concentric rings or yellow halo; spots merge and leaves dry.",
+   "threshold": "On appearance / monitor (no published threshold found)",
+   "cultural": [
+    "Use healthy seed.",
+    "Rotation.",
+    "Destroy crop debris.",
+    "Avoid overhead irrigation and dense canopy.",
+    "Balanced nutrition (potash)."
+   ],
+   "biological": "Trichoderma/Bacillus subtilis sprays and seed treatment.",
+   "chemical": "Mancozeb 80 WP, chlorothalonil, propineb, copper oxychloride or azoxystrobin+difenoconazole at first symptoms; repeat at 10–14 days if weather is humid.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "tomato__mosaic_virus": {
+   "record_id": "GAP022",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "category": "Viral disease (seed- and contact-transmitted)",
+   "standard_name": "Tomato mosaic virus (ToMV)",
+   "causal_agent": "Tomato mosaic tobamovirus (and TMV); spread by seed, hands, tools and plant debris",
+   "symptoms": "Light and dark green mosaic, leaf distortion and fern-leaf, stunting; uneven ripening or internal browning of fruit.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use resistant varieties (Tm-2² gene).",
+    "Certified or treated seed.",
+    "Wash hands with soap and dip in milk while handling plants.",
+    "Disinfect tools.",
+    "No smoking near plants.",
+    "Rogue infected plants.",
+    "Remove crop debris.",
+    "Rotation."
+   ],
+   "biological": null,
+   "chemical": "No chemical cure. Seed treatment: 10% trisodium phosphate soak for 15 minutes or dry heat at 70 °C for 2–4 days kills seed-borne virus.",
+   "chemical_safety": false,
+   "data_note": "Mosaic can also be cucumber mosaic virus (aphid-borne); if aphids are present, control them too.",
+   "mapping_note": null,
+   "sources": [
+    "https://ipm.ucanr.edu/legacy_assets/PDF/PMG/TomBrochure03.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/tabacco_diseases/tobacco_d7.html"
+   ]
+  },
+  "tomato__yellow_disease": {
+   "record_id": "GAP011",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "category": "Viral disease (whitefly-transmitted)",
+   "standard_name": "Tomato yellow leaf curl virus (TYLCV)",
+   "causal_agent": "Tomato yellow leaf curl begomovirus; vector whitefly Bemisia tabaci",
+   "symptoms": "Upward cupping and curling of leaflets with yellow margins, small leaves, bushy stunted plants, flower drop and very low fruit set (worst when infected young).",
+   "threshold": "Disease: on appearance (no cure). Whitefly: 2–5 per leaf",
+   "cultural": [
+    "Plant TYLCV-resistant/tolerant hybrids.",
+    "Raise nurseries under insect-proof net.",
+    "Remove and bag infected plants early.",
+    "Destroy old crops and weed hosts.",
+    "Leave a tomato-free gap between seasons.",
+    "Yellow sticky traps.",
+    "Reflective (silver) mulch.",
+    "Avoid planting next to infested crops."
+   ],
+   "biological": "Chrysoperla lacewing cards; conserve whitefly parasitoids (Encarsia, Eretmocerus); neem oil to reduce whitefly.",
+   "chemical": "No cure for the virus. Protect young plants from whitefly: imidacloprid or thiamethoxam drench at transplanting, then foliar flonicamid, pyriproxyfen, spirotetramat or acetamiprid as needed; rotate modes of action.",
+   "chemical_safety": true,
+   "data_note": "If symptoms are plain yellowing of older leaves without curling, also check for nitrogen/magnesium deficiency or root problems.",
+   "mapping_note": null,
+   "sources": [
+    "https://ipm.ifas.ufl.edu/pdfs/TYLCV.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ]
+  },
+  "wheat__aphid": {
+   "record_id": "PD0531",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Insect pest",
+   "standard_name": "Aphids",
+   "causal_agent": "Aphididae (e.g. Myzus, Aphis, Lipaphis, Schizaphis spp.)",
+   "symptoms": "Colonies on young shoots, leaves and ears suck sap; leaves curl and yellow; honeydew and sooty mould; some species transmit viruses.",
+   "threshold": "25 aphids per tiller",
+   "cultural": [
+    "Treat infested spots with a pressurized water spray (Punjab Pest Warning).",
+    "Avoid excess nitrogen.",
+    "Conserve natural enemies.",
+    "Spray only above threshold."
+   ],
+   "biological": "Conserve ladybird beetles, syrphid flies, lacewings (Chrysoperla cards) and parasitoid wasps (Aphidius); neem seed kernel extract 5% or neem oil on small colonies.",
+   "chemical": "Spray only above threshold: imidacloprid 200 SL, thiamethoxam 25 WG, acetamiprid 20 SP or flonicamid 50 WG; rotate modes of action.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://ipm.ucanr.edu/PMG/PESTNOTES",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__black_rust": {
+   "record_id": "PD0542",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Wheat rusts (yellow/stripe, brown/leaf)",
+   "causal_agent": "Puccinia striiformis f. sp. tritici; P. triticina",
+   "symptoms": "Yellow rust: yellow pustules in stripes on leaves; Brown rust: scattered orange-brown pustules; severe early attack can cut yield heavily.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow currently resistant varieties (check provincial list each year).",
+    "Avoid late sowing and excess nitrogen.",
+    "Avoid waterlogging.",
+    "Monitor especially in cool, wet spells."
+   ],
+   "biological": null,
+   "chemical": "Spray at first appearance, especially before flag leaf: propiconazole 25 EC (about 200 ml/acre) or tebuconazole+trifloxystrobin 75 WG, azoxystrobin+tebuconazole, picoxystrobin+propiconazole.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": "Black (stem) rust is managed with the same fungicides as the yellow and brown rusts.",
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__blast": {
+   "record_id": "PD0547",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Wheat blast",
+   "causal_agent": "Magnaporthe oryzae pathotype Triticum",
+   "symptoms": "Bleached spikes above a black lesion on the rachis; shrivelled grain.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use clean seed from blast-free areas.",
+    "Avoid early sowing in warm humid areas.",
+    "Report suspected cases."
+   ],
+   "biological": null,
+   "chemical": "Strobilurin+triazole sprays at heading where the disease is present.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__brown_rust": {
+   "record_id": "PD0542",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Wheat rusts (yellow/stripe, brown/leaf)",
+   "causal_agent": "Puccinia striiformis f. sp. tritici; P. triticina",
+   "symptoms": "Yellow rust: yellow pustules in stripes on leaves; Brown rust: scattered orange-brown pustules; severe early attack can cut yield heavily.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow currently resistant varieties (check provincial list each year).",
+    "Avoid late sowing and excess nitrogen.",
+    "Avoid waterlogging.",
+    "Monitor especially in cool, wet spells."
+   ],
+   "biological": null,
+   "chemical": "Spray at first appearance, especially before flag leaf: propiconazole 25 EC (about 200 ml/acre) or tebuconazole+trifloxystrobin 75 WG, azoxystrobin+tebuconazole, picoxystrobin+propiconazole.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__leaf_spot": {
+   "record_id": "PD0545",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Leaf spot / leaf blight",
+   "causal_agent": "Alternaria, Cercospora, Helminthosporium, Septoria, Colletotrichum spp.",
+   "symptoms": "Circular to irregular brown/black spots, often with concentric rings or yellow halo; spots merge and leaves dry.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use healthy seed.",
+    "Rotation.",
+    "Destroy crop debris.",
+    "Avoid overhead irrigation and dense canopy.",
+    "Balanced nutrition (potash)."
+   ],
+   "biological": "Trichoderma/Bacillus subtilis sprays and seed treatment.",
+   "chemical": "Mancozeb 80 WP, chlorothalonil, propineb, copper oxychloride or azoxystrobin+difenoconazole at first symptoms; repeat at 10–14 days if weather is humid.",
+   "chemical_safety": true,
+   "data_note": "Portal lists 'black mold'; on wheat this is black point / sooty mould of ears (Alternaria, Cladosporium) favoured by rain at maturity.",
+   "mapping_note": null,
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__mite": {
+   "record_id": "GAP023",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Mite pest",
+   "standard_name": "Wheat mites (brown wheat mite / wheat curl mite)",
+   "causal_agent": "Petrobia latens (brown wheat mite); Aceria tosichella (wheat curl mite, vector of wheat streak mosaic virus)",
+   "symptoms": "Brown wheat mite: fine yellow-white stippling, leaves bronze and dry, worse in dry rainfed wheat. Curl mite: leaf margins roll inward; may come with mosaic streaks.",
+   "threshold": "Brown wheat mite: several hundred mites per foot of row in dry conditions (Oklahoma State); act only if the crop is drought-stressed",
+   "cultural": [
+    "Rain or irrigation strongly reduces brown wheat mite.",
+    "Avoid drought stress.",
+    "Destroy volunteer wheat and grassy weeds 2–3 weeks before sowing (the 'green bridge') to manage curl mite and streak mosaic.",
+    "Avoid very early sowing."
+   ],
+   "biological": "Predatory mites and ladybirds (Stethorus).",
+   "chemical": "Brown wheat mite only if above threshold and no rain is expected: a registered acaricide such as abamectin or dimethoate per label. No effective chemical control for curl mite.",
+   "chemical_safety": true,
+   "data_note": "Mites are rarely economic in irrigated wheat in Pakistan; check for moisture stress first.",
+   "mapping_note": null,
+   "sources": [
+    "https://extension.okstate.edu/fact-sheets/mites-in-small-grains.html",
+    "https://ipm.ucanr.edu/agriculture/small-grains/mites"
+   ]
+  },
+  "wheat__powdery_mildew": {
+   "record_id": "PD0543",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Powdery mildew",
+   "causal_agent": "Erysiphales (Erysiphe, Podosphaera, Blumeria, Oidium spp.)",
+   "symptoms": "White powdery growth on leaves, stems and flowers; leaves yellow and dry; in mango flowers and young fruits drop.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Resistant varieties.",
+    "Adequate spacing and pruning for airflow.",
+    "Avoid excess nitrogen.",
+    "Remove infected shoots."
+   ],
+   "biological": "Bacillus subtilis or Ampelomyces products; potassium bicarbonate; neem oil.",
+   "chemical": "On first appearance: wettable sulphur 80 WP, hexaconazole, myclobutanil, difenoconazole or tebuconazole; cereals: propiconazole/tebuconazole.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://ipm.ucanr.edu/agriculture/apple/powdery-mildew/",
+    "https://ipm.ucanr.edu/PMG/PESTNOTES",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__rot": {
+   "record_id": "PD0544",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Fusarium head blight / root & crown rot (wheat)",
+   "causal_agent": "Fusarium graminearum, F. culmorum, F. pseudograminearum",
+   "symptoms": "Bleached spikelets with pink-orange mould; shrivelled grain; brown crown and lower stem (crown rot).",
+   "threshold": "On appearance",
+   "cultural": [
+    "Rotation away from maize/wheat.",
+    "Bury residues.",
+    "Avoid drought stress for crown rot.",
+    "Tolerant varieties."
+   ],
+   "biological": "Trichoderma seed treatment.",
+   "chemical": "Seed treatment tebuconazole/difenoconazole; at flowering metconazole/prothioconazole/tebuconazole in high-risk weather.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__smut": {
+   "record_id": "PD0541",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Smut (loose / flag / head / whip)",
+   "causal_agent": "Ustilago, Urocystis, Sporisorium spp.",
+   "symptoms": "Black powdery spore masses replacing ears/heads, or black streaks in leaves (flag smut); whip-like black shoot in sugarcane.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Use certified clean seed/setts.",
+    "Uproot and burn smutted plants before spores spread.",
+    "Resistant varieties.",
+    "Rotation."
+   ],
+   "biological": null,
+   "chemical": "Seed treatment with a systemic fungicide (tebuconazole, carboxin+thiram, difenoconazole) before sowing; hot-water treatment of cane setts.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__stem_fly": {
+   "record_id": "GAP012",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Insect pest (maggot)",
+   "standard_name": "Wheat shoot fly / stem fly",
+   "causal_agent": "Atherigona spp. (e.g. A. naqvii, A. oryzae) and related stem flies",
+   "symptoms": "Maggot bores into the central shoot of seedlings causing dead hearts that pull out easily; tillers killed; more common in early- or late-sown wheat and in warm spells.",
+   "threshold": "About 5% dead hearts",
+   "cultural": [
+    "Sow at the recommended time.",
+    "Use a slightly higher seed rate in problem fields.",
+    "Destroy volunteer cereals and grassy weeds.",
+    "Remove dead hearts in small plots."
+   ],
+   "biological": "Conserve natural enemies.",
+   "chemical": "Seed treatment with imidacloprid 70 WS or thiamethoxam 70 WS before sowing in fields with a history of shoot fly; foliar spray of a pyrethroid at early tillering only if dead hearts exceed threshold.",
+   "chemical_safety": true,
+   "data_note": "Evidence comes mainly from shoot fly in cereals (maize, sorghum); confirm the species locally.",
+   "mapping_note": null,
+   "sources": [
+    "https://epubs.icar.org.in/index.php/IJPP/article/view/105056",
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop_insectpest%20_cereals_maize.html"
+   ]
+  },
+  "wheat__yellow_rust": {
+   "record_id": "PD0542",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "category": "Fungal disease",
+   "standard_name": "Wheat rusts (yellow/stripe, brown/leaf)",
+   "causal_agent": "Puccinia striiformis f. sp. tritici; P. triticina",
+   "symptoms": "Yellow rust: yellow pustules in stripes on leaves; Brown rust: scattered orange-brown pustules; severe early attack can cut yield heavily.",
+   "threshold": "On appearance",
+   "cultural": [
+    "Grow currently resistant varieties (check provincial list each year).",
+    "Avoid late sowing and excess nitrogen.",
+    "Avoid waterlogging.",
+    "Monitor especially in cool, wet spells."
+   ],
+   "biological": null,
+   "chemical": "Spray at first appearance, especially before flag leaf: propiconazole 25 EC (about 200 ml/acre) or tebuconazole+trifloxystrobin 75 WG, azoxystrobin+tebuconazole, picoxystrobin+propiconazole.",
+   "chemical_safety": true,
+   "data_note": null,
+   "mapping_note": null,
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  }
+ },
+ "unmapped": []
+}

@@ -55,7 +55,7 @@ const JOBS = {
   import_market_prices:   { everyMinutes: 360, run: importMarketPrices },
   // Stored replies for retried offline requests; a week is far longer than any queue waits.
   prune_idempotency_keys: { everyMinutes: 360, run: () => idempotencyKeys.prune() },
-  // JazzCash Pro: settle payments the app stopped waiting for, and remind before
+  // Safepay Pro: settle checkouts nobody came back from, and remind before
   // a prepaid month ends — nothing renews by itself.
   billing_renewals:       { everyMinutes: 60, run: () => runBillingRenewals() },
 };

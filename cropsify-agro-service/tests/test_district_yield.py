@@ -30,14 +30,35 @@ def history(**levels: dict[int, float]) -> dict:
 # Which figure stands for the coming harvest
 # --------------------------------------------------------------------------- #
 
-def test_wheat_with_five_district_harvests_uses_the_model():
+def test_wheat_with_five_district_harvests_uses_the_bias_corrected_trend():
     h = history(district={y: 1300 + 30 * (y - 2020) for y in range(2020, 2026)},
                 province={2025: 1200}, national={2025: 1100})
     est = district_yield.estimate(h, "wheat", 2026)
     assert (est["method"], est["basis"]) == ("wheat_model", "district")
-    assert est["kg_per_acre"] == pytest.approx(1480)
-    assert est["wheat_model"]["mode"] == "trend_only"
+    run = est["wheat_model"]
+    factors = run["calibration"]["factors"]
+    assert run["mode"] == "trend_only" and run["trend_kg_per_acre"] == pytest.approx(1480)
+    assert (est["p10"], est["kg_per_acre"], est["p90"]) == pytest.approx(
+        (1480 * factors["p10"], 1480 * factors["p50"], 1480 * factors["p90"]))
+    assert district_yield.method_label(est["method"], run) == (
+        "district trend, bias-corrected (weather model tested: trend more accurate for Pakistan)")
+    assert "bias-corrected" in est["range_basis"]
+    assert any("8.1% against 10.2% uncorrected" in n and "80% of the time" in n
+               for n in est["notes"])
+    assert not any("years past the last official harvest" in n for n in est["notes"])
     assert est["observations"] == {"crop": 8, "province": 1, "district": 6}
+
+
+def test_two_years_past_the_last_harvest_says_the_correction_was_tested_one_ahead():
+    h = history(district={y: 1300 + 30 * (y - 2020) for y in range(2020, 2026)})
+    est = district_yield.estimate(h, "wheat", 2027)
+    assert any("tested 1 year ahead, but 2027 is 2 years past the last official harvest (2025)"
+               in n for n in est["notes"])
+
+
+def test_the_uncorrected_trend_keeps_its_old_label():
+    run = {"mode": "trend_only", "calibration": None}
+    assert district_yield.method_label("wheat_model", run) == district_yield.TREND_ONLY_LABEL
 
 
 def test_wheat_with_four_harvests_and_other_crops_use_the_district_average():
@@ -46,8 +67,22 @@ def test_wheat_with_four_harvests_and_other_crops_use_the_district_average():
     maize = district_yield.estimate(history(district={**four, 2018: 1, 2019: 1}), "maize", 2026)
     for est in (wheat, maize):
         assert (est["method"], est["kg_per_acre"]) == ("district_avg_4yr", 1150)
+        # lowest and highest of the four harvests - no bias factor
         assert (est["p10"], est["p90"]) == (1000, 1300) and est["years_used"] == [2022, 2023, 2024, 2025]
+        assert est["wheat_model"] is None
     assert any("needs 5 district harvests" in n for n in wheat["notes"])
+
+
+def test_a_november_2026_sowing_projects_the_trend_to_2027():
+    wheat = {"sowing": {"start": {"month": 11, "fortnight": 1}, "end": {"month": 12, "fortnight": 2}},
+             "harvest": {"start": {"month": 4, "fortnight": 1}, "end": {"month": 5, "fortnight": 1}}}
+    year = cal.harvest_year_for(wheat, date(2026, 10, 17), 11)
+    assert year == 2027
+    linear = {y: 1000 + 20 * (y - 2016) for y in range(2016, 2026)}   # data ends 2025
+    est = district_yield.estimate(history(district=linear), "wheat", year)
+    # the line extended to 2027 itself (1220), not to "last data year + 1" (1200)
+    assert est["harvest_year"] == 2027
+    assert est["wheat_model"]["trend_kg_per_acre"] == pytest.approx(1220)
 
 
 def test_the_average_falls_back_district_province_national():

@@ -14,26 +14,23 @@ class PlanLimits {
 }
 
 /// The landowner's plan — Billing & plan (`GET /billing`). Every field comes
-/// from the server, which takes it from JazzCash's own answer; the app never
+/// from the server, which takes it from Safepay's own answer; the app never
 /// decides it.
 class Billing {
   /// 'free' or 'pro' — the plan in force now.
   final String plan;
   final String planName;
 
-  /// Where Pro comes from: 'jazzcash', 'admin', 'default' — null on Free.
+  /// Where Pro comes from: 'paid', 'admin', 'default' — null on Free.
   final String? source;
 
   /// The end of the prepaid Pro period. Pro does not renew by itself.
   final DateTime? paidUntil;
 
-  /// The JazzCash account that paid, masked: "0300•••4567".
-  final String? wallet;
-
-  /// A payment still waiting for the landowner's MPIN, or for JazzCash.
+  /// A Safepay checkout opened but not yet confirmed paid or failed.
   final bool hasPendingPayment;
 
-  /// Whether Upgrade / Renew can take a payment now — false while a whole
+  /// Whether Upgrade / Renew can open a checkout now — false while a whole
   /// period is already paid ahead, for admin-given Pro, or with no gateway.
   final bool canPay;
   final PlanLimits limits;
@@ -44,7 +41,7 @@ class Billing {
   final PlanLimits proLimits;
   final PlanLimits freeLimits;
 
-  /// False until the server has JazzCash credentials — the upgrade button says so.
+  /// False until the server has Safepay keys — the upgrade button says so.
   final bool paymentsEnabled;
 
   const Billing({
@@ -52,7 +49,6 @@ class Billing {
     required this.planName,
     this.source,
     this.paidUntil,
-    this.wallet,
     this.hasPendingPayment = false,
     this.canPay = false,
     this.limits = const PlanLimits(),
@@ -74,7 +70,6 @@ class Billing {
       planName: j['planName'] as String? ?? 'Cropsify Free',
       source: j['source'] as String?,
       paidUntil: DateTime.tryParse('${j['paidUntil'] ?? ''}')?.toLocal(),
-      wallet: j['wallet'] as String?,
       hasPendingPayment: j['pendingPayment'] != null,
       canPay: j['canPay'] == true,
       limits: PlanLimits.fromJson(j['limits'] as Map<String, dynamic>?),
@@ -90,22 +85,38 @@ class Billing {
 
   bool get isPro => plan == 'pro';
 
-  /// Paid through JazzCash — so there is a "paid until" date and a Renew button.
-  bool get isPaid => isPro && source == 'jazzcash';
+  /// Paid through Safepay — so there is a "paid until" date and a Renew button.
+  bool get isPaid => isPro && source == 'paid';
 
   /// Paid Pro ending within a week: the screen nudges towards Renew.
   bool get endsSoon =>
       isPaid && paidUntil != null && paidUntil!.difference(DateTime.now()) < const Duration(days: 7);
 }
 
-/// What `POST /billing/pay` and `POST /billing/refresh` answer: how the payment
-/// went, and the plan after it.
+/// What `POST /billing/checkout` answers: the Safepay page to open, and the
+/// plan with the new payment pending.
+class BillingCheckout {
+  final String checkoutUrl;
+  final String txnRefNo;
+  final Billing billing;
+
+  const BillingCheckout({required this.checkoutUrl, required this.txnRefNo, required this.billing});
+
+  factory BillingCheckout.fromJson(Map<String, dynamic> j) => BillingCheckout(
+        checkoutUrl: j['checkoutUrl'] as String,
+        txnRefNo: j['txnRefNo'] as String? ?? '',
+        billing: Billing.fromJson(j['billing'] as Map<String, dynamic>),
+      );
+}
+
+/// What `POST /billing/refresh` answers: how the payment went, as the server
+/// has just asked Safepay, and the plan after it.
 class BillingPaymentResult {
-  /// 'paid', 'pending' (waiting for the MPIN or for JazzCash) or 'failed'.
-  /// Null from a refresh with nothing pending.
+  /// 'paid', 'pending' (not finished, or not confirmed yet) or 'failed'.
+  /// Null when nothing was pending.
   final String? status;
 
-  /// JazzCash's own words — e.g. why a payment was declined.
+  /// Why a payment failed, in Safepay's terms (e.g. "The payment was cancelled").
   final String? message;
   final Billing billing;
 

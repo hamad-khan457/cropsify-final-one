@@ -19,7 +19,7 @@ Legend: **Done** — works end to end, API + client · **Partial** — some laye
 | 3. Satellite monitoring & alert agent | **Done** | **Done** | ✅ real Sentinel-2 via Earth Search (no account) or Earth Engine; U-Net replaced by stated statistical checks |
 | 4. Manager appointment & supervision | **Done** | **Done** | ✅ |
 | 5. Task management & delegation | **Done** | **Done** | ✅ manager + worker flows wired 2026-10-02; per-subtask worker assignment UI missing |
-| 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection wired on-device; **no treatment knowledge base** |
+| 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection wired on-device; treatment steps for all 57 disease classes (bundled table); no treatment history yet |
 | 7. Financial overview & expense approval | **Done** | **Partial** | Budgets are set only while assigning/inviting a manager; no standalone budget editor, vendors or CSV export |
 | 8. Weather intelligence | **Done** | **Done** | ✅ crop-stage advisory (FAO-56 water balance), hourly spray windows, 2-year history vs yield, manager banner — 2026-10-14 |
 | 9. Agentic AI assistant | **Partial** | **Partial** | Briefing (FE-2) done; chat/NLP **[ML GAP]** |
@@ -32,8 +32,8 @@ Legend: **Done** — works end to end, API + client · **Partial** — some laye
 tests, each naming the file it protects. Nothing else checks that the two halves agree.
 
 **5 of 10 modules are built end to end** (2, 3, 4, 5, 8); modules 1 and 7 lack app screens listed below. The rest carries real ML or data-sourcing risk: the
-disease treatment knowledge base (M6 — a *data* gap; the classifier itself
-is wired and runs on-device) and the assistant's NLP (M9). Each is structured so the backend contract, notifications
+disease treatment history (M6 — classifier and per-class treatment steps are in; what was
+applied and whether it worked is not recorded) and the assistant's NLP (M9). Each is structured so the backend contract, notifications
 and task creation land first and the model arrives behind a stub.
 
 ## Module 1 — User management & role-based field operations
@@ -155,8 +155,8 @@ that would walk them.
 |---|---|---|---|
 | 1 | Image-based detection | **Done** | On-device TFLite (`lib/data/ml/disease_detection_service.dart`), 67 classes over 10 crops. `crop_scan_screen.dart` captures, classifies and records via `POST /scan/predict`. No photo leaves the phone |
 | 2 | Detailed diagnostics | **None** | No disease knowledge base. `agro_kb` covers crops/zones/calendar, not diseases or pests. The scan screen says so rather than inventing a diagnosis |
-| 3 | Treatment recommendations | **None** | The scan opens a *task* naming the disease and its confidence; what to apply is left to the person treating the field. Inventing a chemical and a dose off a 76% guess is the one output here that could cost a crop |
-| 4 | Safety & IPM | **None** | Blocked on FE-2/3 — there is no treatment to attach safety guidance to |
+| 3 | Treatment recommendations | **Partial** | The scan screen shows step-by-step treatment (symptoms, threshold, cultural, biological, chemical) from `ml/knowledge/crop_pest_disease_control.csv`, built into `cropsify/assets/ml/treatments.json` by `ml/knowledge/build_treatments.py`. All 57 disease classes are mapped to a crop-specific entry: PD rows from the KP/Punjab portal data, GAP001–GAP023 written for the classes the portal did not cover. A class removed from the mapping shows no guidance rather than a guess. The task created from a scan carries the steps |
+| 4 | Safety & IPM | **Partial** | Steps run cultural → biological → chemical, and the chemical step carries the registered-products / label-dose / PHI warning. No PPE or re-entry guidance |
 | 5 | Detection & treatment history | **Partial** | `scans` table + `GET /scan/history` store every detection with its top-5 and crop. No treatment record, no before/after, no effectiveness rating |
 | 6 | Preventive recommendations | **None** | |
 
@@ -242,7 +242,7 @@ An audit found the manager and worker sides of the app far less wired than this 
 Still not wired: worker photo proof (needs an upload a worker may make without parcel access),
 choosing a worker per subtask in the manager UI, budgets/vendors/export screens, and the AI chat. **Help & support is now real** (see Module 10 row 8). **Billing & plan is now real (beyond the SRS)**: Free /
 Pro with limits the server enforces (402 `PLAN_LIMIT`), Pro bought one prepaid month at a time through
-**JazzCash's Mobile Wallet API** (MPIN approval on the phone, sandbox), renewal reminders, admin grant
+**Safepay's hosted checkout** (sandbox; card typed on Safepay's page), renewal reminders, admin grant
 from the web panel — see [BILLING-SETUP.md](BILLING-SETUP.md). **Security & devices is now real**: every phone
 logged in to the account with model, city and login time, log out one or all others (immediate), real
 sign-out sheet.
@@ -253,7 +253,7 @@ sign-out sheet.
 |---|---|---|
 | Push notifications (FCM) | SI-6, CI-6, most ER rows | **Done, pending setup.** `notify()` → FCM to every registered phone (`device_tokens`), urgent/general Android channels, taps open the matching screen. Off until the Firebase project is configured ([PUSH-SETUP.md](PUSH-SETUP.md)). Tested on Android; iOS configured, unverified |
 | Firebase Auth / Storage / Realtime DB | OE-7, SI-6 | **Deliberately not used** for auth — see [ARCHITECTURE.md](ARCHITECTURE.md#deliberate-divergences-from-the-srs). Storage still needed for photo proof and receipts |
-| File/photo upload | FR5.14, FR5.20, FR7.12, CI-4 | **Done.** `attachments` module stores task proof and expense receipts on a local volume with GPS metadata. Not object storage — a deployment concern, not a gap in behaviour |
+| File/photo upload | FR5.14, FR5.20, FR7.12, CI-4 | **Done.** `attachments` module stores task proof and expense receipts with GPS metadata, on a local volume by default or in an S3 bucket with `STORAGE_DRIVER=s3` ([STORAGE-SETUP.md](STORAGE-SETUP.md)) |
 | Urdu i18n + TTS/STT | CON-5, FR1.37, FR5.19, FR9.2 | **None.** Urdu strings are hardcoded, no localisation layer |
 | Live market prices (PASSCO) | FR2.10, ER13 | **Partial.** No public PASSCO API exists; AMIS.pk (Punjab mandis) is scraped every 6 h into `mandi_prices`, and each crop's Punjab price is the median FQP that day (18 of 21 crops). App screen `market_prices_screen.dart` shows the price, its status and every mandi's quote. Not covered: other provinces (national placeholder until an admin enters one), sugarcane/berseem/soybean, harvest-time price forecasting, input costs (still admin figures) |
 | AES-256 at-rest encryption | NFR-S3 | **None.** Passwords are bcrypt-hashed; other sensitive columns are plaintext |
@@ -269,6 +269,6 @@ Ordered by what unblocks the most, not by SRS number. Rationale in [GOAL.md](GOA
 3. **Attendance & wages (M1 FE-6/11)** — the geofence can use the PostGIS boundary already built
 4. **Expenses & budgets (M7)** — needs file upload, which tasks also need
 5. **Weather (M8)** — cheapest external integration, feeds advisories
-6. ~~Wire the disease model (M6 FE-1)~~ — **done.** What remains in M6 is the treatment knowledge base (FE-2/3/4), which is a data-sourcing problem, not an ML one
+6. ~~Wire the disease model (M6 FE-1)~~ — **done.** Treatment steps are in for all 57 disease classes (FE-2/3); what remains is treatment history (FE-4)
 7. ~~Satellite pipeline (M3)~~ — **done** on real Sentinel-2; the one divergence (no U-Net) is stated in ARCHITECTURE.md
 8. **AI assistant (M9)** — retrieval over data that must exist first

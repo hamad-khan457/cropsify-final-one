@@ -80,14 +80,18 @@ everything under `/api/v1` 200 req/15 min.
 | DELETE | `/auth/sessions/:id` | access | Log out one phone (404 if not the caller's) |
 | PUT | `/auth/sessions/current/location` | access | `{ location }` — the phone's GPS-named city; replaces the IP-based guess (ip-api.com, public IPs only, background) |
 | POST | `/auth/forgot-password` · `/auth/reset-password` | — | Emailed link |
+| POST | `/auth/forgot-password/me` | access | The same emailed link, sent to the signed-in account's own address ("Forgot password?" on Change password). Returns `email`. When that link is used, this session stays signed in and every other device is signed out; a link from `/auth/forgot-password` still signs out all of them |
 | POST | `/auth/forgot-password-otp` · `/auth/reset-password-otp` | — | OTP variant for the mobile app |
 
 ## Users — `/users` (all authenticated, self-scoped)
 
 | Method | Path | Notes |
 |---|---|---|
-| GET / PATCH | `/users/me` | Profile |
-| PUT | `/users/me/password` | Requires the current password |
+| GET / PATCH | `/users/me` | Profile. PATCH takes `fullName`, `phone`, `qualification` (≤120 chars; send `""` to clear, omit to keep) and returns `user` with `qualification` and `photo_id` |
+| PUT | `/users/me/password` | `currentPassword`, `newPassword`. Wrong current → 400 `field: currentPassword`; same as current → 422 `field: newPassword` |
+| PUT / DELETE | `/users/me/photo` | PUT `{ attachmentId }` — a `profile_photo` attachment this user uploaded (anything else is 404 `field: attachmentId`). The replaced or removed picture is deleted, file and row. Returns `user` |
+| POST | `/users/me/email` | `{ newEmail, password }` → mails a 6-digit code to `newEmail`; the account keeps its email until it is confirmed. Wrong password 400 `field: password`; address in use 409 `field: newEmail`; mail failure 503 with nothing left pending. Rate-limited like auth |
+| POST | `/users/me/email/verify` | `{ otp }` → moves the account and returns `user`; the old address gets a notice. Wrong code 400 `field: otp`; `OTP_MAX_ATTEMPTS` wrong codes 429 `OTP_ATTEMPTS_EXCEEDED`; expired 400 `OTP_EXPIRED`. Either ends the request |
 | GET / PUT | `/users/me/notifications` | `preferences` (`push_alerts`, `email_digest`, `sms_alerts`, quiet hours) and, on GET, `channels: { push, email, sms, phone }` — what this server can deliver on. PUT changes only the fields sent; an explicit `null` clears quiet hours. Each switch is acted on: push (FCM, respects quiet hours unless urgent), email (the 19:00 PKT daily summary, `jobs/digest.jobs.js`, only on days with news, once a day via `email_digests`), SMS (urgent types only, Twilio — **written but off** until `TWILIO_*` are set; logs what it would send) |
 | GET | `/users/me/export` | User's own data (FR1.4) |
 | DELETE | `/users/me` | Deactivate |
@@ -158,7 +162,10 @@ official district data, never labelled as model output),
 `p10_kg_per_acre` / `p90_kg_per_acre` and `harvest_year`; `economics.parcel` adds `production_40kg` and
 `gross_revenue_range_pkr`. `gross_revenue_*` is **revenue before costs** (`economics.labels` says so);
 `profit_*` = revenue before costs − input cost, and is what the ranking uses.
-`economics.input_cost_is_placeholder` flags the starter data's indicative input costs.
+`economics.input_cost_is_placeholder` flags the starter data's indicative input costs, and
+`economics.price_status` (`live`, `stale`, `manual`, `placeholder`) says how far to trust the price.
+Each comma-separated part of the parcel's location is tried as the district name; placement by the
+boundary's coordinates is kept only when none of them is a known district.
 
 ## Scan — `/scan` (authenticated)
 
@@ -212,7 +219,11 @@ in that service; an unknown type throws rather than silently writing a row nobod
 | GET | `/attachments/:id/file` | Streams the bytes, `Content-Disposition: inline` |
 | DELETE | `/attachments/:id` | Uploader only |
 
-`kind` ∈ `task_proof` · `expense_receipt` · `parcel_document` · `profile_photo`.
+`kind` ∈ `task_proof` · `expense_receipt` · `parcel_document` · `profile_photo`. A `profile_photo` must be
+JPEG or PNG, and is used through `PUT /users/me/photo`. While it is someone's current picture any
+signed-in user may fetch it — it is shown wherever its owner is (the hiring list, a parcel's manager); a
+replaced or unused upload stays its uploader's alone. `GET /managers/search`, `GET /managers/:id` and
+`GET /managers/assignments` carry each manager's `photo_id` and `qualification`.
 
 - **The file type is decided from its leading bytes**, not from `Content-Type` or the extension, and a
   mismatch between the two is refused rather than quietly re-labelled. JPEG, PNG and PDF only.
@@ -470,25 +481,35 @@ because nothing measures it yet.
 ## Billing & plan — `/billing` (landowner)
 
 Free (2 parcels) or Pro (PKR 4,500 / month: 8 parcels). Every feature — managers, satellite and the
-rest — is on both; the plans differ only in parcel count. Paid through **JazzCash's Mobile Wallet API**,
-one prepaid 30-day period at a time — nothing renews by itself. Limits and the price live in
-`billing/plans.js`; the plan is never taken from the app — only JazzCash's signed answer makes anyone Pro.
+rest — is on both; the plans differ only in parcel count. Paid through **Safepay's hosted checkout**
+(Payments 2.0), one prepaid 30-day period at a time — nothing renews by itself. Limits and the price live
+in `billing/plans.js`; the plan is never taken from the app — only Safepay's own answer about the
+payment, asked by the server, makes anyone Pro.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/billing` | `plan`, `planName`, `source` (`jazzcash`/`admin`/`default`/null), `paidUntil`, `wallet` (masked, `0300•••4567`), `pendingPayment {txnRefNo, amountPkr, createdAt}` or null, `canPay`, `limits`, `usage {parcels,managers}`, `pro {pricePkr, interval, periodDays, limits}`, `free`, `paymentsEnabled` |
-| POST | `/billing/pay` | Body `{ mobileNumber: "03XXXXXXXXX", cnicLast6: "123456" }` (422 field errors otherwise; `+92`/spaces accepted). The server makes the reference, takes the amount from `plans.js`, and calls JazzCash, which asks the landowner for their MPIN — the request is held open up to ~70 s. Answers `{ payment: { txnRefNo, amountPkr, status: paid\|pending\|failed, message }, billing }`. Paid adds 30 days from today or from the current `paidUntil`, whichever is later. 409 admin-given Pro, a full period already paid ahead, or `code: PAYMENT_PENDING` while an earlier payment may still be approved (3 min). 503 JazzCash credentials missing |
-| POST | `/billing/refresh` | Asks JazzCash (status inquiry) about the newest pending payment and settles it. Same answer shape; `payment: null` when nothing is pending |
+| GET | `/billing` | `plan`, `planName`, `source` (`paid`/`admin`/`default`/null), `paidUntil`, `pendingPayment {txnRefNo, amountPkr, createdAt}` or null, `canPay`, `limits`, `usage {parcels,managers}`, `pro {pricePkr, interval, periodDays, limits}`, `free`, `paymentsEnabled` |
+| POST | `/billing/checkout` | 201 `{ txnRefNo, amountPkr, checkoutUrl, billing }`. The server makes the order id, takes the amount from `plans.js` (anything in the body is ignored), opens a Safepay payment session and returns the hosted checkout link for the app to open in the browser. 409 admin-given Pro or a full period already paid ahead; 503 Safepay keys missing; 502 Safepay not answering (the attempt is recorded as failed) |
+| POST | `/billing/refresh` | Asks Safepay about the newest pending payment (`GET /reporter/api/v1/payments/:tracker`) and settles it. `{ payment: { txnRefNo, amountPkr, status: paid\|pending\|failed, message } or null, billing }` |
+
+**Safepay's side — `/billing/safepay`, no login** (mounted before the JSON parser; rate-limited):
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/billing/safepay/return/:ref` | Where Safepay sends the browser after paying (`?tracker=`). HTML page. The visit proves nothing: a tracker that is not this payment's is ignored, otherwise the server asks Safepay and settles |
+| GET | `/billing/safepay/cancel/:ref` | "Cancel" on the checkout page. Safepay is asked first; the payment is closed as failed only if it was not paid |
+| POST | `/billing/safepay/webhook` | Optional (needs a public URL). `X-SFPY-SIGNATURE` must be the HMAC-SHA512 of the body with `SAFEPAY_WEBHOOK_SECRET` (400 otherwise); the tracker is then looked up and Safepay asked, as everywhere |
+
+Paid means Safepay reports the tracker `TRACKER_ENDED` **for the amount we asked** (in paisa);
+`TRACKER_CANCELLED`/`EXPIRED` is failed; anything else stays pending. A payment leaves `pending` once, so
+settling it twice (return page, refresh, webhook, job) extends Pro once. The hourly `billing_renewals`
+job settles checkouts nobody came back from, sends a reminder 3 days before `paidUntil`
+(`billing_expiring`) and a notice when it has passed (`billing_expired`).
 
 Limits are checked where things are added: `POST /parcels` counts against the plan's parcel limit. The
 manager and satellite checks (`POST /managers/*`, `GET /satellite/parcels/:id[/history]`) still read
 `plans.js`, but both plans allow them, so they never refuse today. A lapsed plan never deletes
 anything — only new parcels are refused.
-
-No callback URL is needed. A payment the app stopped waiting for is settled by `/billing/refresh` or by
-the hourly `billing_renewals` job, which also sends a reminder 3 days before `paidUntil`
-(`billing_expiring`) and a notice when it has passed (`billing_expired`). A payment settled twice
-extends Pro once. CNIC digits and full wallet numbers are never stored.
 
 ## Help & support — `/support` (landowner, manager, worker)
 

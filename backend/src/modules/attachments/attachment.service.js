@@ -81,6 +81,11 @@ async function getForUser(id, userId) {
       && await require('../support/support.service').canSeePhoto(userId, id)) {
     return attachment;
   }
+  // A profile picture is seen by anyone shown its owner, while it is in use.
+  if (attachment.kind === 'profile_photo'
+      && await require('../users/users.service').canSeeProfilePhoto(id)) {
+    return attachment;
+  }
   // A salary receipt is seen by the manager it was paid to as well as the
   // landowner who uploaded it.
   if (attachment.kind === 'salary_receipt'
@@ -90,10 +95,11 @@ async function getForUser(id, userId) {
   throw notFound();
 }
 
-/** The absolute path to stream, resolved safely inside the uploads root. */
-async function getFileForUser(id, userId) {
+/** The row and a stream of its bytes, from whichever storage driver holds them. */
+async function openFileForUser(id, userId) {
   const attachment = await getForUser(id, userId);
-  return { attachment, absolutePath: storage.resolve(attachment.storage_path) };
+  const { stream, size } = await storage.open(attachment.storage_path);
+  return { attachment, stream, size };
 }
 
 /** Row first, then bytes — a deleted row with a stray file beats a missing file with a live row. */
@@ -104,4 +110,4 @@ async function remove(id, userId) {
   return deleted.id;
 }
 
-module.exports = { upload, getForUser, getFileForUser, remove };
+module.exports = { upload, getForUser, openFileForUser, remove };

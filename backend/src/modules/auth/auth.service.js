@@ -544,7 +544,7 @@ async function reportSessionLocation(sessionId, location) {
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
 
-async function forgotPassword(email) {
+async function forgotPassword(email, { keepSessionId = null } = {}) {
   const user = await repo.findUserByEmail(email);
   // Always return the same message to prevent email enumeration
   if (!user || !user.is_active) return { message: 'If that email exists, a reset link was sent.' };
@@ -553,7 +553,7 @@ async function forgotPassword(email) {
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
   const expiresAt = new Date(Date.now() + RESET_EXPIRES_MINUTES * 60 * 1000);
 
-  await repo.createPasswordReset({ userId: user.id, tokenHash, expiresAt });
+  await repo.createPasswordReset({ userId: user.id, tokenHash, expiresAt, keepSessionId });
 
   const resetLink = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${rawToken}`;
 
@@ -563,6 +563,18 @@ async function forgotPassword(email) {
   });
 
   return { message: 'If that email exists, a reset link was sent.' };
+}
+
+/**
+ * "Forgot password?" from the change-password screen: the same link, sent to
+ * the account's own address, but the phone that asked stays signed in when the
+ * reset is used — so the user can come back and carry on. Others are signed out.
+ */
+async function forgotPasswordSignedIn(userId, sessionId) {
+  const user = await repo.findUserById(userId);
+  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+  await forgotPassword(user.email, { keepSessionId: sessionId || null });
+  return { email: user.email, message: `A reset link was sent to ${user.email}` };
 }
 
 // ─── OTP-based Password Reset ─────────────────────────────────────────────────
@@ -632,7 +644,14 @@ async function resetPassword(rawToken, newPassword) {
   const passwordHash = await hashPassword(newPassword);
   await repo.updatePassword(record.user_id, passwordHash);
   await repo.markPasswordResetUsed(record.id);
-  await repo.revokeAllUserTokens(record.user_id);
+  if (record.keep_session_id) {
+    // Asked for from a signed-in phone: that one stays, every other device goes.
+    const sessions = await repo.revokeOtherSessions(record.user_id, record.keep_session_id);
+    await notificationsService().removeDevicesForSessions(sessions);
+    forgetSessions(sessions);
+  } else {
+    await repo.revokeAllUserTokens(record.user_id);
+  }
 
   return { message: 'Password reset successfully. Please log in.' };
 }
@@ -660,6 +679,7 @@ module.exports = {
   logoutOtherSessions,
   reportSessionLocation,
   register,
+  forgotPasswordSignedIn,
   verifyOtp,
   verifyOtpByEmail,
   resendOtp,

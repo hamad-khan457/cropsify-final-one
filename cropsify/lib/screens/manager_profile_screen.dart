@@ -6,6 +6,7 @@ import '../data/models/manager_model.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/user_avatar.dart';
 import 'assign_manager_sheet.dart';
 import 'manager_performance_screen.dart';
 
@@ -139,21 +140,25 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
         hired ? 'Hired' : (_m.isAvailable ? 'Available' : 'Not available');
     return Row(
       children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.brass)),
-          child:
-              Center(child: Text(_m.initials, style: AppText.serif(size: 21))),
-        ),
+        UserAvatar(
+            photoId: _m.photoId,
+            initials: _m.initials,
+            size: 64,
+            initialsSize: 21),
         const SizedBox(width: 16),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(_m.fullName, style: AppText.serif(size: 26, height: 1.1)),
+              if (_m.qualification != null) ...[
+                const SizedBox(height: 4),
+                Text(_m.qualification!,
+                    style: AppText.sans(
+                        size: 12.5,
+                        color: AppColors.body,
+                        weight: FontWeight.w500)),
+              ],
               const SizedBox(height: 6),
               Kicker(
                 '${_m.location ?? 'Location not given'} — '

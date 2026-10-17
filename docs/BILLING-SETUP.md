@@ -1,8 +1,9 @@
 # Billing & plan — one-time setup
 
-Cropsify's **Free / Pro** plans are paid through **JazzCash's Mobile Wallet API**. Until the steps below
-are done, billing still works (plans, limits, the Billing & plan screen and the admin's **Grant Pro**),
-but the **Upgrade to Pro** button says "Payments are not set up on the server yet".
+Cropsify's **Free / Pro** plans are paid through **Safepay**, a Pakistani payment gateway. Until the
+steps below are done, billing still works: plans, limits, the Billing & plan screen and the admin's
+**Grant Pro**. The only difference is that **Upgrade to Pro** says "Payments are not set up on the
+server yet".
 
 | | Free | Pro — PKR 4,500 / 30 days |
 |---|---|---|
@@ -17,76 +18,91 @@ parcels.
 
 ## How paying works
 
-1. The landowner opens Billing & plan and taps **Upgrade to Pro** (or **Renew**). They enter their
-   JazzCash mobile number and the last 6 digits of their CNIC.
-2. The server creates the payment reference, takes the amount from `plans.js`, and calls JazzCash. The
-   request and the answer are both signed with HMAC-SHA256 (`pp_SecureHash`).
-3. JazzCash asks the landowner, on their phone, to approve with their **MPIN**. The app waits, for up to
-   about a minute.
-4. If JazzCash's signed answer says paid, Pro runs for **30 days**. The days count from today, or from
-   the current end date if Pro is still running.
+1. The landowner opens Billing & plan and taps **Upgrade to Pro** (or **Renew**).
+2. The server creates the order and takes the amount from `plans.js`. It then opens a Safepay payment
+   session and returns the link to Safepay's checkout page.
+3. The app opens that page in the phone's browser. The landowner pays there; the card is typed into
+   Safepay's page and never reaches Cropsify.
+4. Safepay sends the browser back to a Cropsify page, `PUBLIC_URL/api/v1/billing/safepay/return/…`.
+   The server **asks Safepay** whether the payment ended, and for the right amount. Only then does Pro
+   run for **30 days**, counted from today or from the current end date if Pro is still running.
+5. Back in the app, the Billing screen asks the server again and shows Pro.
 
-JazzCash has **no auto-renewing subscription**, so Pro does not renew by itself. The hourly
-`billing_renewals` job does three things:
-- It settles any payment the app stopped waiting for.
+Nothing renews by itself. The hourly `billing_renewals` job does three things:
+- It settles any checkout nobody came back from.
 - It sends a reminder 3 days before Pro ends.
 - It sends a notice once Pro has ended.
 
-No callback URL is needed, so this works on a laptop with no public address. Cropsify stores the wallet
-number only in masked form (`0300•••4567`) and never stores the CNIC digits.
+## 1. Sandbox account (browser)
 
-## 1. Get sandbox credentials (browser)
-
-1. Register as a merchant at <https://sandbox.jazzcash.com.pk>. Sandbox access is free.
-2. In the sandbox portal, find the merchant's **Merchant ID**, **Password** and **Integrity Salt**
-   (also called the hash key).
-3. In the same portal, download the **Mobile Wallet REST API (v2.0)** integration guide. Note the test
-   wallet number and the test CNIC digits it lists for the sandbox.
+1. Sign up at <https://sandbox.api.getsafepay.com>. This is the sandbox site, separate from
+   www.getsafepay.com. The dashboard shows a **TEST MODE** banner.
+2. Go to **Developer → API** and copy the **public key** (starts with `sec_`) and the **secret key**.
+   Never paste the secret key into a chat, a screenshot or a commit. If it leaks, regenerate it there.
 
 ## 2. Put them in `.env` (the project's root `.env`, next to `docker-compose.yml`)
 
 ```
-JAZZCASH_MERCHANT_ID=MC12345
-JAZZCASH_PASSWORD=...
-JAZZCASH_INTEGRITY_SALT=...
-JAZZCASH_ENV=sandbox
+SAFEPAY_API_KEY=sec_...
+SAFEPAY_SECRET_KEY=...
+SAFEPAY_ENV=sandbox
+# This API's address as the PHONE reaches it — Safepay sends the browser back here.
+PUBLIC_URL=http://192.168.1.20:5000
 ```
 
-Then restart the API with `docker compose up -d backend`. The app needs no change. The salt and the
-password never leave the server. Do not commit `.env`.
+**`PUBLIC_URL` must be reachable from the phone's browser:**
+- Real phone on Wi-Fi: `http://<this PC's LAN IP>:5000`.
+- Phone over USB with `adb reverse tcp:5000 tcp:5000`: `http://127.0.0.1:5000`.
+- Emulator: `http://10.0.2.2:5000`.
 
-If there are `STRIPE_*` lines left in `.env` from the earlier Stripe setup, delete them. Nothing reads
-them any more.
+Then restart the API with `docker compose up -d backend`. The app needs no change, and the secret key
+never leaves the server.
+
+If there are `STRIPE_*` or `JAZZCASH_*` lines left in `.env` from earlier builds, delete them. Nothing
+reads them any more.
 
 ## 3. Try it on the phone
 
-1. Sign in as a landowner, then go to Profile → **Billing & plan** → **Upgrade to Pro**.
-2. Enter the sandbox test wallet number and CNIC digits from the integration guide, then tap **Pay**.
-3. Approve the payment the way the sandbox guide describes. You should then see "You're on Cropsify Pro
-   until …". The screen shows **JazzCash 03XX•••XXXX** and the paid-until date, and the Profile row says
-   **Pro**.
+1. Sign in as a landowner, then go to Profile → **Billing & plan** → **Upgrade to Pro**. Safepay's page
+   opens in the browser.
+2. Pay with a sandbox test card. Use any future expiry date and any CVV.
+   - `4456 5300 0000 1005` succeeds.
+   - `4000 0000 0000 2503` succeeds after a 3-D Secure step.
+   - `4456 5300 0000 1013` is declined.
+3. The browser lands on "You're on Cropsify Pro". Switch back to the app: Billing & plan shows **Pro**
+   and the paid-until date.
 
-If the app says it is waiting, tap **Check payment** later. The server asks JazzCash by reference
-(a status inquiry). The hourly job does the same check on its own.
+If the page says "Waiting for Safepay", go back to the app and tap **Check payment**. The server asks
+Safepay again, and the hourly job does the same on its own.
 
-Every attempt is a row in the `payments` table, with JazzCash's response code and message. The sandbox
-portal's transaction list shows the same reference (`T…`).
+Every attempt is a row in the `payments` table, with Safepay's tracker (`provider_ref`) and its state.
+The same tracker appears in the Safepay dashboard under **Payments 2.0**.
+
+## 4. Webhooks (optional)
+
+Webhooks only make a payment register sooner. Without them, the return page, **Check payment** and the
+job all ask Safepay directly. Safepay's servers can't reach `localhost`, so the endpoint needs a public
+URL:
+
+1. Run `ngrok http 5000` and copy the `https://….ngrok-free.app` address it prints.
+2. In the Safepay dashboard, go to **Developer → Endpoints → Add an endpoint** and enter
+   `https://….ngrok-free.app/api/v1/billing/safepay/webhook`.
+3. Click **View shared secret** and put the value in `.env` as `SAFEPAY_WEBHOOK_SECRET=…`. Then restart
+   the API.
+
+The free ngrok address changes every time ngrok restarts, so update the endpoint each time. The server
+rejects a webhook whose `X-SFPY-SIGNATURE` doesn't match. Even a valid webhook only prompts the server to
+ask Safepay about the payment.
 
 ## Going live
 
-Use the live credentials from your JazzCash merchant account, and set `JAZZCASH_ENV=live`. No code
-changes.
+Use the keys from a live Safepay merchant account (this needs business onboarding with Safepay), set
+`SAFEPAY_ENV=production`, and set `PUBLIC_URL` to the API's real `https` domain. No code changes.
 
-Before relying on sandbox results, check the field names and response codes in
-`backend/src/modules/billing/jazzcash.provider.js` against JazzCash's current integration guide:
-- `000` means paid.
-- `157` and `124` mean pending.
-- In an inquiry, `pp_PaymentResponseCode` `000`/`121` or `pp_Status` `Completed` means paid.
-
-## Without JazzCash (presentation fallback)
+## Without Safepay (presentation fallback)
 
 In the web admin panel, go to **Users**, open a landowner and click **Grant Pro**. That account is on
-Pro with no payment, and **Remove Pro** puts it back on Free. A period already paid through JazzCash is
+Pro with no payment, and **Remove Pro** puts it back on Free. A period already paid through Safepay is
 not affected.
 
 `BILLING_DEFAULT_PLAN=pro` in `.env` puts every landowner who has no subscription on Pro (a pilot). The

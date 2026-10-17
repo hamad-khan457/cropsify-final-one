@@ -79,6 +79,15 @@ async function logout(req, res, next) {
   }
 }
 
+async function forgotPasswordSignedIn(req, res, next) {
+  try {
+    const result = await authService.forgotPasswordSignedIn(req.user.sub, req.user.sid || null);
+    return success(res, { email: result.email }, result.message);
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function forgotPassword(req, res, next) {
   try {
     const { email } = req.body;
@@ -147,6 +156,7 @@ async function reportSessionLocation(req, res, next) {
 }
 
 module.exports = {
+  forgotPasswordSignedIn,
   listSessions,
   logoutSession,
   logoutOtherSessions,

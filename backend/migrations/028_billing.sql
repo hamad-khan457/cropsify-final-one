@@ -3,7 +3,7 @@
 --
 --   subscriptions holds one row per landowner who has ever paid for Pro or
 --   been given Pro by an admin. No row means Free. This is the provider-neutral
---   base; how Pro is paid for (JazzCash, prepaid months) is added by 034.
+--   base; how Pro is paid for (prepaid months, through Safepay) is added by 034.
 --
 --   migrate.js replays every file on each run, so this must stay idempotent.
 -- =============================================================================

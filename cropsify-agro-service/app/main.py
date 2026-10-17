@@ -36,6 +36,12 @@ log = logging.getLogger(SERVICE_NAME)
 async def lifespan(app: FastAPI):
     # Fail fast: load and cross-validate every dataset before serving traffic.
     store = get_store()
+    # Read the Pakistani backtest's verdict now, so a missing file warns at boot.
+    decision = wheat_model.load_decision()
+    if decision:
+        cal = decision["calibration"]
+        log.info("wheat: enable_model=%s, trend calibration %s", decision["enable_model"],
+                 f"from {cal['years_used'][0]}-{cal['years_used'][-1]}" if cal else "absent")
     log.info("%s %s ready - %s", SERVICE_NAME, SERVICE_VERSION, store.counts())
     yield
 

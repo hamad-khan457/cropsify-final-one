@@ -1,6 +1,6 @@
 /**
  * The plans, in one place. What a plan allows is read from here by the limit
- * checks, the billing screen and the amount charged through JazzCash — change a
+ * checks, the billing screen and the amount charged through Safepay — change a
  * number here and all three follow.
  *
  * `null` means unlimited.
@@ -26,9 +26,9 @@ const PLANS = {
 };
 
 /**
- * JazzCash has no auto-renewing subscription, so Pro is bought one prepaid
- * period at a time: each payment adds this many days, from today or from the
- * current end date, whichever is later.
+ * Pro is bought one prepaid period at a time — nothing renews by itself: each
+ * payment adds this many days, from today or from the current end date,
+ * whichever is later.
  */
 const PRO_PERIOD_DAYS = 30;
 

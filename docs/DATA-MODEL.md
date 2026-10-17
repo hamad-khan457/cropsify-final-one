@@ -10,7 +10,13 @@ Source of truth: `backend/migrations/*.sql` (schema `public`) and
 
 **`users`** — `id uuid pk`, `full_name`, `email unique`, `phone unique`, `cnic unique`,
 `password_hash`, `role` ∈ `landowner|manager|worker|admin`, `is_verified`, `is_active`, `is_locked`,
-`failed_attempts`, `locked_until`, timestamps. Indexed on email, phone, role.
+`failed_attempts`, `locked_until`, timestamps. Indexed on email, phone, role. Migration 036 adds
+`qualification varchar(120)` (free text, nullable) and `photo_id → attachments` (`ON DELETE SET NULL`).
+
+**`email_change_requests`** — one pending email change per user (`user_id pk → users`, cascade):
+`new_email`, `otp_code`, `attempts`, `expires_at`. Asking again replaces the row; `users.email` changes only
+when the code is confirmed, in the same transaction that deletes the row (and any `pending_registrations`
+for that address).
 
 **`pending_registrations`** — a signup that has not passed OTP yet. Keeps unverified rows out of `users`,
 so `users.email` stays unique and meaningful.
@@ -175,22 +181,22 @@ was told at seven.
 
 **`job_runs`** — every scheduled run, so a missed one is visible rather than silent.
 
-### Billing (migrations 028, 034)
+### Billing (migrations 028, 034, 035)
 
 **`subscriptions`** — one row per landowner who has paid or been given Pro; **no row means Free**.
-`paid_until` is the end of the prepaid Pro period, moved 30 days on by each payment JazzCash confirms
-(from today or from the current end, whichever is later); `wallet_label` is the masked JazzCash number
-that paid. `granted_by_admin` is Pro without payment. The plan in force is `billing/plans.js
-effectivePlan`: admin grant, or `paid_until` in the future; otherwise Free. `reminded_for` /
-`expired_notified_for` hold the `paid_until` a reminder / "Pro has ended" notice was sent for, so each
-goes once per period. `BILLING_DEFAULT_PLAN=pro` puts landowners with no row on Pro (pilots, and the
-test suite).
+`paid_until` is the end of the prepaid Pro period, moved 30 days on by each payment Safepay confirms
+(from today or from the current end, whichever is later). `granted_by_admin` is Pro without payment.
+The plan in force is `billing/plans.js effectivePlan`: admin grant, or `paid_until` in the future;
+otherwise Free. `reminded_for` / `expired_notified_for` hold the `paid_until` a reminder / "Pro has
+ended" notice was sent for, so each goes once per period. `BILLING_DEFAULT_PLAN=pro` puts landowners
+with no row on Pro (pilots, and the test suite).
 
-**`payments`** — one row per JazzCash attempt: `txn_ref_no` (ours, sent as `pp_TxnRefNo`),
-`amount_pkr` (from `plans.js`), `status` `pending`/`paid`/`failed`, JazzCash's `response_code` /
-`response_message` / `retrieval_ref`, `wallet_label`, `paid_until_after`. A row leaves `pending` once;
-only that change moves `paid_until`. No CNIC digits or full mobile numbers are stored. Migration 034
-dropped the Stripe-era columns and `stripe_events`.
+**`payments`** — one row per checkout: `txn_ref_no` (ours: the order id and the key in the return URL),
+`provider_ref` (Safepay's tracker, `track_…`, unique), `amount_pkr` (from `plans.js`), `status`
+`pending`/`paid`/`failed`, Safepay's tracker state in `response_code` / `response_message`,
+`paid_until_after`. A row leaves `pending` once; only that change moves `paid_until`. No card details
+are ever seen or stored — the card is typed on Safepay's page. Migration 034 dropped the Stripe-era
+columns; 035 dropped the JazzCash-era ones (`wallet_label`, `retrieval_ref`, `gateway`, `paid_via`).
 
 ### Help & support (migration 030)
 

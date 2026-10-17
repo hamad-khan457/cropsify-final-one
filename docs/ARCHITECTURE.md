@@ -2,8 +2,8 @@
 
 ## Shape
 
-A modular monolith (Node API) with one extracted microservice (agro), one shared PostgreSQL instance
-split by schema, and on-device ML. Clients never reach anything but the Node API.
+A modular monolith (Node API) with two extracted microservices (agro, satellite), one shared PostgreSQL
+instance split by schema, and on-device ML. Clients never reach anything but the Node API.
 
 ```mermaid
 flowchart LR
@@ -11,12 +11,14 @@ flowchart LR
     web["React admin panel"]
     api["Node API — Express 4<br/>:5000 /api/v1"]
     agro["Agro service — FastAPI<br/>:8000 internal only"]
+    satellite["Satellite service — FastAPI<br/>:8001 loopback only, no DB"]
     db[("PostgreSQL 16 + PostGIS<br/>cropsify_db")]
     tflite["TFLite disease model<br/>on the phone"]
 
     phone -- "REST + JWT" --> api
     web   -- "REST + JWT" --> api
     api   -- "X-Service-Token" --> agro
+    api   -- "X-Service-Token" --> satellite
     api   -- "schema: public" --> db
     agro  -- "schema: agro_kb" --> db
     phone -.- tflite
@@ -176,7 +178,7 @@ Flag these in any report; they are decisions, not omissions.
 | Google Earth Engine for Sentinel-2 (SI-4, OE-10) | Earth Engine when `GEE_PROJECT` + a service-account key are set; otherwise **Element 84 Earth Search** — the public STAC catalogue over the Sentinel-2 L2A COGs on AWS | Earth Engine needs a registered Google Cloud project; Earth Search needs nothing, so monitoring runs on real imagery from a fresh checkout. Same bands, cloud mask and per-pixel maths either way. The satellite service makes the choice; `SATELLITE_PROVIDER=gee\|earth-search\|off` pins it ([SATELLITE-SETUP.md](SATELLITE-SETUP.md)). Earth Search downloads tiles itself (~80 s a pass on a slow link), so it runs 5 parcels per wake-up with a 14-day first look-back |
 | Weather API (unnamed provider, ER28) | **Open-Meteo**, no key (`WEATHER_API_BASE` overrides) | Free for non-commercial use and needs no account, so weather works from a fresh checkout; daily figures come in Pakistan time |
 | Map search (FR2.4 registration) | **Photon** (OpenStreetMap) behind `GET /api/v1/places`, no key (`PLACES_API_BASE` overrides) | Built for search-as-you-type, which Nominatim's usage policy forbids; proxied so the app keeps one HTTP path (`ApiService`) and the answers are cached server-side |
-| Not in the SRS: billing | Free / Pro plans, paid through **JazzCash's Mobile Wallet API** (`billing/jazzcash.provider.js`), one prepaid 30-day period at a time | Added for the presentation. A local gateway, because Stripe does not onboard Pakistani businesses. The app sends only the wallet number and last 6 CNIC digits; the server calls JazzCash server-to-server (HMAC-SHA256 `pp_SecureHash` both ways), the landowner approves with their MPIN, and only JazzCash's signed answer or a status inquiry makes anyone Pro. JazzCash has no auto-renewing subscriptions, so nothing renews by itself; the `billing_renewals` job reminds before expiry. No callback URL, no WebView, no new dependency. See [BILLING-SETUP.md](BILLING-SETUP.md) |
+| Not in the SRS: billing | Free / Pro plans, paid through **Safepay's hosted checkout** (`billing/safepay.provider.js`), one prepaid 30-day period at a time | Added for the presentation. Safepay is a Pakistani gateway with a self-serve sandbox (Stripe does not onboard Pakistani businesses; JazzCash's sandbox sign-up was broken). The app only opens the checkout link; the card is typed on Safepay's page and never reaches Cropsify. The server makes the order and the amount, and only Safepay's own report on the tracker (`TRACKER_ENDED` for that amount) — asked by the server from the return page, the app's refresh, a signed webhook or the hourly job — makes anyone Pro. Nothing renews by itself; the `billing_renewals` job reminds before expiry. No new dependency (Node `fetch`/`crypto`, `url_launcher` already in the app). See [BILLING-SETUP.md](BILLING-SETUP.md) |
 | U-Net autoencoder confirms anomaly clusters (ER10) | Two statistical checks: the zone is ≥ 0.15 NDVI below the rest of the parcel, or ≥ 20% lower than on the previous pass | There is no labelled Pakistani anomaly dataset to train one on. The stored `confirmation` says which check fired, so the rule is auditable |
 
 ## Environment

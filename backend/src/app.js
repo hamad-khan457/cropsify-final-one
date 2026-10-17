@@ -26,6 +26,7 @@ const recommendationRoutes = require('./modules/recommendations/recommendation.r
 const agroAdminRoutes      = require('./modules/agro-admin/agro-admin.routes');
 const placesRoutes         = require('./modules/places/places.routes');
 const billingRoutes        = require('./modules/billing/billing.routes');
+const billingPublicRoutes  = require('./modules/billing/billing.public.routes');
 const supportRoutes        = require('./modules/support/support.routes');
 const supportAdminRoutes   = require('./modules/support/support.admin.routes');
 const { errorHandler, notFoundHandler } = require('./middleware/error.middleware');
@@ -58,6 +59,11 @@ app.use(cors({
   ],
   credentials: true,
 }));
+// Safepay's side — the browser coming back from checkout, and webhooks — before
+// the JSON parser (the webhook signature is over the exact bytes Safepay sent)
+// and before the logged-in /billing routes. No login: nothing there is trusted,
+// it only prompts the server to ask Safepay.
+app.use('/api/v1/billing/safepay', billingPublicRoutes);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 

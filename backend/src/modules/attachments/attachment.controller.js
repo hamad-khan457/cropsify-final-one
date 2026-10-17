@@ -1,3 +1,4 @@
+const { pipeline } = require('stream');
 const service = require('./attachment.service');
 const { success } = require('../../utils/response.utils');
 
@@ -29,18 +30,18 @@ async function getOne(req, res, next) {
 
 async function download(req, res, next) {
   try {
-    const { attachment, absolutePath } = await service.getFileForUser(req.params.id, req.user.sub);
+    const { attachment, stream, size } = await service.openFileForUser(req.params.id, req.user.sub);
     res.type(attachment.mime_type);
+    if (size != null) res.setHeader('Content-Length', size);
     // inline: these are photos and receipts to look at, not files to save. The
     // filename is quoted and comes from a column, never straight from a request.
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${String(attachment.original_name || 'file').replace(/["\r\n]/g, '')}"`,
     );
-    return res.sendFile(absolutePath, (err) => {
-      // The row exists but the bytes are gone — a real fault, not a 404 to hide.
-      if (err && !res.headersSent) next(err);
-    });
+    // The row exists but the bytes are gone, or the stream broke part-way —
+    // a real fault, not a 404 to hide.
+    return pipeline(stream, res, (err) => { if (err && !res.headersSent) next(err); });
   } catch (err) { next(err); }
 }
 

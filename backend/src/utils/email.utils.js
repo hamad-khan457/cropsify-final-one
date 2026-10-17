@@ -220,7 +220,41 @@ async function sendSupportReplyEmail(to, details) {
   await transporter.sendMail({ from: FROM, to, subject, html, text });
 }
 
+/** The code that proves the user can read the address they are moving to. */
+async function sendEmailChangeOtpEmail(to, otp, name) {
+  const expiresMinutes = parseInt(process.env.OTP_EXPIRES_MINUTES || '3', 10);
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    subject: 'Cropsify — Confirm your new email',
+    html: `
+      <h2>Confirm your new email</h2>
+      ${name ? `<p>Hello ${escapeHtml(name.split(' ')[0])},</p>` : ''}
+      <p>Enter this code in Cropsify to move your account to this address:</p>
+      <h1 style="letter-spacing:8px;">${otp}</h1>
+      <p>This code expires in <strong>${expiresMinutes} minutes</strong>.</p>
+      <p>If you did not ask for this, ignore this email — nothing changes.</p>
+    `,
+  });
+}
+
+/** Sent to the old address once the change is done, so a takeover is noticed. */
+async function sendEmailChangedNotice(to, newEmail, name) {
+  await transporter.sendMail({
+    from: FROM,
+    to,
+    subject: 'Cropsify — Your email was changed',
+    html: `
+      ${name ? `<p>Hello ${escapeHtml(name.split(' ')[0])},</p>` : ''}
+      <p>The email on your Cropsify account is now <strong>${escapeHtml(newEmail)}</strong>.
+         This address will no longer receive messages from Cropsify.</p>
+      <p>If you did not make this change, contact Cropsify support straight away.</p>
+    `,
+  });
+}
+
 module.exports = {
+  sendEmailChangeOtpEmail, sendEmailChangedNotice,
   buildSupportReplyEmail, sendSupportReplyEmail,
   sendOtpEmail, sendPasswordResetEmail, sendPasswordResetOtpEmail, sendManagerInviteEmail,
   buildManagerInviteEmail, buildDigestEmail, sendDigestEmail, escapeHtml,

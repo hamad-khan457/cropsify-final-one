@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../data/api/app_exception.dart';
 import '../data/ml/disease_detection_service.dart';
+import '../data/ml/treatment_guide.dart';
 import '../data/models/scan_result_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -20,9 +21,10 @@ import '../widgets/common.dart';
 ///
 /// Two things this screen refuses to fake:
 ///
-/// * **Treatment.** There is no treatment knowledge base yet, so it does not
-///   invent a fungicide and a spray window. It names the disease, records it, and
-///   opens a task for someone who knows what to do about it.
+/// * **Treatment.** Steps come only from the bundled pest & disease control
+///   table (`assets/ml/treatments.json`). Where that table has no entry for the
+///   diagnosed class the screen says so rather than inventing a fungicide, and
+///   where the entry is general rather than written for this crop it says that.
 /// * **Certainty.** Telling the model which crop it is looking at lifts field
 ///   accuracy from ~75% to ~90%, so the screen asks — and when the crop is given
 ///   but the unconstrained model favoured a different crop entirely, it says so
@@ -47,6 +49,11 @@ class _CropScanScreenState extends State<CropScanScreen> {
   String? _parcelId;
 
   ScanResultModel? _result;
+
+  /// Guidance for [_result]. Null with [_treatmentLoaded] set means the table
+  /// has no entry for that disease.
+  Treatment? _treatment;
+  bool _treatmentLoaded = false;
 
   /// Set when the model itself could not be loaded — a missing asset, not a bad
   /// photo. Blocks scanning entirely, so it is kept apart from [_error].
@@ -97,6 +104,8 @@ class _CropScanScreenState extends State<CropScanScreen> {
       setState(() {
         _imagePath = file.path;
         _result = null;
+        _treatment = null;
+        _treatmentLoaded = false;
         _error = null;
         _saved = false;
         phase = _Phase.idle;
@@ -136,7 +145,13 @@ class _CropScanScreenState extends State<CropScanScreen> {
     }
 
     if (!mounted) return;
-    setState(() { _result = result; phase = _Phase.result; });
+    setState(() {
+      _result = result;
+      _treatment = null;
+      _treatmentLoaded = false;
+      phase = _Phase.result;
+    });
+    _loadTreatment(result);
 
     // The diagnosis is already complete and correct without the server, so a
     // failed save is a footnote on the result, never a replacement for it.
@@ -149,11 +164,28 @@ class _CropScanScreenState extends State<CropScanScreen> {
     }
   }
 
+  /// Looks the diagnosis up in the treatment table. A healthy leaf has nothing
+  /// to look up. A failed read only hides the steps; the diagnosis still stands.
+  Future<void> _loadTreatment(ScanResultModel result) async {
+    if (result.status == ScanStatus.healthy) return;
+    Treatment? treatment;
+    try {
+      treatment = await context.read<AppState>().treatmentFor(result.rawLabel);
+    } catch (_) {
+      treatment = null;
+    }
+    if (!mounted || _result?.rawLabel != result.rawLabel) return;
+    setState(() {
+      _treatment = treatment;
+      _treatmentLoaded = true;
+    });
+  }
+
   /// Opens a task off the back of the diagnosis.
   ///
-  /// The title and the evidence come from the scan; the treatment does not,
-  /// because nothing in the build knows the treatment. Whoever picks the task up
-  /// writes what to spray — an invented fungicide on a 76% guess is the one
+  /// The title and the evidence come from the scan, and the steps from the
+  /// treatment table when it has an entry. Without one, whoever picks the task
+  /// up writes what to spray — an invented fungicide on a 76% guess is the one
   /// output of this screen that could cost a farmer a crop.
   Future<void> _createTask() async {
     final result = _result;
@@ -202,8 +234,26 @@ class _CropScanScreenState extends State<CropScanScreen> {
       lines.add('Also possible: ${others.map((c) =>
           '${c.disease} ${c.confidence.toStringAsFixed(0)}%').join(', ')}.');
     }
-    lines.add('No treatment guidance is stored for this disease yet — record what '
-        'was applied when the task is completed.');
+    final t = _treatment;
+    if (t == null) {
+      lines.add('No treatment guidance is stored for this disease yet — record what '
+          'was applied when the task is completed.');
+    } else {
+      if (!t.cropSpecific) {
+        lines.add('General guidance for ${t.standardName} (no entry written for '
+            '${r.crop ?? 'this crop'}).');
+      }
+      final steps = t.steps;
+      for (var i = 0; i < steps.length; i++) {
+        final st = steps[i];
+        final detail = [
+          if (st.body != null) st.body!,
+          for (final p in st.points) '• $p',
+          if (st.warning != null) st.warning!,
+        ].join('\n');
+        lines.add('${i + 1}. ${st.title}\n$detail');
+      }
+    }
     return lines.join('\n\n');
   }
 
@@ -491,27 +541,9 @@ class _CropScanScreenState extends State<CropScanScreen> {
             ),
         ],
 
-        // No treatment knowledge base exists yet. Saying so is the only honest
-        // option — the alternative is a made-up chemical name on a leaf the model
-        // was three-quarters sure about.
         if (r.status != ScanStatus.healthy) ...[
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(color: AppColors.line),
-                bottom: BorderSide(color: AppColors.line),
-              ),
-            ),
-            child: Text(
-              'Cropsify does not yet carry treatment guidance for this disease, so '
-              'it will not suggest a chemical or a dose. Open a task and have '
-              'whoever treats the field record what they applied.',
-              style: AppText.sans(
-                  size: 13, color: AppColors.moss, weight: FontWeight.w400, height: 1.62),
-            ),
-          ),
+          const SizedBox(height: 22),
+          _treatmentBlock(r),
         ],
 
         const SizedBox(height: 14),
@@ -546,12 +578,145 @@ class _CropScanScreenState extends State<CropScanScreen> {
           onTap: () => setState(() {
             phase = _Phase.idle;
             _result = null;
+            _treatment = null;
+            _treatmentLoaded = false;
             _imagePath = null;
             _error = null;
             _saved = false;
           }),
         ),
       ],
+    );
+  }
+
+  /// The cure, step by step — or, when the table has no entry for this disease,
+  /// a plain statement that it has none. The latter is the honest option: the
+  /// alternative is a made-up chemical name on a leaf the model was
+  /// three-quarters sure about.
+  Widget _treatmentBlock(ScanResultModel r) {
+    if (!_treatmentLoaded) {
+      return Text('Looking up treatment…',
+          style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w400));
+    }
+
+    final t = _treatment;
+    if (t == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        decoration: const BoxDecoration(
+          border: Border(
+            top: BorderSide(color: AppColors.line),
+            bottom: BorderSide(color: AppColors.line),
+          ),
+        ),
+        child: Text(
+          'Cropsify does not yet carry treatment guidance for this disease, so '
+          'it will not suggest a chemical or a dose. Open a task and have '
+          'whoever treats the field record what they applied.',
+          style: AppText.sans(
+              size: 13, color: AppColors.moss, weight: FontWeight.w400, height: 1.62),
+        ),
+      );
+    }
+
+    final steps = t.steps;
+    final hosts = t.sourceHosts;
+    return Container(
+      padding: const EdgeInsets.only(top: 18),
+      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Kicker('Treatment — step by step'),
+          const SizedBox(height: 8),
+          Text(t.standardName, style: AppText.serif(size: 22, height: 1.15)),
+          if (!t.cropSpecific) ...[
+            const SizedBox(height: 12),
+            _notice(
+              'General guidance for this disease group, taken from the '
+              '${t.sourceCrop} entry — there is no entry written for '
+              '${r.crop == null ? 'this crop' : _title(r.crop!)}. Check product '
+              'labels cover your crop before spraying.',
+              AppColors.amber,
+              AppColors.amberWash,
+            ),
+          ],
+          if (t.mappingNote != null || t.dataNote != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              [t.mappingNote, t.dataNote].whereType<String>().join(' '),
+              style: AppText.sans(
+                  size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
+            ),
+          ],
+          const SizedBox(height: 16),
+          for (var i = 0; i < steps.length; i++) _stepRow(i + 1, steps[i]),
+          if (hosts.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Source: ${hosts.join(' · ')} (record ${t.recordId}).',
+              style: AppText.sans(
+                  size: 10.5, color: AppColors.faint, weight: FontWeight.w400, height: 1.5),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _stepRow(int n, TreatmentStep step) {
+    final bodyStyle =
+        AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.55);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 26,
+            height: 26,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.brass),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Text('$n',
+                style: AppText.sans(size: 12, color: AppColors.brassDeep, weight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 3),
+                Text(step.title,
+                    style: AppText.sans(size: 13.5, color: AppColors.ink, weight: FontWeight.w600)),
+                if (step.body != null) ...[
+                  const SizedBox(height: 4),
+                  Text(step.body!, style: bodyStyle),
+                ],
+                for (final p in step.points)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('•  ', style: bodyStyle),
+                        Expanded(child: Text(p, style: bodyStyle)),
+                      ],
+                    ),
+                  ),
+                if (step.warning != null) ...[
+                  const SizedBox(height: 6),
+                  Text(step.warning!,
+                      style: AppText.sans(
+                          size: 11.5, color: AppColors.clay, weight: FontWeight.w600, height: 1.5)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 

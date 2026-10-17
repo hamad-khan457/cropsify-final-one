@@ -286,7 +286,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
             </button>
           </div>
           <p className="text-xs text-gray-400 mt-1">
-            Pro without payment — for pilots, or when JazzCash is unavailable. A paid JazzCash period is not affected.
+            Pro without payment — for pilots, or when Safepay is unavailable. A period already paid through Safepay is not affected.
           </p>
         </div>
       )}

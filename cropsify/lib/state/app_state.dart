@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -10,6 +11,7 @@ import '../data/api/api_config.dart';
 import '../data/api/api_service.dart';
 import '../data/device/device_label.dart';
 import '../data/ml/disease_detection_service.dart';
+import '../data/ml/treatment_guide.dart';
 import '../data/offline/local_store.dart';
 import '../data/offline/outbox.dart';
 import '../data/offline/sync_service.dart';
@@ -118,6 +120,7 @@ class AppState extends ChangeNotifier {
   /// all -- but it is held here for the same reason the repositories are: so a
   /// screen never touches it directly and sign-out can free it.
   final DiseaseDetectionService _detector = DiseaseDetectionService();
+  final TreatmentGuide _treatments = TreatmentGuide();
 
   final String ownerName = 'Ahmed Raza';
   final String managerName = 'Bilal Khan';
@@ -236,6 +239,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> forgotPassword(String email) => _auth.forgotPassword(email);
 
+  /// "Forgot password?" from Change password; returns the address the link went to.
+  Future<String> forgotPasswordSignedIn() => _auth.forgotPasswordSignedIn();
+
   /// True while the user is signing out from this phone — so the app does not
   /// mistake it for being logged out from elsewhere.
   bool signingOut = false;
@@ -275,32 +281,16 @@ class AppState extends ChangeNotifier {
     return b;
   }
 
-  /// Pay for Pro, or renew it, from a JazzCash mobile account. The server asks
-  /// JazzCash, which asks the landowner for their MPIN on the phone. While the
-  /// answer is pending the server is asked again for a short while — the app
-  /// never decides by itself that a payment went through.
-  Future<BillingPaymentResult> payWithJazzCash({
-    required String mobileNumber,
-    required String cnicLast6,
-  }) async {
-    BillingPaymentResult r;
-    try {
-      r = await _billingRepo.pay(mobileNumber: mobileNumber, cnicLast6: cnicLast6);
-    } on AppException catch (e) {
-      // The request may have reached JazzCash before the connection dropped:
-      // ask the server how it went rather than call it failed.
-      if (!e.isNetwork) rethrow;
-      r = await _billingRepo.refresh();
-    }
-    for (var i = 0; i < 10 && r.isPending; i++) {
-      await Future<void>.delayed(const Duration(seconds: 3));
-      r = await _billingRepo.refresh();
-    }
-    _setPlan(r.billing);
-    return r;
+  /// Buy Pro, or renew it: the server opens a Safepay checkout and hands back
+  /// its link, which the screen opens in the browser. Whether it was paid is
+  /// never decided here — [checkPayment] asks the server, which asks Safepay.
+  Future<BillingCheckout> startCheckout() async {
+    final c = await _billingRepo.startCheckout();
+    _setPlan(c.billing);
+    return c;
   }
 
-  /// "Check payment" on a pending payment: the server asks JazzCash.
+  /// After the checkout, or "Check payment": the server asks Safepay.
   Future<BillingPaymentResult> checkPayment() async {
     final r = await _billingRepo.refresh();
     _setPlan(r.billing);
@@ -421,6 +411,7 @@ class AppState extends ChangeNotifier {
 
   void _applyUser(AuthUser u) {
     user = u;
+    _loadProfilePhoto();
     // Admins have no mobile shell of their own; landowner is the closest fit.
     role = u.role == 'admin' ? 'landowner' : u.role;
     _resetChatGreeting();
@@ -725,6 +716,79 @@ class AppState extends ChangeNotifier {
   Future<({Map<String, dynamic>? preferences, Map<String, dynamic> channels})>
       notificationPrefs() => _auth.notificationPrefs();
 
+  // ── The user's own profile ──────────────────────────────────────────────────
+
+  /// The profile picture's bytes, or null to show initials. Fetched once per
+  /// photo: the server serves it behind auth, so a plain network image won't do.
+  Uint8List? profilePhoto;
+  String? _profilePhotoFor;
+
+  Future<void> _loadProfilePhoto() async {
+    final id = user?.photoId;
+    if (id == _profilePhotoFor) return;
+    _profilePhotoFor = id;
+    if (id == null) {
+      profilePhoto = null;
+      notifyListeners();
+      return;
+    }
+    try {
+      final bytes = Uint8List.fromList(await _auth.profilePhotoBytes(id));
+      if (_profilePhotoFor != id) return; // replaced while downloading
+      profilePhoto = bytes;
+      notifyListeners();
+    } catch (e) {
+      _profilePhotoFor = null; // try again next time
+      debugPrint('[AppState] profile photo not loaded: $e');
+    }
+  }
+
+  /// Someone else's profile picture — a manager in the hiring list, say — by
+  /// its attachment id. Kept for the session so scrolling a list does not
+  /// download the same picture again; a failed fetch is forgotten so it can be
+  /// retried. Null when it cannot be had: the caller shows initials.
+  final Map<String, Future<Uint8List?>> _otherPhotos = {};
+
+  Future<Uint8List?> userPhoto(String attachmentId) =>
+      _otherPhotos[attachmentId] ??= _auth.profilePhotoBytes(attachmentId).then<Uint8List?>(
+        Uint8List.fromList,
+        onError: (Object e) {
+          _otherPhotos.remove(attachmentId);
+          debugPrint('[AppState] photo $attachmentId not loaded: $e');
+          return null;
+        },
+      );
+
+  /// The account changed but is the same person: no re-bootstrap, just redraw.
+  void _replaceUser(AuthUser u) {
+    user = u;
+    notifyListeners();
+    _loadProfilePhoto();
+  }
+
+  Future<void> updateProfile({required String fullName, required String qualification}) async =>
+      _replaceUser(await _auth.updateProfile(fullName: fullName, qualification: qualification));
+
+  Future<void> changePassword({required String currentPassword, required String newPassword}) =>
+      _auth.changePassword(currentPassword: currentPassword, newPassword: newPassword);
+
+  Future<void> setProfilePhoto(String filePath) async {
+    final bytes = await File(filePath).readAsBytes();
+    final updated = await _auth.setProfilePhoto(filePath);
+    // Shown from the file just picked, rather than downloading it straight back.
+    profilePhoto = bytes;
+    _profilePhotoFor = updated.photoId;
+    _replaceUser(updated);
+  }
+
+  Future<void> removeProfilePhoto() async => _replaceUser(await _auth.removeProfilePhoto());
+
+  /// Returns the normalised address the code was sent to.
+  Future<String> requestEmailChange({required String newEmail, required String password}) =>
+      _auth.requestEmailChange(newEmail: newEmail, password: password);
+
+  Future<void> confirmEmailChange(String otp) async => _replaceUser(await _auth.confirmEmailChange(otp));
+
   Future<Map<String, dynamic>?> updateNotificationPrefs(Map<String, dynamic> changes) =>
       _auth.updateNotificationPrefs(changes);
 
@@ -733,6 +797,9 @@ class AppState extends ChangeNotifier {
 
   void _clearSession() {
     user = null;
+    profilePhoto = null;
+    _profilePhotoFor = null;
+    _otherPhotos.clear();
     // Everything server-backed goes back to null so the next user never sees
     // the last one's farm through a stale cache.
     myParcels = null;
@@ -1336,6 +1403,10 @@ class AppState extends ChangeNotifier {
   /// Classifies a leaf photo on this device. No image ever leaves the phone.
   Future<ScanResultModel> diagnose(String imagePath, {String? crop}) =>
       _detector.predict(imagePath, crop: crop);
+
+  /// Step-by-step treatment for a diagnosed label, from the bundled pest &
+  /// disease control table. Null when the table has nothing that fits.
+  Future<Treatment?> treatmentFor(String rawLabel) => _treatments.forLabel(rawLabel);
 
   /// Records a scan the device computed. Throws AppException if it cannot be
   /// saved — the caller decides whether that is worth interrupting the farmer

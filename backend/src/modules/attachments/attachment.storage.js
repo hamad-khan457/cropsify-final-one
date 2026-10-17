@@ -1,17 +1,25 @@
 /**
  * Where uploaded bytes live, and what is allowed to be uploaded at all.
  *
- * Files go to the local filesystem under UPLOADS_DIR, which is a Docker volume in
- * the compose stack. Keeping this behind one module means swapping in S3 or
- * Firebase Storage later touches this file and nothing else.
+ * The bytes go to a driver picked by STORAGE_DRIVER: `local` (the default, a
+ * folder under UPLOADS_DIR) or `s3` (a bucket — see storage/s3.driver.js).
+ * Everything else here — which types are allowed, how a file is named — is the
+ * same for both, so the key stored in `attachments.storage_path` means the same
+ * thing on disk and in a bucket, and switching driver is copying the files.
  */
-const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
 
-const UPLOADS_ROOT = process.env.UPLOADS_DIR
-  ? path.resolve(process.env.UPLOADS_DIR)
-  : path.join(__dirname, '../../../uploads');
+const DRIVERS = {
+  local: () => require('./storage/local.driver'),
+  s3: () => require('./storage/s3.driver'),
+};
+const driverName = (process.env.STORAGE_DRIVER || 'local').toLowerCase();
+if (!DRIVERS[driverName]) {
+  throw new Error(`Unknown STORAGE_DRIVER "${driverName}" (use local or s3)`);
+}
+const driver = DRIVERS[driverName]();
+const local = require('./storage/local.driver');
 
 // SRS FR6.1 caps disease photos at 10MB; the same ceiling is applied to every
 // upload so one limit governs.
@@ -40,6 +48,7 @@ const KIND_TYPES = {
   voice_message: ['audio/mp4'],
   // A screenshot or a photo of the problem, sent with a support request.
   support_photo: ['image/jpeg', 'image/png'],
+  profile_photo: ['image/jpeg', 'image/png'],
 };
 const DEFAULT_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 const typesFor = (kind) => KIND_TYPES[kind] || DEFAULT_TYPES;
@@ -79,51 +88,44 @@ function detectMimeType(buffer, claimedMime, kind) {
 }
 
 /**
- * Write the bytes and return the path to store, relative to the uploads root.
+ * Store the bytes and return the key to keep in the row.
  *
- * The name is a random id plus an extension derived from the *detected* type.
- * Nothing the client sent contributes to the path, so a filename like
- * `../../etc/passwd` has nowhere to go.
+ * The key is `<kind>/<year>/<month>/<random id>.<ext>`, the extension from the
+ * *detected* type. Nothing the client sent contributes to it, so a filename like
+ * `../../etc/passwd` has nowhere to go. Forward slashes always: it is an S3 key
+ * as well as a relative path.
  */
 async function save(buffer, { kind, mimeType }) {
   const now = new Date();
-  const relativeDir = path.join(
+  const key = path.posix.join(
     kind,
     String(now.getUTCFullYear()),
     String(now.getUTCMonth() + 1).padStart(2, '0'),
+    `${crypto.randomUUID()}.${ALLOWED[mimeType].ext}`,
   );
-  const filename = `${crypto.randomUUID()}.${ALLOWED[mimeType].ext}`;
-
-  await fs.mkdir(path.join(UPLOADS_ROOT, relativeDir), { recursive: true });
-  await fs.writeFile(path.join(UPLOADS_ROOT, relativeDir, filename), buffer);
-
-  // Always forward slashes: the value is stored in the database and read back on
-  // whichever platform happens to serve it.
-  return path.posix.join(relativeDir.split(path.sep).join('/'), filename);
+  await driver.put(key, buffer, { mimeType });
+  return key;
 }
 
-/**
- * Resolve a stored path back to an absolute one, refusing anything that escapes
- * the uploads root. The rows are ours, but a path-traversal check on the way out
- * costs nothing and turns a future bug into a 404 instead of a file disclosure.
- */
-function resolve(storagePath) {
-  const absolute = path.resolve(UPLOADS_ROOT, storagePath);
-  const root = path.resolve(UPLOADS_ROOT);
-  if (absolute !== root && !absolute.startsWith(root + path.sep)) {
-    throw Object.assign(new Error('Attachment not found'), { statusCode: 404 });
-  }
-  return absolute;
+/** `{ stream, size }` for a stored key. A missing file rejects with code ENOENT. */
+function open(storagePath) {
+  return driver.open(storagePath);
 }
 
 async function remove(storagePath) {
   try {
-    await fs.unlink(resolve(storagePath));
+    await driver.remove(storagePath);
   } catch (err) {
-    // Already gone is the desired end state; anything else is worth knowing about
-    // but is not a reason to fail the caller's request.
-    if (err.code !== 'ENOENT') console.error('[attachments] unlink failed', storagePath, err.message);
+    // Anything here is worth knowing about but is not a reason to fail the
+    // caller's request: the row is already gone.
+    console.error('[attachments] delete failed', storagePath, err.message);
   }
 }
 
-module.exports = { UPLOADS_ROOT, MAX_BYTES, ALLOWED, detectMimeType, save, resolve, remove, uploadError };
+module.exports = {
+  MAX_BYTES, ALLOWED, detectMimeType, save, open, remove, uploadError,
+  driver: driver.name,
+  // Local-driver details, for tests that look at the folder directly.
+  UPLOADS_ROOT: local.UPLOADS_ROOT,
+  resolve: local.resolve,
+};

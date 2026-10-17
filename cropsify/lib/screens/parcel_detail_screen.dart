@@ -14,6 +14,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/satellite_field_map.dart';
+import '../widgets/user_avatar.dart';
 import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
 import 'manager_performance_screen.dart';
@@ -486,13 +487,8 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
                   const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
               child: Row(
                 children: [
-                  Container(
-                    width: 46,
-                    height: 46,
-                    decoration: BoxDecoration(
-                        shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                    child: Center(child: Text(mgr.initials, style: AppText.serif(size: 14))),
-                  ),
+                  UserAvatar(
+                      photoId: mgr.photoId, initials: mgr.initials, size: 46, initialsSize: 14),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

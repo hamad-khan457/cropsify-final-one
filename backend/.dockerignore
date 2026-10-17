@@ -1,4 +1,4 @@
 node_modules/
 .env
 *.log
-npm-debug.log*
+npm-debug.log*uploads/

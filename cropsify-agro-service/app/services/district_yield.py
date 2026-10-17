@@ -42,11 +42,14 @@ METHODS = {
 }
 TREND_ONLY_LABEL = ("district trend (wheat model's weather ratio not applied - "
                     "no Pakistani weather yet)")
+CALIBRATED_LABEL = ("district trend, bias-corrected (weather model tested: trend more "
+                    "accurate for Pakistan)")
 
 
 def method_label(method: str, wheat_run: Mapping | None = None) -> str:
-    if method == "wheat_model" and (wheat_run or {}).get("mode") == "trend_only":
-        return TREND_ONLY_LABEL
+    run = wheat_run or {}
+    if method == "wheat_model" and run.get("mode") == "trend_only":
+        return CALIBRATED_LABEL if run.get("calibration") else TREND_ONLY_LABEL
     return METHODS.get(method, METHODS["default_estimate"])
 
 
@@ -105,22 +108,44 @@ def _wheat(history: Mapping, harvest_year: int, weather: Mapping | None) -> dict
     if result["trend_clipped"]:
         notes.append("the straight-line trend left the district's historical range and was "
                      "held to 0.8x its lowest to 1.2x its highest harvest")
-    if result["mode"] == "trend_only":
+    cal = result["calibration"]
+    if cal:
+        tested = cal["years_used"]
+        error = cal["forward_only_error"]
+        notes.append(
+            "the weather model was tested on Pakistani districts and the trend was more "
+            "accurate, so the weather ratio is not used; the trend is bias-corrected instead "
+            f"(x{cal['factors']['p50']:.3f}): predicting each of the {tested[0]}-{tested[-1]} "
+            f"harvests from the ones before it, the error was {error['corrected']} against "
+            f"{error['trend']} uncorrected, and P10-P90 held the real yield "
+            f"{cal['forward_only_coverage']} of the time")
+        ahead, tested_ahead = harvest_year - years[-1], cal["horizon_years"]
+        if ahead > tested_ahead:
+            notes.append(
+                f"that correction was tested {tested_ahead} year{'s' * (tested_ahead > 1)} "
+                f"ahead, but {harvest_year} "
+                f"is {ahead} years past the last official harvest ({years[-1]}), so its tested "
+                "accuracy may not hold as well here")
+        range_basis = "P10-P90 from the trend's bias-corrected Pakistani backtest"
+    elif result["mode"] == "trend_only":
         notes.append("no Pakistani weather history yet, so the weather ratio is 1.0 (a normal "
                      "season); the P10-P90 range is the model's tested error (it held the real "
                      "yield 81% of the time)")
+        range_basis = "P10-P90 from the model's tested error"
     else:
         notes.append(f"weather ratio {result['ratio']:.2f}, the median over "
                      f"{result['scenarios']} past seasons' weather")
+        range_basis = "P10-P90 from the model's tested error"
     return {
         "method": "wheat_model", "basis": "district",
         "kg_per_acre": result["p50"], "p10": result["p10"], "p90": result["p90"],
-        "range_basis": "P10-P90 from the model's tested error",
+        "range_basis": range_basis,
         "years_used": years, "slope": result["slope_per_year"],
         "sources": history["district"]["sources"],
         "wheat_model": {"version": result["version"], "mode": result["mode"],
                         "trend_kg_per_acre": round(result["trend"], 1),
-                        "ratio": round(result["ratio"], 3), "scenarios": result["scenarios"]},
+                        "ratio": round(result["ratio"], 3), "scenarios": result["scenarios"],
+                        "calibration": cal},
         "notes": notes,
     }
 

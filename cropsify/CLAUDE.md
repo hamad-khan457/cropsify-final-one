@@ -31,7 +31,7 @@ Default host is `10.0.2.2` (emulator → host loopback). `.vscode/launch.json` h
 | weather, seasonal plans & calendar, risks, dashboard & briefing, satellite health map (no sample fallback) | |
 | disease scan (on-device model + `/scan`) | |
 | settings: Help & support (`screens/support/`, `/support`; Call/Email use `url_launcher`) | |
-| settings: Security & devices, Billing & plan (JazzCash wallet payment, `screens/jazzcash_pay_sheet.dart`): [../docs/BILLING-SETUP.md](../docs/BILLING-SETUP.md) | |
+| settings: Security & devices, Billing & plan (Safepay checkout opened in the browser via `url_launcher`): [../docs/BILLING-SETUP.md](../docs/BILLING-SETUP.md) | |
 
 **But "wired" does not mean "showing real data right now."** Every getter on `AppState` falls back to
 `SampleData` until its first successful load — `tasks`, `expenses`, `workers`, `parcels` all read
@@ -76,11 +76,11 @@ Navigation is imperative `MaterialPageRoute` — **no named routes**.
 - **`device_info_plus`** names the phone for Security & devices (`data/device/device_label.dart`), sent as
   `deviceName` on login/OTP sign-in. A 401 with `code: SESSION_ENDED` means this phone was logged out from
   another one: `ApiService` clears the tokens and `main.dart` returns to the login screen with a message.
-- **A JazzCash payment holds `POST /billing/pay` open while the landowner enters their MPIN** (up to
-  ~70 s server-side), so `BillingRepository.pay` passes an 80 s `timeout` to `ApiService.authPost`; every
-  other call keeps the 15 s default. The app never decides a payment went through: a pending result is
-  polled through `/billing/refresh`, and a network error during `pay` is followed by a refresh, not
-  reported as a failure. A 402 `code: PLAN_LIMIT` (`AppException.isPlanLimit`) goes to `screens/plan_limit_prompt.dart`, never a
+- **Pro is paid on Safepay's page in the browser, not in the app.** `AppState.startCheckout()` gets the
+  link from the server and the Billing screen opens it with `launchUrl(externalApplication)`. The app
+  never decides a payment went through: when it comes back to the front (`WidgetsBindingObserver` on
+  the Billing screen) or on "Check payment" it calls `/billing/refresh`, and the server asks Safepay.
+  A 402 `code: PLAN_LIMIT` (`AppException.isPlanLimit`) goes to `screens/plan_limit_prompt.dart`, never a
   plain toast, so the landowner is offered the way to Pro.
 - **`lib/firebase_options.dart` is a placeholder** until `flutterfire configure` replaces it. Push code must
   keep working when Firebase is absent (`initFirebase()` returns false) — the app has to build and run

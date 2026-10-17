@@ -51,6 +51,7 @@ class ApiConfig {
   static String get sessionsLogoutOthers    => '$base/auth/sessions/logout-others';
   static String get sessionLocation         => '$base/auth/sessions/current/location';
   static String get forgotPassword    => '$base/auth/forgot-password';
+  static String get forgotPasswordMe  => '$base/auth/forgot-password/me';
   static String get forgotPasswordOtp => '$base/auth/forgot-password-otp';
   static String get resetPassword     => '$base/auth/reset-password';
   static String get resetPasswordOtp  => '$base/auth/reset-password-otp';
@@ -58,6 +59,9 @@ class ApiConfig {
   // ── Users ───────────────────────────────────────────────────────────────────
   static String get me              => '$base/users/me';
   static String get changePassword  => '$base/users/me/password';
+  static String get mePhoto         => '$base/users/me/photo';
+  static String get meEmail         => '$base/users/me/email';
+  static String get meEmailVerify   => '$base/users/me/email/verify';
   static String get notifications   => '$base/users/me/notifications';
 
   // ── Parcels ─────────────────────────────────────────────────────────────────
@@ -69,7 +73,7 @@ class ApiConfig {
   static String get placesSearch          => '$base/places/search';
   // Billing & plan
   static String get billing               => '$base/billing';
-  static String get billingPay            => '$base/billing/pay';
+  static String get billingCheckout       => '$base/billing/checkout';
   static String get billingRefresh        => '$base/billing/refresh';
   static String get support               => '$base/support';
   static String get supportTickets        => '$base/support/tickets';

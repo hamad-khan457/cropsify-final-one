@@ -76,6 +76,56 @@ void main() {
     expect(rec.tasksCreated, 0);
   });
 
+  test('a parcel placed by district name has nothing to explain', () {
+    final rec = CropRecommendation.fromJson({
+      ..._accepted(),
+      'resolution': {'district': 'Islamabad', 'province': 'Islamabad Capital Territory', 'method': 'district name'},
+      'warnings': ['input cost per acre for Wheat is the starter data\'s indicative figure'],
+    });
+    expect(rec.notices, isEmpty);
+  });
+
+  test('a parcel placed by its map position says so in plain words', () {
+    final rec = CropRecommendation.fromJson({
+      ..._accepted(),
+      'resolution': {
+        'district': 'Islamabad',
+        'province': 'Islamabad Capital Territory',
+        'method': 'boundary centroid, nearest district centroid',
+        'distance_km': 14.2,
+        'other_districts': ['Rawalpindi'],
+      },
+    });
+    expect(rec.notices, [
+      'Planned for Islamabad, the district nearest the parcel on the map. If that is wrong, '
+          'add the district name to the parcel\'s location.',
+      'Part of this parcel lies nearer Rawalpindi; it was planned as Islamabad.',
+    ]);
+  });
+
+  test('a far-off placement is called a rough guide', () {
+    final rec = CropRecommendation.fromJson({
+      ..._accepted(),
+      'resolution': {'district': 'Gwadar', 'province': 'Balochistan', 'method': 'nearest district centroid', 'distance_km': 300},
+    });
+    expect(rec.notices.single, contains('rough guide'));
+  });
+
+  test('a placeholder or stale price is said beside the crop', () {
+    Map<String, dynamic> withStatus(String status) {
+      final j = _accepted();
+      final crop = (j['recommendations'] as List).single as Map<String, dynamic>;
+      (crop['economics'] as Map<String, dynamic>)['price_status'] = status;
+      return j;
+    }
+
+    String? caveat(String status) => CropRecommendation.fromJson(withStatus(status)).crops.single.priceCaveat;
+    expect(caveat('placeholder'), 'market price is a placeholder');
+    expect(caveat('stale'), 'market price is out of date');
+    expect(caveat('live'), isNull);
+    expect(CropRecommendation.fromJson(_accepted()).crops.single.parcelAcres, 10);
+  });
+
   test('an older response without the new fields still parses', () {
     final rec = CropRecommendation.fromJson({
       'id': 'rec-2',

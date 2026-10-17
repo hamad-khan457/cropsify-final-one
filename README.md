@@ -195,7 +195,6 @@ In VS Code, the launch configurations in [.vscode/launch.json](.vscode/launch.js
 | `FRONTEND_URL` | API | base URL used in password-reset emails |
 | `BACKEND_HOST` | mobile app (`--dart-define`) | API host for physical devices |
 
-Service-specific examples: [cropsify-agro-service/.env.example](cropsify-agro-service/.env.example) and [web/.env.example](web/.env.example).
 
 ## Project status
 

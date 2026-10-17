@@ -134,7 +134,7 @@ def _yield_estimate(found: dict, crop: dict, *, available_water_mm: float | None
     }
 
 
-def _economics(estimate: dict, price: dict, area_acres: float | None) -> dict:
+def _economics(estimate: dict, price: dict, area_acres: float | None, today: date) -> dict:
     rate = price["price_pkr_per_40kg"]
     revenue = estimate["kg_per_acre"] / MAUND_KG * rate
     cost = price["input_cost_pkr_per_acre"]
@@ -153,6 +153,7 @@ def _economics(estimate: dict, price: dict, area_acres: float | None) -> dict:
         "price_effective_from": price["effective_from"],
         "price_province": price["province"],
         "price_source": price["source"],
+        "price_status": price_status.price_status(price, today),
         "revenue_range_pkr_per_acre": ({"p10": round(low / MAUND_KG * rate),
                                         "p90": round(high / MAUND_KG * rate)} if ranged else None),
         "parcel": None,
@@ -229,7 +230,7 @@ def run(store: Store, conn: Connection, req, *, today: date | None = None) -> di
             "water_requirement_mm": hit["water_requirement_mm"],
             "calendar": hit["calendar"],
             "yield_estimate": estimate,
-            "economics": _economics(estimate, price, req.area_acres) if estimate and price else None,
+            "economics": _economics(estimate, price, req.area_acres, today) if estimate and price else None,
             "missing": missing,
         })
 

@@ -6,8 +6,15 @@ import '../theme.dart';
 import '../validators.dart';
 import '../widgets/common.dart';
 
+/// Reset a forgotten password with an emailed link.
+///
+/// Opened from the sign-in screen, or — with [signedInEmail] — from Change
+/// password. Signed in, the link goes to the account's own address, this phone
+/// stays signed in after the reset, and the screen pops `true` back to Change
+/// password so the user can carry on with the password they just chose.
 class ForgotScreen extends StatefulWidget {
-  const ForgotScreen({super.key});
+  final String? signedInEmail;
+  const ForgotScreen({super.key, this.signedInEmail});
   @override
   State<ForgotScreen> createState() => _ForgotScreenState();
 }
@@ -22,13 +29,16 @@ class _ForgotScreenState extends State<ForgotScreen> {
   /// handed to the reset screen, so a later edit of the field cannot desync it.
   String target = '';
 
+  bool get _signedIn => widget.signedInEmail != null;
+
   Future<void> _action() async {
     if (sent) {
       // The new password is chosen on the page the emailed link opens, so
       // there is nothing further to do in the app.
-      Navigator.of(context).maybePop();
+      Navigator.of(context).pop(_signedIn ? true : null);
       return;
     }
+    if (_signedIn) return _sendSignedIn();
 
     final emailErr = Validators.email(email.text);
     if (emailErr != null) {
@@ -55,6 +65,25 @@ class _ForgotScreenState extends State<ForgotScreen> {
       if (mounted) setState(() => err = e.message);
     } catch (e) {
       if (mounted) setState(() => err = 'Unexpected error: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _sendSignedIn() async {
+    setState(() {
+      err = null;
+      loading = true;
+    });
+    try {
+      final address = await context.read<AppState>().forgotPasswordSignedIn();
+      if (!mounted) return;
+      setState(() {
+        target = address.isEmpty ? widget.signedInEmail! : address;
+        sent = true;
+      });
+    } on AppException catch (e) {
+      if (mounted) setState(() => err = e.isNetwork ? 'No connection — nothing was sent. Try again.' : e.message);
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -99,9 +128,14 @@ class _ForgotScreenState extends State<ForgotScreen> {
                               children: [
                                 const TextSpan(text: 'A password reset link is on its way to '),
                                 TextSpan(text: target, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-                                const TextSpan(
-                                    text: '. Open it to choose a new password — the link '
-                                        'works once and expires in 30 minutes.'),
+                                TextSpan(
+                                    text: _signedIn
+                                        ? '. Open it and choose a new password — the link works once and '
+                                            'expires in 30 minutes. Then come back here and enter it as your '
+                                            'current password. This phone stays signed in; your other devices '
+                                            'are signed out.'
+                                        : '. Open it to choose a new password — the link '
+                                            'works once and expires in 30 minutes.'),
                               ],
                             ),
                           ),
@@ -114,10 +148,29 @@ class _ForgotScreenState extends State<ForgotScreen> {
                           const SizedBox(height: 10),
                           Text('Reset password', style: AppText.serif(size: 34, height: 1.12)),
                           const SizedBox(height: 12),
-                          Text('Enter your registered email and we will send a reset link.',
-                              style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-                          const SizedBox(height: 34),
-                          UnderlineField(label: 'Email', hint: 'you@email.com', controller: email, error: err, keyboardType: TextInputType.emailAddress),
+                          if (_signedIn) ...[
+                            Text.rich(
+                              TextSpan(
+                                style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
+                                children: [
+                                  const TextSpan(text: 'We will send a reset link to '),
+                                  TextSpan(
+                                      text: widget.signedInEmail,
+                                      style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
+                                  const TextSpan(text: ', the email on your account.'),
+                                ],
+                              ),
+                            ),
+                            if (err != null) ...[
+                              const SizedBox(height: 16),
+                              Text(err!, style: AppText.sans(size: 11.5, color: AppColors.clay, weight: FontWeight.w500)),
+                            ],
+                          ] else ...[
+                            Text('Enter your registered email and we will send a reset link.',
+                                style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+                            const SizedBox(height: 34),
+                            UnderlineField(label: 'Email', hint: 'you@email.com', controller: email, error: err, keyboardType: TextInputType.emailAddress),
+                          ],
                         ],
                       ),
               ),
@@ -126,7 +179,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
               padding: const EdgeInsets.fromLTRB(34, 24, 34, 46),
               child: PrimaryButton(
                 label: sent
-                    ? 'Back to sign in'
+                    ? (_signedIn ? 'Back to change password' : 'Back to sign in')
                     : (loading ? 'Sending' : 'Send reset link'),
                 loading: loading,
                 onTap: loading ? null : _action,

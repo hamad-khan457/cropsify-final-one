@@ -29,6 +29,43 @@ async function changePassword(req, res, next) {
   }
 }
 
+async function setPhoto(req, res, next) {
+  try {
+    const user = await usersService.setPhoto(req.user.sub, req.body.attachmentId);
+    return success(res, { user }, 'Profile photo updated');
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function removePhoto(req, res, next) {
+  try {
+    const user = await usersService.removePhoto(req.user.sub);
+    return success(res, { user }, 'Profile photo removed');
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function requestEmailChange(req, res, next) {
+  try {
+    const { newEmail, password } = req.body;
+    const result = await usersService.requestEmailChange(req.user.sub, { newEmail, password });
+    return success(res, result, `We sent a code to ${result.newEmail}`);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function confirmEmailChange(req, res, next) {
+  try {
+    const user = await usersService.confirmEmailChange(req.user.sub, req.body.otp);
+    return success(res, { user }, 'Email updated');
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function getNotificationPrefs(req, res, next) {
   try {
     const [prefs, channels] = await Promise.all([
@@ -75,6 +112,10 @@ module.exports = {
   getProfile,
   updateProfile,
   changePassword,
+  setPhoto,
+  removePhoto,
+  requestEmailChange,
+  confirmEmailChange,
   getNotificationPrefs,
   updateNotificationPrefs,
   deactivateAccount,

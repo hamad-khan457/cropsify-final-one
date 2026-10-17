@@ -27,7 +27,7 @@ router.patch(
   validate,
   controller.setUserStatus,
 );
-// Pro without payment — the fallback when JazzCash is not set up or unreachable.
+// Pro without payment — the fallback when Safepay is not set up or unreachable.
 router.put(
   '/users/:id/plan',
   [

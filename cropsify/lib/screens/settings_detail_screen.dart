@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/billing.dart';
 import '../data/models/device_session.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'jazzcash_pay_sheet.dart';
 import 'logout_sheet.dart';
 import 'support/help_center.dart';
 
@@ -21,7 +21,7 @@ class SettingsDetailScreen extends StatefulWidget {
   State<SettingsDetailScreen> createState() => _SettingsDetailScreenState();
 }
 
-class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
+class _SettingsDetailScreenState extends State<SettingsDetailScreen> with WidgetsBindingObserver {
   static const _notifPrefs = [
     (key: 'push', label: 'Push notifications', desc: 'Alerts on this phone', on: true),
     (key: 'email', label: 'Email summary', desc: 'Daily summary at 7 PM to your inbox', on: true),
@@ -50,7 +50,24 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadSessions());
     }
     if (widget.title == 'Billing & plan' && context.read<AppState>().isAuthenticated) {
+      WidgetsBinding.instance.addObserver(this);
       WidgetsBinding.instance.addPostFrameCallback((_) => _loadBilling());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from Safepay's checkout in the browser: ask the server how it went.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || widget.title != 'Billing & plan') return;
+    if (_checkoutOpened || (_billingData?.hasPendingPayment ?? false)) {
+      _checkoutOpened = false;
+      _checkPayment();
     }
   }
 
@@ -634,22 +651,39 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
     }
   }
 
-  /// Upgrade or Renew: the JazzCash sheet takes the payment; this says how it
-  /// went. A declined payment is explained inside the sheet, not here.
+  /// Set when Safepay's checkout was opened, so coming back to the app asks
+  /// the server how it went.
+  bool _checkoutOpened = false;
+
+  /// Upgrade or Renew: the server opens a Safepay checkout, and its page opens
+  /// in the browser. The outcome is asked of the server when the app comes back.
   Future<void> _pay(Billing b) async {
-    final r = await showJazzCashPaySheet(context, b);
-    if (r == null || !mounted) return;
-    setState(() => _billingData = r.billing);
-    showToast(
-        context,
-        r.isPaid
-            ? (b.isPaid
-                ? 'Pro renewed until ${_date(r.billing.paidUntil)}'
-                : 'You’re on Cropsify Pro until ${_date(r.billing.paidUntil)}')
-            : 'Waiting for JazzCash — Pro switches on as soon as the payment is approved.');
+    setState(() => _billingBusy = true);
+    final app = context.read<AppState>();
+    try {
+      final c = await app.startCheckout();
+      if (!mounted) return;
+      setState(() => _billingData = c.billing);
+      bool opened;
+      try {
+        opened = await launchUrl(Uri.parse(c.checkoutUrl), mode: LaunchMode.externalApplication);
+      } catch (_) {
+        opened = false;
+      }
+      if (!mounted) return;
+      if (opened) {
+        _checkoutOpened = true;
+      } else {
+        showToast(context, 'Could not open the Safepay page — no browser found');
+      }
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when online' : e.message);
+    } finally {
+      if (mounted) setState(() => _billingBusy = false);
+    }
   }
 
-  /// A payment still pending: ask the server, which asks JazzCash.
+  /// A payment still pending: ask the server, which asks Safepay.
   Future<void> _checkPayment() async {
     setState(() => _billingBusy = true);
     final app = context.read<AppState>();
@@ -665,7 +699,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
                   ? (r.message ?? 'The payment did not go through')
                   : r.status == null
                       ? 'Plan updated'
-                      : 'Still waiting for JazzCash — approve the payment with your MPIN');
+                      : 'Not paid yet — finish the payment on the Safepay page');
     } on AppException catch (e) {
       if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when online' : e.message);
     } finally {
@@ -690,7 +724,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
     return 'PKR $buf';
   }
 
-  /// The plan as JazzCash and the server say it is: name, how long paid Pro
+  /// The plan as Safepay and the server say it is: name, how long paid Pro
   /// runs, what is used against the limits, the account that paid, and the one
   /// action that fits — upgrade or renew.
   List<Widget> _billing() {
@@ -753,16 +787,16 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
         ),
       ),
       if (b.hasPendingPayment)
-        _billingNote('A JazzCash payment is waiting for approval. Approve it with your MPIN, '
-            'then tap Check payment.'),
+        _billingNote('A Safepay payment has not been confirmed yet. If you finished it, '
+            'tap Check payment.'),
       if (b.endsSoon && !b.hasPendingPayment)
         _billingNote('Pro ends on ${_date(b.paidUntil)} and does not renew by itself. '
-            'Renew to keep room for ${b.proLimits.parcels} parcels.'),
+            'Once it ends you can pay for the next month here.'),
       const SizedBox(height: 14),
       _usageRow('Parcels', b.parcelsUsed, b.limits.parcels),
       _usageRow('Managers', b.managersUsed, b.limits.managers),
       _featureRow('Satellite crop monitoring', b.limits.satellite),
-      if (b.isPaid && b.wallet != null)
+      if (b.isPaid)
         Container(
           padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
           decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
@@ -770,7 +804,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text('Payment method', style: AppText.sans(size: 13, weight: FontWeight.w600)),
-              Text('JazzCash ${b.wallet}',
+              Text('Safepay',
                   style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
             ],
           ),
@@ -785,20 +819,14 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
         const SizedBox(height: 12),
       ],
       if (!b.isPro) ..._upgradeBlock(b),
-      if (b.isPaid) ...[
-        PrimaryButton(
-          label: 'Renew for ${b.proPeriodDays} days',
-          height: 52,
-          onTap: _billingBusy || !b.canPay ? null : () => _pay(b),
-        ),
-        const SizedBox(height: 10),
+      // A paid month is never bought on top of another: the next one is paid
+      // once this one ends, through the Upgrade block above.
+      if (b.isPaid)
         Text(
-          b.canPay
-              ? 'Paid through JazzCash. Renewing adds ${b.proPeriodDays} days after ${_date(b.paidUntil)}.'
-              : 'Paid through JazzCash. You can renew once less than ${b.proPeriodDays} days are left.',
+          'Paid through Safepay. Pro is active until ${_date(b.paidUntil)} — '
+          'you can pay for the next month once it ends.',
           style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
         ),
-      ],
     ];
   }
 
@@ -849,7 +877,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> {
         const SizedBox(height: 10),
         Text(
           b.paymentsEnabled
-              ? 'Paid from your JazzCash mobile account — you approve it with your MPIN.'
+              ? 'Opens Safepay’s secure payment page. Cropsify never sees your card details.'
               : 'Payments are not set up on the server yet.',
           style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
         ),

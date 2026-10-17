@@ -124,19 +124,22 @@ async function recommendForParcel(userId, options) {
     );
   }
 
-  // With a boundary the service itself falls back to it, so one call does;
-  // without one, try each part of the location as the district name.
-  const attempts = hasBoundary ? [districts[0]] : districts;
+  // Try each part of the location as the district name ("Pir Sohawa, Islamabad"
+  // is placed by "Islamabad"). With a boundary the service does not reject an
+  // unknown name - it places the parcel by its coordinates - so that placement
+  // is kept only when no part of the location names a district.
+  const attempts = districts.length ? districts : [undefined];
   let sent;
   let result;
+  let byCoordinates;
   for (const [i, district] of attempts.entries()) {
+    const last = i === attempts.length - 1;
     sent = district ? { ...request, district } : request;
     try {
       ({ data: result } = await agroRequest('POST', '/recommend', { token: recommendToken(), body: sent }));
-      break;
     } catch (err) {
       const unknownDistrict = err.statusCode === 404 && /unknown district/i.test(err.message);
-      if (unknownDistrict && i < attempts.length - 1) continue;
+      if (unknownDistrict && !last) continue;
       if (err.statusCode === 404) {
         throw unprocessable(
           `Could not place this parcel in an agro-ecological zone (${err.message}). `
@@ -145,6 +148,9 @@ async function recommendForParcel(userId, options) {
       }
       throw err;
     }
+    if (!district || result.resolution?.method === 'district name') break;
+    byCoordinates = byCoordinates || { sent, result };
+    if (last) ({ sent, result } = byCoordinates);
   }
 
   const saved = await repo.create({

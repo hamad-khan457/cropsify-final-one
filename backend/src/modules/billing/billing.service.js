@@ -1,19 +1,20 @@
 /**
- * Billing & plan: Free or Pro for each landowner, Pro paid through JazzCash one
- * prepaid month at a time.
+ * Billing & plan: Free or Pro for each landowner, Pro paid one prepaid month at
+ * a time through Safepay's hosted checkout.
  *
- * The rule that matters: the plan is never taken from the app. The app sends a
- * JazzCash number and the last six CNIC digits; the server makes the reference,
- * takes the amount from plans.js, asks JazzCash, and only JazzCash's signed
- * answer — at the time, or later through an inquiry — makes anyone Pro. Limits
- * are counted here, on the server, at the moment something new is added —
- * existing parcels and managers are never taken away when a plan lapses.
+ * The rule that matters: the plan is never taken from the app. The server makes
+ * the reference, takes the amount from plans.js, and opens the checkout; the app
+ * only opens the link. Whether a payment went through is asked of Safepay by the
+ * server — when the browser comes back, when the app asks, when a webhook
+ * arrives, and from the hourly job — and only Safepay's answer makes anyone Pro.
+ * Limits are counted here, on the server, at the moment something new is added
+ * — existing parcels and managers are never taken away when a plan lapses.
  */
 const crypto = require('crypto');
 const repo = require('./billing.repository');
 const { PLANS, PRO_PERIOD_DAYS, effectivePlan } = require('./plans');
-// The module, not destructured, so the tests can stand in for JazzCash.
-const provider = require('./jazzcash.provider');
+// The module, not destructured, so the tests can stand in for Safepay.
+const safepay = require('./safepay.provider');
 const notifications = require('../notifications/notification.service');
 
 function httpError(statusCode, message, details) {
@@ -30,18 +31,14 @@ const LIMIT_WORDS = {
   satellite: () => 'Satellite monitoring is part of Cropsify Pro',
 };
 
-// A payment JazzCash has no record of after this long never reached it.
+// A payment Safepay has no record of after this long never reached it.
 const UNKNOWN_GIVE_UP_MS = 10 * 60 * 1000;
-// A payment nobody approved after this long has expired on JazzCash's side.
+// A checkout nobody finished within a day is closed as failed.
 const PENDING_GIVE_UP_MS = 24 * 60 * 60 * 1000;
-// A new payment is refused while an earlier one may still be approved, so a
-// landowner tapping Pay twice is not charged twice.
-const PENDING_BLOCK_MS = 3 * 60 * 1000;
-// The job asks JazzCash about a pending payment once it is this old.
+// The job asks Safepay about a pending payment once it is this old.
 const STALE_AFTER_SECONDS = 120;
 // Remind this many days before paid Pro ends.
 const REMIND_DAYS = 3;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "13 Nov 2026" in Pakistan time, for notification text. */
 function dateWords(d) {
@@ -80,25 +77,32 @@ async function assertWithinLimit(ownerId, kind, { managerId } = {}) {
   }
 }
 
-/** Paid through JazzCash and still running. */
+/** Paid through Safepay and still running. */
 function paidAndRunning(row, now = new Date()) {
   return Boolean(!row?.granted_by_admin && row?.paid_until && new Date(row.paid_until) > now);
 }
 
 /**
- * Paying is allowed until one full period is already paid ahead — a second tap
- * a minute after paying does not quietly buy a second month. Admin-given Pro
- * has nothing to pay for.
+ * Paying is allowed only when no paid month is running: Pro is bought again
+ * once the current month has ended, never on top of it. Admin-given Pro has
+ * nothing to pay for.
  */
 function canPay(row, now = new Date()) {
   if (row?.granted_by_admin) return false;
-  if (!row?.paid_until) return true;
-  return new Date(row.paid_until) - now < PRO_PERIOD_DAYS * DAY_MS;
+  return !paidAndRunning(row, now);
 }
 
-/** T + PKT timestamp + 5 random digits: 20 characters, JazzCash's maximum. */
+/** yyyyMMddHHmmss in Pakistan time (UTC+5, no daylight saving). */
+function pktStamp(d) {
+  const t = new Date(d.getTime() + 5 * 60 * 60 * 1000);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${t.getUTCFullYear()}${p(t.getUTCMonth() + 1)}${p(t.getUTCDate())}`
+    + `${p(t.getUTCHours())}${p(t.getUTCMinutes())}${p(t.getUTCSeconds())}`;
+}
+
+/** Our order id: T + PKT timestamp + 5 random digits (20 characters). */
 function newTxnRefNo(now = new Date()) {
-  return `T${provider.pktStamp(now)}${String(crypto.randomInt(0, 100000)).padStart(5, '0')}`;
+  return `T${pktStamp(now)}${String(crypto.randomInt(0, 100000)).padStart(5, '0')}`;
 }
 
 /** The billing screen. */
@@ -116,20 +120,19 @@ function present(row, usage, pending = null) {
     plan,
     planName: PLANS[plan].name,
     // Where Pro comes from, so the app can say "paid until" or "given by the team".
-    source: row?.granted_by_admin ? 'admin' : paid ? 'jazzcash' : plan === 'pro' ? 'default' : null,
+    source: row?.granted_by_admin ? 'admin' : paid ? 'paid' : plan === 'pro' ? 'default' : null,
     paidUntil: paid ? row.paid_until : null,
-    wallet: paid ? row.wallet_label : null,
     pendingPayment: pending
       ? { txnRefNo: pending.txn_ref_no, amountPkr: pending.amount_pkr, createdAt: pending.created_at }
       : null,
-    // Whether the Upgrade / Renew button can take a payment right now.
-    canPay: provider.isConfigured() && canPay(row),
+    // Whether the Upgrade / Renew button can open a checkout right now.
+    canPay: safepay.isConfigured() && canPay(row),
     limits: PLANS[plan].limits,
     usage,
     pro: { name: PLANS.pro.name, pricePkr: PLANS.pro.pricePkr, interval: PLANS.pro.interval,
            periodDays: PRO_PERIOD_DAYS, limits: PLANS.pro.limits },
     free: { name: PLANS.free.name, limits: PLANS.free.limits },
-    paymentsEnabled: provider.isConfigured(),
+    paymentsEnabled: safepay.isConfigured(),
   };
 }
 
@@ -143,9 +146,9 @@ function paymentView(payment, result) {
 }
 
 /**
- * Record JazzCash's answer and, when it made this landowner Pro, say so.
- * `notifyFailure`: a payment that fails later (found by the job) is told by
- * notification; one that fails while the app waits is shown there instead.
+ * Record Safepay's answer and, when it made this landowner Pro, say so.
+ * `notifyFailure`: a payment found failed later (by the job) is told by
+ * notification; one that fails while the landowner is looking is shown there.
  */
 async function settle(payment, result, { notifyFailure = false } = {}) {
   const before = await repo.find(payment.user_id);
@@ -154,87 +157,153 @@ async function settle(payment, result, { notifyFailure = false } = {}) {
     await announce(payment.user_id, before, after);
   } else if (result.status === 'failed' && notifyFailure) {
     await notifications.notify(payment.user_id, 'billing_payment_failed', {
-      title: 'Your JazzCash payment for Pro did not go through',
+      title: 'Your payment for Pro did not go through',
       body: result.message
-        ? `JazzCash said: ${result.message}. You can try again in Billing & plan.`
-        : 'You can try again in Billing & plan.',
+        ? `${result.message}. Nothing was charged — you can try again in Billing & plan.`
+        : 'Nothing was charged — you can try again in Billing & plan.',
       entityType: 'billing',
     });
   }
 }
 
 /**
- * Ask JazzCash how a pending payment went, and settle it. A payment JazzCash
- * has no record of, or that nobody approved within a day, is closed as failed
- * so it stops blocking a new attempt.
+ * Ask Safepay how a pending payment went, and settle it. A payment Safepay has
+ * no record of, or a checkout nobody finished within a day, is closed as failed.
  */
 async function settlePending(payment, opts) {
-  let result = await provider.inquire(payment.txn_ref_no);
+  let result = payment.provider_ref
+    ? await safepay.inquire(payment.provider_ref, payment.amount_pkr * 100)
+    : { status: 'unknown', code: 'NOT_FOUND', message: 'The payment never reached Safepay' };
   const age = Date.now() - new Date(payment.created_at).getTime();
   if (result.status === 'unknown' && result.code && age > UNKNOWN_GIVE_UP_MS) {
-    result = { ...result, status: 'failed', message: 'JazzCash has no record of this payment' };
+    result = { ...result, status: 'failed', message: 'Safepay has no record of this payment' };
   } else if (result.status !== 'paid' && result.status !== 'failed' && age > PENDING_GIVE_UP_MS) {
-    result = { ...result, status: 'failed', message: 'The payment was not approved in time' };
+    result = { ...result, status: 'failed', message: 'The checkout was not completed in time' };
   }
   if (result.status !== 'unknown') await settle(payment, result, opts);
   return result;
 }
 
+/** Where Safepay sends the browser back to — this API, as the phone reaches it. */
+function returnUrl(kind, txnRefNo) {
+  const base = (process.env.PUBLIC_URL || 'http://localhost:5000').replace(/\/+$/, '');
+  return `${base}/api/v1/billing/safepay/${kind}/${encodeURIComponent(txnRefNo)}`;
+}
+
 /**
- * Pay for one prepaid period of Pro from a JazzCash mobile account. The
- * landowner approves it on their phone with their MPIN while this waits.
- * Never takes the amount, the reference or the outcome from the app.
+ * Every payment of this landowner still waiting for Safepay's answer, asked
+ * about now. Returns each with its result, oldest first.
  */
-async function pay(userId, { mobileNumber, cnicLast6 }) {
-  if (!provider.isConfigured()) throw notConfigured();
+async function settleOpen(userId, opts) {
+  const open = await repo.stalePending(0, [userId]);
+  const out = [];
+  for (const p of open) out.push({ payment: p, result: await settlePending(p, opts) });
+  return out;
+}
+
+/**
+ * Open a Safepay checkout for one prepaid period of Pro. The app opens the
+ * returned link in the browser; nothing about the outcome is taken from it.
+ * An earlier checkout left unfinished does not block a new one, but Safepay is
+ * asked about it first: if it went through, this landowner is already Pro and
+ * is not charged a second time.
+ */
+async function startCheckout(userId) {
+  if (!safepay.isConfigured()) throw notConfigured();
+  await settleOpen(userId);
   const row = await repo.find(userId);
   if (row?.granted_by_admin) {
     throw httpError(409, 'Your Pro plan is given by the Cropsify team — there is nothing to pay');
   }
   if (!canPay(row)) {
-    throw httpError(409, `Pro is already paid until ${dateWords(row.paid_until)}`);
-  }
-
-  const waiting = await repo.latestPending(userId);
-  if (waiting) {
-    const outcome = await settlePending(waiting);
-    if (outcome.status === 'paid') {
-      return { payment: paymentView(waiting, outcome), billing: await getBilling(userId) };
-    }
-    const age = Date.now() - new Date(waiting.created_at).getTime();
-    if (outcome.status !== 'failed' && age < PENDING_BLOCK_MS) {
-      throw httpError(409, 'A payment is already waiting for your approval in JazzCash',
-        { code: 'PAYMENT_PENDING' });
-    }
+    throw httpError(409, `Pro is already active until ${dateWords(row.paid_until)}. `
+      + 'You can pay for the next month once it ends.');
   }
 
   const payment = await repo.createPayment({
     userId,
     txnRefNo: newTxnRefNo(),
     amountPkr: PLANS.pro.pricePkr,
-    walletLabel: provider.maskWallet(mobileNumber),
   });
-  const result = await provider.chargeWallet({
+  let checkout;
+  try {
+    checkout = await safepay.createCheckout({
+      txnRefNo: payment.txn_ref_no,
+      amountPkr: payment.amount_pkr,
+      redirectUrl: returnUrl('return', payment.txn_ref_no),
+      cancelUrl: returnUrl('cancel', payment.txn_ref_no),
+    });
+  } catch (err) {
+    console.error('[billing] Safepay checkout could not be opened', { userId, message: err.message });
+    await repo.settlePayment(payment.txn_ref_no,
+      { status: 'failed', code: null, message: 'Could not open the Safepay checkout' }, PRO_PERIOD_DAYS);
+    throw Object.assign(httpError(502, 'Safepay is not answering right now — please try again in a minute'),
+      { expose: true });
+  }
+  await repo.setProviderRef(payment.txn_ref_no, checkout.tracker);
+  return {
     txnRefNo: payment.txn_ref_no,
     amountPkr: payment.amount_pkr,
-    mobileNumber,
-    cnicLast6,
-    description: `${PLANS.pro.name} ${PRO_PERIOD_DAYS} days`,
-  });
-  await settle(payment, result);
-  return { payment: paymentView(payment, result), billing: await getBilling(userId) };
+    checkoutUrl: checkout.checkoutUrl,
+    billing: await getBilling(userId),
+  };
 }
 
 /**
- * The app asks again while a payment is pending: the server asks JazzCash.
+ * Safepay sent the browser back. The visit itself proves nothing — anyone can
+ * open this URL — so Safepay is asked about the tracker we stored, and a
+ * tracker in the URL that is not ours is ignored. Returns what the page shows.
+ */
+async function checkoutReturn(txnRefNo, { tracker, cancelled = false } = {}) {
+  const payment = await repo.findPayment(txnRefNo);
+  if (!payment) return { status: 'unknown' };
+  if (tracker && payment.provider_ref && tracker !== payment.provider_ref) return { status: 'unknown' };
+
+  if (payment.status === 'pending' && safepay.isConfigured()) {
+    const result = await settlePending(payment);
+    if (cancelled && result.status !== 'paid') {
+      // Safepay was asked first: a cancel page after a payment that went
+      // through is still paid.
+      await settle(payment, { status: 'failed', code: 'CANCELLED', message: 'You cancelled the payment' });
+      return { status: 'failed' };
+    }
+  }
+  const [after, sub] = await Promise.all([repo.findPayment(txnRefNo), repo.find(payment.user_id)]);
+  return { status: after.status, paidUntil: after.status === 'paid' ? sub?.paid_until || null : null };
+}
+
+/**
+ * A webhook from Safepay. Its signature must hold, and even then the payload
+ * is only a prompt: the tracker is looked up and Safepay asked, as everywhere.
+ */
+async function handleWebhook(rawBody, body, signature) {
+  if (!safepay.verifyWebhook(rawBody, body, signature)) {
+    throw httpError(400, 'Invalid Safepay signature');
+  }
+  const data = body?.data || {};
+  const tracker = data.tracker?.token || data.tracker || data.token || null;
+  const payment = typeof tracker === 'string' ? await repo.findByProviderRef(tracker) : null;
+  if (!payment) return { ignored: body?.type || 'unknown' };
+  if (payment.status !== 'pending') return { already: payment.status };
+  const result = await settlePending(payment, { notifyFailure: true });
+  return { handled: body?.type || 'unknown', status: result.status };
+}
+
+/**
+ * The app asks again while a payment is pending: the server asks Safepay about
+ * every open checkout — the one that was paid need not be the newest. The one
+ * reported is the paid one if any, otherwise the newest.
  * With nothing pending it is just the billing screen.
  */
 async function refresh(userId) {
-  const pending = await repo.latestPending(userId);
-  if (!pending) return { payment: null, billing: await getBilling(userId) };
-  if (!provider.isConfigured()) throw notConfigured();
-  const result = await settlePending(pending);
-  return { payment: paymentView(pending, result), billing: await getBilling(userId) };
+  if (!(await repo.latestPending(userId))) return { payment: null, billing: await getBilling(userId) };
+  if (!safepay.isConfigured()) throw notConfigured();
+  const settled = await settleOpen(userId);
+  const shown = settled.find((s) => s.result.status === 'paid') || settled[settled.length - 1];
+  return {
+    payment: shown ? paymentView(shown.payment, shown.result) : null,
+    billing: await getBilling(userId),
+  };
 }
 
 /** Tell the landowner Pro has started, or been extended — once per change. */
@@ -262,8 +331,9 @@ async function announce(userId, before, after) {
 // ── For the billing_renewals job ─────────────────────────────────────────────
 // `userIds` narrows each to these landowners (tests share the dev database).
 
-/** Payments nobody has heard back about: ask JazzCash. */
+/** Payments nobody has heard back about: ask Safepay. */
 async function settleStale({ userIds = null } = {}) {
+  if (!safepay.isConfigured()) return { checked: 0, paid: 0, failed: 0, skipped: 'not configured' };
   const stale = await repo.stalePending(STALE_AFTER_SECONDS, userIds);
   const out = { checked: stale.length, paid: 0, failed: 0 };
   for (const p of stale) {
@@ -280,8 +350,8 @@ async function remindExpiring({ userIds = null } = {}) {
   for (const s of due) {
     await notifications.notify(s.user_id, 'billing_expiring', {
       title: `Cropsify Pro ends on ${dateWords(s.paid_until)}`,
-      body: `Renew in Billing & plan to keep room for ${PLANS.pro.limits.parcels} parcels. `
-        + 'Pro does not renew by itself.',
+      body: 'Pro does not renew by itself. Once it ends you can pay for the next month '
+        + `in Billing & plan to keep room for ${PLANS.pro.limits.parcels} parcels.`,
       entityType: 'billing',
     });
   }
@@ -316,7 +386,9 @@ module.exports = {
   planOf,
   assertWithinLimit,
   getBilling,
-  pay,
+  startCheckout,
+  checkoutReturn,
+  handleWebhook,
   refresh,
   settleStale,
   remindExpiring,

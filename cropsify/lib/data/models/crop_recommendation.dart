@@ -16,6 +16,20 @@ class CropRecommendation {
   final String? district;
   final String? province;
   final String? acceptedCropId;
+
+  /// How the parcel was placed: 'district name', or a nearest-centroid method
+  /// when it was placed by its map position.
+  final String? placedBy;
+
+  /// Km from the parcel to the district it was placed in; set only when it was
+  /// placed by its map position.
+  final double? distanceKm;
+
+  /// Districts nearer than [district] to some corner of the boundary.
+  final List<String> otherDistricts;
+
+  /// The pipeline's raw diagnostics. Written for the admin and developers - the
+  /// app shows [notices] instead.
   final List<String> warnings;
   final List<RecommendedCrop> crops;
 
@@ -34,6 +48,9 @@ class CropRecommendation {
     this.district,
     this.province,
     this.acceptedCropId,
+    this.placedBy,
+    this.distanceKm,
+    this.otherDistricts = const [],
     this.warnings = const [],
     this.crops = const [],
     this.planId,
@@ -55,6 +72,9 @@ class CropRecommendation {
       district: resolution?['district'] as String?,
       province: resolution?['province'] as String?,
       acceptedCropId: j['acceptedCropId'] as String?,
+      placedBy: resolution?['method'] as String?,
+      distanceKm: _d(resolution?['distance_km']),
+      otherDistricts: _strings(resolution?['other_districts']),
       warnings: _strings(j['warnings']),
       crops: (j['recommendations'] as List? ?? const [])
           .map((e) => RecommendedCrop.fromJson(e as Map<String, dynamic>))
@@ -69,6 +89,26 @@ class CropRecommendation {
 
   /// "Okara, Punjab" — where the pipeline placed the parcel.
   String get place => [district, province].whereType<String>().join(', ');
+
+  /// Beyond this a nearest-district match is a guess (the agro service's limit).
+  static const _credibleKm = 120.0;
+
+  /// What the landowner should know about where the plan was made for, in plain
+  /// words. Cost, price and yield caveats are said on each crop instead.
+  List<String> get notices {
+    final placedByMap = placedBy != null && placedBy!.contains('centroid');
+    final name = district ?? 'the nearest district';
+    return [
+      if (placedByMap && (distanceKm ?? 0) > _credibleKm)
+        'This parcel is far from every district we have data for, so the plan is a rough '
+            'guide only.'
+      else if (placedByMap)
+        'Planned for $name, the district nearest the parcel on the map. If that is wrong, '
+            "add the district name to the parcel's location.",
+      if (otherDistricts.isNotEmpty)
+        'Part of this parcel lies nearer ${otherDistricts.join(', ')}; it was planned as $name.',
+    ];
+  }
 }
 
 /// A ranked crop. Yield and money fields are null when the pipeline could not
@@ -116,6 +156,12 @@ class RecommendedCrop {
 
   /// The input cost (and so the profit) is the starter data's indicative figure.
   final bool inputCostIsPlaceholder;
+
+  /// How far to trust the market price: live, stale, manual or placeholder.
+  final String? priceStatus;
+
+  /// The parcel area the whole-parcel figures are for.
+  final double? parcelAcres;
   final String? sowingLabel;
   final String? harvestLabel;
 
@@ -146,6 +192,8 @@ class RecommendedCrop {
     this.parcelRevenue,
     this.revenuePerAcre,
     this.inputCostIsPlaceholder = false,
+    this.priceStatus,
+    this.parcelAcres,
     this.sowingLabel,
     this.harvestLabel,
   });
@@ -183,12 +231,21 @@ class RecommendedCrop {
       parcelRevenue: _i(parcel?['gross_revenue_pkr']),
       revenuePerAcre: _i(economics?['gross_revenue_pkr_per_acre']),
       inputCostIsPlaceholder: economics?['input_cost_is_placeholder'] == true,
+      priceStatus: economics?['price_status'] as String?,
+      parcelAcres: _d(parcel?['area_acres']),
       sowingLabel: (calendar?['sowing'] as Map<String, dynamic>?)?['label'] as String?,
       harvestLabel: (calendar?['harvest'] as Map<String, dynamic>?)?['label'] as String?,
     );
   }
 
   bool get isCosted => profitPerAcre != null;
+
+  /// Said beside the price when it is not a recent market figure.
+  String? get priceCaveat => switch (priceStatus) {
+        'placeholder' => 'market price is a placeholder',
+        'stale' => 'market price is out of date',
+        _ => null,
+      };
 
   /// "District trend" / "4-yr district average" — said beside the yield, so the
   /// figure can be questioned rather than taken on trust. Only a figure a model

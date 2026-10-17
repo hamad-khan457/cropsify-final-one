@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/user_avatar.dart';
 import 'manager_performance_screen.dart';
 import 'task_review_screen.dart';
 
@@ -199,12 +200,7 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
   // ── Sections ────────────────────────────────────────────────────────────────
 
   Widget _header(ManagerModel m, ManagerPay? p) => Row(children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-          child: Center(child: Text(m.initials, style: AppText.serif(size: 16))),
-        ),
+        UserAvatar(photoId: m.photoId, initials: m.initials, size: 48, initialsSize: 16),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

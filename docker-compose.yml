@@ -81,22 +81,33 @@ services:
       SUPPORT_PHONE: ${SUPPORT_PHONE:-+923001234567}
       SUPPORT_HOURS: ${SUPPORT_HOURS:-Mon–Sat, 9 AM – 6 PM}
 
-      # Billing & plan — JazzCash sandbox credentials (docs/BILLING-SETUP.md).
-      # Empty: plans and limits still work, "Upgrade to Pro" says payments are
-      # not set up.
-      JAZZCASH_MERCHANT_ID:    ${JAZZCASH_MERCHANT_ID:-}
-      JAZZCASH_PASSWORD:       ${JAZZCASH_PASSWORD:-}
-      JAZZCASH_INTEGRITY_SALT: ${JAZZCASH_INTEGRITY_SALT:-}
-      JAZZCASH_ENV:            ${JAZZCASH_ENV:-sandbox}
+      # Billing & plan — Safepay sandbox keys (docs/BILLING-SETUP.md). Empty:
+      # plans and limits still work, "Upgrade to Pro" says payments are not
+      # set up. Checkout returns to ${PUBLIC_URL}/api/v1/billing/safepay/...
+      SAFEPAY_API_KEY:        ${SAFEPAY_API_KEY:-}
+      SAFEPAY_SECRET_KEY:     ${SAFEPAY_SECRET_KEY:-}
+      SAFEPAY_WEBHOOK_SECRET: ${SAFEPAY_WEBHOOK_SECRET:-}
+      SAFEPAY_ENV:            ${SAFEPAY_ENV:-sandbox}
       BILLING_DEFAULT_PLAN:   ${BILLING_DEFAULT_PLAN:-free}
 
       # Weather comes from Open-Meteo, which needs no key. Set WEATHER_API_BASE
       # only to point at a self-hosted instance.
       WEATHER_API_BASE: ${WEATHER_API_BASE:-https://api.open-meteo.com/v1/forecast}
 
-      # Uploaded files (task proof, expense receipts). Backed by the `uploads`
-      # volume below so they survive a container rebuild.
+      # Uploaded files (profile pictures, task proof, receipts, voice notes).
+      # STORAGE_DRIVER=local keeps them in backend/uploads (mounted below) so
+      # they survive a container rebuild. STORAGE_DRIVER=s3 puts them in a bucket
+      # instead: set the S3_* values and AWS keys in .env and copy backend/uploads
+      # to the bucket as it is.
+      # Nothing in the database changes. See docs/STORAGE-SETUP.md.
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       UPLOADS_DIR: /app/uploads
+      S3_BUCKET:   ${S3_BUCKET:-}
+      S3_REGION:   ${S3_REGION:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_PREFIX:   ${S3_PREFIX:-}
+      AWS_ACCESS_KEY_ID:     ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
 
       # Base URL used to build the password-reset link in emails
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
@@ -126,7 +137,10 @@ services:
 
 
     volumes:
-      - uploads:/app/uploads
+      # A folder in the project, not a hidden Docker volume, so uploaded files
+      # can be seen in backend/uploads (gitignored). With STORAGE_DRIVER=s3 it
+      # is simply left unused.
+      - ./backend/uploads:/app/uploads
 
     depends_on:
       postgres:
@@ -207,6 +221,4 @@ services:
 
 volumes:
   pgdata:
-    driver: local
-  uploads:
     driver: local

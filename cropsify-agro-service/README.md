@@ -51,7 +51,7 @@ A fresh database needs, in order: `alembic upgrade head`, `python scripts/seed_f
 
 ### Reaching the database on the Cropsify development machine
 
-The knowledge base lives in schema `agro_kb` of the platform's `cropsify_db` container, through its own `agro_kb` role (credentials in the gitignored `.env`; see `.env.example`).
+The knowledge base lives in schema `agro_kb` of the platform's `cropsify_db` container, through its own `agro_kb` role (credentials in the gitignored `.env`).
 
 On this machine a **native Windows PostgreSQL 18 service owns IPv4 `localhost:5432`**. Anything on the host pointed at port 5432 — `psql`, a GUI client, this service, Alembic, the seed script — reaches that Windows instance, **not** `cropsify_db`, and fails with a misleading "password authentication failed". The root `docker-compose.yml` therefore also publishes `cropsify_db` on **host port 5433**; use it from the host:
 
@@ -169,10 +169,18 @@ For each shortlisted crop, `district_yield.estimate` picks:
   the district's last ≤ 10 harvests, projected to the harvest year and held to 0.8 × min … 1.2 × max.
   *Ratio* = a LightGBM regressor (CY-Bench, 27 countries, 2001–2024) predicting yield ÷ trend from the
   60 days of weather before sowing, soil, latitude and — run once per past season — the in-season
-  weather. **There is no Pakistani weather history yet, so it runs `trend_only`**: ratio 1.0 and
-  P10/P90 = trend × (1 + the model's 10th/90th residual percentile), the range that held the real yield
-  81% of the time in testing. Faisalabad, 2026 harvest: 3.83 t/ha = 38.7 × 40 kg/acre (P10 2.69,
-  P90 5.02). `GET /health` reports the model version.
+  weather. **`artifacts/wheat/pk_weather_decision.json` keeps it in `trend_only`**: a backtest with
+  AgERA5 weather on 111 Punjab district-years found the weather model no better than the trend, so
+  the file says `"enable_model": false` and the ratio is 1.0. The same backtest found the trend
+  reading low every year, so its `trend_calibration` sets P10/P50/P90 = trend × `p10_factor` /
+  `p50_factor` / `p90_factor` (read from the file, never from code — it is regenerated every year).
+  The response carries the calibration's `years_used`, `forward_only_error` and
+  `forward_only_coverage`. The correction was tested one year ahead; a note says so when the harvest
+  is further than that past the last official one. Faisalabad, 2027 harvest (data to 2025): trend
+  39.5, P10/P50/P90 37.7 / 42.4 / 48.5 × 40 kg/acre. Without the file (logged as a warning at
+  start-up) the old behaviour returns: P50 = trend, P10/P90 = trend × (1 + the model's 10th/90th
+  residual percentile). `GET /health` reports the model version, `enable_model` and whether the
+  calibration loaded.
 - **Anything else** → the average of the latest 4 harvests at the finest level that has them: the
   district (≥ 2 harvests), then the province, then Pakistan. The range is the lowest and highest of
   those harvests.
@@ -181,8 +189,9 @@ For each shortlisted crop, `district_yield.estimate` picks:
   which for such a crop hold only the starter data's indicative figure. It is never labelled as model
   output, and the response warns.
 
-In `trend_only` mode the wheat figure is labelled *district trend*, not model output, because the
-LightGBM ratio is not applied. Money fields carry `labels`: `gross_revenue_*` is **revenue before
+In `trend_only` mode the wheat figure is labelled *district trend, bias-corrected (weather model
+tested: trend more accurate for Pakistan)* — or plain *district trend* without the decision file —
+not model output, because the LightGBM ratio is not applied. Money fields carry `labels`: `gross_revenue_*` is **revenue before
 costs**, `profit_*` is revenue before costs − input cost, and the ranking uses profit (blended with
 suitability by `suitability_weight`). `input_cost_is_placeholder` is true while the input cost is still
 the starter data's figure — today, for every crop — and the response warns.

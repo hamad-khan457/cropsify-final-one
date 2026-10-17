@@ -8,6 +8,7 @@ import '../data/models/manager_model.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/user_avatar.dart';
 import 'invite_manager_screen.dart';
 import 'manager_profile_screen.dart';
 
@@ -316,15 +317,11 @@ class _ManagerCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.brass)),
-                  child: Center(
-                      child: Text(m.initials, style: AppText.serif(size: 15))),
-                ),
+                UserAvatar(
+                    photoId: m.photoId,
+                    initials: m.initials,
+                    size: 46,
+                    initialsSize: 15),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(

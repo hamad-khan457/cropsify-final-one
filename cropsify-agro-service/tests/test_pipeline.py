@@ -79,6 +79,8 @@ def test_revenue_is_before_costs_and_the_ranking_uses_profit(client):
             e["gross_revenue_pkr_per_acre"] - e["input_cost_pkr_per_acre"], abs=1)
         # The starter data's costs are placeholders, and the response says so.
         assert e["input_cost_is_placeholder"] is True
+        # Each crop says how far to trust its own price, so a client need not parse warnings.
+        assert e["price_status"] in {"live", "stale", "manual", "placeholder"}
     profits = [max(0, r["economics"]["profit_pkr_per_acre"]) for r in costed]
     assert profits == sorted(profits, reverse=True)
     # Ranked by profit, not by revenue: a crop with more revenue can rank lower.

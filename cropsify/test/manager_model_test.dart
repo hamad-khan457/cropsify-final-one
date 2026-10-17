@@ -24,6 +24,21 @@ void main() {
       final m = ManagerModel.fromJson({'id': 'm1', 'full_name': 'Bilal Ahmed'});
       expect(m.email, isNull);
     });
+
+    test('carries the picture and qualification a landowner hires on', () {
+      final m = ManagerModel.fromJson({
+        'id': 'm1',
+        'full_name': 'Bilal Ahmed',
+        'photo_id': 'a1',
+        'qualification': ' BSc Agriculture ',
+      });
+      expect(m.photoId, 'a1');
+      expect(m.qualification, 'BSc Agriculture');
+
+      final none = ManagerModel.fromJson({'id': 'm1', 'full_name': 'Bilal Ahmed', 'qualification': ' '});
+      expect(none.photoId, isNull);
+      expect(none.qualification, isNull);
+    });
   });
 
   group('PkrField', () {

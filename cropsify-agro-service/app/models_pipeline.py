@@ -34,12 +34,26 @@ class ObservationCounts(BaseModel):
     district: int
 
 
+class WheatCalibration(BaseModel):
+    """The trend's bias correction, from the Pakistani backtest (pk_weather_decision.json)."""
+    method: str
+    years_used: list[int] = Field(description="Harvest years the correction was tested on.")
+    forward_only_error: dict[str, str | float] = Field(
+        description="Error predicting each year from the ones before it: 'trend' uncorrected, "
+                    "'corrected' with the factors.")
+    forward_only_coverage: str | float = Field(description="How often P10..P90 held the real yield.")
+    factors: dict[str, float] = Field(description="p10, p50, p90 multipliers on the trend.")
+    horizon_years: int = Field(description="How far ahead of the last harvest it was tested.")
+
+
 class WheatModelRun(BaseModel):
     version: str
-    mode: str = Field(description="trend_only (ratio 1.0, no Pakistani weather yet) or weather_scenarios.")
+    mode: str = Field(description="trend_only (ratio 1.0, weather model off) or weather_scenarios.")
     trend_kg_per_acre: float
     ratio: float
     scenarios: int
+    calibration: WheatCalibration | None = Field(
+        None, description="Set when the trend was bias-corrected; None for the uncorrected fallback.")
 
 
 class YieldEstimate(BaseModel):
@@ -92,6 +106,8 @@ class Economics(BaseModel):
     price_effective_from: date
     price_province: str | None = None
     price_source: str
+    price_status: str = Field("manual", description="live / stale (from AMIS), manual (an admin's "
+                                                    "figure) or placeholder - how far to trust the price.")
     revenue_range_pkr_per_acre: LowHigh | None = None
     parcel: ParcelEconomics | None = None
 

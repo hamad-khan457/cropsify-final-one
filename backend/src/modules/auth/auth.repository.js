@@ -364,21 +364,21 @@ async function revokeAllUserTokens(userId) {
 
 // ─── Password Reset ───────────────────────────────────────────────────────────
 
-async function createPasswordReset({ userId, tokenHash, expiresAt }) {
+async function createPasswordReset({ userId, tokenHash, expiresAt, keepSessionId = null }) {
   // Invalidate previous resets
   await query(
     `UPDATE password_resets SET is_used = TRUE WHERE user_id = $1 AND is_used = FALSE`,
     [userId],
   );
   await query(
-    `INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)`,
-    [userId, tokenHash, expiresAt],
+    `INSERT INTO password_resets (user_id, token_hash, expires_at, keep_session_id) VALUES ($1, $2, $3, $4)`,
+    [userId, tokenHash, expiresAt, keepSessionId],
   );
 }
 
 async function findValidPasswordReset(tokenHash) {
   const { rows } = await query(
-    `SELECT id, user_id, expires_at
+    `SELECT id, user_id, expires_at, keep_session_id
      FROM password_resets
      WHERE token_hash = $1 AND is_used = FALSE AND expires_at > NOW()`,
     [tokenHash],

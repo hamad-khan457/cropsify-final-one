@@ -1,10 +1,15 @@
-const { query } = require('../../config/database');
+const { query, transaction } = require('../../config/database');
 
 // ─── Profile ──────────────────────────────────────────────────────────────────
+
+/** What the app is handed after any change to the account itself. */
+const PROFILE_COLUMNS = `id, full_name, email, phone, cnic, role, qualification, photo_id,
+                         is_verified, is_active, created_at`;
 
 async function getProfile(userId) {
   const { rows } = await query(
     `SELECT u.id, u.full_name, u.email, u.phone, u.cnic, u.role,
+            u.qualification, u.photo_id,
             u.is_verified, u.is_active, u.created_at,
             np.push_alerts, np.email_digest, np.sms_alerts,
             np.quiet_hours_start, np.quiet_hours_end
@@ -16,17 +21,120 @@ async function getProfile(userId) {
   return rows[0] || null;
 }
 
-async function updateProfile(userId, { fullName, phone }) {
+/**
+ * Name and phone are kept when absent or empty. Qualification can be cleared,
+ * so "not sent" (keep) and "sent empty" (clear) are told apart by $4.
+ */
+async function updateProfile(userId, { fullName, phone, qualification }) {
   const { rows } = await query(
     `UPDATE users
      SET full_name = COALESCE($2, full_name),
          phone     = COALESCE($3, phone),
+         qualification = CASE WHEN $4 THEN $5 ELSE qualification END,
          updated_at = NOW()
      WHERE id = $1
-     RETURNING id, full_name, email, phone, role`,
-    [userId, fullName || null, phone || null],
+     RETURNING ${PROFILE_COLUMNS}`,
+    [userId, fullName || null, phone || null, qualification !== undefined, qualification || null],
   );
   return rows[0];
+}
+
+/** The hash and the bits of the account a password-checked change needs. */
+async function findCredentials(userId) {
+  const { rows } = await query(
+    'SELECT id, full_name, email, password_hash FROM users WHERE id = $1',
+    [userId],
+  );
+  return rows[0] || null;
+}
+
+/** Point the account at a new picture (or none); hands back the one it replaced. */
+async function setPhoto(userId, photoId) {
+  const { rows } = await query(
+    `WITH previous AS (SELECT photo_id FROM users WHERE id = $1)
+     UPDATE users SET photo_id = $2, updated_at = NOW()
+     WHERE id = $1
+     RETURNING ${PROFILE_COLUMNS}, (SELECT photo_id FROM previous) AS previous_photo_id`,
+    [userId, photoId],
+  );
+  return rows[0] || null;
+}
+
+/** True while the attachment is the current picture of an active account. */
+async function isProfilePhotoInUse(attachmentId) {
+  const { rows } = await query(
+    'SELECT 1 FROM users WHERE photo_id = $1 AND is_active',
+    [attachmentId],
+  );
+  return rows.length > 0;
+}
+
+// ─── Email change ─────────────────────────────────────────────────────────────
+
+/** Case-insensitive, like sign-in: "Ali@x.pk" and "ali@x.pk" are one inbox. */
+async function emailTakenByOther(email, userId) {
+  const { rows } = await query(
+    'SELECT 1 FROM users WHERE LOWER(email) = LOWER($1) AND id <> $2',
+    [email, userId],
+  );
+  return rows.length > 0;
+}
+
+/** Asking again replaces the pending address, its code and its attempt count. */
+async function upsertEmailChange(userId, { newEmail, otpCode, expiresAt }) {
+  await query(
+    `INSERT INTO email_change_requests (user_id, new_email, otp_code, expires_at)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id) DO UPDATE SET
+       new_email  = EXCLUDED.new_email,
+       otp_code   = EXCLUDED.otp_code,
+       expires_at = EXCLUDED.expires_at,
+       attempts   = 0,
+       created_at = NOW()`,
+    [userId, newEmail, otpCode, expiresAt],
+  );
+}
+
+async function findEmailChange(userId) {
+  const { rows } = await query(
+    `SELECT user_id, new_email, otp_code, attempts, expires_at, expires_at < NOW() AS expired
+     FROM email_change_requests WHERE user_id = $1`,
+    [userId],
+  );
+  return rows[0] || null;
+}
+
+async function incrementEmailChangeAttempts(userId) {
+  const { rows } = await query(
+    `UPDATE email_change_requests SET attempts = attempts + 1
+     WHERE user_id = $1 RETURNING attempts`,
+    [userId],
+  );
+  return rows[0] ? rows[0].attempts : 0;
+}
+
+async function deleteEmailChange(userId) {
+  await query('DELETE FROM email_change_requests WHERE user_id = $1', [userId]);
+}
+
+/**
+ * Move the account to the confirmed address, in one transaction with clearing
+ * the request. A half-finished sign-up waiting on the same address is dropped:
+ * this user has just proved the inbox is theirs, and that sign-up could never
+ * complete against the unique email anyway.
+ */
+async function applyEmailChange(userId, newEmail) {
+  return transaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE users SET email = $2, updated_at = NOW()
+       WHERE id = $1
+       RETURNING ${PROFILE_COLUMNS}`,
+      [userId, newEmail],
+    );
+    await client.query('DELETE FROM email_change_requests WHERE user_id = $1', [userId]);
+    await client.query('DELETE FROM pending_registrations WHERE LOWER(email) = LOWER($1)', [newEmail]);
+    return rows[0] || null;
+  });
 }
 
 async function deactivateUser(userId) {
@@ -79,6 +187,15 @@ async function getNotificationPrefs(userId) {
 module.exports = {
   getProfile,
   updateProfile,
+  findCredentials,
+  setPhoto,
+  isProfilePhotoInUse,
+  emailTakenByOther,
+  upsertEmailChange,
+  findEmailChange,
+  incrementEmailChangeAttempts,
+  deleteEmailChange,
+  applyEmailChange,
   deactivateUser,
   exportUserData,
   upsertNotificationPrefs,

@@ -6,6 +6,7 @@ import '../data/models/manager_model.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/user_avatar.dart';
 import 'thread_screen.dart';
 
 /// A manager's scorecard (FR4.5).
@@ -303,13 +304,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
       child: Row(
         children: [
-          Container(
-            width: 60,
-            height: 60,
-            decoration:
-                BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-            child: Center(child: Text(m.initials, style: AppText.serif(size: 20))),
-          ),
+          UserAvatar(photoId: m.photoId, initials: m.initials, size: 60, initialsSize: 20),
           const SizedBox(width: 15),
           Expanded(
             child: Column(

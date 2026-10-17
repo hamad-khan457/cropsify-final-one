@@ -9,18 +9,20 @@ class RecommendationRepository {
   RecommendationRepository([ApiService? api]) : _api = api ?? ApiService();
 
   /// Runs the pipeline for one of the landowner's parcels. [season] defaults on
-  /// the server to the next season to plant.
+  /// the server to the next season to plant; [limit] (1–10) to 3.
   Future<CropRecommendation> recommend({
     required String parcelId,
     String? season,
     int? sowingMonth,
     double? availableWaterMm,
+    int? limit,
   }) async {
     final res = await _api.authPost(ApiConfig.recommendations, {
       'parcelId': parcelId,
       if (season != null) 'season': season,
       if (sowingMonth != null) 'sowingMonth': sowingMonth,
       if (availableWaterMm != null) 'availableWaterMm': availableWaterMm,
+      if (limit != null) 'limit': limit,
     });
     return _recommendation(res);
   }

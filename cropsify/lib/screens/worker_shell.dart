@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/profile_avatar.dart';
 import 'ai_chat_screen.dart';
 import 'messages_screen.dart';
 import 'notifications_screen.dart';
@@ -37,12 +38,7 @@ class WorkerShell extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
               child: Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                    child: Center(child: Text(app.initials, style: AppText.serif(size: 15))),
-                  ),
+                  const ProfileAvatar(size: 40, initialsSize: 15),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(

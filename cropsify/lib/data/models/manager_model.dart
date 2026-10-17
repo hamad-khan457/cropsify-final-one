@@ -22,6 +22,12 @@ class ManagerModel {
   final String? bio;
   final bool isAvailable;
 
+  /// From the manager's own account profile ("BSc (Hons) Agriculture").
+  final String? qualification;
+
+  /// Their profile picture's attachment id, or null to show initials.
+  final String? photoId;
+
   /// Null until somebody has rated them. Distinct from 0: an unrated manager is
   /// unmeasured, not bad.
   final double? avgRating;
@@ -44,6 +50,8 @@ class ManagerModel {
     this.specializations = const [],
     this.bio,
     this.isAvailable = true,
+    this.qualification,
+    this.photoId,
     this.avgRating,
     this.ratingCount = 0,
     this.assignedParcels = 0,
@@ -68,6 +76,10 @@ class ManagerModel {
           raw is List ? raw.map((s) => '$s').where((s) => s.isNotEmpty).toList() : const [],
       bio: j['bio'] as String?,
       isAvailable: j['is_available'] != false,
+      qualification: (j['qualification'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (j['qualification'] as String).trim(),
+      photoId: j['photo_id']?.toString(),
       avgRating: _d(j['avg_rating']),
       ratingCount: _i(j['rating_count']) ?? 0,
       assignedParcels: _i(j['assigned_parcels']) ?? 0,

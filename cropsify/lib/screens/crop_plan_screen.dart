@@ -37,6 +37,12 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
   bool _loading = false;
   bool _accepting = false;
 
+  /// Every feasible crop is fetched; the top [_topCount] are shown until the
+  /// landowner asks for the rest.
+  static const _fetchLimit = 10;
+  static const _topCount = 3;
+  bool _showAll = false;
+
   late final Parcel _parcel;
 
   @override
@@ -71,11 +77,13 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
 
   Future<void> _fetch() async {
     try {
-      final plan = await _repo.recommend(parcelId: _parcel.id);
+      final plan = await _repo.recommend(parcelId: _parcel.id, limit: _fetchLimit);
       if (!mounted) return;
       setState(() {
         _plan = plan;
         selectedCrop = plan.acceptedCropId;
+        // A crop chosen earlier from further down the list stays visible.
+        _showAll = plan.crops.indexWhere((c) => c.cropId == plan.acceptedCropId) >= _topCount;
       });
     } on AppException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -162,6 +170,7 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
     final p = _parcel;
     final plan = _plan;
     final options = _options;
+    final shown = _showAll ? options : options.take(_topCount).toList();
     final selected = options.where((o) => o.key == selectedCrop).firstOrNull;
     final ready = !_loading && _error == null && (_landowner || !_live);
 
@@ -200,10 +209,10 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
                               '${plan.season == null ? '' : ' (${plan.season})'} by zone suitability, '
                               'expected yield, current market prices and projected profit.',
                       style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-                  for (final warning in (plan?.warnings ?? const <String>[]).take(2))
+                  for (final notice in plan?.notices ?? const <String>[])
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
-                      child: Text(warning,
+                      child: Text(notice,
                           style: AppText.sans(size: 11, color: AppColors.amber, weight: FontWeight.w400, height: 1.5)),
                     ),
                   const SizedBox(height: 8),
@@ -228,11 +237,27 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
                             'Check its location, soil and pH, or try again next season.',
                         onRetry: _reload)
                   else
-                    ...options.map((option) => _PlanCard(
+                    ...shown.map((option) => _PlanCard(
                           p: option,
                           selected: selectedCrop == option.key,
                           onTap: () => setState(() => selectedCrop = option.key),
                         )),
+                  if (ready && options.length > _topCount) ...[
+                    const SizedBox(height: 8),
+                    OutlineActionButton(
+                        label: _showAll
+                            ? 'Show top $_topCount only'
+                            : 'Show all ${options.length} crops',
+                        height: 52,
+                        color: AppColors.forest,
+                        onTap: () => setState(() {
+                              _showAll = !_showAll;
+                              // A crop picked from the hidden part is no longer on screen.
+                              if (!_showAll && !shown.take(_topCount).any((o) => o.key == selectedCrop)) {
+                                selectedCrop = null;
+                              }
+                            })),
+                  ],
                   if (ready && options.isNotEmpty) ...[
                     const SizedBox(height: 18),
                     PrimaryButton(
@@ -248,12 +273,6 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
                           }
                           _accept(selected);
                         }),
-                    const SizedBox(height: 8),
-                    OutlineActionButton(
-                        label: 'Compare all crops',
-                        height: 52,
-                        color: AppColors.forest,
-                        onTap: () => showToast(context, 'Opening full crop comparison…')),
                   ],
                 ],
               ),
@@ -271,8 +290,9 @@ class _PlanView {
   final String numeral;
   final String crop;
   final String price;
-  final String cost;
   final String yld;
+
+  /// Yield × market price — no input cost is taken off.
   final String profit;
   final int match;
   final String? note;
@@ -285,7 +305,6 @@ class _PlanView {
     required this.numeral,
     required this.crop,
     required this.price,
-    required this.cost,
     required this.yld,
     required this.profit,
     required this.match,
@@ -298,7 +317,6 @@ class _PlanView {
         numeral: p.num,
         crop: p.crop,
         price: p.price,
-        cost: money(p.cost),
         yld: p.yld,
         profit: money(p.profit),
         match: p.match,
@@ -306,8 +324,8 @@ class _PlanView {
 
   factory _PlanView.live(RecommendedCrop c) {
     // Whole-parcel figures when the parcel has an area, otherwise per acre.
-    final perAcre = c.parcelProfit == null;
-    final unit = perAcre ? ' /ac' : '';
+    final revenue = c.parcelRevenue ?? c.revenuePerAcre;
+    final unit = c.parcelRevenue == null ? ' /ac' : '';
     final maunds = c.maundsPerAcre;
     final low = c.lowMaundsPerAcre;
     final high = c.highMaundsPerAcre;
@@ -316,29 +334,28 @@ class _PlanView {
       if (c.yieldMethodLabel != null) c.yieldMethodLabel!,
       if (low != null && high != null && high > low)
         '${low.toStringAsFixed(0)}–${high.toStringAsFixed(0)} mnd/ac bad to good year',
-      if (production != null) '≈ ${production.round()} × 40 kg on this parcel',
+      if (production != null)
+        '≈ ${grouped(production.round())} mnd from ${c.parcelAcres == null ? 'this parcel' : '${_acres(c.parcelAcres!)} ac'}',
       if (c.harvestYear != null) '${c.harvestYear} harvest',
-      if ((c.parcelRevenue ?? c.revenuePerAcre) != null)
-        'Revenue before costs ${money(c.parcelRevenue ?? c.revenuePerAcre!)}${c.parcelRevenue == null ? ' /ac' : ''}',
-      if (c.inputCostIsPlaceholder) 'input cost is an indicative placeholder',
+      if (c.priceCaveat != null) c.priceCaveat!,
     ].join(' · ');
     return _PlanView(
       key: c.cropId,
       numeral: c.numeral,
       crop: c.cropName,
       price: c.pricePer40kg == null ? 'No current market price' : '${money(c.pricePer40kg!.round())} / 40kg',
-      cost: c.isCosted ? '${_signedMoney(c.parcelInputCost ?? c.inputCostPerAcre!.round())}$unit' : '—',
       yld: maunds == null ? '—' : '${maunds.toStringAsFixed(maunds < 100 ? 1 : 0)} mnd/ac',
-      profit: c.isCosted ? '${_signedMoney(c.parcelProfit ?? c.profitPerAcre!)}$unit' : '—',
+      profit: revenue == null ? '—' : '${money(revenue)}$unit',
       match: c.matchPercent,
-      note: c.isCosted
+      note: revenue != null
           ? (c.penalties.isNotEmpty ? c.penalties.first : c.reasons.firstOrNull)
           : 'Not costed yet — needs ${c.missing.join(' and ')}',
       yieldNote: yieldNote.isEmpty ? null : yieldNote,
     );
   }
 
-  static String _signedMoney(int n) => n < 0 ? '−${money(-n)}' : money(n);
+  /// 5.0 -> "5", 2.5 -> "2.5".
+  static String _acres(double a) => a == a.roundToDouble() ? a.toStringAsFixed(0) : '$a';
 }
 
 class _Notice extends StatelessWidget {
@@ -397,7 +414,9 @@ class _PlanCard extends StatelessWidget {
                       Text(p.numeral,
                           style: AppText.serif(size: 15, color: selected ? AppColors.brass : AppColors.faint)),
                       const SizedBox(width: 12),
-                      Flexible(child: Text(p.crop, style: AppText.serif(size: 26), overflow: TextOverflow.ellipsis)),
+                      Flexible(
+                          child: Text(p.crop,
+                              style: AppText.serif(size: 26), maxLines: 2, overflow: TextOverflow.ellipsis)),
                     ],
                   ),
                 ),
@@ -435,8 +454,7 @@ class _PlanCard extends StatelessWidget {
               decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line), bottom: BorderSide(color: AppColors.line))),
               child: Row(
                 children: [
-                  Expanded(child: _stat('Input cost', p.cost, AppColors.clay, right: true)),
-                  Expanded(child: _stat('Yield', p.yld, AppColors.ink, right: true, indent: true)),
+                  Expanded(child: _stat('Yield', p.yld, AppColors.ink, right: true)),
                   Expanded(child: _stat('Profit', p.profit, AppColors.moss, indent: true)),
                 ],
               ),

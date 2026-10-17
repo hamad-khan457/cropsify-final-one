@@ -194,6 +194,9 @@ String _group(int n) {
 
 String money(int n) => 'PKR ${_group(n)}';
 
+/// 1275 -> "1,275".
+String grouped(int n) => _group(n);
+
 class NotifItem {
   final String title;
   final String body;
@@ -303,7 +306,6 @@ class CropPlanOption {
   final String num;
   final String crop;
   final String price;
-  final int cost;
   final String yld;
   final int profit;
   final int match;
@@ -311,7 +313,6 @@ class CropPlanOption {
     required this.num,
     required this.crop,
     required this.price,
-    required this.cost,
     required this.yld,
     required this.profit,
     required this.match,

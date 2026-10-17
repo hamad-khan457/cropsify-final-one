@@ -79,17 +79,15 @@ class ApiService {
 
   /// [idempotencyKey]: set by the offline queue, so a retry of a request that
   /// already reached the server is answered from the server's stored reply.
-  /// [timeout]: for the rare call the server holds open on purpose (a JazzCash
-  /// payment waits for the landowner's MPIN).
   Future<Map<String, dynamic>> authPost(String url, Map<String, dynamic> body,
-          {String? idempotencyKey, Duration? timeout}) =>
+          {String? idempotencyKey}) =>
       _guard(() async {
         final token = await _getValidToken();
         final res = await _client
             .post(Uri.parse(url),
                 headers: _headers(token: token, idempotencyKey: idempotencyKey),
                 body: jsonEncode(body))
-            .timeout(timeout ?? _timeout);
+            .timeout(_timeout);
         return _parse(res);
       });
 

@@ -87,6 +87,14 @@ class AuthRepository {
   Future<void> forgotPassword(String email) =>
       _api.post(ApiConfig.forgotPassword, {'email': email.trim()});
 
+  /// The same reset link, asked for while signed in: it goes to the account's
+  /// own address, and this phone stays signed in once the reset is used.
+  /// Returns the address it went to.
+  Future<String> forgotPasswordSignedIn() async {
+    final res = await _api.authPost(ApiConfig.forgotPasswordMe, const {});
+    return ((res['data'] as Map<String, dynamic>)['email'] ?? '').toString();
+  }
+
   Future<void> resetPasswordWithOtp({
     required String email,
     required String otp,
@@ -162,6 +170,56 @@ class AuthRepository {
     final res = await _api.authPut(ApiConfig.notifications, changes);
     return (res['data'] as Map<String, dynamic>)['preferences'] as Map<String, dynamic>?;
   }
+
+  // ── The user's own profile ──────────────────────────────────────────────────
+
+  AuthUser _userFrom(Map<String, dynamic> res) =>
+      AuthUser.fromJson((res['data'] as Map<String, dynamic>)['user'] as Map<String, dynamic>);
+
+  /// Name and qualification. An empty qualification clears it.
+  Future<AuthUser> updateProfile({required String fullName, required String qualification}) async {
+    final user = _userFrom(await _api.authPatch(ApiConfig.me, {
+      'fullName': fullName.trim(),
+      'qualification': qualification.trim(),
+    }));
+    await TokenStorage.saveUserMeta(id: user.id, role: user.role, name: user.fullName);
+    return user;
+  }
+
+  Future<void> changePassword({required String currentPassword, required String newPassword}) =>
+      _api.authPut(ApiConfig.changePassword, {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      });
+
+  /// Upload the picture, then make it the profile photo. The server deletes
+  /// the one it replaces.
+  Future<AuthUser> setProfilePhoto(String filePath) async {
+    final res = await _api.authPostFile(
+      ApiConfig.attachments,
+      filePath,
+      fieldName: 'file',
+      fields: {'kind': 'profile_photo'},
+    );
+    final id = ((res['data'] as Map<String, dynamic>)['attachment'] as Map<String, dynamic>)['id'].toString();
+    return _userFrom(await _api.authPut(ApiConfig.mePhoto, {'attachmentId': id}));
+  }
+
+  Future<AuthUser> removeProfilePhoto() async => _userFrom(await _api.authDelete(ApiConfig.mePhoto));
+
+  Future<List<int>> profilePhotoBytes(String attachmentId) =>
+      _api.authGetBytes(ApiConfig.attachmentFile(attachmentId));
+
+  /// Step one of an email change: a code goes to [newEmail]. Returns the
+  /// address as the server normalised it — the one the code was sent to.
+  Future<String> requestEmailChange({required String newEmail, required String password}) async {
+    final res = await _api.authPost(ApiConfig.meEmail, {'newEmail': newEmail.trim(), 'password': password});
+    return ((res['data'] as Map<String, dynamic>)['newEmail'] ?? newEmail.trim()).toString();
+  }
+
+  /// Step two: the code from the new inbox. The account moves on success.
+  Future<AuthUser> confirmEmailChange(String otp) async =>
+      _userFrom(await _api.authPost(ApiConfig.meEmailVerify, {'otp': otp.trim()}));
 
   Future<AuthUser?> restoreSession() async {
     if (!await TokenStorage.hasSession) return null;

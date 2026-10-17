@@ -14,6 +14,12 @@ class AuthUser {
   final bool isVerified;
   final bool isActive;
 
+  /// Free text the user writes about their education or experience. Null when unset.
+  final String? qualification;
+
+  /// The attachment holding the profile picture, or null for initials.
+  final String? photoId;
+
   const AuthUser({
     required this.id,
     required this.fullName,
@@ -23,6 +29,8 @@ class AuthUser {
     required this.role,
     this.isVerified = false,
     this.isActive = true,
+    this.qualification,
+    this.photoId,
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
@@ -34,6 +42,8 @@ class AuthUser {
         role: ((j['role'] ?? 'landowner') as String).toLowerCase(),
         isVerified: (j['is_verified'] ?? j['isVerified'] ?? false) as bool,
         isActive: (j['is_active'] ?? j['isActive'] ?? true) as bool,
+        qualification: (j['qualification'] as String?)?.trim().isEmpty ?? true ? null : j['qualification'] as String,
+        photoId: (j['photo_id'] ?? j['photoId']) as String?,
       );
 
   /// First name only — the shells greet the user by it.

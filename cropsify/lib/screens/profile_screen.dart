@@ -4,6 +4,8 @@ import '../data/sample_data.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/profile_avatar.dart';
+import 'edit_profile_screen.dart';
 import 'logout_sheet.dart';
 import 'settings_detail_screen.dart';
 
@@ -90,26 +92,45 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
                 children: [
-                  Container(
-                    padding: const EdgeInsets.only(top: 14, bottom: 26),
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 66,
-                          height: 66,
-                          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                          child: Center(child: Text(app.initials, style: AppText.serif(size: 24))),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(app.displayName, style: AppText.serif(size: 32, height: 1.1)),
-                        const SizedBox(height: 9),
-                        Kicker(app.headerRole, size: 9.5, track: .2),
-                        const SizedBox(height: 8),
-                        Text(app.user?.email ?? '${app.displayName.toLowerCase().replaceAll(' ', '.')}@email.com',
-                            style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-                      ],
+                  // Tapping the name opens the editor: picture, name, qualification,
+                  // email and password.
+                  InkWell(
+                    onTap: () => app.isAuthenticated
+                        ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen()))
+                        : showToast(context, 'Sign in to edit your profile'),
+                    child: Container(
+                      padding: const EdgeInsets.only(top: 14, bottom: 26),
+                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const ProfileAvatar(size: 66, initialsSize: 24),
+                              const Spacer(),
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.edit_outlined, size: 14, color: AppColors.forest),
+                                const SizedBox(width: 6),
+                                Text('Edit profile',
+                                    style: AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
+                              ]),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          Text(app.displayName, style: AppText.serif(size: 32, height: 1.1)),
+                          const SizedBox(height: 9),
+                          Kicker(app.headerRole, size: 9.5, track: .2),
+                          if (app.user?.qualification != null) ...[
+                            const SizedBox(height: 8),
+                            Text(app.user!.qualification!,
+                                style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w500)),
+                          ],
+                          const SizedBox(height: 8),
+                          Text(app.user?.email ?? '${app.displayName.toLowerCase().replaceAll(' ', '.')}@email.com',
+                              style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+                        ],
+                      ),
                     ),
                   ),
                   // Only landowners have a plan; managers and workers work under theirs.

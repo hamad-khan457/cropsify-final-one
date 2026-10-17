@@ -1,0 +1,168 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart' show rootBundle;
+
+const _treatmentAsset = 'assets/ml/treatments.json';
+
+/// One numbered step of a treatment plan.
+///
+/// [points] carries the step's individual actions when there are several; [body]
+/// is the prose when there is one. [warning] is shown under it in the caution
+/// colour — it is only used for the pesticide safety line.
+class TreatmentStep {
+  final String title;
+  final String? body;
+  final List<String> points;
+  final String? warning;
+
+  const TreatmentStep({required this.title, this.body, this.points = const [], this.warning});
+}
+
+/// What to do about one model label, from the crop pest & disease control table
+/// (`ml/knowledge/crop_pest_disease_control.csv`, built into
+/// `assets/ml/treatments.json` by `ml/knowledge/build_treatments.py`).
+class Treatment {
+  final String recordId;
+  final String sourceCrop;
+
+  /// False when the table has no row for the scanned crop and the guidance is
+  /// the general entry for this disease group, taken from another crop. The
+  /// screen says so; the chemicals in it were not chosen for this crop.
+  final bool cropSpecific;
+  final String standardName;
+  final String causalAgent;
+  final String symptoms;
+  final String threshold;
+  final List<String> cultural;
+  final String? biological;
+  final String? chemical;
+
+  /// True when [chemical] names a pesticide, so the registration and PHI
+  /// warning belongs under it. A disorder whose chemical step is "No chemical
+  /// control" has nothing to warn about.
+  final bool chemicalSafety;
+  final String? dataNote;
+  final String? mappingNote;
+  final List<String> sources;
+  final String safetyNote;
+
+  const Treatment({
+    required this.recordId,
+    required this.sourceCrop,
+    required this.cropSpecific,
+    required this.standardName,
+    required this.causalAgent,
+    required this.symptoms,
+    required this.threshold,
+    required this.cultural,
+    required this.biological,
+    required this.chemical,
+    required this.chemicalSafety,
+    required this.dataNote,
+    required this.mappingNote,
+    required this.sources,
+    required this.safetyNote,
+  });
+
+  factory Treatment.fromJson(Map<String, dynamic> j, String safetyNote) => Treatment(
+        recordId: j['record_id'] as String,
+        sourceCrop: j['source_crop'] as String,
+        cropSpecific: j['crop_specific'] as bool? ?? false,
+        standardName: j['standard_name'] as String,
+        causalAgent: j['causal_agent'] as String? ?? '',
+        symptoms: j['symptoms'] as String? ?? '',
+        threshold: j['threshold'] as String? ?? '',
+        cultural: (j['cultural'] as List? ?? const []).cast<String>(),
+        biological: j['biological'] as String?,
+        chemical: j['chemical'] as String?,
+        chemicalSafety: j['chemical_safety'] as bool? ?? true,
+        dataNote: j['data_note'] as String?,
+        mappingNote: j['mapping_note'] as String?,
+        sources: (j['sources'] as List? ?? const []).cast<String>(),
+        safetyNote: safetyNote,
+      );
+
+  /// The plan in the order a farmer should work through it: confirm the
+  /// diagnosis, decide whether it is worth acting on, then the cheapest and
+  /// safest measures first, chemicals last, and a re-scan to check.
+  List<TreatmentStep> get steps {
+    final out = <TreatmentStep>[
+      TreatmentStep(
+        title: 'Confirm the symptoms',
+        body: causalAgent.isEmpty || causalAgent == '—'
+            ? symptoms
+            : '$symptoms Cause: $causalAgent.',
+      ),
+    ];
+    // "Not applicable — assess new growth first" still carries advice; plain
+    // "Not applicable" does not, and gets no step.
+    final when = threshold.startsWith('Not applicable')
+        ? threshold.substring('Not applicable'.length).replaceFirst(RegExp(r'^\s*[—–-]\s*'), '').trim()
+        : threshold;
+    if (when.isNotEmpty) {
+      out.add(TreatmentStep(
+        title: 'Decide when to act',
+        body: when == threshold
+            ? 'Action threshold: $threshold.'
+            : '${when[0].toUpperCase()}${when.substring(1)}.',
+      ));
+    }
+    if (cultural.isNotEmpty) {
+      out.add(TreatmentStep(title: 'Field practices — start here', points: cultural));
+    }
+    if (biological != null) {
+      out.add(TreatmentStep(title: 'Biological control', body: biological));
+    }
+    if (chemical != null) {
+      out.add(TreatmentStep(
+        title: 'Chemical control — only if needed',
+        body: chemical,
+        warning: chemicalSafety ? safetyNote : null,
+      ));
+    }
+    out.add(const TreatmentStep(
+      title: 'Check the result',
+      body: 'Scan the same plants again after treatment. If the disease keeps '
+          'spreading, contact your local agriculture extension office.',
+    ));
+    return out;
+  }
+
+  /// Source sites by host name, for a one-line attribution.
+  List<String> get sourceHosts => {
+        for (final s in sources) Uri.tryParse(s)?.host.replaceFirst('www.', '') ?? s,
+      }.where((h) => h.isNotEmpty).toList();
+}
+
+/// Looks up treatment guidance for a model label. Bundled and offline, like the
+/// model itself: a farmer who just diagnosed a leaf in the field may have no
+/// signal to fetch advice with.
+class TreatmentGuide {
+  static final TreatmentGuide _instance = TreatmentGuide._();
+  TreatmentGuide._();
+  factory TreatmentGuide() => _instance;
+
+  Map<String, Treatment>? _byLabel;
+  Future<void>? _loading;
+
+  Future<void> _ensureLoaded() {
+    if (_byLabel != null) return Future.value();
+    return _loading ??= _load()..whenComplete(() => _loading = null);
+  }
+
+  Future<void> _load() async {
+    final json = jsonDecode(await rootBundle.loadString(_treatmentAsset)) as Map<String, dynamic>;
+    final safety = json['safety_note'] as String? ?? '';
+    final raw = json['treatments'] as Map<String, dynamic>;
+    _byLabel = raw.map(
+      (label, t) => MapEntry(label, Treatment.fromJson(t as Map<String, dynamic>, safety)),
+    );
+  }
+
+  /// Guidance for [rawLabel] (e.g. `rice__blast`), or null when the table has
+  /// no entry that fits — the screen then says so instead of guessing.
+  Future<Treatment?> forLabel(String rawLabel) async {
+    await _ensureLoaded();
+    return _byLabel![rawLabel];
+  }
+}
