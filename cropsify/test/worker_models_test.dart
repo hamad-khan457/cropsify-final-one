@@ -71,4 +71,41 @@ void main() {
           TaskStatus.approved);
     });
   });
+
+  group('WorkerCandidate', () {
+    test('reads a directory row, with decimals that arrive as strings', () {
+      final w = WorkerCandidate.fromJson({
+        'id': 'u1',
+        'full_name': 'Abdul Rehman',
+        'location': 'Shujabad, Multan',
+        'skills': ['Sprayer', ''],
+        'years_experience': 4,
+        'is_available': true,
+        'avg_rating': '4.5',
+        'rating_count': 2,
+        'active_farms': 1,
+        'hired_parcels': ['Worker plot'],
+        'in_region': true,
+      });
+      expect(w.skills, ['Sprayer']);
+      expect(w.avgRating, 4.5);
+      expect(w.isHired, isTrue);
+      expect(w.inRegion, isTrue);
+      expect(w.initials, 'AR');
+    });
+
+    test('an unknown worker is available, unrated and hired nowhere', () {
+      final w = WorkerCandidate.fromJson({'id': 'u2', 'full_name': 'Imran'});
+      expect(w.isAvailable, isTrue);
+      expect(w.avgRating, isNull);
+      expect(w.isHired, isFalse);
+      expect(w.location, isNull);
+    });
+
+    test('only an explicit false makes someone unavailable', () {
+      expect(WorkerCandidate.fromJson({'id': 'u3', 'is_available': false}).isAvailable, isFalse);
+      expect(WorkerProfile.fromJson({'is_available': false}).isAvailable, isFalse);
+      expect(WorkerProfile.fromJson({}).isAvailable, isTrue);
+    });
+  });
 }

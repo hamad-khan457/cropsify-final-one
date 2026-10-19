@@ -4,6 +4,7 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../add_worker_screen.dart';
+import '../hire_workers_screen.dart';
 import '../worker_detail_screen.dart';
 
 class ManagerWorkersTab extends StatelessWidget {
@@ -69,6 +70,15 @@ class ManagerWorkersTab extends StatelessWidget {
               ),
             )),
         const SizedBox(height: 22),
+        OutlineActionButton(
+          label: 'Hire workers in your region',
+          height: 54,
+          icon: Icons.person_search_outlined,
+          color: AppColors.forest,
+          borderColor: const Color(0xFFCFC7B6),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HireWorkersScreen())),
+        ),
+        const SizedBox(height: 10),
         OutlineActionButton(
           label: 'Register worker',
           height: 54,

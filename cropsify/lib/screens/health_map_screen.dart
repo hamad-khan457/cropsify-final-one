@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +7,7 @@ import '../data/models/satellite_model.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/maps_link.dart';
 import '../widgets/satellite_field_map.dart';
 import 'satellite_fullscreen_screen.dart';
 import 'settings_detail_screen.dart';
@@ -452,13 +452,10 @@ class _ZoneTile extends StatelessWidget {
               ),
               if (z.mapsUrl.isNotEmpty)
                 InkWell(
-                  onTap: () async {
-                    await Clipboard.setData(ClipboardData(text: z.mapsUrl));
-                    if (context.mounted) showToast(context, 'Google Maps link copied');
-                  },
+                  onTap: () => openMapsLink(context, z.mapsUrl),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                    child: Text('COPY MAP LINK',
+                    child: Text('OPEN IN MAPS',
                         style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .14)),
                   ),
                 ),

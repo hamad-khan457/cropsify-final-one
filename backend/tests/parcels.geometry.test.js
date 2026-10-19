@@ -191,4 +191,30 @@ describe('PATCH /api/v1/parcels/:id - redrawing recomputes, everything else does
     const { rows } = await pool.query('SELECT area_acres FROM parcels WHERE id = $1', [parcelId]);
     expect(Number(rows[0].area_acres)).toBe(originalArea);
   });
+
+  it('corrects the soil details, and clears a value entered by mistake', async () => {
+    await patch(parcelId, { phLevel: 8.9, nitrogen: 120, phosphorus: 60, potassium: 60 });
+
+    const res = await patch(parcelId, {
+      soilType: 'sandy', phLevel: 7.4, irrigation: 'tubewell',
+      nitrogen: null, phosphorus: null, potassium: null,
+    });
+    expect(res.status).toBe(200);
+    const parcel = res.body.data.parcel;
+    expect(parcel.soil_type).toBe('sandy');
+    expect(Number(parcel.ph_level)).toBe(7.4);
+    expect(parcel.irrigation).toBe('tubewell');
+    expect(parcel.nitrogen).toBeNull();
+    expect(parcel.potassium).toBeNull();
+    expect(Number(parcel.area_acres)).toBe(originalArea);
+  });
+
+  it('rejects an impossible pH on the field, and changes nothing', async () => {
+    const res = await patch(parcelId, { phLevel: 15, soilType: 'clay' });
+    expect(res.status).toBe(422);
+    expect(fieldErrors(res).find((e) => e.field === 'phLevel')).toBeDefined();
+
+    const { rows } = await pool.query('SELECT soil_type FROM parcels WHERE id = $1', [parcelId]);
+    expect(rows[0].soil_type).not.toBe('clay');
+  });
 });

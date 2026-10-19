@@ -584,6 +584,15 @@ describe('search and the manager’s own view', () => {
       .toHaveLength(0);
   });
 
+  it('counts the manager’s parcels on the profile, as search does', async () => {
+    await assign();
+    const res = await as(owner).get(`/api/v1/managers/${manager.id}`);
+    expect(res.status).toBe(200);
+    // The app replaces the search row with this one; without the count the
+    // profile read "0 parcels in all" for a manager running the caller's parcel.
+    expect(res.body.data.manager.assigned_parcels).toBe(1);
+  });
+
   it('requires a token', async () => {
     expect((await request(app).get('/api/v1/managers/search')).status).toBe(401);
   });

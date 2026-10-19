@@ -99,6 +99,8 @@ class ApiConfig {
   static String taskReject(String id)       => '$base/tasks/$id/reject';
   static String taskSubtasks(String id)     => '$base/tasks/$id/subtasks';
   static String taskAttachments(String id)  => '$base/tasks/$id/attachments';
+  static String taskAttachment(String id, String attachmentId) =>
+      '$base/tasks/$id/attachments/$attachmentId';
   static String subtask(String id)          => '$base/tasks/subtasks/$id';
   static String get mySubtasks              => '$base/tasks/subtasks/mine';
   static String get taskReports             => '$base/tasks/reports';
@@ -110,6 +112,7 @@ class ApiConfig {
   static String get managerInvitations            => '$base/managers/invitations';
   static String managerInvitation(String id)      => '$base/managers/invitations/$id';
   static String get managerMyParcels              => '$base/managers/me/parcels';
+  static String get managerMyProfile              => '$base/managers/me/profile';
   static String managerProfile(String id)         => '$base/managers/$id';
   static String managerPerformance(String id)     => '$base/managers/$id/performance';
   static String managerRatings(String id)         => '$base/managers/$id/ratings';
@@ -149,6 +152,8 @@ class ApiConfig {
   static String workerAttendance(String id)  => '$base/workers/$id/attendance';
   static String workerWages(String id)       => '$base/workers/$id/wages';
   static String workerRatings(String id)     => '$base/workers/$id/ratings';
+  static String get workerDirectory          => '$base/workers/directory';
+  static String get workerMyProfile          => '$base/workers/me/profile';
 
   // ── Messages ────────────────────────────────────────────────────────────────
   static String get threads                  => '$base/messages/threads';
@@ -156,6 +161,8 @@ class ApiConfig {
   static String threadRead(String id)        => '$base/messages/threads/$id/read';
   static String get messagesUnread           => '$base/messages/unread-count';
   static String get messageContacts          => '$base/messages/contacts';
+  /// The live socket new messages arrive on (ws://, or wss:// behind https).
+  static String get realtime => '${base.replaceFirst(RegExp('^http'), 'ws')}/realtime';
 
   // ── Weather ─────────────────────────────────────────────────────────────────
   static String get weatherParcels           => '$base/weather/parcels';
@@ -185,6 +192,7 @@ class ApiConfig {
   static String planActivityTask(String id)  => '$base/plans/activities/$id/task';
   static String planComplete(String id)      => '$base/plans/$id/complete';
   static String planAbandon(String id)       => '$base/plans/$id/abandon';
+  static String planReplan(String id)        => '$base/plans/$id/replan';
 
   // ── Notifications feed ──────────────────────────────────────────────────────
   static String get notificationFeed         => '$base/notifications';

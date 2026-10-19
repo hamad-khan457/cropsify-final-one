@@ -44,6 +44,16 @@ class WorkerAttendanceTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
+          if (app.attendance.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Text(
+                rtl ? 'اس ماہ ابھی کوئی حاضری درج نہیں۔' : 'No attendance recorded this month yet.',
+                style: rtl
+                    ? AppText.urdu(size: 12, color: AppColors.muted, height: 2)
+                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400),
+              ),
+            ),
           ...app.attendance.map((a) => Container(
                 padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
                 decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),

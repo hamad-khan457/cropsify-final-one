@@ -57,7 +57,7 @@ class _LandownerShellState extends State<LandownerShell> {
                       ],
                     ),
                   ),
-                  _iconBtn(Icons.mail_outline, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+                  _iconBtn(Icons.mail_outline, badge: app.unreadMessages > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
                   const SizedBox(width: 14),
                   _iconBtn(Icons.notifications_none,
                       badge: app.unreadNotifCount > 0,

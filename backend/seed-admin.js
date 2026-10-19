@@ -1,6 +1,7 @@
 require('dotenv').config();
 const bcrypt = require('bcrypt');
 const { pool } = require('./src/config/database');
+const { encrypt, cnicHash } = require('./src/utils/pii.utils');
 
 // Overridable so a deployed environment never ships the dev default.
 const ADMIN_EMAIL    = process.env.ADMIN_EMAIL    || 'admin@cropsify.com';
@@ -37,9 +38,9 @@ async function seedAdmin() {
 
   await pool.query(
     `INSERT INTO users
-       (full_name, email, phone, cnic, password_hash, role, is_verified, is_active)
-     VALUES ($1, $2, $3, $4, $5, 'admin', TRUE, TRUE)`,
-    ['Super Admin', ADMIN_EMAIL, '03000000000', '00000-0000000-0', hash],
+       (full_name, email, phone, cnic, cnic_hash, password_hash, role, is_verified, is_active)
+     VALUES ($1, $2, $3, $4, $5, $6, 'admin', TRUE, TRUE)`,
+    ['Super Admin', ADMIN_EMAIL, '03000000000', encrypt('00000-0000000-0'), cnicHash('00000-0000000-0'), hash],
   );
 
   console.log('✓ Admin seeded:', ADMIN_EMAIL);

@@ -2,6 +2,7 @@ const repo = require('./message.repository');
 const { query } = require('../../config/database');
 const notifications = require('../notifications/notification.service');
 const attachments = require('../attachments/attachment.service');
+const realtime = require('../../realtime');
 
 /** The longest voice message accepted: five minutes. */
 const MAX_VOICE_MS = 5 * 60 * 1000;
@@ -77,7 +78,7 @@ async function openThread(userId, { parcelId, userId: otherId, managerId }) {
       // Covers a worker too: the landowner reaches workers through the manager.
       throw invalid('You can message the managers assigned to this parcel — that person is not one', field);
     }
-    return repo.openThread({
+    return openPairThread({
       kind: 'landowner_manager', parcelId, landownerId: userId, managerId: other,
     });
   }
@@ -85,14 +86,14 @@ async function openThread(userId, { parcelId, userId: otherId, managerId }) {
   if (callerIsManager) {
     // No one named, or the owner named: the landowner conversation.
     if (!other || other === parcel.owner_id) {
-      return repo.openThread({
+      return openPairThread({
         kind: 'landowner_manager', parcelId, landownerId: parcel.owner_id, managerId: userId,
       });
     }
     if (!await repo.isWorkerOnParcel(other, parcelId)) {
       throw invalid('That person is not a worker on this parcel with a Cropsify account', field);
     }
-    return repo.openThread({
+    return openPairThread({
       kind: 'manager_worker', parcelId, managerId: userId, workerUserId: other,
     });
   }
@@ -102,9 +103,25 @@ async function openThread(userId, { parcelId, userId: otherId, managerId }) {
   if (!await repo.isManagerOfParcel(other, parcelId)) {
     throw invalid('That person is not a manager of this parcel', field);
   }
-  return repo.openThread({
+  return openPairThread({
     kind: 'manager_worker', parcelId, managerId: other, workerUserId: userId,
   });
+}
+
+/**
+ * The pair's conversation: the one they already have on any parcel, or a new
+ * one on this parcel. The caller has already been checked against `parcelId`,
+ * so if the existing thread sits on a parcel one of them has since lost, it is
+ * moved here rather than forked.
+ */
+async function openPairThread(pair) {
+  const existing = await repo.findPairThread(pair);
+  if (!existing) return repo.openThread(pair);
+  if (existing.parcel_id === pair.parcelId) return existing;
+  const [a, b] = participants(existing);
+  const bothStillSee = await repo.canSeeThread(existing.id, a)
+    && await repo.canSeeThread(existing.id, b);
+  return bothStillSee ? existing : repo.moveThreadToParcel(existing.id, pair.parcelId);
 }
 
 function listThreads(userId) {
@@ -174,6 +191,8 @@ async function sendMessage(userId, threadId, { kind = 'text', body, attachmentId
     query('SELECT name FROM parcels WHERE id = $1', [thread.parcel_id]),
   ]);
 
+  await deliverLive(otherUserId, { ...message, sender_name: sender[0]?.full_name ?? null });
+
   await notifications.notify(otherUserId, 'message_received', {
     title: `${sender[0]?.full_name || 'A message'} — ${parcel[0]?.name || 'your farm'}`,
     body: preview,
@@ -182,6 +201,24 @@ async function sendMessage(userId, threadId, { kind = 'text', body, attachmentId
   });
 
   return message;
+}
+
+/**
+ * Put the message on the other person's screen now, if their app is open
+ * (`message.new`, same shape as a row of GET /threads/:id). Only while they
+ * can still see the thread: a manager whose assignment was revoked does not
+ * keep receiving the conversation live. The sender's own app already has it.
+ *
+ * Best effort — the message is saved, and an app that misses this reads it on
+ * its next load — so a failure here never fails the send.
+ */
+async function deliverLive(recipientId, message) {
+  try {
+    if (!await repo.canSeeThread(message.thread_id, recipientId)) return;
+    await realtime.sendToUser(recipientId, 'message.new', { threadId: message.thread_id, message });
+  } catch (err) {
+    console.error('[messages] live delivery failed:', err.message);
+  }
 }
 
 async function markRead(userId, threadId) {

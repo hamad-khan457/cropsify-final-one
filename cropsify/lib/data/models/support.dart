@@ -196,6 +196,16 @@ class SupportTicket {
         'resolved' => 'Resolved',
         _ => 'With the team',
       };
+
+  /// [statusLabel] for the worker app in Urdu.
+  String get statusLabelUr => switch (status) {
+        'answered' => 'جواب آ گیا — اب آپ کی باری',
+        'resolved' => 'حل ہو گیا',
+        _ => 'ٹیم کے پاس',
+      };
+
+  /// [statusLabel] or [statusLabelUr].
+  String statusIn(bool ur) => ur ? statusLabelUr : statusLabel;
 }
 
 /// The topics a request can be about, in the order the form offers them.
@@ -215,3 +225,20 @@ const supportTopics = <({String key, String label})>[
 
 String supportTopicLabel(String key) =>
     supportTopics.firstWhere((t) => t.key == key, orElse: () => (key: key, label: 'Something else')).label;
+
+/// Topic names for the worker app in Urdu, by the same keys.
+const _supportTopicsUr = {
+  'app_problem': 'ایپ کام نہیں کر رہی',
+  'account': 'سائن ان اور اکاؤنٹ',
+  'sync': 'معلومات نہیں پہنچ رہیں',
+  'tasks': 'کام',
+  'attendance_wages': 'حاضری اور اجرت',
+  'finance': 'خرچ اور بجٹ',
+  'billing': 'ادائیگی اور پلان',
+  'farm': 'فصل، نقشہ اور موسم',
+  'feedback': 'مشورہ یا رائے',
+  'other': 'کچھ اور',
+};
+
+/// [supportTopicLabel], in Urdu when [ur].
+String supportTopicIn(String key, bool ur) => ur ? (_supportTopicsUr[key] ?? 'کچھ اور') : supportTopicLabel(key);

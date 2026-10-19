@@ -55,6 +55,36 @@ async function findWorkerAccountByPhone(phone) {
 }
 
 /** The live worker record for a signed-in worker, so they can check themselves in. */
+/** Is this login an active worker on the parcel — someone a subtask may go to? */
+async function isWorkerOnParcel(userId, parcelId) {
+  const { rows } = await query(
+    'SELECT 1 FROM workers WHERE user_id = $1 AND parcel_id = $2 AND is_active LIMIT 1',
+    [userId, parcelId],
+  );
+  return rows.length > 0;
+}
+
+/**
+ * Link a worker login to the records a manager made for its phone number before
+ * the worker had an account. Registration links only an account that already
+ * exists, so without this a worker who signs up afterwards is never reachable.
+ * Skips a parcel where this login already has a record (one per parcel).
+ */
+async function linkAccountByPhone(userId, phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return [];
+  const { rows } = await query(
+    `UPDATE workers w SET user_id = $1, updated_at = NOW()
+     WHERE w.user_id IS NULL AND w.is_active
+       AND regexp_replace(w.phone, '[^0-9]', '', 'g') = $2
+       AND NOT EXISTS (SELECT 1 FROM workers x
+                       WHERE x.parcel_id = w.parcel_id AND x.user_id = $1 AND x.is_active)
+     RETURNING w.id, w.parcel_id`,
+    [userId, digits],
+  );
+  return rows;
+}
+
 async function findWorkerByUser(userId, parcelId) {
   const { rows } = await query(
     `SELECT ${WORKER_COLUMNS} FROM workers
@@ -121,6 +151,111 @@ async function deactivateWorker(id) {
     `UPDATE workers SET is_active = FALSE, updated_at = NOW()
      WHERE id = $1 AND is_active RETURNING id`,
     [id],
+  );
+  return rows[0] || null;
+}
+
+// ---------------------------------------------------------------------------
+// Worker profiles and the hiring directory
+// ---------------------------------------------------------------------------
+
+const PROFILE_COLUMNS = 'user_id, location, skills, years_experience, is_available, updated_at';
+
+async function getProfile(userId) {
+  const { rows } = await query(
+    `SELECT ${PROFILE_COLUMNS} FROM worker_profiles WHERE user_id = $1`, [userId]);
+  return rows[0] || null;
+}
+
+/** A field left out is kept; an empty location clears it. */
+async function upsertProfile(userId, { location, skills, yearsExperience, isAvailable }) {
+  const { rows } = await query(
+    `INSERT INTO worker_profiles (user_id, location, skills, years_experience, is_available)
+     VALUES ($1, NULLIF($3, ''), COALESCE($4::text[], '{}'), $5, COALESCE($6, TRUE))
+     ON CONFLICT (user_id) DO UPDATE SET
+       location         = CASE WHEN $2 THEN NULLIF($3, '') ELSE worker_profiles.location END,
+       skills           = COALESCE($4::text[], worker_profiles.skills),
+       years_experience = COALESCE($5, worker_profiles.years_experience),
+       is_available     = COALESCE($6, worker_profiles.is_available),
+       updated_at       = NOW()
+     RETURNING ${PROFILE_COLUMNS}`,
+    [userId, location !== undefined, location ?? null, skills ?? null, yearsExperience ?? null,
+     isAvailable ?? null],
+  );
+  return rows[0];
+}
+
+/**
+ * The place names that make up a manager's region: their own stated location
+ * and the location of every parcel they run.
+ */
+async function regionPlaces(managerId) {
+  const { rows } = await query(
+    `SELECT location FROM manager_profiles WHERE user_id = $1 AND location IS NOT NULL
+     UNION
+     SELECT p.location FROM parcels p
+     JOIN parcel_managers pm ON pm.parcel_id = p.id AND pm.is_active
+     WHERE pm.manager_id = $1 AND p.is_active AND p.location IS NOT NULL`,
+    [managerId],
+  );
+  return rows.map((r) => r.location);
+}
+
+/**
+ * Worker accounts a manager could take on (FR1.28).
+ *
+ * `regionTerms` narrows the list to workers whose stated location names one of
+ * the manager's places; `q` searches everyone instead — by name, area or skill,
+ * and by phone only when typed in full, so a few digits cannot list numbers.
+ * `hired_parcels` names which of the caller's own parcels each one is already
+ * on, the way the landowner's manager list marks "Hired".
+ */
+async function directory({ parcelIds, regionTerms, q, limit = 30, offset = 0 }) {
+  const { rows } = await query(
+    `SELECT u.id, u.full_name, u.photo_id,
+            wp.location, COALESCE(wp.skills, '{}') AS skills, wp.years_experience,
+            COALESCE(wp.is_available, TRUE) AS is_available,
+            (SELECT ROUND(AVG(r.stars)::numeric, 1) FROM worker_ratings r
+              JOIN workers x ON x.id = r.worker_id WHERE x.user_id = u.id) AS avg_rating,
+            (SELECT COUNT(*)::int FROM worker_ratings r
+              JOIN workers x ON x.id = r.worker_id WHERE x.user_id = u.id) AS rating_count,
+            (SELECT COUNT(*)::int FROM workers x WHERE x.user_id = u.id AND x.is_active)
+              AS active_farms,
+            COALESCE((SELECT array_agg(p.name ORDER BY p.name) FROM workers x
+                       JOIN parcels p ON p.id = x.parcel_id
+                      WHERE x.user_id = u.id AND x.is_active
+                        AND x.parcel_id = ANY($1::uuid[])), '{}') AS hired_parcels,
+            COALESCE(wp.location IS NOT NULL AND EXISTS (
+              SELECT 1 FROM unnest($2::text[]) t WHERE wp.location ILIKE '%' || t || '%'),
+              FALSE) AS in_region
+     FROM users u
+     LEFT JOIN worker_profiles wp ON wp.user_id = u.id
+     WHERE u.role = 'worker' AND u.is_active AND u.is_verified
+       AND (
+         ($3::text IS NULL AND COALESCE(wp.is_available, TRUE) AND EXISTS (
+            SELECT 1 FROM unnest($2::text[]) t WHERE wp.location ILIKE '%' || t || '%'))
+         OR ($3::text IS NOT NULL AND (
+            u.full_name ILIKE '%' || $3 || '%'
+            OR wp.location ILIKE '%' || $3 || '%'
+            OR EXISTS (SELECT 1 FROM unnest(COALESCE(wp.skills, '{}')) s
+                       WHERE s ILIKE '%' || $3 || '%')
+            OR (length($4) >= 11 AND regexp_replace(u.phone, '[^0-9]', '', 'g') = $4)))
+       )
+     ORDER BY is_available DESC, in_region DESC, avg_rating DESC NULLS LAST, u.full_name
+     LIMIT $5 OFFSET $6`,
+    [parcelIds, regionTerms, q ?? null, String(q || '').replace(/\D/g, ''), limit, offset],
+  );
+  return rows;
+}
+
+/** The account a manager is hiring from the directory: name and phone come from here. */
+async function findWorkerAccount(userId) {
+  const { rows } = await query(
+    `SELECT u.id, u.role, u.is_active, u.full_name, u.phone,
+            COALESCE(wp.is_available, TRUE) AS is_available
+     FROM users u LEFT JOIN worker_profiles wp ON wp.user_id = u.id
+     WHERE u.id = $1`,
+    [userId],
   );
   return rows[0] || null;
 }
@@ -329,7 +464,8 @@ async function listWorkerRatings(workerId) {
 }
 
 module.exports = {
-  findWorkerAccountByPhone,
+  findWorkerAccountByPhone, isWorkerOnParcel, linkAccountByPhone,
+  getProfile, upsertProfile, regionPlaces, directory, findWorkerAccount,
   createWorker, findWorkerById, findWorkerByUser, listWorkers, updateWorker, deactivateWorker,
   checkIn, checkOut, findAttendanceById, overrideAttendance, upsertAttendance,
   attendanceForDate, attendanceForMonth, monthlyTotals, findOpenCheckIns,

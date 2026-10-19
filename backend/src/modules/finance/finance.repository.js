@@ -321,7 +321,17 @@ async function managerExpenseStats(managerId, { parcelId } = {}) {
   return rows[0];
 }
 
+/** Parcels of the expenses a receipt belongs to — who may see it follows from these. */
+async function parcelsForReceipt(attachmentId) {
+  const { rows } = await query(
+    'SELECT DISTINCT parcel_id FROM expenses WHERE receipt_attachment_id = $1',
+    [attachmentId],
+  );
+  return rows.map((r) => r.parcel_id);
+}
+
 module.exports = {
+  parcelsForReceipt,
   createVendor, listVendors, findVendor, deactivateVendor,
   createBudget, updateBudget, findBudgetById, findActiveBudget, listBudgets, budgetSpend,
   createExpense, findExpenseById, findExpenseDetailed, listExpenses,

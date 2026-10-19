@@ -69,6 +69,11 @@ class _NotificationRootState extends State<_NotificationRoot> with WidgetsBindin
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    // The live message socket closes when the app is put away and reopens on
+    // return. Not on `inactive`: a permission dialog or the notification shade
+    // is not leaving the app.
+    if (state == AppLifecycleState.paused) _app.setForeground(false);
+    if (_foreground) _app.setForeground(true);
     if (_foreground && _app.isAuthenticated) {
       _refreshFeed();
       // Coming back to the app is a good moment to send work saved offline.

@@ -77,6 +77,18 @@ class OutboxItem {
         OutboxType.text => 'Message to ${payload['to'] ?? 'conversation'}',
         OutboxType.voice => 'Voice message to ${payload['to'] ?? 'conversation'}',
       };
+
+  /// [label] for the worker app in Urdu. Only what a worker can queue is
+  /// translated; anything else keeps its English label.
+  String get labelUr => switch (type) {
+        OutboxType.checkIn => 'حاضری',
+        OutboxType.checkOut => 'چھٹی',
+        OutboxType.jobDone => payload['done'] == false ? 'کام نامکمل نشان زد' : 'کام مکمل نشان زد',
+        OutboxType.taskProof => 'تصویری ثبوت — ${payload['taskTitle'] ?? 'کام'}',
+        OutboxType.text => 'پیغام — ${payload['to'] ?? 'گفتگو'}',
+        OutboxType.voice => 'صوتی پیغام — ${payload['to'] ?? 'گفتگو'}',
+        _ => label,
+      };
 }
 
 /// The queue itself: first in, first out, saved to the phone after every

@@ -19,6 +19,13 @@ router.post('/attendance/check-in',  authorize('worker'), idempotent, v.checkInV
 router.post('/attendance/check-out', authorize('worker'), idempotent, v.checkOutValidator, validate,
             controller.checkOut);
 
+// A worker's own profile — the area and skills managers find them by.
+router.get('/me/profile', authorize('worker'),                               controller.myProfile);
+router.put('/me/profile', authorize('worker'), v.profileValidator, validate, controller.updateMyProfile);
+
+// ── Hiring: workers in the manager's region, or anyone matching a search ────
+router.get('/directory',  authorize('manager'), v.directoryValidator, validate, controller.directory);
+
 // ── The manager's daily board and corrections ───────────────────────────────
 router.get('/attendance',            v.listValidator,     validate, controller.attendanceForDate);
 router.patch('/attendance/:id',      v.overrideValidator, validate, controller.overrideAttendance);

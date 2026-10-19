@@ -57,20 +57,31 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
     super.dispose();
   }
 
+  /// The worker app in Urdu (see [AppState.workerUrdu]).
+  bool get _ur => context.read<AppState>().workerUrdu;
+  String _t(String en, String ur) => _ur ? ur : en;
+
   Future<void> _pick(ImageSource source) async {
     try {
       final file = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 85);
       if (file != null && mounted) setState(() => _photoPath = file.path);
     } catch (_) {
-      if (mounted) showToast(context, 'Could not open the ${source == ImageSource.camera ? 'camera' : 'gallery'}');
+      if (mounted) {
+        showToast(
+            context,
+            source == ImageSource.camera
+                ? _t('Could not open the camera', 'کیمرہ نہیں کھل سکا')
+                : _t('Could not open the gallery', 'گیلری نہیں کھل سکی'));
+      }
     }
   }
 
   Future<void> _send() async {
     final errors = <String, String>{
-      if (_topic == null) 'topic': 'Choose what this is about',
-      if (_subject.text.trim().length < 3) 'subject': 'Give it a short title',
-      if (_message.text.trim().length < 10) 'message': 'Tell us a little more (at least 10 characters)',
+      if (_topic == null) 'topic': _t('Choose what this is about', 'چنیں کہ بات کس بارے میں ہے'),
+      if (_subject.text.trim().length < 3) 'subject': _t('Give it a short title', 'ایک چھوٹا سا عنوان لکھیں'),
+      if (_message.text.trim().length < 10)
+        'message': _t('Tell us a little more (at least 10 characters)', 'تھوڑا اور بتائیں (کم از کم 10 حروف)'),
     };
     setState(() {
       _fieldErrors = errors;
@@ -88,7 +99,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
         photoPath: _photoPath,
       );
       if (!mounted) return;
-      showToast(context, 'Request #${t.ref} sent — we will reply here');
+      showToast(context, _t('Request #${t.ref} sent — we will reply here', 'درخواست #${t.ref} بھیج دی گئی — جواب یہیں آئے گا'));
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => SupportTicketScreen(ticketId: t.id, initial: t)),
       );
@@ -100,7 +111,8 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
             if (e.errorFor(f) != null) f: e.errorFor(f)!,
         };
         _error = e.isNetwork
-            ? 'No connection — nothing was sent. Try again, or call or email us.'
+            ? _t('No connection — nothing was sent. Try again, or call or email us.',
+                'سگنل نہیں — کچھ نہیں بھیجا گیا۔ دوبارہ کوشش کریں، یا فون یا ای میل کریں۔')
             : _fieldErrors.isEmpty
                 ? e.message
                 : null;
@@ -113,38 +125,43 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
   @override
   Widget build(BuildContext context) {
     final lang = context.watch<AppState>().lang;
+    final ur = _ur;
     final query = _subject.text.trim();
     final suggestions =
         query.length < 3 ? const <SupportFaq>[] : widget.faqs.where((f) => f.matches(query)).take(3).toList();
 
-    return Scaffold(
+    return Directionality(
+      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           children: [
             SubScreenHeader(
-              title: widget.report ? 'Report a problem' : 'Message support',
-              subtitle: 'We usually reply within a working day',
+              title: widget.report ? _t('Report a problem', 'مسئلہ بتائیں') : _t('Message support', 'ہمیں پیغام بھیجیں'),
+              subtitle: _t('We usually reply within a working day', 'ہم عموماً ایک کاروباری دن میں جواب دیتے ہیں'),
             ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
                 children: [
-                  const FieldLabel('What is it about?'),
+                  FieldLabel(_t('What is it about?', 'بات کس بارے میں ہے؟')),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
                       for (final t in supportTopics)
-                        _Chip(label: t.label, selected: _topic == t.key, onTap: () => setState(() => _topic = t.key)),
+                        _Chip(label: supportTopicIn(t.key, ur), selected: _topic == t.key, onTap: () => setState(() => _topic = t.key)),
                     ],
                   ),
                   if (_fieldErrors['topic'] != null) _fieldError(_fieldErrors['topic']!),
                   const SizedBox(height: 24),
                   UnderlineField(
-                    label: 'Title',
-                    hint: widget.report ? 'e.g. App closes when I open the map' : 'e.g. Cannot add a worker',
+                    label: _t('Title', 'عنوان'),
+                    hint: widget.report
+                        ? _t('e.g. App closes when I open the map', 'مثلاً حاضری لگاتے وقت ایپ بند ہو جاتی ہے')
+                        : _t('e.g. Cannot add a worker', 'مثلاً میری اجرت غلط ہے'),
                     controller: _subject,
                     error: _fieldErrors['subject'],
                     onChanged: (_) => setState(() {}),
@@ -157,7 +174,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const Kicker('These might answer it', color: AppColors.brassDeep, size: 8.5, track: .18),
+                          Kicker(_t('These might answer it', 'شاید یہ جواب کام آئیں'), color: AppColors.brassDeep, size: 8.5, track: .18),
                           for (final f in suggestions)
                             FaqTile(
                               faq: f,
@@ -171,7 +188,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  const FieldLabel('Tell us more'),
+                  FieldLabel(_t('Tell us more', 'تفصیل بتائیں')),
                   const SizedBox(height: 8),
                   TextField(
                     controller: _message,
@@ -182,8 +199,9 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                     cursorColor: AppColors.brass,
                     decoration: InputDecoration(
                       hintText: widget.report
-                          ? 'What were you doing, and what happened? Did it happen more than once?'
-                          : 'What do you need help with?',
+                          ? _t('What were you doing, and what happened? Did it happen more than once?',
+                              'آپ کیا کر رہے تھے، اور کیا ہوا؟ کیا ایسا ایک سے زیادہ بار ہوا؟')
+                          : _t('What do you need help with?', 'آپ کو کس چیز میں مدد چاہیے؟'),
                       hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
                       filled: true,
                       fillColor: AppColors.field,
@@ -198,7 +216,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const FieldLabel('Photo or screenshot (optional)'),
+                  FieldLabel(_t('Photo or screenshot (optional)', 'تصویر یا سکرین شاٹ (اختیاری)')),
                   const SizedBox(height: 10),
                   if (_photoPath != null)
                     Stack(
@@ -220,7 +238,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                       children: [
                         Expanded(
                           child: OutlineActionButton(
-                            label: 'Camera',
+                            label: _t('Camera', 'کیمرہ'),
                             icon: Icons.photo_camera_outlined,
                             height: 46,
                             fontSize: 10,
@@ -230,7 +248,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: OutlineActionButton(
-                            label: 'Gallery',
+                            label: _t('Gallery', 'گیلری'),
                             icon: Icons.photo_library_outlined,
                             height: 46,
                             fontSize: 10,
@@ -244,11 +262,13 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                   _diagnosticsNote(),
                   if (_error != null) ...[
                     const SizedBox(height: 14),
-                    Text(_error!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.5)),
+                    Text(_error!,
+                        style: styleFor(_error!, AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.5),
+                            minUrdu: 13)),
                   ],
                   const SizedBox(height: 18),
                   PrimaryButton(
-                    label: _sending ? 'Sending…' : 'Send to Cropsify',
+                    label: _sending ? _t('Sending…', 'بھیج رہے ہیں…') : _t('Send to Cropsify', 'Cropsify کو بھیجیں'),
                     loading: _sending,
                     height: 54,
                     onTap: _sending ? null : _send,
@@ -259,6 +279,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -283,10 +304,14 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            parts.isEmpty
-                ? 'Your phone model and app version are sent with this, to help us find the problem.'
-                : 'Sent with this, to help us find the problem: ${parts.join(' · ')}.',
-            style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
+            _ur
+                ? 'مسئلہ ڈھونڈنے میں مدد کے لیے آپ کے فون کا ماڈل اور ایپ کا ورژن ساتھ بھیجا جاتا ہے۔'
+                : parts.isEmpty
+                    ? 'Your phone model and app version are sent with this, to help us find the problem.'
+                    : 'Sent with this, to help us find the problem: ${parts.join(' · ')}.',
+            style: _ur
+                ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
+                : AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
           ),
         ),
       ],
@@ -295,7 +320,8 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
 
   Widget _fieldError(String text) => Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Text(text, style: AppText.sans(size: 11.5, color: AppColors.clay, weight: FontWeight.w500)),
+        child: Text(text,
+            style: styleFor(text, AppText.sans(size: 11.5, color: AppColors.clay, weight: FontWeight.w500), minUrdu: 12)),
       );
 }
 
@@ -317,8 +343,11 @@ class _Chip extends StatelessWidget {
             borderRadius: BorderRadius.circular(99),
           ),
           child: Text(label,
-              style: AppText.sans(
-                  size: 12, color: selected ? AppColors.cream : AppColors.ink, weight: FontWeight.w500)),
+              style: styleFor(
+                  label,
+                  AppText.sans(size: 12, color: selected ? AppColors.cream : AppColors.ink, weight: FontWeight.w500),
+                  minUrdu: 13,
+                  height: 1.6)),
         ),
       );
 }

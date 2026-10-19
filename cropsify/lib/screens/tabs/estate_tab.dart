@@ -9,7 +9,6 @@ import '../../widgets/common.dart';
 import '../add_parcel_screen.dart';
 import '../health_map_screen.dart';
 import '../managers_screen.dart';
-import '../plan_picker_screen.dart';
 import '../market_prices_screen.dart';
 import '../weather_screen.dart';
 
@@ -126,7 +125,6 @@ class EstateTab extends StatelessWidget {
         const SizedBox(height: 14),
         _Shortcuts(
           onAdd: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddParcelScreen())),
-          onPlan: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlanPickerScreen())),
           onWeather: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeatherScreen())),
           onPrices: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MarketPricesScreen())),
         ),
@@ -438,15 +436,13 @@ class _AlertCard extends StatelessWidget {
 
 class _Shortcuts extends StatelessWidget {
   final VoidCallback onAdd;
-  final VoidCallback onPlan;
   final VoidCallback onWeather;
   final VoidCallback onPrices;
-  const _Shortcuts({required this.onAdd, required this.onPlan, required this.onWeather, required this.onPrices});
+  const _Shortcuts({required this.onAdd, required this.onWeather, required this.onPrices});
   @override
   Widget build(BuildContext context) {
     final items = [
       ('Register parcel', Icons.add, onAdd),
-      ('Crop plan', Icons.eco_outlined, onPlan),
       ('Weather', Icons.wb_sunny_outlined, onWeather),
       ('Mandi prices', Icons.storefront_outlined, onPrices),
     ];

@@ -3,6 +3,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '../../.env') }
 const fs   = require('fs');
 const path = require('path');
 const { pool, testConnection } = require('./database');
+const { encryptLegacyCnic } = require('./encrypt-pii');
 
 async function runMigrations() {
   await testConnection();
@@ -20,6 +21,9 @@ async function runMigrations() {
   }
 
   console.log('All migrations applied successfully.');
+
+  const converted = await encryptLegacyCnic(pool);
+  if (converted > 0) console.log(`Encrypted ${converted} CNIC value(s) stored before migration 040.`);
   await pool.end();
 }
 

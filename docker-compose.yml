@@ -53,16 +53,24 @@ services:
       JWT_ACCESS_EXPIRES_IN:  ${JWT_ACCESS_EXPIRES_IN:-15m}
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
 
+      # First admin, created by seed-admin.js only when it does not exist yet.
+      # Empty falls back to the dev default in seed-admin.js.
+      ADMIN_EMAIL:    ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
       # OTP & security -- names must match what src/ reads via process.env
-      OTP_EXPIRES_MINUTES:            ${OTP_EXPIRES_MINUTES:-2}
+      OTP_EXPIRES_MINUTES:            ${OTP_EXPIRES_MINUTES:-3}
       # Resends AFTER the automatic one at registration -> 3 codes total.
       OTP_MAX_RESEND_ATTEMPTS:        ${OTP_MAX_RESEND_ATTEMPTS:-2}
       OTP_RESEND_COOLDOWN_MINUTES:    ${OTP_RESEND_COOLDOWN_MINUTES:-30}
       OTP_MAX_ATTEMPTS:               ${OTP_MAX_ATTEMPTS:-3}
       AUTH_RATE_LIMIT_MAX:            ${AUTH_RATE_LIMIT_MAX:-300}
+      API_RATE_LIMIT_MAX:             ${API_RATE_LIMIT_MAX:-5000}
       MAX_FAILED_LOGIN_ATTEMPTS:      ${MAX_FAILED_LOGIN_ATTEMPTS:-5}
       ACCOUNT_LOCK_DURATION_MINUTES:  ${ACCOUNT_LOCK_DURATION_MINUTES:-15}
-      PASSWORD_RESET_EXPIRES_MINUTES: ${PASSWORD_RESET_EXPIRES_MINUTES:-30}
+      PASSWORD_RESET_EXPIRES_MINUTES: ${PASSWORD_RESET_EXPIRES_MINUTES:-15}
+      # CNIC encryption at rest (NFR-S3); the API refuses to start without it.
+      PII_ENCRYPTION_KEY:             ${PII_ENCRYPTION_KEY:-}
 
       # Push notifications (Firebase Cloud Messaging — the transport only; sign-in
       # stays our own). The service-account key's JSON, base64-encoded, from .env.

@@ -109,6 +109,20 @@ describe('profile picture', () => {
     expect(me.body.data.profile.photo_id).toBe(second);
   });
 
+  it('comes back with a fresh sign-in, by email or by phone', async () => {
+    const u = await makeUser();
+    const phone = `03${String(Date.now()).slice(-9)}`;
+    await pool.query('UPDATE users SET phone = $2 WHERE id = $1', [u.id, phone]);
+    const id = (await upload(u)).body.data.attachment.id;
+    await as(u).put('/api/v1/users/me/photo', { attachmentId: id });
+
+    for (const identifier of [u.email, phone]) {
+      const login = await request(app).post('/api/v1/auth/login').send({ identifier, password: PASSWORD });
+      expect(login.status).toBe(200);
+      expect(login.body.data.user.photo_id).toBe(id);
+    }
+  });
+
   it('removing it clears the account and deletes the file', async () => {
     const u = await makeUser();
     const id = (await upload(u)).body.data.attachment.id;

@@ -39,6 +39,7 @@ const as = (u) => ({
   get:   (p) => request(app).get(p).set('Authorization', `Bearer ${u.token}`),
   post:  (p, b) => request(app).post(p).set('Authorization', `Bearer ${u.token}`).send(b),
   patch: (p, b) => request(app).patch(p).set('Authorization', `Bearer ${u.token}`).send(b),
+  put:   (p, b) => request(app).put(p).set('Authorization', `Bearer ${u.token}`).send(b),
   del:   (p) => request(app).delete(p).set('Authorization', `Bearer ${u.token}`),
 });
 
@@ -455,5 +456,81 @@ describe('auto checkout', () => {
     const res = await workerJobs.autoCheckOutWorkers({ now: new Date(Date.UTC(2026, 3, 1, 6, 0)) });
     expect(res.closed).toBe(0);
     expect(res.skipped).toBe('before end of day');
+  });
+});
+
+describe('hiring from the worker directory', () => {
+  const directory = (q) => as(manager).get(
+    `/api/v1/workers/directory${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  const listed = (res, user) => res.body.data.workers.find((w) => w.id === user.id);
+
+  beforeAll(async () => {
+    // The manager's region comes from the parcels they run.
+    await pool.query("UPDATE parcels SET location = 'Chak 7, Shujabad, Punjab' WHERE id = $1",
+                     [parcelId]);
+    await as(workerUser).put('/api/v1/workers/me/profile',
+      { location: 'Shujabad, Multan', skills: ['Sprayer'], yearsExperience: 4 });
+    await as(otherWorkerUser).put('/api/v1/workers/me/profile', { location: 'Lahore' });
+  });
+
+  afterAll(async () => {
+    await pool.query('DELETE FROM worker_profiles WHERE user_id = ANY($1)',
+                     [[workerUser.id, otherWorkerUser.id]]);
+  });
+
+  it('turns place names into region terms finer than a province', () => {
+    expect(service.regionTerms(['Chak 7, Shujabad, Punjab', 'shujabad', null, '50%_off, Pakistan']))
+      .toEqual(['Chak 7', 'Shujabad', '50off']);
+  });
+
+  it('lets a worker read and change their own profile', async () => {
+    const res = await as(workerUser).get('/api/v1/workers/me/profile');
+    expect(res.status).toBe(200);
+    expect(res.body.data.profile.location).toBe('Shujabad, Multan');
+    expect(res.body.data.profile.skills).toEqual(['Sprayer']);
+    // Only a worker has one.
+    expect((await as(manager).get('/api/v1/workers/me/profile')).status).toBe(403);
+  });
+
+  it('lists workers in the manager’s region, and only those, until something is searched', async () => {
+    const res = await directory();
+    expect(res.status).toBe(200);
+    expect(res.body.data.region).toEqual(expect.arrayContaining(['Shujabad']));
+    expect(listed(res, workerUser)).toMatchObject({ in_region: true, hired_parcels: [] });
+    expect(listed(res, otherWorkerUser)).toBeUndefined();
+
+    // A search reaches everyone on Cropsify, wherever they are.
+    const lahore = await directory('Lahore');
+    expect(listed(lahore, otherWorkerUser)).toMatchObject({ in_region: false });
+  });
+
+  it('is the manager’s screen, not the landowner’s', async () => {
+    expect((await as(owner).get('/api/v1/workers/directory')).status).toBe(403);
+  });
+
+  it('hires a listed worker with their own name, and marks them hired', async () => {
+    const res = await registerWorker({ userId: workerUser.id, fullName: 'Typed by the client' });
+    expect(res.status).toBe(201);
+    expect(res.body.data.worker.full_name).toBe('worker w');
+    expect(res.body.data.worker.user_id).toBe(workerUser.id);
+
+    expect(listed(await directory(), workerUser).hired_parcels).toEqual(['Worker plot']);
+  });
+
+  it('refuses to hire the same person onto the same parcel twice', async () => {
+    await registerWorker({ userId: workerUser.id });
+    const again = await registerWorker({ userId: workerUser.id });
+    expect(again.status).toBe(409);
+    expect(again.body.message).toMatch(/already works on this parcel/);
+  });
+
+  it('respects a worker who is not taking on work', async () => {
+    await as(workerUser).put('/api/v1/workers/me/profile', { isAvailable: false });
+    try {
+      expect(listed(await directory(), workerUser)).toBeUndefined();
+      expect((await registerWorker({ userId: workerUser.id })).status).toBe(409);
+    } finally {
+      await as(workerUser).put('/api/v1/workers/me/profile', { isAvailable: true });
+    }
   });
 });

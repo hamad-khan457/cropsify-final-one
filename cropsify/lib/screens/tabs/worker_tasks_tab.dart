@@ -23,6 +23,18 @@ class WorkerTasksTab extends StatelessWidget {
           Text(rtl ? 'میرے کام' : 'My Tasks',
               style: rtl ? AppText.urdu(size: 30, height: 2.1) : AppText.serif(size: 30, height: 1.2)),
           const SizedBox(height: 16),
+          if (app.workerTasks.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Text(
+                rtl
+                    ? 'ابھی کوئی کام نہیں دیا گیا۔ مینیجر کام دے گا تو یہاں نظر آئے گا۔'
+                    : 'No jobs given to you yet. When your manager assigns one, it appears here.',
+                style: rtl
+                    ? AppText.urdu(size: 12, color: AppColors.muted, height: 2)
+                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400),
+              ),
+            ),
           ...app.workerTasks.map((t) => InkWell(
                 onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => WorkerTaskDetailScreen(task: t))),

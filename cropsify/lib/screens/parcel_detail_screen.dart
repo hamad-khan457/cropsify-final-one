@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
@@ -15,9 +16,11 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/satellite_field_map.dart';
 import '../widgets/user_avatar.dart';
+import 'add_parcel_screen.dart';
 import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
 import 'manager_performance_screen.dart';
+import 'managers_screen.dart';
 import 'parcel_manager_screen.dart';
 import 'satellite_fullscreen_screen.dart';
 import 'seasonal_calendar_screen.dart';
@@ -34,6 +37,11 @@ import 'weather_screen.dart';
 ///
 /// Both now come from the server: `GET /parcels/:id` carries `crop_history`, and
 /// `GET /managers/assignments?parcelId=` is who is actually on it.
+///
+/// The Details tab is where a parcel registered wrongly is put right: the
+/// boundary redrawn (the server measures the area again), the soil, pH, NPK and
+/// irrigation corrected, and an accepted crop swapped for another — the last
+/// only until sowing or irrigation starts, which the server decides.
 class ParcelDetailScreen extends StatefulWidget {
   final Parcel parcel;
   const ParcelDetailScreen({super.key, required this.parcel});
@@ -49,9 +57,18 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   List<ManagerModel>? managers;
   String? _loadError;
 
-  /// This parcel's active seasonal plans. Null until loaded — and for a sample
-  /// parcel, whose "plan" is decided by the sample schedule instead.
-  List<SeasonalPlan>? _activePlans;
+  /// This parcel's seasonal plans, newest first. Null until loaded — and for a
+  /// sample parcel, whose "plan" is decided by the sample schedule instead.
+  List<SeasonalPlan>? _plans;
+
+  /// The plan holding the parcel: running, or waiting for a manager.
+  SeasonalPlan? get _livePlan => _plans?.where((p) => p.isLive).firstOrNull;
+
+  bool _replanning = false;
+
+  /// The parcel as last fetched, so a correction shows in the header and the
+  /// overview as soon as it is saved.
+  Parcel get _parcel => detail?.toParcel() ?? widget.parcel;
 
   /// The latest satellite pass, for the overview banner. Loaded on its own: a
   /// Free-plan parcel (satellite is Pro) or a failed call must not take the rest
@@ -73,13 +90,13 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       final results = await Future.wait([
         app.parcelDetail(widget.parcel.id),
         app.managersOnParcel(widget.parcel.id),
-        app.plans(parcelId: widget.parcel.id, status: 'active'),
+        app.plans(parcelId: widget.parcel.id),
       ]);
       if (!mounted) return;
       setState(() {
         detail = results[0] as ParcelModel;
         managers = results[1] as List<ManagerModel>;
-        _activePlans = results[2] as List<SeasonalPlan>;
+        _plans = results[2] as List<SeasonalPlan>;
       });
     } on AppException catch (e) {
       if (mounted) setState(() => _loadError = e.message);
@@ -118,7 +135,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.parcel;
+    final p = _parcel;
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
@@ -156,11 +173,11 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
                     children: [
                       _tab('overview', 'Overview'),
                       const SizedBox(width: 24),
+                      _tab('managers', 'Manager'),
+                      const SizedBox(width: 24),
                       _tab('health', 'Health'),
                       const SizedBox(width: 24),
-                      _tab('history', 'History'),
-                      const SizedBox(width: 24),
-                      _tab('managers', 'Manager'),
+                      _tab('details', 'Details'),
                     ],
                   ),
                 ),
@@ -171,9 +188,9 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
                 padding: const EdgeInsets.all(22),
                 children: [
                   if (tab == 'overview') ..._overview(p),
-                  if (tab == 'health') ..._health(p),
-                  if (tab == 'history') ..._history(),
                   if (tab == 'managers') ..._managers(),
+                  if (tab == 'health') ..._health(p),
+                  if (tab == 'details') ..._details(),
                 ],
               ),
             ),
@@ -289,7 +306,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
               child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                 Expanded(child: _statBox('NDVI', p.ndvi.toStringAsFixed(2), color: p.ndviColor)),
                 const SizedBox(width: 1),
-                Expanded(child: _statBox('Irrigation', 'Canal')),
+                Expanded(child: _statBox('Irrigation', ParcelModel.irrigationLabel(detail?.irrigation))),
               ]),
             ),
           ],
@@ -312,20 +329,22 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       ),
       // Signed in, "active" means an accepted plan on the server — not that the
       // crop's name happens to match one of the sample schedules.
-      if (_activePlans?.isNotEmpty ??
-          (!context.read<AppState>().isAuthenticated && SampleData.cropSchedules.containsKey(p.crop)))
+      if (_plans != null ? _livePlan != null
+          : !context.read<AppState>().isAuthenticated && SampleData.cropSchedules.containsKey(p.crop))
         _CropPlanActiveRow(
-          crop: _activePlans?.first.cropName ?? p.crop,
+          crop: _livePlan?.cropName ?? p.crop,
+          waiting: _livePlan?.status == 'awaiting_manager',
           onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: p.crop, parcel: p))),
         )
       else
-        _NoCropPlanCard(
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => CropPlanScreen(parcel: p))),
-        ),
+        _NoCropPlanCard(onTap: _openCropPlan),
     ];
   }
+
+  void _openCropPlan() => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => CropPlanScreen(parcel: _parcel)))
+      .then((_) => _load());
 
   Widget _statBox(String label, String value, {Color color = AppColors.ink}) {
     return Container(
@@ -378,21 +397,190 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     ];
   }
 
-  List<Widget> _history() {
-    final app = context.read<AppState>();
+  // ── Details: correct what was registered ────────────────────────────────────
 
+  List<Widget> _details() {
+    final app = context.read<AppState>();
     if (!app.isAuthenticated) {
       // Before sign-in there is nothing to fetch; the sample rows are the only
       // thing to show and they are labelled as such.
       return [
-        _note("Sample history - sign in to see this parcel's own record."),
+        _note("Sample history - sign in to see and correct this parcel's own record."),
         ...SampleData.parcelHistory.map((h) => _historyRow(h.t, h.d)),
       ];
     }
     if (_loadError != null) return [_note(_loadError!)];
-    if (detail == null) return [_note("Loading this parcel's history...")];
+    final d = detail;
+    if (d == null) return [_note("Loading this parcel's details...")];
 
-    final seasons = detail!.cropHistory;
+    String orDash(String? v) => v == null || v.trim().isEmpty ? '—' : v.trim();
+    String fmt(double? v) => v == null ? '—' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v');
+    final npk = d.nitrogen == null || d.phosphorus == null || d.potassium == null
+        ? '—'
+        : [d.nitrogen, d.phosphorus, d.potassium].map(fmt).join('-');
+    final acres = d.areaAcres;
+
+    return [
+      const SectionHeaderRow(title: 'Boundary', titleSize: 20),
+      const SizedBox(height: 14),
+      if (d.coordinates.length >= 3) ...[
+        _BoundaryPreview(boundary: d.coordinates, onTap: () => _edit(ParcelEditSection.boundary)),
+        const SizedBox(height: 6),
+      ],
+      _detailRow('Measured area',
+          acres == null ? 'Not drawn' : '${acres.toStringAsFixed(acres < 10 ? 2 : 1)} acres'),
+      _detailRow('Boundary', d.coordinates.isEmpty ? 'Not drawn' : '${d.coordinates.length} GPS points'),
+      const SizedBox(height: 14),
+      OutlineActionButton(
+        label: d.coordinates.isEmpty ? 'Draw boundary' : 'Edit boundary',
+        icon: Icons.edit_location_alt_outlined,
+        height: 46,
+        fontSize: 10,
+        color: AppColors.forest,
+        onTap: () => _edit(ParcelEditSection.boundary),
+      ),
+      if (_livePlan != null) ...[
+        const SizedBox(height: 8),
+        _hint('The area is measured again from the new boundary. The current crop plan '
+            'keeps the acreage it was made for.'),
+      ],
+      const SizedBox(height: 30),
+      const SectionHeaderRow(title: 'Land & soil', titleSize: 20),
+      _detailRow('Name', d.name),
+      _detailRow('Location', orDash(d.location)),
+      _detailRow('Soil', ParcelModel.soilLabel(d.soilType)),
+      _detailRow('Soil pH', fmt(d.phLevel)),
+      _detailRow('NPK kg/ac', npk),
+      _detailRow('Irrigation', ParcelModel.irrigationLabel(d.irrigation)),
+      const SizedBox(height: 14),
+      OutlineActionButton(
+        label: 'Edit details',
+        icon: Icons.edit_outlined,
+        height: 46,
+        fontSize: 10,
+        color: AppColors.forest,
+        onTap: () => _edit(ParcelEditSection.details),
+      ),
+      const SizedBox(height: 30),
+      const SectionHeaderRow(title: 'Crop plan', titleSize: 20),
+      const SizedBox(height: 4),
+      ..._cropPlanSection(),
+      const SizedBox(height: 30),
+      const SectionHeaderRow(title: 'Cultivation history', titleSize: 20),
+      ..._history(d),
+    ];
+  }
+
+  Future<void> _edit(ParcelEditSection section) async {
+    final d = detail;
+    if (d == null) return;
+    final saved = await Navigator.of(context).push<ParcelModel>(MaterialPageRoute(
+        builder: (_) => AddParcelScreen(editing: d, section: section)));
+    // The PATCH answer carries no crop history, so fetch the parcel in full.
+    if (saved != null) await _load();
+  }
+
+  /// What can be done about the crop: choose one, or change the one chosen —
+  /// only while nothing has been sown or irrigated.
+  List<Widget> _cropPlanSection() {
+    final plans = _plans;
+    if (plans == null) return [_note('Loading...')];
+    final plan = _livePlan;
+    if (plan == null) {
+      return [
+        _note('No crop plan on this parcel. Get an AI recommendation made from its '
+            'current soil, location and this season\'s prices.'),
+        PrimaryButton(
+            label: 'Get AI crop plan', height: 48, fontSize: 10, track: .22, onTap: _openCropPlan),
+      ];
+    }
+    return [
+      _detailRow('Crop', plan.cropName),
+      _detailRow('Status', plan.status == 'awaiting_manager' ? 'Waiting for a manager' : 'Active'),
+      _detailRow('Sowing', plan.sowingDate),
+      _detailRow('Harvest', plan.harvestDate),
+      const SizedBox(height: 14),
+      if (plan.seasonStarted)
+        _hint('Sowing or irrigation has started, so the crop can no longer be changed. '
+            'Close the season from its calendar when it is finished or given up.')
+      else ...[
+        OutlineActionButton(
+          label: _replanning ? 'Withdrawing...' : 'Change crop plan',
+          icon: Icons.autorenew,
+          height: 46,
+          fontSize: 10,
+          color: AppColors.clay,
+          onTap: _replanning ? null : () => _changeCrop(plan),
+        ),
+        const SizedBox(height: 8),
+        _hint('Nothing has been sown or irrigated yet, so you can still choose another '
+            'crop. A new AI plan is made from the parcel as it is now.'),
+      ],
+    ];
+  }
+
+  Future<void> _changeCrop(SeasonalPlan plan) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Change the ${plan.cropName} plan?'),
+        content: const Text('The plan is withdrawn and any tasks it gave your manager are '
+            'cancelled — they are told. Then you choose a new crop from a fresh AI '
+            'recommendation for this parcel.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep it')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Change crop')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _replanning = true);
+    try {
+      final cancelled = await context.read<AppState>().replanPlan(plan.id);
+      if (!mounted) return;
+      showToast(
+          context,
+          '${plan.cropName} plan withdrawn'
+          '${cancelled > 0 ? ' — $cancelled task${cancelled == 1 ? '' : 's'} cancelled' : ''}');
+      await _load();
+      if (mounted) _openCropPlan();
+    } on AppException catch (e) {
+      // A 409 here means the manager started sowing since this screen loaded.
+      if (!mounted) return;
+      showToast(context, e.errorFor('plan') ?? e.message);
+      await _load();
+    } finally {
+      if (mounted) setState(() => _replanning = false);
+    }
+  }
+
+  Widget _detailRow(String label, String value) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 13),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Kicker(label, size: 9.5, track: .16),
+          const SizedBox(width: 16),
+          Flexible(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppText.serif(size: 16)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _hint(String text) => Text(text,
+      style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55));
+
+  List<Widget> _history(ParcelModel d) {
+
+    final seasons = d.cropHistory;
     if (seasons.isEmpty) {
       return [
         _note('No past seasons recorded for this parcel yet. Cultivation history '
@@ -461,11 +649,21 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
         _note(_loadError!)
       else if (managers == null)
         _note('Loading...')
-      else if (managers!.isEmpty)
-        _note('Nobody is assigned to this parcel yet. Assign a manager from the '
-            'Managers screen - an absent landowner with no manager has nobody to '
-            'act on a task.')
-      else
+      else if (managers!.isEmpty) ...[
+        _note('Nobody is assigned to this parcel yet - an absent landowner with no '
+            'manager has nobody to act on a task.'),
+        // The directory of every manager; a profile's Assign button hands this
+        // parcel over. Reloaded on return, so a hire shows here at once.
+        PrimaryButton(
+          label: 'Hire a manager',
+          height: 48,
+          fontSize: 10,
+          track: .22,
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const ManagersScreen()))
+              .then((_) => _load()),
+        ),
+      ] else
         for (final mgr in managers!)
           InkWell(
             // An assignment row: open the manager as they are on this parcel —
@@ -566,7 +764,10 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
 class _CropPlanActiveRow extends StatelessWidget {
   final String crop;
   final VoidCallback onTap;
-  const _CropPlanActiveRow({required this.crop, required this.onTap});
+
+  /// Saved, but not started: nobody manages the parcel yet.
+  final bool waiting;
+  const _CropPlanActiveRow({required this.crop, required this.onTap, this.waiting = false});
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -583,7 +784,8 @@ class _CropPlanActiveRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Kicker('Crop plan active', color: AppColors.brass, size: 8.5, track: .18),
+                    Kicker(waiting ? 'Crop plan waiting for a manager' : 'Crop plan active',
+                        color: waiting ? AppColors.amber : AppColors.brass, size: 8.5, track: .18),
                     const SizedBox(height: 3),
                     Text('View $crop calendar', style: AppText.serif(size: 18)),
                   ],
@@ -629,6 +831,60 @@ class _NoCropPlanCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The stored boundary over satellite imagery, so a wrong one is plain to see.
+/// Not interactive; a tap opens the boundary editor.
+class _BoundaryPreview extends StatelessWidget {
+  final List<LatLng> boundary;
+  final VoidCallback onTap;
+  const _BoundaryPreview({required this.boundary, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 170,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: FlutterMap(
+              options: MapOptions(
+                initialCameraFit: CameraFit.coordinates(
+                    coordinates: boundary, padding: const EdgeInsets.all(24), maxZoom: 18),
+                backgroundColor: satelliteBackdrop,
+                interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+                onTap: (_, __) => onTap(),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: satelliteImageryUrl,
+                  userAgentPackageName: satelliteUserAgent,
+                  maxNativeZoom: 17,
+                  maxZoom: 19,
+                ),
+                PolygonLayer(polygons: [
+                  Polygon(
+                    points: boundary,
+                    color: AppColors.brass.withOpacity(.28),
+                    borderColor: AppColors.cream,
+                    borderStrokeWidth: 1.8,
+                  ),
+                ]),
+              ],
+            ),
+          ),
+          Positioned(
+            bottom: 6,
+            right: 8,
+            child: IgnorePointer(
+              child: Text('Imagery © Esri',
+                  style: AppText.sans(size: 8, color: const Color(0xCCEDE7D6), weight: FontWeight.w500)),
+            ),
+          ),
+        ],
       ),
     );
   }

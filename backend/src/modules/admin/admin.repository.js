@@ -1,4 +1,5 @@
 const { query } = require('../../config/database');
+const { cnicHash, withPlainCnic } = require('../../utils/pii.utils');
 
 async function listUsers({ search = '', role = '', status = '', limit = 20, offset = 0 }) {
   const conditions = ['1=1'];
@@ -6,7 +7,11 @@ async function listUsers({ search = '', role = '', status = '', limit = 20, offs
 
   if (search) {
     params.push(`%${search}%`);
-    conditions.push(`(u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length} OR u.cnic ILIKE $${params.length})`);
+    const like = params.length;
+    // CNIC is encrypted (NFR-S3), so it matches whole, through its lookup hash:
+    // all 13 digits, with or without dashes. Name and email still match in part.
+    params.push(cnicHash(search));
+    conditions.push(`(u.full_name ILIKE $${like} OR u.email ILIKE $${like} OR u.cnic_hash = $${params.length})`);
   }
   if (role) {
     params.push(role);
@@ -37,7 +42,7 @@ async function listUsers({ search = '', role = '', status = '', limit = 20, offs
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return { users: rows, total };
+  return { users: rows.map(withPlainCnic), total };
 }
 
 async function getUserById(id) {
@@ -56,7 +61,7 @@ async function getUserById(id) {
      WHERE u.id = $1`,
     [id],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 async function setUserStatus(id, isActive, client = null) {

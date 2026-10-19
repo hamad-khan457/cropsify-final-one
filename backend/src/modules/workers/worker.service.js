@@ -1,5 +1,4 @@
 const repo = require('./worker.repository');
-const { query } = require('../../config/database');
 const { assertParcelAccess, accessibleParcelIds } = require('../parcels/parcel.access');
 const notifications = require('../notifications/notification.service');
 
@@ -26,6 +25,10 @@ const WAGE_RULES = {
 
 function notFound(what = 'Worker') {
   return Object.assign(new Error(`${what} not found`), { statusCode: 404 });
+}
+
+function conflict(message) {
+  return Object.assign(new Error(message), { statusCode: 409 });
 }
 
 function invalid(message, field) {
@@ -63,23 +66,38 @@ async function registerWorker(userId, body) {
 
   // Linking to a login is optional, but if one is named it must be a worker
   // account — otherwise a manager could quietly attach a landowner's user id.
+  // This is also how a worker is hired from the directory, so the name and
+  // phone are the account's own, never what the client sent.
+  let { fullName, phone } = body;
   if (body.userId) {
-    const { rows } = await query('SELECT id, role, is_active FROM users WHERE id = $1',
-                                 [body.userId]);
-    if (!rows[0] || rows[0].role !== 'worker' || !rows[0].is_active) {
+    const account = await repo.findWorkerAccount(body.userId);
+    if (!account || account.role !== 'worker' || !account.is_active) {
       throw invalid('That account is not an active worker', 'userId');
     }
+    if (!account.is_available) {
+      throw conflict(`${account.full_name} is not taking on work right now`);
+    }
+    fullName = account.full_name;
+    phone = account.phone || phone;
   }
 
   // The manager knows the worker's phone, not their account id. Without a link
   // the worker's own app has no record to check in against or be paid from, so
   // an active worker login with this number is linked here.
   let linkedUserId = body.userId;
-  if (!linkedUserId && body.phone) {
-    linkedUserId = (await repo.findWorkerAccountByPhone(body.phone))?.id;
+  if (!linkedUserId && phone) {
+    linkedUserId = (await repo.findWorkerAccountByPhone(phone))?.id;
   }
 
-  const worker = await repo.createWorker({ ...body, userId: linkedUserId, registeredBy: userId });
+  // One live record per person per parcel (idx_workers_active_user). Said in
+  // words here rather than left to the index's generic 409.
+  if (linkedUserId && await repo.isWorkerOnParcel(linkedUserId, body.parcelId)) {
+    throw conflict(`${fullName} already works on this parcel`);
+  }
+
+  const worker = await repo.createWorker({
+    ...body, fullName, phone, userId: linkedUserId, registeredBy: userId,
+  });
 
   if (worker.user_id) {
     await notifications.notify(worker.user_id, 'task_assigned', {
@@ -109,6 +127,75 @@ async function listWorkers(userId, filters) {
     parcelIds = [filters.parcelId];
   }
   return repo.listWorkers(parcelIds, filters);
+}
+
+// ---------------------------------------------------------------------------
+// Finding workers to hire
+// ---------------------------------------------------------------------------
+
+/**
+ * Province and country names are dropped from a manager's places: matching on
+ * "Punjab" would call half the country local.
+ */
+const TOO_BROAD = new Set([
+  'pakistan', 'punjab', 'sindh', 'sind', 'balochistan', 'baluchistan', 'khyber pakhtunkhwa',
+  'kpk', 'kp', 'gilgit-baltistan', 'gilgit baltistan', 'azad kashmir', 'ajk',
+  'islamabad capital territory', 'ict',
+]);
+
+/**
+ * "Chak 12 North, Multan, Punjab" → ["Chak 12 North", "Multan"]. Every part
+ * finer than a province, deduplicated. `%` and `_` are removed so a place name
+ * can never act as an ILIKE wildcard.
+ */
+function regionTerms(places) {
+  const seen = new Map();
+  for (const place of places) {
+    for (const part of String(place || '').split(',')) {
+      const term = part.replace(/[%_\\]/g, '').trim();
+      const key = term.toLowerCase();
+      if (term.length >= 3 && !TOO_BROAD.has(key) && !seen.has(key)) seen.set(key, term);
+    }
+  }
+  return [...seen.values()];
+}
+
+/**
+ * The manager's hiring directory: workers in their region, or — with `q` —
+ * anyone on Cropsify who matches. The region is the manager's own location and
+ * their parcels' locations; it is returned so the screen can say what "near
+ * you" was taken to mean.
+ */
+async function directory(managerId, { q, limit = 30, offset = 0 } = {}) {
+  const [parcelIds, places] = await Promise.all([
+    accessibleParcelIds(managerId),
+    repo.regionPlaces(managerId),
+  ]);
+  const region = regionTerms(places);
+  const search = q && q.trim().length >= 2 ? q.trim() : null;
+  const workers = await repo.directory({
+    parcelIds, regionTerms: region, q: search, limit, offset,
+  });
+  return { region, workers };
+}
+
+/** A worker's own profile, as an empty one when they have never saved it. */
+async function getMyProfile(userId) {
+  return await repo.getProfile(userId) || {
+    user_id: userId, location: null, skills: [], years_experience: null, is_available: true,
+  };
+}
+
+function updateMyProfile(userId, body) {
+  const skills = Array.isArray(body.skills)
+    ? [...new Set(body.skills.map((s) => String(s).trim()).filter(Boolean))]
+    : undefined;
+  return repo.upsertProfile(userId, {
+    location: body.location === undefined ? undefined : String(body.location || '').trim(),
+    skills,
+    yearsExperience: body.yearsExperience,
+    isAvailable: body.isAvailable,
+  });
 }
 
 /** The worker record plus the caller's access to its parcel. */
@@ -333,8 +420,28 @@ async function listRatings(userId, workerId) {
   return repo.listWorkerRatings(workerId);
 }
 
+/**
+ * A worker login just signed up or in: attach it to any record a manager made
+ * for its phone number first. Never fails the sign-in — a missed link is retried
+ * on the next one.
+ */
+async function linkWorkerAccount(user) {
+  if (!user || user.role !== 'worker' || !user.phone) return [];
+  try {
+    return await repo.linkAccountByPhone(user.id, user.phone);
+  } catch (err) {
+    console.error('[workers] could not link worker login:', err.message);
+    return [];
+  }
+}
+
+/** May a subtask on this parcel go to this login? Only an active worker of the parcel. */
+const isWorkerOnParcel = (userId, parcelId) => repo.isWorkerOnParcel(userId, parcelId);
+
 module.exports = {
+  linkWorkerAccount, isWorkerOnParcel,
   registerWorker, listWorkers, updateWorker, removeWorker,
+  directory, getMyProfile, updateMyProfile, regionTerms,
   checkIn, checkOut, overrideAttendance, recordAttendance,
   attendanceForDate, attendanceForMonth, wagesFor,
   rateWorker, listRatings, arrivalStatus,

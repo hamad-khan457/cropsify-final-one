@@ -54,6 +54,36 @@ async function openThread({ kind, parcelId, landownerId, managerId, workerUserId
   return rows[0];
 }
 
+/**
+ * The conversation these two people already have, on whichever parcel it was
+ * started. One manager on two of a landowner's parcels is one person to talk
+ * to, not two threads (see migration 043).
+ */
+async function findPairThread({ kind, landownerId, managerId, workerUserId }) {
+  const { rows } = await query(
+    `SELECT ${THREAD_COLUMNS} FROM message_threads
+     WHERE kind = $1 AND manager_id = $2
+       AND (CASE WHEN $1 = 'manager_worker' THEN worker_user_id = $4 ELSE landowner_id = $3 END)
+     ORDER BY last_message_at DESC NULLS LAST, created_at DESC
+     LIMIT 1`,
+    [kind, managerId, landownerId ?? null, workerUserId ?? null],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Hang a conversation on a parcel the two still share. Visibility follows the
+ * thread's parcel, so a thread left on a parcel the manager has since lost is
+ * moved — history and all — to the one that now connects them.
+ */
+async function moveThreadToParcel(threadId, parcelId) {
+  const { rows } = await query(
+    `UPDATE message_threads SET parcel_id = $2 WHERE id = $1 RETURNING ${THREAD_COLUMNS}`,
+    [threadId, parcelId],
+  );
+  return rows[0];
+}
+
 async function findThreadById(id) {
   const { rows } = await query(`SELECT ${THREAD_COLUMNS} FROM message_threads WHERE id = $1`, [id]);
   return rows[0] || null;
@@ -185,8 +215,13 @@ async function threadOfAttachment(attachmentId) {
  *   worker    → the managers of the parcel they work on
  */
 async function contacts(userId) {
+  // One row per person, not per person and parcel: a manager on two of the
+  // landowner's parcels is one person to write to. `parcel_id` is any one of
+  // the parcels that connects them (openThread reuses the pair's existing
+  // conversation whichever it is); `parcel_name` names them all.
   const { rows } = await query(
-    `-- landowner → managers
+    `WITH c AS (
+     -- landowner → managers
      SELECT u.id AS user_id, u.full_name, 'manager' AS role, p.id AS parcel_id, p.name AS parcel_name
      FROM parcels p
      JOIN parcel_managers pm ON pm.parcel_id = p.id AND pm.is_active
@@ -215,7 +250,14 @@ async function contacts(userId) {
      JOIN parcel_managers pm ON pm.parcel_id = p.id AND pm.is_active
      JOIN users u ON u.id = pm.manager_id AND u.is_active
      WHERE w.user_id = $1 AND w.is_active
-     ORDER BY 3, 2, 5`,
+     )
+     SELECT user_id, full_name, role,
+            (array_agg(parcel_id ORDER BY parcel_name, parcel_id))[1] AS parcel_id,
+            string_agg(parcel_name, ' · ' ORDER BY parcel_name) AS parcel_name,
+            array_agg(parcel_name ORDER BY parcel_name) AS parcel_names
+     FROM c
+     GROUP BY user_id, full_name, role
+     ORDER BY role, full_name`,
     [userId],
   );
   return rows;
@@ -246,7 +288,7 @@ async function parcelOwner(parcelId) {
 }
 
 module.exports = {
-  openThread, findThreadById, canSeeThread, listThreads, listMessages, sendMessage,
+  openThread, findPairThread, moveThreadToParcel, findThreadById, canSeeThread, listThreads, listMessages, sendMessage,
   markThreadRead, unreadTotal, threadOfAttachment, contacts,
   isWorkerOnParcel, isManagerOfParcel, parcelOwner, THREAD_COLUMNS,
 };

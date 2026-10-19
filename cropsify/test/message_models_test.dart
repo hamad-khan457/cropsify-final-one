@@ -28,6 +28,18 @@ void main() {
       expect(m.isVoice, isFalse);
       expect(m.toChatBubble('me').text, 'hello');
     });
+
+    test('a message pushed live reads like a row of the conversation', () {
+      // The `message.new` socket frame carries the same row as GET /threads/:id.
+      final m = MessageModel.fromJson({
+        'id': 'm3', 'thread_id': 't1', 'sender_id': 'other', 'sender_name': 'Saad Iqbal',
+        'kind': 'text', 'body': 'Water the north field', 'created_at': '2026-10-19T09:00:00Z',
+      });
+      final b = m.toChatBubble('me');
+      expect(b.id, 'm3'); // how the thread screen avoids showing it twice
+      expect(b.me, isFalse);
+      expect(b.text, 'Water the north field');
+    });
   });
 
   group('ThreadModel', () {

@@ -17,6 +17,28 @@ async function list(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function directory(req, res, next) {
+  try {
+    const result = await service.directory(req.user.sub, {
+      q: req.query.q, limit: req.query.limit, offset: req.query.offset,
+    });
+    return success(res, result, 'Workers fetched');
+  } catch (err) { next(err); }
+}
+
+async function myProfile(req, res, next) {
+  try {
+    return success(res, { profile: await service.getMyProfile(req.user.sub) }, 'Profile fetched');
+  } catch (err) { next(err); }
+}
+
+async function updateMyProfile(req, res, next) {
+  try {
+    const profile = await service.updateMyProfile(req.user.sub, req.body);
+    return success(res, { profile }, 'Profile saved');
+  } catch (err) { next(err); }
+}
+
 async function update(req, res, next) {
   try {
     const worker = await service.updateWorker(req.user.sub, req.params.id, req.body);
@@ -108,7 +130,7 @@ async function listRatings(req, res, next) {
 }
 
 module.exports = {
-  register, list, update, remove,
+  register, list, update, remove, directory, myProfile, updateMyProfile,
   checkIn, checkOut, attendanceForDate, attendanceForMonth,
   overrideAttendance, recordAttendance, wages, rate, listRatings,
 };

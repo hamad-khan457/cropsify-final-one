@@ -9,6 +9,20 @@ import 'edit_profile_screen.dart';
 import 'logout_sheet.dart';
 import 'settings_detail_screen.dart';
 
+/// The row's name as shown. The English name stays the row's key — it is
+/// what [SettingsDetailScreen] opens on.
+String settingsRowLabel(String row, bool ur) => !ur
+    ? row
+    : switch (row) {
+        'Language' => 'زبان',
+        'Notifications' => 'اطلاعات',
+        'Offline & sync' => 'آف لائن اور ہم آہنگی',
+        'Security & devices' => 'حفاظت اور فون',
+        'Billing & plan' => 'بلنگ اور پلان',
+        'Help & support' => 'مدد اور رابطہ',
+        _ => row,
+      };
+
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -53,25 +67,30 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// The grey text at the end of each row: what is actually true now.
   String _subtitle(String row, String sample, AppState app) {
     if (!app.isAuthenticated) return sample; // the signed-out preview
+    final ur = app.workerUrdu;
     return switch (row) {
       'Language' => app.lang == 'ur' ? 'اردو' : 'English',
-      'Notifications' => _pushOn == null ? '' : (_pushOn! ? 'On' : 'Off'),
+      'Notifications' => _pushOn == null ? '' : (_pushOn! ? (ur ? 'آن' : 'On') : (ur ? 'بند' : 'Off')),
       'Offline & sync' => app.isOffline
-          ? 'Offline'
+          ? (ur ? 'آف لائن' : 'Offline')
           : app.outbox.length > 0
-              ? '${app.outbox.length} waiting'
-              : 'Up to date',
+              ? (ur ? '${app.outbox.length} بھیجنے باقی' : '${app.outbox.length} waiting')
+              : (ur ? 'سب بھیج دیا گیا' : 'Up to date'),
       'Security & devices' => _devices == null
           ? ''
-          : _devices == 1
-              ? '1 device'
-              : '$_devices devices',
+          : ur
+              ? '$_devices فون'
+              : _devices == 1
+                  ? '1 device'
+                  : '$_devices devices',
       'Billing & plan' => app.plan == null ? '' : (app.plan!.isPro ? 'Pro' : 'Free'),
       'Help & support' => app.supportActive == 0
           ? ''
-          : app.supportActive == 1
-              ? '1 open request'
-              : '${app.supportActive} open requests',
+          : ur
+              ? '${app.supportActive} کھلی درخواست'
+              : app.supportActive == 1
+                  ? '1 open request'
+                  : '${app.supportActive} open requests',
       _ => sample,
     };
   }
@@ -79,7 +98,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    return Scaffold(
+    final ur = app.workerUrdu;
+    return Directionality(
+      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
@@ -97,7 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   InkWell(
                     onTap: () => app.isAuthenticated
                         ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen()))
-                        : showToast(context, 'Sign in to edit your profile'),
+                        : showToast(context, ur ? 'پروفائل بدلنے کے لیے سائن ان کریں' : 'Sign in to edit your profile'),
                     child: Container(
                       padding: const EdgeInsets.only(top: 14, bottom: 26),
                       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
@@ -112,15 +134,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               Row(mainAxisSize: MainAxisSize.min, children: [
                                 const Icon(Icons.edit_outlined, size: 14, color: AppColors.forest),
                                 const SizedBox(width: 6),
-                                Text('Edit profile',
-                                    style: AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
+                                Text(ur ? 'پروفائل میں تبدیلی' : 'Edit profile',
+                                    style: ur
+                                        ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.6)
+                                        : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
                               ]),
                             ],
                           ),
                           const SizedBox(height: 20),
                           Text(app.displayName, style: AppText.serif(size: 32, height: 1.1)),
                           const SizedBox(height: 9),
-                          Kicker(app.headerRole, size: 9.5, track: .2),
+                          Kicker(ur ? app.workerRoleLine(urdu: true) : app.headerRole, size: 9.5, track: .2),
                           if (app.user?.qualification != null) ...[
                             const SizedBox(height: 8),
                             Text(app.user!.qualification!,
@@ -153,10 +177,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             children: [
                               Icon(r.$3, size: 17, color: AppColors.moss),
                               const SizedBox(width: 15),
-                              Expanded(child: Text(r.$1, style: AppText.sans(size: 13, weight: FontWeight.w600))),
+                              Expanded(
+                                  child: Text(settingsRowLabel(r.$1, ur),
+                                      style: ur
+                                          ? AppText.urdu(size: 15, height: 1.7)
+                                          : AppText.sans(size: 13, weight: FontWeight.w600))),
                               Text(_subtitle(r.$1, r.$2, app),
-                                  style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
+                                  style: styleFor(_subtitle(r.$1, r.$2, app),
+                                      AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400),
+                                      minUrdu: 12)),
                               const SizedBox(width: 15),
+                              // Mirrors itself under right-to-left.
                               const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),
                             ],
                           ),
@@ -165,7 +196,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   }),
                   const SizedBox(height: 26),
                   OutlineActionButton(
-                    label: 'Sign out',
+                    label: ur ? 'سائن آؤٹ' : 'Sign out',
                     height: 52,
                     color: AppColors.clay,
                     borderColor: AppColors.hair,
@@ -179,6 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

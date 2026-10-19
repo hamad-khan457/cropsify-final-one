@@ -7,8 +7,24 @@ import '../../widgets/common.dart';
 import '../manager_task_detail_screen.dart';
 import '../new_task_screen.dart';
 
-class ManagerTasksTab extends StatelessWidget {
+class ManagerTasksTab extends StatefulWidget {
   const ManagerTasksTab({super.key});
+  @override
+  State<ManagerTasksTab> createState() => _ManagerTasksTabState();
+}
+
+class _ManagerTasksTabState extends State<ManagerTasksTab> {
+  @override
+  void initState() {
+    super.initState();
+    // Tasks the landowner created since sign-in are only on the server, so read
+    // them on open. After the first frame: loadTasks calls notifyListeners.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<AppState>().loadTasks();
+    });
+  }
+
+  Future<void> _refresh() => context.read<AppState>().loadTasks();
 
   @override
   Widget build(BuildContext context) {
@@ -16,8 +32,12 @@ class ManagerTasksTab extends StatelessWidget {
     final tasks = app.mgrTasks;
     final open = tasks.where((t) => t.status != TaskStatus.done).length;
 
-    return ListView(
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      color: AppColors.forest,
+      child: ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -47,6 +67,7 @@ class ManagerTasksTab extends StatelessWidget {
         const SizedBox(height: 14),
         ...tasks.map((t) => _TaskCard(task: t)),
       ],
+      ),
     );
   }
 }

@@ -162,11 +162,25 @@ class AppState extends ChangeNotifier {
       };
 
   /// The kicker above the name in the shell header and on the profile screen.
-  String get headerRole => switch (role) {
+  /// Signed in, it is built from what is actually known; the Multan and Chak 12
+  /// lines are the demo's, for before sign-in only.
+  String get headerRole {
+    if (!isAuthenticated) {
+      return switch (role) {
         'manager' => 'Field manager · Multan',
         'worker' => 'Field hand · Chak 12 North',
         _ => 'Landowner',
       };
+    }
+    return switch (role) {
+      'manager' => [
+          'Field manager',
+          if (myArea != null && myArea!.trim().isNotEmpty) myArea!.trim(),
+        ].join(' · '),
+      'worker' => workerRoleLine(),
+      _ => 'Landowner',
+    };
+  }
 
   String get initials => displayName
       .split(' ')
@@ -418,6 +432,7 @@ class AppState extends ChangeNotifier {
     // This user's offline copy and queue first, so the first loads can fall
     // back to the copy and queued work is never forgotten across restarts.
     _openOffline(u.id).whenComplete(bootstrap);
+    _goLive();
   }
 
   // ── Offline: cached data and the sync queue ─────────────────────────────────
@@ -477,7 +492,20 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
       return;
     }
-    if (outbox.pending.isNotEmpty) await syncNow();
+    if (outbox.pending.isNotEmpty) {
+      await syncNow();
+    } else if (!_farm.isLive) {
+      // Messages normally arrive over the live socket; while it is down (and
+      // push may be off too) the dot on the mail icon is checked here instead.
+      await _quietly(_refreshUnreadMessages);
+    }
+  }
+
+  Future<void> _refreshUnreadMessages() async {
+    final count = await _farm.unreadMessages();
+    if (count == unreadMessages) return;
+    unreadMessages = count;
+    notifyListeners();
   }
 
   /// Send everything waiting, then reload what it changed. Also the "Sync now"
@@ -811,11 +839,20 @@ class AppState extends ChangeNotifier {
     _expenseItems = null;
     myWorkers = null;
     _workerItems = null;
+    nearbyWorkers = null;
+    nearbyWorkersHasMore = false;
+    workerRegion = const [];
+    workerSearchResults = null;
+    myArea = null;
+    myYearsExperience = null;
     myNotifications = null;
     myThreads = null;
+    _stopLive();
     myAttendance = null;
     myWages = null;
     myWorkerId = null;
+    myWorkerRecord = null;
+    workerSince = '06:52 AM';
     _jobItems = null;
     loadFailed = false;
     assignedParcels = null;
@@ -969,6 +1006,9 @@ class AppState extends ChangeNotifier {
 
   void setManagerTab(int i) {
     managerTab = i;
+    // The shell keeps its tabs alive, so opening Tasks (tab 1) is the moment to
+    // pick up work the landowner assigned since the list was last read.
+    if (i == 1) unawaited(_quietly(loadTasks));
     notifyListeners();
   }
 
@@ -1054,7 +1094,14 @@ class AppState extends ChangeNotifier {
             debugPrint('[push] could not register this phone: ${e.message}');
           }
         },
-        onMessage: () => _quietly(loadNotifications),
+        // A push while the app is open is usually about a task (assigned,
+        // submitted, approved) or a new message, so the task list and the
+        // unread-message count behind the mail icon's dot are read again too.
+        onMessage: () {
+          _quietly(loadNotifications);
+          _quietly(loadThreads);
+          if (role != 'worker') _quietly(loadTasks);
+        },
         onOpen: (data) {
           final handler = onPushOpened;
           if (handler != null) {
@@ -1346,6 +1393,30 @@ class AppState extends ChangeNotifier {
       coordinates: coordinates,
     );
     myParcels = [parcel, ...?myParcels];
+    notifyListeners();
+    return parcel;
+  }
+
+  /// Correct a parcel and put the server's copy in [myParcels]. See
+  /// [ParcelRepository.updateParcel]: a redrawn boundary is measured again on
+  /// the server, so the area shown afterwards is the one it returns.
+  Future<ParcelModel> updateParcel(
+    String id, {
+    String? name,
+    String? location,
+    String? soilType,
+    String? irrigation,
+    ({double? ph, ({double n, double p, double k})? npk})? soil,
+    List<LatLng>? coordinates,
+  }) async {
+    final parcel = await _parcels.updateParcel(id,
+        name: name,
+        location: location,
+        soilType: soilType,
+        irrigation: irrigation,
+        soil: soil,
+        coordinates: coordinates);
+    myParcels = [for (final p in myParcels ?? const <ParcelModel>[]) p.id == id ? parcel : p];
     notifyListeners();
     return parcel;
   }
@@ -1759,6 +1830,119 @@ class AppState extends ChangeNotifier {
     await loadWorkers();
   }
 
+  // ---- Workers a manager can hire ----
+
+  /// Workers whose stated area is in the manager's region — the directory the
+  /// Hire workers screen lists when nothing is typed. Null until
+  /// [loadNearbyWorkers] has run; never sample data, since hiring one sends
+  /// their id to the server.
+  List<WorkerCandidate>? nearbyWorkers;
+  bool nearbyWorkersLoading = false;
+  bool nearbyWorkersHasMore = false;
+
+  /// The place names the server took "your region" to mean: the manager's own
+  /// area and their parcels' locations. Empty when neither is known.
+  List<String> workerRegion = const [];
+
+  /// Results of a typed search, which reaches everyone on Cropsify. Kept apart
+  /// from [nearbyWorkers] so a search does not wipe the regional list.
+  List<WorkerCandidate>? workerSearchResults;
+  bool workerSearchLoading = false;
+
+  static const _workerPage = 30;
+
+  Future<void> loadNearbyWorkers({bool more = false}) async {
+    if (!isAuthenticated || nearbyWorkersLoading) return;
+    nearbyWorkersLoading = true;
+    notifyListeners();
+    try {
+      final offset = more ? (nearbyWorkers?.length ?? 0) : 0;
+      final page = await _workerRepo.directory(limit: _workerPage, offset: offset);
+      nearbyWorkers = more ? [...?nearbyWorkers, ...page.workers] : page.workers;
+      workerRegion = page.region;
+      nearbyWorkersHasMore = page.workers.length == _workerPage;
+    } finally {
+      nearbyWorkersLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> searchWorkers(String query) async {
+    if (!isAuthenticated || workerSearchLoading) return;
+    workerSearchLoading = true;
+    notifyListeners();
+    try {
+      workerSearchResults = (await _workerRepo.directory(query: query)).workers;
+    } finally {
+      workerSearchLoading = false;
+      notifyListeners();
+    }
+  }
+
+  /// Take on a worker found in the directory. Their account is sent, not the
+  /// name: the server copies name and phone from it, and refuses someone who
+  /// is not taking work or is already on that parcel.
+  Future<void> hireWorker({
+    required WorkerCandidate candidate,
+    required String parcelId,
+    required double dailyWagePkr,
+    String? skill,
+  }) async {
+    await _workerRepo.register(
+      parcelId: parcelId,
+      fullName: candidate.fullName,
+      dailyWagePkr: dailyWagePkr,
+      skill: skill,
+      userId: candidate.id,
+    );
+    // The roster gains them, and the directory now marks them "Hired".
+    await loadWorkers();
+    await _quietly(loadNearbyWorkers);
+  }
+
+  // ---- Where a manager or worker works, and for how long ----
+
+  /// What the signed-in manager or worker gave as their area. Managers show it
+  /// to landowners and it seeds the region workers are suggested from;
+  /// workers are found by managers through it. Null until [loadMyWorkDetails].
+  String? myArea;
+
+  /// Years of farm experience, shown on their card to whoever is hiring.
+  int? myYearsExperience;
+
+  Future<void> loadMyWorkDetails() async {
+    if (!isAuthenticated) return;
+    final id = user?.id;
+    if (role == 'manager' && id != null) {
+      final p = await _managers.profile(id);
+      myArea = p.location;
+      myYearsExperience = p.yearsExperience;
+    } else if (role == 'worker') {
+      final p = await _workerRepo.myProfile();
+      myArea = p.location;
+      myYearsExperience = p.yearsExperience;
+    } else {
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// Null fields are left as they are.
+  Future<void> updateMyWorkDetails({String? area, int? yearsExperience}) async {
+    if (role == 'manager') {
+      final p = await _managers.updateMyProfile(location: area, yearsExperience: yearsExperience);
+      myArea = p.location;
+      myYearsExperience = p.yearsExperience;
+      // A new area can change who counts as nearby.
+      if (area != null) nearbyWorkers = null;
+    } else if (role == 'worker') {
+      final p = await _workerRepo.updateMyProfile(location: area, yearsExperience: yearsExperience);
+      myArea = p.location;
+      myYearsExperience = p.yearsExperience;
+    }
+    notifyListeners();
+  }
+
   /// Correct a recorded day. The reason is mandatory (FR1.30) and is stored
   /// with the manager's id, so the change stays attributable.
   Future<void> overrideAttendance(String attendanceId,
@@ -1793,16 +1977,72 @@ class AppState extends ChangeNotifier {
   int get mgrSubmittedCount => mgrTasks.where((t) => t.status == TaskStatus.submitted).length;
   int get mgrActiveWorkers => workers.where((w) => w.present).length;
 
-  Future<void> addSubtask(TaskItem t, String title, {String? details}) async {
+  Future<void> addSubtask(TaskItem t, String title, {String? details, String? workerUserId}) async {
     if (title.trim().isEmpty) return;
     if (!isLiveTask(t)) {
       t.subtasks.add(Subtask(title: title.trim(), details: details?.trim() ?? ''));
       notifyListeners();
       return;
     }
-    final created = await _tasks.addSubtask(t.id, title: title, details: details);
-    t.subtasks.add(created.toSubtask());
+    final created = await _tasks.addSubtask(t.id,
+        title: title, details: details, assignedWorkerId: workerUserId);
+    final s = created.toSubtask();
+    s.workerName ??= _workerName(workerUserId);
+    t.subtasks.add(s);
     notifyListeners();
+  }
+
+  /// The workers a job on this parcel can go to: the parcel's own, by login.
+  /// A worker the manager registered who has not signed up yet has no login,
+  /// so is listed for the picker to show as not yet reachable.
+  List<WorkerModel> workersOnParcel(String parcelId) =>
+      (myWorkers ?? const <WorkerModel>[]).where((w) => w.parcelId == parcelId).toList();
+
+  String? _workerName(String? userId) => userId == null
+      ? null
+      : (myWorkers ?? const <WorkerModel>[]).where((w) => w.userId == userId).firstOrNull?.fullName;
+
+  /// Give an existing subtask to a worker; the server checks they work on the parcel.
+  Future<void> assignSubtaskWorker(Subtask s, WorkerModel worker) async {
+    final userId = worker.userId;
+    if (s.id == null || userId == null) return;
+    await _tasks.assignSubtask(s.id!, userId);
+    s
+      ..workerId = userId
+      ..workerName = worker.fullName;
+    notifyListeners();
+  }
+
+  /// Take a proof photo off a task (one of your own, before it is submitted).
+  Future<TaskModel> removeTaskProof(TaskItem t, String attachmentId) async {
+    final updated = await _tasks.removeProof(t.id, attachmentId);
+    await loadTasks();
+    return updated;
+  }
+
+  /// The landowner changing a task that is not finished yet; the manager is told.
+  Future<void> editTask(TaskItem t,
+      {String? title, String? instructions, String? successCriteria, Priority? priority, DateTime? dueAt}) async {
+    await _tasks.update(t.id,
+        title: title,
+        instructions: instructions,
+        successCriteria: successCriteria,
+        priority: priority?.name.toLowerCase(),
+        dueAt: dueAt);
+    await loadTasks();
+  }
+
+  /// Delete a task nobody has worked on. Throws the server's 409 when work is
+  /// recorded on it; [cancelTask] is the answer then.
+  Future<void> deleteTask(TaskItem t) async {
+    await _tasks.delete(t.id);
+    await loadTasks();
+  }
+
+  /// Call a task off, keeping its history (photos, ticks, submissions).
+  Future<void> cancelTask(TaskItem t, {String? reason}) async {
+    await _tasks.setStatus(t.id, 'cancelled', note: reason);
+    await loadTasks();
   }
 
   /// Ticked at once, put back if the server refuses.
@@ -1903,6 +2143,11 @@ class AppState extends ChangeNotifier {
 
   bool get mgrExpensesLive => myExpenses != null;
 
+  /// The server's record behind a list row: receipt id, duplicate link, review
+  /// note. Null for a sample expense.
+  ExpenseModel? expenseModelFor(ExpenseItem item) =>
+      (myExpenses ?? const <ExpenseModel>[]).where((e) => e.id == item.id).firstOrNull;
+
   void deleteMgrExpense(ExpenseItem x) {
     _sampleOnly(mgrExpensesLive, 'deleteMgrExpense');
     mgrExpenses.remove(x);
@@ -1927,7 +2172,10 @@ class AppState extends ChangeNotifier {
   /// sample set stands in — it used to be the only thing ever shown.
   List<WorkerTaskModel>? _jobItems;
   final List<WorkerTaskModel> _sampleWorkerTasks = SampleData.freshWorkerTasks();
-  List<WorkerTaskModel> get workerTasks => _jobItems ?? _sampleWorkerTasks;
+  /// Signed in, never the sample jobs: a worker would take invented work on
+  /// someone else's parcel as theirs. Empty until loaded instead.
+  List<WorkerTaskModel> get workerTasks =>
+      _jobItems ?? (isAuthenticated ? const [] : _sampleWorkerTasks);
   /// This worker's own month and pay. Null until loaded.
   List<AttendanceModel>? myAttendance;
   WageStatement? myWages;
@@ -1935,15 +2183,62 @@ class AppState extends ChangeNotifier {
   final List<AttendanceDay> _sampleAttendance = List.of(SampleData.attendance);
   final List<PaymentEntry> _samplePayments = List.of(SampleData.payments);
 
+  /// As [workerTasks]: the sample month and payments are for the demo before
+  /// sign-in. A signed-in worker no manager has registered has neither, and an
+  /// invented calendar or pay slip would read as theirs.
   List<AttendanceDay> get attendance =>
-      myAttendance?.map((a) => a.toAttendanceDay()).toList() ?? _sampleAttendance;
+      myAttendance?.map((a) => a.toAttendanceDay()).toList() ??
+      (isAuthenticated ? const [] : _sampleAttendance);
 
   List<PaymentEntry> get payments =>
-      myWages?.toPaymentEntries() ?? _samplePayments;
+      myWages?.toPaymentEntries() ?? (isAuthenticated ? const [] : _samplePayments);
 
   /// The worker record this signed-in worker belongs to, resolved from the
   /// parcels they are on. Needed to ask for their own wages.
   String? myWorkerId;
+
+  /// That record in full — skill, parcel and today's attendance — for the
+  /// worker's Today screen. Null before it loads, and when no manager has put
+  /// this worker on a roster yet.
+  WorkerModel? myWorkerRecord;
+
+  /// The worker's first name for the greeting: theirs once signed in, the
+  /// demo's before.
+  String get workerFirstName {
+    final name = displayName.trim();
+    return name.isEmpty ? '' : name.split(RegExp(r'\s+')).first;
+  }
+
+  /// Urdu for the roles the Register worker form offers; anything else a
+  /// manager or worker typed is shown as written.
+  static const _skillsUr = {
+    'Field hand': 'کھیت مزدور',
+    'Irrigation': 'آبپاشی',
+    'Sprayer': 'سپرے',
+    'Harvest': 'کٹائی',
+    'General field worker': 'کھیت مزدور',
+  };
+
+  /// "Sprayer · Alipur01" — the worker's role and parcel, from their record.
+  String workerRoleLine({bool urdu = false}) {
+    if (!isAuthenticated) return urdu ? 'کھیت مزدور · چک ۱۲ شمالی' : 'Field hand · Chak 12 North';
+    final w = myWorkerRecord;
+    if (w == null) return urdu ? 'ابھی کسی فارم پر رجسٹر نہیں' : 'Not on a farm yet';
+    final skill = w.skill?.trim().isNotEmpty == true ? w.skill!.trim() : 'Field hand';
+    return [
+      urdu ? (_skillsUr[skill] ?? skill) : skill,
+      if (w.parcelName != null) w.parcelName!,
+    ].join(' · ');
+  }
+
+  /// A check-in made with no signal, waiting on the phone to be sent.
+  bool get workerCheckInQueued => outbox.pending.any((i) => i.type == OutboxType.checkIn);
+
+  /// Today's check-out time, once the day is done.
+  String? get workerCheckedOutAt {
+    final out = myWorkerRecord?.todayCheckOut;
+    return out == null ? null : _clock(out.toLocal());
+  }
 
   Future<void> loadMyWork() async {
     if (!isAuthenticated) return;
@@ -1960,11 +2255,14 @@ class AppState extends ChangeNotifier {
     // sample's default of checked in since 06:52.
     if (workers.isEmpty) {
       workerCheckedIn = false;
+      myWorkerRecord = null;
+      workerSince = '—';
       notifyListeners();
       return;
     }
     final me = workers.first;
     myWorkerId = me.id;
+    myWorkerRecord = me;
     final results = await Future.wait([
       _workerRepo.attendanceForMonth(myWorkerId!),
       _workerRepo.wages(myWorkerId!),
@@ -1974,7 +2272,12 @@ class AppState extends ChangeNotifier {
     // From this worker's own record. `myWorkers` is the manager's list and is
     // never loaded for a worker, so reading it here left the sample default.
     workerCheckedIn = me.isCheckedInNow;
-    if (me.todayCheckIn != null) _stampCheckInTime(me.todayCheckIn!.toLocal());
+    if (me.todayCheckIn != null) {
+      _stampCheckInTime(me.todayCheckIn!.toLocal());
+    } else {
+      // Not the demo's 06:52: no check-in today means no time to show.
+      workerSince = '—';
+    }
     _overlayQueuedWork();
     notifyListeners();
   }
@@ -2105,11 +2408,14 @@ class AppState extends ChangeNotifier {
   }
 
   void _stampCheckInTime([DateTime? at]) {
-    final now = at == null ? TimeOfDay.now() : TimeOfDay.fromDateTime(at);
-    final h = now.hourOfPeriod == 0 ? 12 : now.hourOfPeriod;
-    workerSince = '${h.toString().padLeft(2, '0')}:'
-        '${now.minute.toString().padLeft(2, '0')} '
-        '${now.period == DayPeriod.am ? 'AM' : 'PM'}';
+    workerSince = _clock(at ?? DateTime.now());
+  }
+
+  static String _clock(DateTime at) {
+    final t = TimeOfDay.fromDateTime(at);
+    final h = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
+    return '${h.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} '
+        '${t.period == DayPeriod.am ? 'AM' : 'PM'}';
   }
 
   // Sample jobs only: the start/submit-proof steps exist in the demo. A real
@@ -2163,6 +2469,76 @@ class AppState extends ChangeNotifier {
   List<ThreadInfo> get threads =>
       myThreads?.map((t) => t.toThreadInfo()).toList() ??
       (isAuthenticated ? const [] : _sampleThreads);
+
+  // Live: new messages are pushed over a socket while the app is open and
+  // signed in (see RealtimeService), not polled.
+
+  StreamSubscription<MessageModel>? _incomingSub;
+  StreamSubscription<bool>? _liveSub;
+  final _arrivals = StreamController<MessageModel>.broadcast();
+  final _resynced = StreamController<void>.broadcast();
+  String? _viewingThreadId;
+
+  /// Messages sent to this user, the moment they are sent. The thread screen
+  /// adds the ones for its conversation.
+  Stream<MessageModel> get messageArrivals => _arrivals.stream;
+
+  /// The live connection came (back) up: whatever arrived while it was down
+  /// was not pushed, so an open conversation should re-read itself.
+  Stream<void> get messagesResynced => _resynced.stream;
+
+  /// Whether new messages are arriving live. While false the thread screen
+  /// falls back to re-reading every few seconds.
+  bool get messagesLive => _farm.isLive;
+
+  /// The thread screen says which conversation is on screen, so a message
+  /// arriving in it is marked read at once rather than lighting up the badge.
+  void viewingThread(String threadId) => _viewingThreadId = threadId;
+  void leftThread(String threadId) {
+    if (_viewingThreadId == threadId) _viewingThreadId = null;
+  }
+
+  void _goLive() {
+    _incomingSub ??= _farm.incomingMessages().listen(_onIncomingMessage);
+    _liveSub ??= _farm.liveConnection.listen((up) {
+      if (!up || !isAuthenticated) return;
+      unawaited(_quietly(loadThreads));
+      _resynced.add(null);
+    });
+    _farm.connectLive();
+  }
+
+  void _stopLive() {
+    _incomingSub?.cancel();
+    _incomingSub = null;
+    _liveSub?.cancel();
+    _liveSub = null;
+    _viewingThreadId = null;
+    unawaited(_farm.disconnectLive());
+  }
+
+  /// The app went to the background, or came back. In the background the
+  /// socket is closed — the phone's push notifications cover that — and it is
+  /// reopened on return.
+  void setForeground(bool foreground) {
+    if (!isAuthenticated) return;
+    if (foreground) {
+      _goLive();
+    } else {
+      unawaited(_farm.disconnectLive());
+    }
+  }
+
+  void _onIncomingMessage(MessageModel m) {
+    if (!isAuthenticated) return;
+    _arrivals.add(m);
+    // The list's preview and the unread badge change either way; a message in
+    // the conversation being looked at is read already.
+    unawaited(_quietly(() async {
+      if (m.threadId == _viewingThreadId) await _farm.markThreadRead(m.threadId);
+      await loadThreads();
+    }));
+  }
 
   Future<void> loadThreads() async {
     if (!isAuthenticated) return;
@@ -2373,6 +2749,15 @@ class AppState extends ChangeNotifier {
   Future<List<SeasonalPlan>> plans({String? parcelId, String? status}) =>
       _farm.plans(parcelId: parcelId, status: status);
 
+  /// Withdraw a plan that has not been sown, so another crop can be chosen.
+  /// The parcel's active crop and the plan's open tasks change on the server,
+  /// so both are reloaded. Returns how many tasks were cancelled.
+  Future<int> replanPlan(String planId) async {
+    final cancelled = await _farm.replanPlan(planId);
+    await Future.wait([_quietly(loadParcels), _quietly(loadTasks), _quietly(loadCalendar)]);
+    return cancelled;
+  }
+
   /// FR5.5: turn a due activity into real work, in one tap.
   /// The calendar for one parcel, without touching the shared [cropCalendar].
   /// A detail screen scoping to its own parcel must not empty the dashboard's
@@ -2460,6 +2845,12 @@ class AppState extends ChangeNotifier {
   // ---- Advisor / Work Helper chat ----
 
   String lang = 'en';
+
+  /// The worker app in Urdu. Only workers get Urdu screens for now: the
+  /// language switch is shared, and the landowner and manager screens are
+  /// English-only, so they ignore it.
+  bool get workerUrdu => role == 'worker' && lang == 'ur';
+
   late List<ChatMessage> chat = [ChatMessage(me: false, text: langEn.greeting)];
   bool aiTyping = false;
 

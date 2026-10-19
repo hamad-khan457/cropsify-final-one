@@ -129,6 +129,8 @@ async function verifyOtpByEmail(email, otpCode, otpType = 'email_verification', 
       role:         pending.role,
     });
     await repo.markUserVerified(user.id);
+    // A manager may have registered this worker by phone before the account existed.
+    await require('../workers/worker.service').linkWorkerAccount(user);
 
     // Clean up pending entry
     await repo.deletePendingByEmail(email);
@@ -344,6 +346,8 @@ async function login({ identifier, password, deviceInfo, ipAddress, deviceName }
   }
 
   await repo.resetFailedAttempts(user.id);
+  // Catches a worker record made for this phone after the account was created.
+  await require('../workers/worker.service').linkWorkerAccount(user);
 
   const tokens = await startSession(user, { deviceName, deviceInfo, ipAddress });
 
@@ -353,6 +357,9 @@ async function login({ identifier, password, deviceInfo, ipAddress, deviceName }
       full_name:   user.full_name,
       email:       user.email,
       role:        user.role,
+      // The app reads the profile picture's id from here after a sign-in;
+      // without it the picture only came back on the next cold start.
+      photo_id:    user.photo_id || null,
       is_verified: user.is_verified,
       is_active:   user.is_active,
       created_at:  user.created_at,

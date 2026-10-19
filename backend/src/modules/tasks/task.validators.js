@@ -106,7 +106,13 @@ const templateValidator = [
   body('priority').optional().isIn(PRIORITIES),
 ];
 
+const removeProofValidator = [
+  ...taskIdValidator,
+  param('attachmentId').isUUID().withMessage('A valid attachment id is required'),
+];
+
 module.exports = {
+  removeProofValidator,
   taskIdValidator, createTaskValidator, updateTaskValidator, statusValidator,
   submitValidator, rejectValidator, subtaskValidator, subtaskIdValidator,
   updateSubtaskValidator, attachProofValidator, listTasksValidator, reportValidator,

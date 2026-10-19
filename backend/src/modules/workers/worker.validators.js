@@ -14,7 +14,10 @@ const attendanceIdValidator = [
 
 const registerWorkerValidator = [
   body('parcelId').isUUID().withMessage('A valid parcelId is required'),
-  body('fullName').trim().notEmpty().withMessage('The name is required').isLength({ max: 100 }),
+  // Hiring a worker from the directory sends their account (`userId`); the
+  // server takes the name from it, so it is only required without one.
+  body('fullName').if((value, { req }) => !req.body.userId)
+    .trim().notEmpty().withMessage('The name is required').isLength({ max: 100 }),
   body('phone').optional({ checkFalsy: true }).trim()
     .matches(PK_PHONE).withMessage('Invalid Pakistani phone number'),
   body('skill').optional().trim().isLength({ max: 60 }),
@@ -92,7 +95,26 @@ const monthValidator = [
   query('month').optional().isISO8601().withMessage('month must be a date'),
 ];
 
+const directoryValidator = [
+  query('q').optional().trim().isLength({ max: 100 }),
+  query('limit').optional().isInt({ min: 1, max: 50 }).toInt(),
+  query('offset').optional().isInt({ min: 0 }).toInt(),
+];
+
+const profileValidator = [
+  // Sent empty to clear it; absent to leave it alone.
+  body('location').optional({ nullable: true }).isString().withMessage('Area must be text')
+    .trim().isLength({ max: 200 }).withMessage('Area can be at most 200 characters'),
+  body('skills').optional().isArray({ max: 10 }).withMessage('At most 10 skills'),
+  body('skills.*').isString().trim().isLength({ min: 1, max: 60 }),
+  body('yearsExperience').optional({ nullable: true }).isInt({ min: 0, max: 80 })
+    .withMessage('Years of experience must be between 0 and 80').toInt(),
+  body('isAvailable').optional().isBoolean().withMessage('isAvailable must be true or false')
+    .toBoolean(),
+];
+
 module.exports = {
+  directoryValidator, profileValidator,
   workerIdValidator, attendanceIdValidator, registerWorkerValidator, updateWorkerValidator,
   checkInValidator, checkOutValidator, overrideValidator, recordValidator, rateValidator,
   listValidator, monthValidator, STATUSES,

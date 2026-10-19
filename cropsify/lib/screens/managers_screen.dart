@@ -39,12 +39,17 @@ class _ManagersScreenState extends State<ManagersScreen> {
   @override
   void initState() {
     super.initState();
-    // Not awaited: the screen renders its shell and fills in.
-    final app = context.read<AppState>();
-    unawaited(app.loadMyManagers());
-    unawaited(app.loadAllManagers());
-    // The budgets the assign and invite forms pre-fill from.
-    if (app.financeSummary == null) unawaited(_quietly(app.loadFinance()));
+    // Not awaited: the screen renders its shell and fills in. After the first
+    // frame, because each load notifies AppState at once, and notifying while
+    // this route is still being built is an error.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final app = context.read<AppState>();
+      unawaited(app.loadMyManagers());
+      unawaited(app.loadAllManagers());
+      // The budgets the assign and invite forms pre-fill from.
+      if (app.financeSummary == null) unawaited(_quietly(app.loadFinance()));
+    });
   }
 
   /// A background load whose failure the screen has nothing to say about.

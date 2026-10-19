@@ -73,6 +73,12 @@ beforeAll(async () => {
   parcelId = p.body.data.parcel.id;
 
   await as(owner).post('/api/v1/managers/assignments', { parcelId, managerId: manager.id });
+  // A subtask goes only to a worker of the parcel, so `worker` is one.
+  await pool.query(
+    `INSERT INTO workers (parcel_id, registered_by, user_id, full_name, daily_wage_pkr)
+     VALUES ($1, $2, $3, 'Worker t', 900)`,
+    [parcelId, manager.id, worker.id],
+  );
 });
 
 afterAll(async () => {

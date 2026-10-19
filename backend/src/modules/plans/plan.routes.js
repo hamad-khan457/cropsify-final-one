@@ -25,5 +25,7 @@ router.get('/',                      v.listPlansValidator,  validate, controller
 router.get('/:id',                   v.planIdValidator,     validate, controller.getOne);
 router.post('/:id/complete',         v.planIdValidator,     validate, controller.complete);
 router.post('/:id/abandon',          v.planIdValidator,     validate, controller.abandon);
+// Before sowing only: ends the plan so another crop can be chosen.
+router.post('/:id/replan',           v.planIdValidator,     validate, controller.replan);
 
 module.exports = router;

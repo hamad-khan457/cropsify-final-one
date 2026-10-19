@@ -30,6 +30,7 @@ router.get('/',                    v.listTasksValidator,  validate, controller.l
 router.post('/',                   v.createTaskValidator, validate, controller.create);
 router.get('/:id',                 v.taskIdValidator,     validate, controller.getOne);
 router.patch('/:id',               v.updateTaskValidator, validate, controller.update);
+router.delete('/:id',              v.taskIdValidator,     validate, controller.remove);
 
 router.patch('/:id/status',        v.statusValidator,     validate, controller.changeStatus);
 router.post('/:id/submit',         idempotent, v.submitValidator,     validate, controller.submit);
@@ -38,5 +39,6 @@ router.post('/:id/reject',         v.rejectValidator,     validate, controller.r
 
 router.post('/:id/subtasks',       v.subtaskValidator,      validate, controller.addSubtask);
 router.post('/:id/attachments',    idempotent, v.attachProofValidator,  validate, controller.attachProof);
+router.delete('/:id/attachments/:attachmentId', v.removeProofValidator, validate, controller.removeProof);
 
 module.exports = router;

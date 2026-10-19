@@ -45,6 +45,21 @@ class _HelpCenterState extends State<HelpCenter> {
     'app': 'Using the app',
   };
 
+  static const _categoryNamesUr = {
+    'getting_started': 'شروعات',
+    'account': 'سائن ان اور اکاؤنٹ',
+    'tasks': 'کام',
+    'attendance_wages': 'حاضری اور اجرت',
+    'finance': 'خرچ اور بجٹ',
+    'billing': 'ادائیگی اور پلان',
+    'farm': 'فصل، نقشہ اور موسم',
+    'app': 'ایپ کا استعمال',
+  };
+
+  /// The worker app in Urdu (see [AppState.workerUrdu]).
+  bool get _ur => context.read<AppState>().workerUrdu;
+  String _t(String en, String ur) => _ur ? ur : en;
+
   @override
   void initState() {
     super.initState();
@@ -65,7 +80,8 @@ class _HelpCenterState extends State<HelpCenter> {
     } on AppException catch (e) {
       if (mounted) {
         setState(() => _error = e.isNetwork
-            ? 'No connection — the answers will load when you are back online. You can still call or email us.'
+            ? _t('No connection — the answers will load when you are back online. You can still call or email us.',
+                'سگنل نہیں — سگنل آنے پر جواب نظر آئیں گے۔ آپ پھر بھی ہمیں فون یا ای میل کر سکتے ہیں۔')
             : e.message);
       }
     }
@@ -78,7 +94,7 @@ class _HelpCenterState extends State<HelpCenter> {
   Future<void> _call() async {
     final phone = _contact.phone;
     final ok = await _launch(Uri(scheme: 'tel', path: phone.replaceAll(' ', '')));
-    if (!ok && mounted) showToast(context, 'No phone app found — call $phone');
+    if (!ok && mounted) showToast(context, _t('No phone app found — call $phone', 'فون ایپ نہیں ملی — اس نمبر پر کال کریں: $phone'));
   }
 
   /// The mail app, with a subject and the phone's details already written in,
@@ -103,7 +119,7 @@ class _HelpCenterState extends State<HelpCenter> {
       query: 'subject=${Uri.encodeComponent('Cropsify support')}&body=${Uri.encodeComponent(body)}',
     );
     final ok = await _launch(uri);
-    if (!ok && mounted) showToast(context, 'No email app found — write to $email');
+    if (!ok && mounted) showToast(context, _t('No email app found — write to $email', 'ای میل ایپ نہیں ملی — یہاں لکھیں: $email'));
   }
 
   Future<bool> _launch(Uri uri) async {
@@ -117,11 +133,11 @@ class _HelpCenterState extends State<HelpCenter> {
   void _message({String? topic, bool report = false}) {
     final app = context.read<AppState>();
     if (!app.isAuthenticated) {
-      showToast(context, 'Sign in to send us a request — or call or email us');
+      showToast(context, _t('Sign in to send us a request — or call or email us', 'درخواست بھیجنے کے لیے سائن ان کریں — یا فون یا ای میل کریں'));
       return;
     }
     if (app.isOffline) {
-      showToast(context, 'No connection — call or email us instead');
+      showToast(context, _t('No connection — call or email us instead', 'سگنل نہیں — فون یا ای میل کریں'));
       return;
     }
     Navigator.of(context)
@@ -162,19 +178,21 @@ class _HelpCenterState extends State<HelpCenter> {
     final contactRows = <Widget>[
       _row(
         icon: Icons.chat_bubble_outline,
-        title: 'Message support',
-        desc: app.isOffline ? 'Needs a connection — call or email instead' : 'We reply here in the app',
+        title: _t('Message support', 'ہمیں پیغام بھیجیں'),
+        desc: app.isOffline
+            ? _t('Needs a connection — call or email instead', 'سگنل چاہیے — فون یا ای میل کریں')
+            : _t('We reply here in the app', 'ہم یہیں ایپ میں جواب دیتے ہیں'),
         onTap: () => _message(),
       ),
       _row(
         icon: Icons.call_outlined,
-        title: 'Call us',
+        title: _t('Call us', 'ہمیں فون کریں'),
         desc: '${_contact.phone} · ${_contact.hours}',
         onTap: _call,
       ),
       _row(
         icon: Icons.mail_outline,
-        title: 'Email us',
+        title: _t('Email us', 'ہمیں ای میل کریں'),
         desc: _contact.email,
         onTap: _email,
       ),
@@ -203,26 +221,27 @@ class _HelpCenterState extends State<HelpCenter> {
         ],
         if (app.isAuthenticated) ...[
           const SizedBox(height: 22),
-          const Kicker('Your requests', size: 9, track: .2),
+          Kicker(_t('Your requests', 'آپ کی درخواستیں'), size: 9, track: .2),
           const SizedBox(height: 4),
           _row(
             icon: Icons.inbox_outlined,
-            title: 'Your requests',
+            title: _t('Your requests', 'آپ کی درخواستیں'),
             desc: app.supportActive == 0
-                ? 'Questions you have sent us, and our replies'
-                : '${app.supportActive} open — tap to see replies',
+                ? _t('Questions you have sent us, and our replies', 'آپ کے سوال اور ہمارے جواب')
+                : _t('${app.supportActive} open — tap to see replies', '${app.supportActive} کھلی — جواب دیکھنے کے لیے دبائیں'),
             highlight: app.supportActive > 0,
             onTap: _requests,
           ),
         ],
         const SizedBox(height: 22),
-        const Kicker('Still need help?', size: 9, track: .2),
+        Kicker(_t('Still need help?', 'اور مدد چاہیے؟'), size: 9, track: .2),
         const SizedBox(height: 4),
         ...contactRows,
         _row(
           icon: Icons.bug_report_outlined,
-          title: 'Report a problem',
-          desc: 'Something not working? Your phone’s details are sent with it',
+          title: _t('Report a problem', 'مسئلہ بتائیں'),
+          desc: _t('Something not working? Your phone’s details are sent with it',
+              'کچھ کام نہیں کر رہا؟ آپ کے فون کی تفصیل ساتھ بھیجی جاتی ہے'),
           onTap: () => _message(topic: 'app_problem', report: true),
         ),
         const SizedBox(height: 14),
@@ -247,7 +266,7 @@ class _HelpCenterState extends State<HelpCenter> {
                   icon: const Icon(Icons.close, size: 16, color: AppColors.faint),
                   onPressed: () => setState(_search.clear),
                 ),
-          hintText: 'Search help — e.g. password, attendance',
+          hintText: _t('Search help — e.g. password, attendance', 'مدد تلاش کریں — مثلاً حاضری، اجرت'),
           hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
           filled: true,
           fillColor: AppColors.field,
@@ -262,11 +281,12 @@ class _HelpCenterState extends State<HelpCenter> {
     final hits = faqs.where((f) => f.matches(query)).toList();
     if (hits.isEmpty) {
       return [
-        _notice('No answers for “$query” yet. Ask us below — we usually reply within a working day.'),
+        _notice(_t('No answers for “$query” yet. Ask us below — we usually reply within a working day.',
+            '“$query” کا ابھی کوئی جواب نہیں۔ نیچے ہم سے پوچھیں — ہم عموماً ایک کاروباری دن میں جواب دیتے ہیں۔')),
       ];
     }
     return [
-      Kicker('${hits.length} answer${hits.length == 1 ? '' : 's'}', size: 9, track: .2),
+      Kicker(_t('${hits.length} answer${hits.length == 1 ? '' : 's'}', '${hits.length} جواب'), size: 9, track: .2),
       const SizedBox(height: 4),
       for (final f in hits) FaqTile(faq: f, lang: lang, open: _open.contains(f.id), onTap: () => _toggle(f.id)),
     ];
@@ -283,7 +303,7 @@ class _HelpCenterState extends State<HelpCenter> {
     return [
       for (final c in cats) ...[
         if (c != cats.first) const SizedBox(height: 22),
-        Kicker(_categoryNames[c] ?? c, size: 9, track: .2, color: c == 'getting_started' ? AppColors.brass : AppColors.faint),
+        Kicker((_ur ? _categoryNamesUr[c] : _categoryNames[c]) ?? c, size: 9, track: .2, color: c == 'getting_started' ? AppColors.brass : AppColors.faint),
         const SizedBox(height: 4),
         for (final f in byCat[c]!)
           FaqTile(faq: f, lang: lang, open: _open.contains(f.id), onTap: () => _toggle(f.id)),
@@ -299,8 +319,10 @@ class _HelpCenterState extends State<HelpCenter> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(text, style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
-            if (retry != null) TextButton(onPressed: retry, child: const Text('Try again')),
+            Text(text,
+                style: styleFor(text, AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5),
+                    minUrdu: 13)),
+            if (retry != null) TextButton(onPressed: retry, child: Text(_t('Try again', 'دوبارہ کوشش کریں'))),
           ],
         ),
       );
@@ -325,13 +347,16 @@ class _HelpCenterState extends State<HelpCenter> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: AppText.sans(size: 13.5, weight: FontWeight.w600)),
+                    Text(title, style: styleFor(title, AppText.sans(size: 13.5, weight: FontWeight.w600), minUrdu: 15)),
                     const SizedBox(height: 2),
                     Text(desc,
-                        style: AppText.sans(
-                            size: 11.5,
-                            color: highlight ? AppColors.brassDeep : AppColors.muted,
-                            weight: highlight ? FontWeight.w600 : FontWeight.w400)),
+                        style: styleFor(
+                            desc,
+                            AppText.sans(
+                                size: 11.5,
+                                color: highlight ? AppColors.brassDeep : AppColors.muted,
+                                weight: highlight ? FontWeight.w600 : FontWeight.w400),
+                            minUrdu: 12)),
                   ],
                 ),
               ),

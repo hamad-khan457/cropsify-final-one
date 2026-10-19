@@ -194,6 +194,16 @@ describe('duplicate detection', () => {
 });
 
 describe('review', () => {
+  it('lets the landowner open the receipt they are judging, and nobody outside the parcel', async () => {
+    const receipt = await uploadReceipt(manager);
+    await submit({ receiptAttachmentId: receipt });
+
+    const file = await as(owner).get(`/api/v1/attachments/${receipt}/file`);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toMatch(/image\/jpeg/);
+    expect((await as(stranger).get(`/api/v1/attachments/${receipt}/file`)).status).toBe(404);
+  });
+
   it('approves and tells the manager', async () => {
     const e = await submit();
     const res = await as(owner).post(`/api/v1/finance/expenses/${e.body.data.expense.id}/approve`,

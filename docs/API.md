@@ -103,7 +103,7 @@ everything under `/api/v1` 200 req/15 min.
 | GET | `/parcels` | Active parcels for the caller |
 | POST | `/parcels` | Create |
 | GET | `/parcels/:id` | Includes `crop_history` |
-| PATCH | `/parcels/:id` | Partial |
+| PATCH | `/parcels/:id` | Partial, owner only. `location`, `phLevel`, `soilEcDsM` and N/P/K accept `null` to clear a value entered by mistake. New `coordinates` re-measure the area |
 | DELETE | `/parcels/:id` | Soft delete |
 | POST | `/parcels/:id/history` | Add a past season |
 
@@ -284,12 +284,14 @@ number.
 | Method | Path | Notes |
 |---|---|---|
 | GET/POST | `/tasks` | `?parcelId=&status=&assignedTo=&overdue=` |
-| GET/PATCH | `/tasks/:id` | Detail carries subtasks, events and attachments |
+| GET/PATCH | `/tasks/:id` | Detail carries subtasks (with `assigned_worker_name`), events and attachments. PATCH by the landowner notifies the manager (`task_updated`) |
+| DELETE | `/tasks/:id` | Landowner only, a task they created (`source = landowner`) with **no work recorded** (no photo, ticked job or submission). **409** otherwise — cancel it with `PATCH /status {status:'cancelled'}`, which keeps the history and notifies the manager |
 | PATCH | `/tasks/:id/status` | Only `pending`/`in_progress`/`done` are settable this way |
-| POST | `/tasks/:id/submit` | **422 without photo proof attached** |
+| POST | `/tasks/:id/submit` | **422 without photo proof attached.** A `pending` or `needs_redo` task is started first (logged as `status_changed → in_progress`, "Started on submission"), so the app needs no separate start step |
 | POST | `/tasks/:id/approve` · `/reject` | Landowner only; reject needs a `reason` |
-| POST | `/tasks/:id/subtasks` · `/attachments` | |
-| PATCH/DELETE | `/tasks/subtasks/:id` | A worker may only set `isDone` on their own |
+| POST | `/tasks/:id/subtasks` · `/attachments` | `assignedWorkerId` must be an active worker **of the task's parcel** (by login) — 422 on `assignedWorkerId` otherwise |
+| DELETE | `/tasks/:id/attachments/:attachmentId` | Remove one of **your own** proof photos (file deleted too). 422 once the task is under review, approved or cancelled |
+| PATCH/DELETE | `/tasks/subtasks/:id` | A worker may only set `isDone` on their own. Setting `assignedWorkerId` (same parcel rule) notifies that worker |
 | GET | `/tasks/subtasks/mine` | The caller's own jobs (subtasks assigned to their login) with `task_title`, `task_status`, `priority`, `due_at`, `parcel_name`. Needs no parcel access — how a worker sees their work |
 | GET | `/tasks/reports` | Completion rate, turnaround, overdue |
 
@@ -319,7 +321,9 @@ fraud.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET/POST | `/workers` · PATCH/DELETE `/:id` | Manager registers. With no `userId`, a `phone` matching an active **worker** login links it. A worker calling GET gets only their own record(s) |
+| GET/POST | `/workers` · PATCH/DELETE `/:id` | Manager registers. With no `userId`, a `phone` matching an active **worker** login links it. With `userId` (hiring from the directory) `fullName` is optional and the name and phone are taken from the account; 409 if that worker is unavailable or already on the parcel. A worker calling GET gets only their own record(s) |
+| GET | `/workers/directory?q=&limit=&offset=` | Manager role only. Without `q`: available worker logins whose `worker_profiles.location` names a place in the manager's region. With `q` (≥2 chars): everyone, by name, area, skill or full phone. `data: { region: [place names], workers: [{ id (user id), full_name, location, skills, years_experience, is_available, avg_rating, rating_count, active_farms, hired_parcels, in_region }] }` |
+| GET/PUT | `/workers/me/profile` | Worker role only. `{ location, skills[], yearsExperience, isAvailable }`; a field left out is kept, an empty `location` clears it |
 | POST | `/workers/attendance/check-in` · `/check-out` | Worker role only. Optional `occurredAt` (ISO) for work queued offline: accepted only within the last **48 h** and not in the future (2 min clock skew) — else 422 on `occurredAt`. It becomes `check_in_at`/`check_out_at`, decides the work date and late/present, sets `recorded_offline`, and the server's own time is kept in `check_in_received_at`/`check_out_received_at`. Without it the server stamps the time (FR1.39) |
 | GET/PATCH | `/workers/attendance` · `/attendance/:id` | Override needs a `reason` |
 | GET/POST | `/workers/:id/attendance` | Month calendar (a worker may read their own) · record a day by hand |
@@ -354,6 +358,23 @@ thread. The notification reads "Voice message (0:12)".
 Paginated by **cursor** (`before`), not offset — a conversation grows while it is read. Each participant
 sees a thread while *they* are still on its parcel (owner, actively assigned manager, active worker), so a
 revoked manager or removed worker loses the thread while the other side keeps the record.
+
+**Live delivery — WebSocket `/api/v1/realtime`** (`src/realtime/`, same port as the API). Receive only:
+sending still goes through `POST /messages/threads/:id`, so validation, idempotency and the offline
+outbox are unchanged. The upgrade request carries `Authorization: Bearer <access token>`; a missing,
+forged or logged-out token is refused with HTTP 401 and any other path with 404. The server closes the
+socket with code **4001** when the token expires (reconnect with a fresh one), **4401** if its session was
+logged out, and drops a socket that misses a 30 s ping. At most 5 sockets per user; the oldest goes.
+Frames are `{ event, data }`; today there is one:
+
+| Event | Sent to | `data` |
+|---|---|---|
+| `message.new` | the other participant only (not the sender), while they can still see the thread | `{ threadId, message }` — `message` is the same row as in `GET /messages/threads/:id`, with `sender_name` |
+
+Best effort: the message is saved first, so an app that was offline reads it on its next load. The app
+(`data/api/realtime_service.dart`) keeps the socket open while it is in the foreground, reconnects with
+backoff (1 s → 30 s), re-reads threads whenever it reconnects, and only falls back to re-reading an open
+conversation every 5 s while the socket is down.
 
 ## Weather — `/weather` (read-only)
 
@@ -453,10 +474,18 @@ A zone's `investigation_task` is `true` only when a task really exists.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/plans` · `/plans/:id` · `/plans/calendar` | |
+| GET | `/plans` · `/plans/:id` · `/plans/calendar` | `?status=` takes `active`, `awaiting_manager`, `completed`, `abandoned`. Plan rows carry `season_started` |
 | PATCH | `/plans/activities/:id` · `/:id/status` | Rescheduling needs a `reason` |
 | POST | `/plans/activities/:id/task` | FR5.5 one-tap confirm |
 | POST | `/plans/:id/complete` · `/abandon` | Landowner only |
+| POST | `/plans/:id/replan` | Landowner only. Withdraws a live plan **before sowing** so another crop can be accepted: `{ plan, cancelledTasks }`. 409 on `plan` once `season_started` |
+
+`season_started` is true once a sowing or irrigation activity is `done`, or the task made from one has
+been picked up (`in_progress` or later) — finishing a task does not mark its activity done, so the
+activity alone is not enough. A replan closes the plan as `abandoned` with a `close_reason`, cancels its
+open tasks (history kept, assignees notified) and clears the parcel's `active_crop`; the rule is
+re-checked inside the update, with the plan's tasks locked, so it holds against a manager starting the
+sowing at the same moment.
 
 There is **no create route** — a plan comes from accepting a recommendation, which is the only way it
 can be traced back to the figures that justified it. `original_date` never changes.

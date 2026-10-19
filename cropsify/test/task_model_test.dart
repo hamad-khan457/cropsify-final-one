@@ -49,6 +49,40 @@ void main() {
       expect(t.attachmentCount, 1);
     });
 
+    test('keeps each proof photo, with where and when it was taken', () {
+      final t = TaskModel.fromJson({
+        ...detail,
+        'attachments': [
+          {'id': 'att1', 'client_lat': '31.420000', 'client_lng': '73.080000',
+           'client_captured_at': '2026-03-27T13:50:00.000Z'},
+          {'id': 'att2', 'client_lat': null, 'client_lng': null},
+        ],
+      });
+
+      expect(t.photos.map((p) => p.id), ['att1', 'att2']);
+      // DECIMAL arrives as a string through pg.
+      expect(t.photos.first.lat, 31.42);
+      expect(t.photos.first.capturedAt, isNotNull);
+      expect(t.photos.last.lat, isNull);
+      expect(t.attachmentCount, 2);
+    });
+
+    test('carries who each job was given to, into the view model', () {
+      final t = TaskModel.fromJson({
+        ...detail,
+        'subtasks': [
+          {'id': 's1', 'task_id': 'a1', 'title': 'Buy potassium', 'is_done': false,
+           'assigned_worker_id': 'w1', 'assigned_worker_name': 'Asif'},
+          {'id': 's2', 'task_id': 'a1', 'title': 'Spread it', 'is_done': false},
+        ],
+      });
+
+      final jobs = t.subtasks.map((s) => s.toSubtask()).toList();
+      expect(jobs.first.workerId, 'w1');
+      expect(jobs.first.workerName, 'Asif');
+      expect(jobs.last.workerName, isNull);
+    });
+
     test('reads a list row, which carries counts instead of collections', () {
       final t = TaskModel.fromJson({
         'id': 'a2', 'parcel_id': 'p1', 'title': 'Irrigation',

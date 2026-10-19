@@ -127,6 +127,10 @@ class ParcelModel {
 
   static String soilLabel(String? code) =>
       soilCodes.entries.where((e) => e.value == code).map((e) => e.key).firstOrNull ?? '—';
+
+  static String irrigationLabel(String? code) =>
+      irrigationCodes.entries.where((e) => e.value == code).map((e) => e.key).firstOrNull ??
+      (code == 'other' ? 'Other' : '—');
 }
 
 /// Parses "120-60-60", "120/60/60" or "120 60 60" into N, P, K (kg/acre).

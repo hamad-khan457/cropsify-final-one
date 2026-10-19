@@ -77,6 +77,7 @@ class TaskRepository {
     String id, {
     String? title,
     String? instructions,
+    String? successCriteria,
     String? priority,
     DateTime? dueAt,
     String? assignedTo,
@@ -84,6 +85,7 @@ class TaskRepository {
     final res = await _api.authPatch(ApiConfig.task(id), {
       if (title != null) 'title': title.trim(),
       if (instructions != null) 'instructions': instructions.trim(),
+      if (successCriteria != null) 'successCriteria': successCriteria.trim(),
       if (priority != null) 'priority': priority,
       if (dueAt != null) 'dueAt': dueAt.toUtc().toIso8601String(),
       if (assignedTo != null) 'assignedTo': assignedTo,
@@ -156,6 +158,24 @@ class TaskRepository {
 
   Future<void> removeSubtask(String subtaskId) =>
       _api.authDelete(ApiConfig.subtask(subtaskId));
+
+  /// Give a subtask to a worker of the parcel. The server refuses anyone else
+  /// with a field error on `assignedWorkerId`.
+  Future<SubtaskModel> assignSubtask(String subtaskId, String workerUserId) async {
+    final res = await _api.authPatch(ApiConfig.subtask(subtaskId), {'assignedWorkerId': workerUserId});
+    final data = res['data'] as Map<String, dynamic>;
+    return SubtaskModel.fromJson(data['subtask'] as Map<String, dynamic>);
+  }
+
+  /// Take one of your own proof photos off a task, while it is still with you.
+  Future<TaskModel> removeProof(String taskId, String attachmentId) async {
+    final res = await _api.authDelete(ApiConfig.taskAttachment(taskId, attachmentId));
+    return _task(res);
+  }
+
+  /// Delete a task nobody has worked on yet. 409 once there is any work on it -
+  /// cancel it instead (setStatus 'cancelled').
+  Future<void> delete(String id) => _api.authDelete(ApiConfig.task(id));
 
   /// Upload a photo and attach it as proof, in two steps the way the backend
   /// expects: upload first, then link. Split so a flaky connection cannot lose

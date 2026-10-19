@@ -9,8 +9,12 @@ const ASSIGNMENT_COLUMNS = `id, parcel_id, manager_id, assigned_by, permission_l
 
 async function getProfile(userId) {
   const { rows } = await query(
+    // assigned_parcels as in search(): the app replaces the search row with
+    // this one, and a missing count read as "0 parcels in all".
     `SELECT u.id, u.full_name, u.email, u.phone, u.qualification, u.photo_id,
-            mp.location, mp.years_experience, mp.specializations, mp.bio, mp.is_available
+            mp.location, mp.years_experience, mp.specializations, mp.bio, mp.is_available,
+            (SELECT COUNT(*)::int FROM parcel_managers pm
+              WHERE pm.manager_id = u.id AND pm.is_active) AS assigned_parcels
      FROM users u
      LEFT JOIN manager_profiles mp ON mp.user_id = u.id
      WHERE u.id = $1 AND u.role = 'manager' AND u.is_active`,

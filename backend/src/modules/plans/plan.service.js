@@ -331,6 +331,50 @@ async function abandonPlan(userId, planId) {
   return repo.setPlanStatus(planId, 'abandoned');
 }
 
+const REPLAN_REASON = 'Crop changed by the landowner before sowing';
+
+/**
+ * Drop the accepted crop before the season starts, so the landowner can ask for
+ * a new recommendation and accept another (the parcel holds one live plan).
+ *
+ * Only before sowing or irrigation (repo seasonStarted). After that the crop is
+ * in the ground: changing the plan would leave the record saying something other
+ * than what was planted, so the season has to be completed or abandoned instead.
+ * The rule is checked here for a clear error and again inside the update, which
+ * is what actually holds against a manager starting the sowing at the same time.
+ *
+ * The plan's open tasks are cancelled and their assignees told.
+ */
+async function replanPlan(userId, planId) {
+  const plan = await repo.findPlanById(planId);
+  if (!plan) throw notFound();
+  await assertParcelAccess(userId, plan.parcel_id, 'owner');
+  if (!['active', 'awaiting_manager'].includes(plan.status)) {
+    throw invalid('That season is already closed', 'plan');
+  }
+
+  const started = Object.assign(
+    invalid('Sowing or irrigation has already started on this season, so the crop can no '
+      + 'longer be changed. Complete or abandon the season instead.', 'plan'),
+    { statusCode: 409 },
+  );
+  if (plan.season_started) throw started;
+
+  const result = await repo.replanForNewCrop(planId, { actorId: userId, reason: REPLAN_REASON });
+  if (!result) throw started;
+
+  for (const task of result.cancelledTasks) {
+    if (!task.assigned_to || task.assigned_to === userId) continue;
+    await notifications.notify(task.assigned_to, 'task_cancelled', {
+      title: `Task cancelled: ${task.title}`,
+      body: `The landowner changed the crop for this parcel before sowing. `
+        + `${plan.crop_name} is no longer planned.`,
+      entityType: 'task', entityId: task.id,
+    });
+  }
+  return { plan: result.plan, cancelledTasks: result.cancelledTasks.length };
+}
+
 async function completePlan(userId, planId) {
   const plan = await repo.findPlanById(planId);
   if (!plan) throw notFound();
@@ -343,6 +387,6 @@ module.exports = {
   createFromRecommendation, activateAwaitingPlan, assignWindow, taskForActivity,
   listPlans, getPlan, calendar,
   rescheduleActivity, setActivityStatus, createTaskFromActivity,
-  abandonPlan, completePlan,
+  abandonPlan, replanPlan, completePlan,
   SUGGEST_WITHIN_DAYS, TASK_WINDOW_DAYS,
 };

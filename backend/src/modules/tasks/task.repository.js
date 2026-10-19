@@ -71,7 +71,10 @@ async function findByIdDetailed(id) {
             blocker.title      AS blocked_by_title,
             blocker.status     AS blocked_by_status,
             COALESCE((SELECT json_agg(s ORDER BY s.sort_order, s.created_at)
-                      FROM subtasks s WHERE s.task_id = t.id), '[]') AS subtasks,
+                      FROM (SELECT s.*, w.full_name AS assigned_worker_name
+                            FROM subtasks s
+                            LEFT JOIN users w ON w.id = s.assigned_worker_id
+                            WHERE s.task_id = t.id) s), '[]') AS subtasks,
             COALESCE((SELECT json_agg(e ORDER BY e.created_at)
                       FROM task_events e WHERE e.task_id = t.id), '[]') AS events,
             COALESCE((SELECT json_agg(json_build_object(
@@ -270,6 +273,48 @@ async function attachProof(taskId, attachmentId, addedBy) {
   return rows[0] || null;
 }
 
+/** Unlink a proof photo from a task; the row says who added it, or null if it was not there. */
+async function detachProof(taskId, attachmentId) {
+  const { rows } = await query(
+    `DELETE FROM task_attachments WHERE task_id = $1 AND attachment_id = $2
+     RETURNING attachment_id, added_by`,
+    [taskId, attachmentId],
+  );
+  return rows[0] || null;
+}
+
+/** Parcels of the tasks a proof photo is attached to — who may see it follows from these. */
+async function parcelsForProof(attachmentId) {
+  const { rows } = await query(
+    `SELECT DISTINCT t.parcel_id FROM task_attachments ta
+     JOIN tasks t ON t.id = ta.task_id WHERE ta.attachment_id = $1`,
+    [attachmentId],
+  );
+  return rows.map((r) => r.parcel_id);
+}
+
+/**
+ * Whether anything has been done on a task: a photo, a ticked subtask, or a
+ * submission (`submitted_at` is cleared on rejection, so the events say it).
+ * A task with none of these is only an instruction and may be deleted outright.
+ */
+async function hasRecordedWork(taskId) {
+  const { rows } = await query(
+    `SELECT EXISTS (SELECT 1 FROM task_attachments WHERE task_id = $1)
+         OR EXISTS (SELECT 1 FROM subtasks WHERE task_id = $1 AND is_done)
+         OR EXISTS (SELECT 1 FROM task_events WHERE task_id = $1
+                    AND action IN ('submitted', 'approved', 'rejected', 'subtask_completed'))
+       AS worked`,
+    [taskId],
+  );
+  return rows[0].worked;
+}
+
+async function deleteTask(id) {
+  const { rows } = await query('DELETE FROM tasks WHERE id = $1 RETURNING id', [id]);
+  return rows[0] || null;
+}
+
 async function countProof(taskId) {
   const { rows } = await query(
     'SELECT COUNT(*)::int AS count FROM task_attachments WHERE task_id = $1', [taskId],
@@ -398,7 +443,8 @@ async function deleteTemplate(id, ownerId) {
 module.exports = {
   create, findById, findByIdDetailed, findForParcels, applyStatus, updateFields, addEvent,
   addSubtask, findSubtaskById, findSubtasksForWorker, updateSubtask, deleteSubtask,
-  attachProof, countProof, proofAttachmentIds,
+  attachProof, countProof, proofAttachmentIds, detachProof, parcelsForProof,
+  hasRecordedWork, deleteTask,
   report, managerStats, findEscalatable, markEscalated, findDueForRecurrence,
   createTemplate, listTemplates, deleteTemplate,
   TASK_COLUMNS,

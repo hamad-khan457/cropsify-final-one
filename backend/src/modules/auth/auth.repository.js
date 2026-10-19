@@ -1,45 +1,46 @@
 const { query, transaction } = require('../../config/database');
+const { encrypt, cnicHash, withPlainCnic } = require('../../utils/pii.utils');
 
 // ─── Users ────────────────────────────────────────────────────────────────────
 
 async function createUser({ fullName, email, phone, cnic, passwordHash, role }) {
   const { rows } = await query(
-    `INSERT INTO users (full_name, email, phone, cnic, password_hash, role)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO users (full_name, email, phone, cnic, cnic_hash, password_hash, role)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING id, full_name, email, phone, cnic, role, is_verified, created_at`,
-    [fullName, email, phone, cnic, passwordHash, role],
+    [fullName, email, phone, encrypt(cnic), cnicHash(cnic), passwordHash, role],
   );
-  return rows[0];
+  return withPlainCnic(rows[0]);
 }
 
 async function findUserByEmail(email) {
   const { rows } = await query(
-    `SELECT id, full_name, email, phone, cnic, password_hash, role,
+    `SELECT id, full_name, email, phone, cnic, password_hash, role, photo_id,
             is_verified, is_active, is_locked, locked_until,
             failed_attempts, created_at
      FROM users WHERE LOWER(email) = LOWER($1)`,
     [email],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 async function findUserByCnic(cnic) {
   const { rows } = await query(
-    `SELECT id FROM users WHERE cnic = $1`,
-    [cnic],
+    `SELECT id FROM users WHERE cnic_hash = $1`,
+    [cnicHash(cnic)],
   );
   return rows[0] || null;
 }
 
 async function findUserByPhone(phone) {
   const { rows } = await query(
-    `SELECT id, full_name, email, phone, cnic, password_hash, role,
+    `SELECT id, full_name, email, phone, cnic, password_hash, role, photo_id,
             is_verified, is_active, is_locked, locked_until,
             failed_attempts, created_at
      FROM users WHERE phone = $1`,
     [phone],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 async function findUserById(id) {
@@ -49,7 +50,7 @@ async function findUserById(id) {
      FROM users WHERE id = $1`,
     [id],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 async function markUserVerified(userId) {
@@ -104,11 +105,12 @@ async function deactivateUser(userId) {
 async function upsertPendingRegistration({ fullName, email, phone, cnic, passwordHash, role, otpCode, otpExpiresAt }) {
   const { rows } = await query(
     `INSERT INTO pending_registrations
-       (email, phone, cnic, full_name, password_hash, role, otp_code, otp_expires_at, resend_count)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0)
+       (email, phone, cnic, cnic_hash, full_name, password_hash, role, otp_code, otp_expires_at, resend_count)
+     VALUES ($1, $2, $3, $9, $4, $5, $6, $7, $8, 0)
      ON CONFLICT (email) DO UPDATE
        SET phone         = EXCLUDED.phone,
            cnic          = EXCLUDED.cnic,
+           cnic_hash     = EXCLUDED.cnic_hash,
            full_name     = EXCLUDED.full_name,
            password_hash = EXCLUDED.password_hash,
            role          = EXCLUDED.role,
@@ -121,9 +123,9 @@ async function upsertPendingRegistration({ fullName, email, phone, cnic, passwor
            attempts      = 0,
            created_at    = NOW()
      RETURNING *`,
-    [email, phone, cnic, fullName, passwordHash, role, otpCode, otpExpiresAt],
+    [email, phone, encrypt(cnic), fullName, passwordHash, role, otpCode, otpExpiresAt, cnicHash(cnic)],
   );
-  return rows[0];
+  return withPlainCnic(rows[0]);
 }
 
 async function findPendingByEmail(email) {
@@ -131,7 +133,7 @@ async function findPendingByEmail(email) {
     `SELECT * FROM pending_registrations WHERE LOWER(email) = LOWER($1)`,
     [email],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 async function findPendingByPhone(phone) {
@@ -144,8 +146,8 @@ async function findPendingByPhone(phone) {
 
 async function findPendingByCnic(cnic) {
   const { rows } = await query(
-    `SELECT id, email FROM pending_registrations WHERE cnic = $1`,
-    [cnic],
+    `SELECT id, email FROM pending_registrations WHERE cnic_hash = $1`,
+    [cnicHash(cnic)],
   );
   return rows[0] || null;
 }

@@ -31,6 +31,8 @@ const TYPES = {
   task_submitted:       { severity: 'routine' },
   task_approved:        { severity: 'routine' },
   task_rejected:        { severity: 'routine' },
+  task_cancelled:       { severity: 'routine' },
+  task_updated:         { severity: 'routine' },
   task_overdue:         { severity: 'routine' },
   task_escalated:       { severity: 'urgent'  },
   manager_assigned:     { severity: 'routine' },

@@ -227,6 +227,13 @@ async function updateTask(userId, taskId, body) {
       title: `Task reassigned to you: ${updated.title}`,
       entityType: 'task', entityId: taskId,
     });
+  } else if (task.assigned_to && task.assigned_to !== userId) {
+    // The instructions someone is working to changed under them: say so.
+    await notifications.notify(task.assigned_to, 'task_updated', {
+      title: `Task updated: ${updated.title}`,
+      body: 'The landowner changed this task. Check the instructions before you continue.',
+      entityType: 'task', entityId: taskId,
+    });
   }
   return updated;
 }
@@ -254,6 +261,12 @@ async function changeStatus(userId, taskId, nextStatus, { note } = {}) {
   });
   // Lost a race with a concurrent change.
   if (!updated) throw invalid('That task has already moved on. Reload and try again.');
+  if (nextStatus === 'cancelled' && task.assigned_to && task.assigned_to !== userId) {
+    await notifications.notify(task.assigned_to, 'task_cancelled', {
+      title: `Task cancelled: ${task.title}`, body: note || null,
+      entityType: 'task', entityId: taskId,
+    });
+  }
   return updated;
 }
 
@@ -265,14 +278,31 @@ async function changeStatus(userId, taskId, nextStatus, { note } = {}) {
  * replace, so this is the one place the rule is enforced.
  */
 async function submitForReview(userId, taskId, { note } = {}) {
-  const { task, access } = await loadWithAccess(userId, taskId, 'write');
+  const loaded = await loadWithAccess(userId, taskId, 'write');
+  const { access } = loaded;
+  let { task } = loaded;
+
+  if (!access.isOwner && task.assigned_to !== userId) {
+    throw forbidden('Only the assigned manager can submit this task');
+  }
+  // The app has no separate "start" step: work done on a task that was never
+  // started (pending) or was sent back (needs_redo) starts it now, in the log,
+  // rather than refusing a manager who has photographed the finished work.
+  if (task.status === 'pending' || task.status === 'needs_redo') {
+    if (await repo.countProof(taskId) === 0) {
+      throw invalid('Attach a photo of the completed work before submitting', 'attachments');
+    }
+    await assertNotBlocked(task);
+    const started = await repo.applyStatus(task.id, task.status, 'in_progress', {
+      actorId: userId, action: 'status_changed', note: 'Started on submission',
+    });
+    if (!started) throw invalid('That task has already moved on. Reload and try again.');
+    task = started;
+  }
 
   if (!TRANSITIONS[task.status].includes('pending_review')) {
     throw invalid(`A task that is ${task.status.replace('_', ' ')} cannot be submitted for review`,
                   'status');
-  }
-  if (!access.isOwner && task.assigned_to !== userId) {
-    throw forbidden('Only the assigned manager can submit this task');
   }
   if (await repo.countProof(taskId) === 0) {
     throw invalid('Attach a photo of the completed work before submitting', 'attachments');
@@ -346,14 +376,29 @@ async function addSubtask(userId, taskId, body) {
   if (TERMINAL.includes(task.status)) {
     throw invalid(`A ${task.status} task can no longer be changed`);
   }
+  await assertWorkerOnParcel(body.assignedWorkerId, task.parcel_id);
   const subtask = await repo.addSubtask(taskId, body);
 
-  if (subtask.assigned_worker_id) {
-    await notifications.notify(subtask.assigned_worker_id, 'task_assigned', {
-      title: `New job: ${subtask.title}`, entityType: 'task', entityId: taskId,
-    });
-  }
+  if (subtask.assigned_worker_id) await notifyWorkerOfJob(subtask);
   return subtask;
+}
+
+/**
+ * A subtask goes to a worker of the task's own parcel, by their login. Anyone
+ * else - another parcel's worker, a manager, a stranger's id - would be handed
+ * work on land they have nothing to do with.
+ */
+async function assertWorkerOnParcel(workerUserId, parcelId) {
+  if (!workerUserId) return;
+  if (!await require('../workers/worker.service').isWorkerOnParcel(workerUserId, parcelId)) {
+    throw invalid('That worker is not working on this parcel', 'assignedWorkerId');
+  }
+}
+
+function notifyWorkerOfJob(subtask) {
+  return notifications.notify(subtask.assigned_worker_id, 'task_assigned', {
+    title: `New job: ${subtask.title}`, entityType: 'task', entityId: subtask.task_id,
+  });
 }
 
 async function updateSubtask(userId, subtaskId, body) {
@@ -372,8 +417,15 @@ async function updateSubtask(userId, subtaskId, body) {
   if (!access && isAssignedWorker && (body.title || body.details || body.assignedWorkerId)) {
     throw forbidden('You can only mark this job done or not done');
   }
+  await assertWorkerOnParcel(body.assignedWorkerId, subtask.parcel_id);
 
   const updated = await repo.updateSubtask(subtaskId, body);
+  if (body.assignedWorkerId && body.assignedWorkerId !== subtask.assigned_worker_id) {
+    await repo.addEvent(subtask.task_id, {
+      actorId: userId, action: 'subtask_assigned', note: updated.title,
+    });
+    await notifyWorkerOfJob(updated);
+  }
   if (body.isDone !== undefined) {
     await repo.addEvent(subtask.task_id, {
       actorId: userId,
@@ -423,6 +475,78 @@ async function attachProof(userId, taskId, attachmentId) {
   return repo.findByIdDetailed(taskId);
 }
 
+/**
+ * Take a proof photo off a task - a blurred shot replaced by a better one.
+ *
+ * Only while the work is still with the manager: once submitted, the photos are
+ * what the landowner is judging, and after approval they are the record. Only
+ * the person who took it may remove it, and the file goes with it.
+ */
+async function removeProof(userId, taskId, attachmentId) {
+  const { task } = await loadWithAccess(userId, taskId, 'write');
+  if (['pending_review', ...TERMINAL].includes(task.status)) {
+    throw invalid(task.status === 'pending_review'
+      ? 'This task is with the landowner for review; its photos cannot change now'
+      : `A ${task.status} task can no longer be changed`);
+  }
+  const attachment = await attachmentRepo.findById(attachmentId);
+  if (!attachment || attachment.uploaded_by !== userId) throw notFound('Photo');
+
+  if (!await repo.detachProof(taskId, attachmentId)) throw notFound('Photo');
+  await repo.addEvent(taskId, { actorId: userId, action: 'proof_removed' });
+  // The file is only this task's proof; a stray file left behind is harmless, a
+  // failure here must not undo the removal the manager asked for.
+  try {
+    await require('../attachments/attachment.service').remove(attachmentId, userId);
+  } catch (err) {
+    console.error('[tasks] removed proof file not deleted:', err.message);
+  }
+  return repo.findByIdDetailed(taskId);
+}
+
+/**
+ * Delete a task the landowner created, before anyone has worked on it.
+ *
+ * Once there is a photo, a ticked subtask or a submission, the task is evidence
+ * of work and is cancelled instead (status `cancelled`, history kept). Tasks the
+ * system raised - satellite, weather, crop calendar - back a Risk Log entry or a
+ * plan activity, so they are cancelled too, never deleted.
+ */
+async function deleteTask(userId, taskId) {
+  const { task } = await loadWithAccess(userId, taskId, 'owner');
+  if (task.source !== 'landowner') {
+    throw invalid('This task was raised by the system; cancel it instead', 'status');
+  }
+  if (TERMINAL.includes(task.status) || task.status === 'pending_review'
+      || await repo.hasRecordedWork(taskId)) {
+    throw Object.assign(
+      invalid('Work has already been recorded on this task, so it cannot be deleted. Cancel it instead.',
+              'status'),
+      { statusCode: 409 },
+    );
+  }
+  await repo.deleteTask(taskId);
+  if (task.assigned_to) {
+    await notifications.notify(task.assigned_to, 'task_cancelled', {
+      title: `Task removed: ${task.title}`,
+      body: 'The landowner deleted this task before work started.',
+      entityType: 'parcel', entityId: task.parcel_id,
+    });
+  }
+  return { id: taskId };
+}
+
+/**
+ * Who may see a proof photo: anyone who can read a task it is attached to - the
+ * landowner reviewing it as much as the manager who took it.
+ */
+async function canSeeProof(userId, attachmentId) {
+  for (const parcelId of await repo.parcelsForProof(attachmentId)) {
+    if (await resolveAccess(userId, parcelId)) return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------------------
 // Reports and templates
 // ---------------------------------------------------------------------------
@@ -455,7 +579,8 @@ async function deleteTemplate(userId, id) {
 module.exports = {
   createTask, createAgentTask, moveAgentTaskDue, listTasks, getTask, updateTask,
   changeStatus, submitForReview, approve, reject,
-  addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof,
+  addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, deleteTask,
+  canSeeProof,
   report, createTemplate, listTemplates, deleteTemplate,
   assertNoDependencyCycle,
   TRANSITIONS, MANAGER_SETTABLE, ESCALATION_GRACE_HOURS,

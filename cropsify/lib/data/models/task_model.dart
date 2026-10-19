@@ -35,7 +35,10 @@ class TaskModel {
 
   final List<SubtaskModel> subtasks;
   final List<TaskEventModel> events;
-  final int attachmentCount;
+
+  /// The proof photos, oldest first. Only the detail endpoint lists them.
+  final List<ProofPhoto> photos;
+  int get attachmentCount => photos.length;
 
   /// Only present on the list endpoint, which counts them in SQL.
   final int? subtaskCount;
@@ -62,7 +65,7 @@ class TaskModel {
     this.createdAt,
     this.subtasks = const [],
     this.events = const [],
-    this.attachmentCount = 0,
+    this.photos = const [],
     this.subtaskCount,
     this.subtasksDone,
   });
@@ -105,7 +108,12 @@ class TaskModel {
               .map((e) => TaskEventModel.fromJson(e.cast<String, dynamic>()))
               .toList()
           : const [],
-      attachmentCount: rawAttachments is List ? rawAttachments.length : 0,
+      photos: rawAttachments is List
+          ? rawAttachments
+              .whereType<Map>()
+              .map((a) => ProofPhoto.fromJson(a.cast<String, dynamic>()))
+              .toList()
+          : const [],
       subtaskCount: _i(j['subtask_count']),
       subtasksDone: _i(j['subtasks_done']),
     );
@@ -181,6 +189,7 @@ class SubtaskModel {
   final String title;
   final String? details;
   final String? assignedWorkerId;
+  final String? assignedWorkerName;
   final bool isDone;
   final DateTime? doneAt;
 
@@ -191,6 +200,7 @@ class SubtaskModel {
     required this.isDone,
     this.details,
     this.assignedWorkerId,
+    this.assignedWorkerName,
     this.doneAt,
   });
 
@@ -200,12 +210,39 @@ class SubtaskModel {
         title: j['title'] as String? ?? '',
         details: j['details'] as String?,
         assignedWorkerId: j['assigned_worker_id'] as String?,
+        assignedWorkerName: j['assigned_worker_name'] as String?,
         isDone: j['is_done'] == true,
         doneAt: _date(j['done_at']),
       );
 
-  Subtask toSubtask() =>
-      Subtask(id: id, title: title, details: details ?? '', done: isDone);
+  Subtask toSubtask() => Subtask(
+        id: id,
+        title: title,
+        details: details ?? '',
+        done: isDone,
+        workerId: assignedWorkerId,
+        workerName: assignedWorkerName,
+      );
+}
+
+/// One proof photo on a task: the attachment id to fetch it by, and where and
+/// when the phone said it was taken.
+class ProofPhoto {
+  final String id;
+  final double? lat;
+  final double? lng;
+  final DateTime? capturedAt;
+  final DateTime? createdAt;
+
+  const ProofPhoto({required this.id, this.lat, this.lng, this.capturedAt, this.createdAt});
+
+  factory ProofPhoto.fromJson(Map<String, dynamic> j) => ProofPhoto(
+        id: '${j['id']}',
+        lat: double.tryParse('${j['client_lat']}'),
+        lng: double.tryParse('${j['client_lng']}'),
+        capturedAt: _date(j['client_captured_at']),
+        createdAt: _date(j['created_at']),
+      );
 }
 
 /// A worker's own job, from `GET /tasks/subtasks/mine`: one subtask plus the

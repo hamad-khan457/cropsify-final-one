@@ -12,6 +12,10 @@ Source of truth: `backend/migrations/*.sql` (schema `public`) and
 `password_hash`, `role` ∈ `landowner|manager|worker|admin`, `is_verified`, `is_active`, `is_locked`,
 `failed_attempts`, `locked_until`, timestamps. Indexed on email, phone, role. Migration 036 adds
 `qualification varchar(120)` (free text, nullable) and `photo_id → attachments` (`ON DELETE SET NULL`).
+Migration 040 encrypts CNIC at rest (NFR-S3), here and in `pending_registrations`: `cnic text` holds
+AES-256-GCM ciphertext (`v1:` + base64, `src/utils/pii.utils.js`, key `PII_ENCRYPTION_KEY`) and
+`cnic_hash char(64)` — a keyed HMAC of the digits, **unique** — serves duplicate checks and exact admin
+search. Never compare or `LIKE` on `cnic` itself. `npm run migrate` converts rows written before 040.
 
 **`email_change_requests`** — one pending email change per user (`user_id pk → users`, cascade):
 `new_email`, `otp_code`, `attempts`, `expires_at`. Asking again replaces the row; `users.email` changes only
@@ -120,6 +124,13 @@ and "we could not check" are different facts, and collapsing them into false wou
 something the data does not show. No wage column anywhere — pay is computed from the day's status and
 the worker's rate on request (FR1.42).
 
+**`worker_profiles`** (migration 042) — what a worker says about themselves: `location` (free text, the
+area they look for work in), `skills TEXT[]`, `years_experience`, `is_available`. One row per worker
+*login*, separate from `workers` (one employment on one parcel, made by a manager). A manager's hiring
+directory matches `location` by place name against their region — their own `manager_profiles.location`
+plus their parcels' `location`s, split on commas, province/country names dropped. `is_available = false`
+hides the worker from the regional list and makes a hire by `userId` a 409.
+
 **`message_threads`, `messages`** — two-party, always scoped to a parcel. A thread's `kind` is
 `landowner_manager` (landowner_id + manager_id) or `manager_worker` (manager_id + worker_user_id,
 landowner_id NULL), enforced by `message_threads_kind_check`. `UNIQUE (parcel_id, landowner_id, manager_id)`
@@ -145,7 +156,9 @@ rain chance, rain) the spray windows.
 fresh agro call, so the plan matches the decision the landowner actually accepted. `status` is `active`,
 `awaiting_manager` (accepted on a parcel with no manager — it starts by itself, `activated_at` set, when
 one joins; a late start moves the pending activities by the delay), `completed` or `abandoned`; one live
-(`active` or `awaiting_manager`) plan per parcel (migration 038). Activities due within 14 days of a
+(`active` or `awaiting_manager`) plan per parcel (migration 038). `close_reason` (migration 041) says why
+a plan was closed when that is not obvious — set by `POST /plans/:id/replan`, which drops a crop before
+sowing and leaves the plan `abandoned`, so a swapped crop is not mistaken for a failed season. Activities due within 14 days of a
 running season are turned into tasks for the manager (`plan.service.assignWindow`, the
 `assign_activities` job). `original_date` never
 changes; the gap between it and `scheduled_date` is what makes a weather reschedule visible as a change

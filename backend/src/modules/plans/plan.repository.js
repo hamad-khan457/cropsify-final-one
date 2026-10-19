@@ -2,7 +2,7 @@ const { query, transaction } = require('../../config/database');
 
 const PLAN_COLUMNS = `id, parcel_id, recommendation_id, crop_id, crop_name, season,
        sowing_date, harvest_date, area_acres, status, generated_from, warnings,
-       created_by, activated_at, created_at, updated_at`;
+       created_by, activated_at, close_reason, created_at, updated_at`;
 
 const ACTIVITY_COLUMNS = `id, plan_id, activity_type, title, details, stage, scheduled_date,
        original_date, reschedule_reason, status, task_id, suggested_at, sort_order,
@@ -10,6 +10,23 @@ const ACTIVITY_COLUMNS = `id, plan_id, activity_type, title, details, stage, sch
 
 const prefixed = (cols, alias) => cols
   .split(/,\s*/).map((c) => c.trim()).filter(Boolean).map((c) => `${alias}.${c}`).join(', ');
+
+/** The task states that mean someone has begun the work. */
+const WORK_BEGUN = `('in_progress','done','pending_review','approved','needs_redo')`;
+
+/**
+ * True once the season is in the ground: a sowing or irrigation activity marked
+ * done, or the task made from one picked up by the manager. Until then the crop
+ * can still be changed (replanForNewCrop); after it, the season can only be
+ * completed or abandoned. Reading the task as well as the activity matters,
+ * because finishing a task does not mark its activity done.
+ */
+const seasonStarted = (planAlias) => `EXISTS (
+  SELECT 1 FROM plan_activities sa
+  LEFT JOIN tasks st ON st.id = sa.task_id
+  WHERE sa.plan_id = ${planAlias}.id
+    AND sa.activity_type IN ('sowing','irrigation')
+    AND (sa.status = 'done' OR st.status IN ${WORK_BEGUN}))`;
 
 /**
  * Write the plan and all of its activities together.
@@ -65,7 +82,11 @@ async function createPlan(plan, activities) {
 }
 
 async function findPlanById(id) {
-  const { rows } = await query(`SELECT ${PLAN_COLUMNS} FROM seasonal_plans WHERE id = $1`, [id]);
+  const { rows } = await query(
+    `SELECT ${prefixed(PLAN_COLUMNS, 'p')}, ${seasonStarted('p')} AS season_started
+     FROM seasonal_plans p WHERE p.id = $1`,
+    [id],
+  );
   return rows[0] || null;
 }
 
@@ -141,7 +162,8 @@ async function listPlans(parcelIds, { parcelId, status } = {}) {
               WHERE a.plan_id = p.id AND a.status = 'done') AS activities_done,
             (SELECT MIN(a.scheduled_date) FROM plan_activities a
               WHERE a.plan_id = p.id AND a.status = 'pending'
-                AND a.scheduled_date >= CURRENT_DATE) AS next_activity_date
+                AND a.scheduled_date >= CURRENT_DATE) AS next_activity_date,
+            ${seasonStarted('p')} AS season_started
      FROM seasonal_plans p
      JOIN parcels pc ON pc.id = p.parcel_id
      WHERE p.parcel_id = ANY($1::uuid[])
@@ -253,6 +275,67 @@ async function markSuggested(id) {
   return rows[0] || null;
 }
 
+/**
+ * End a live plan that has not started, so another crop can be planned on the
+ * parcel, and call off the tasks it had already handed out.
+ *
+ * One transaction, and the "not started" rule is part of the UPDATE itself: the
+ * plan's tasks are locked first, so a manager starting the sowing task at the
+ * same moment either lands before this (and it refuses) or waits for it. The
+ * tasks are cancelled, never deleted — anything a manager did on one stays on
+ * the record — and the parcel's active crop is cleared, since nothing grows there
+ * now.
+ *
+ * Returns null when the plan is not live or the season has started.
+ *
+ * @returns {Promise<{plan: object, cancelledTasks: object[]}|null>}
+ */
+async function replanForNewCrop(id, { actorId, reason }) {
+  return transaction(async (client) => {
+    await client.query(
+      `SELECT t.id FROM tasks t
+       JOIN plan_activities a ON a.task_id = t.id
+       WHERE a.plan_id = $1
+       FOR UPDATE OF t`,
+      [id],
+    );
+
+    const { rows } = await client.query(
+      `UPDATE seasonal_plans p
+       SET status = 'abandoned', close_reason = $2, updated_at = NOW()
+       WHERE p.id = $1 AND p.status IN ('active','awaiting_manager')
+         AND NOT ${seasonStarted('p')}
+       RETURNING ${prefixed(PLAN_COLUMNS, 'p')}`,
+      [id, reason],
+    );
+    const plan = rows[0];
+    if (!plan) return null;
+
+    const { rows: cancelledTasks } = await client.query(
+      `UPDATE tasks t
+       SET status = 'cancelled', updated_at = NOW()
+       FROM plan_activities a, tasks before
+       WHERE a.plan_id = $1 AND a.task_id = t.id AND before.id = t.id
+         AND t.status NOT IN ('approved','cancelled')
+       RETURNING t.id, t.title, t.assigned_to, before.status AS from_status`,
+      [id],
+    );
+    for (const task of cancelledTasks) {
+      await client.query(
+        `INSERT INTO task_events (task_id, actor_id, action, from_status, to_status, note)
+         VALUES ($1,$2,'status_changed',$3,'cancelled',$4)`,
+        [task.id, actorId, task.from_status, reason],
+      );
+    }
+
+    await client.query(
+      `UPDATE parcels SET active_crop = NULL, updated_at = NOW() WHERE id = $1`,
+      [plan.parcel_id],
+    );
+    return { plan, cancelledTasks };
+  });
+}
+
 async function setPlanStatus(id, status) {
   const { rows } = await query(
     `UPDATE seasonal_plans SET status = $2, updated_at = NOW()
@@ -327,6 +410,6 @@ module.exports = {
   createPlan, findPlanById, findActivePlan, findAwaitingPlan, activatePlan,
   findPlanByRecommendation, listPlans, activitiesForPlan, calendar, findActivityById,
   rescheduleActivity, setActivityStatus, claimForTask, releaseClaim, markSuggested,
-  setPlanStatus, findDueSoon, findPendingWithin, findActivitiesInWindow,
+  setPlanStatus, replanForNewCrop, findDueSoon, findPendingWithin, findActivitiesInWindow,
   PLAN_COLUMNS, ACTIVITY_COLUMNS,
 };

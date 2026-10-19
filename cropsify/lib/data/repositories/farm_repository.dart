@@ -1,6 +1,7 @@
 import '../../models.dart' show ChatContact;
 import '../api/api_config.dart';
 import '../api/api_service.dart';
+import '../api/realtime_service.dart';
 import '../models/farm_models.dart';
 
 /// Wraps the remaining endpoints: messages, weather, the seasonal calendar, the
@@ -11,7 +12,10 @@ import '../models/farm_models.dart';
 /// the same breath.
 class FarmRepository {
   final ApiService _api;
-  FarmRepository([ApiService? api]) : _api = api ?? ApiService();
+  final RealtimeService _live;
+  FarmRepository([ApiService? api, RealtimeService? live])
+      : _api = api ?? ApiService(),
+        _live = live ?? RealtimeService();
 
   // ═══ Messages ═══════════════════════════════════════════════════════════
 
@@ -41,6 +45,12 @@ class FarmRepository {
   }
 
   /// Everyone this user may start a conversation with, per parcel.
+  /// Unread messages across every conversation — what the mail icon's dot shows.
+  Future<int> unreadMessages() async {
+    final res = await _api.authGet(ApiConfig.messagesUnread);
+    return int.tryParse('${(res['data'] as Map<String, dynamic>)['unreadTotal']}') ?? 0;
+  }
+
   Future<List<ChatContact>> contacts() async {
     final res = await _api.authGet(ApiConfig.messageContacts);
     final list = (res['data'] as Map<String, dynamic>)['contacts'] as List? ?? const [];
@@ -106,6 +116,21 @@ class FarmRepository {
 
   Future<void> markThreadRead(String threadId) =>
       _api.authPost(ApiConfig.threadRead(threadId), {});
+
+  // Live: the server pushes a message to the other person's open app over the
+  // socket the moment it is sent (`message.new`), instead of being polled.
+
+  void connectLive() => _live.connect();
+  Future<void> disconnectLive() => _live.disconnect();
+  bool get isLive => _live.isConnected;
+
+  /// True when the socket comes up (re-read what was missed), false on a drop.
+  Stream<bool> get liveConnection => _live.connection;
+
+  /// Messages sent to this user, as they are sent.
+  Stream<MessageModel> incomingMessages() => _live.events
+      .where((e) => e.name == 'message.new' && e.data['message'] is Map)
+      .map((e) => MessageModel.fromJson((e.data['message'] as Map).cast<String, dynamic>()));
 
   // ═══ Weather ════════════════════════════════════════════════════════════
 
@@ -234,6 +259,15 @@ class FarmRepository {
 
   Future<void> completePlan(String id) => _api.authPost(ApiConfig.planComplete(id), {});
   Future<void> abandonPlan(String id) => _api.authPost(ApiConfig.planAbandon(id), {});
+
+  /// Withdraw a plan before sowing so another crop can be chosen. The server
+  /// refuses (409, `errors[plan]`) once sowing or irrigation has started.
+  /// Returns how many of the plan's open tasks it cancelled.
+  Future<int> replanPlan(String id) async {
+    final res = await _api.authPost(ApiConfig.planReplan(id), {});
+    final data = res['data'] as Map<String, dynamic>? ?? const {};
+    return (data['cancelledTasks'] as num?)?.toInt() ?? 0;
+  }
 
   // ═══ Notification feed ══════════════════════════════════════════════════
 

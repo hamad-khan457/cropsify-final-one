@@ -61,6 +61,9 @@ class _LogoutSheetState extends State<_LogoutSheet> {
     final current = sessions?.where((s) => s.current).firstOrNull;
     final others = sessions?.where((s) => !s.current).length ?? 0;
     final unsent = app.outbox.length;
+    // Read before signing out: afterwards there is no worker to be in Urdu for.
+    final ur = app.workerUrdu;
+    String t(String en, String urdu) => ur ? urdu : en;
 
     // Navigator and messenger are captured up front: the sheet's own context is
     // gone once it pops, so neither can be looked up after the await.
@@ -78,19 +81,23 @@ class _LogoutSheetState extends State<_LogoutSheet> {
       );
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Center(child: Text(msg))));
+        ..showSnackBar(SnackBar(
+            content: Center(
+                child: Text(msg, style: ur ? AppText.urdu(size: 13, color: Colors.white, height: 1.8) : null))));
     }
 
     // Shown once the device list arrives; offline it stays "This phone".
     final details = current == null
-        ? 'This phone'
+        ? t('This phone', 'یہ فون')
         : [
             current.model,
             if (current.location != null) current.location!,
-            if (current.startedAt != null) 'logged in ${_loginTime(current.startedAt!)}',
+            if (current.startedAt != null) t('logged in ${_loginTime(current.startedAt!)}', 'سائن ان ${_loginTime(current.startedAt!)}'),
           ].join(' · ');
 
-    return SafeArea(
+    return Directionality(
+      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+      child: SafeArea(
       bottom: false,
       child: Container(
         // mock: padding:30px 26px 40px — the 40px also covers the home indicator.
@@ -100,9 +107,10 @@ class _LogoutSheetState extends State<_LogoutSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Kicker('Session', color: AppColors.brass, size: 9.5, track: .2),
+            Kicker(t('Session', 'سیشن'), color: AppColors.brass, size: 9.5, track: .2),
             const SizedBox(height: 8),
-            Text('Log out?', style: AppText.serif(size: 28)),
+            Text(t('Log out?', 'سائن آؤٹ کریں؟'),
+                style: ur ? AppText.urdu(size: 26, height: 1.9) : AppText.serif(size: 28)),
             Container(
               padding: const EdgeInsets.symmetric(vertical: 16),
               margin: const EdgeInsets.only(top: 20),
@@ -124,7 +132,8 @@ class _LogoutSheetState extends State<_LogoutSheet> {
                         Text(app.displayName, style: AppText.sans(size: 14, weight: FontWeight.w600)),
                         const SizedBox(height: 2),
                         Text(details,
-                            style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
+                            style: styleFor(details,
+                                AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400))),
                       ],
                     ),
                   ),
@@ -143,14 +152,18 @@ class _LogoutSheetState extends State<_LogoutSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        '$unsent item${unsent == 1 ? '' : 's'} saved offline ${unsent == 1 ? 'has' : 'have'} '
-                        'not been sent yet and will be lost if you log out now.',
-                        style: AppText.sans(size: 12, color: AppColors.ink, weight: FontWeight.w500, height: 1.5),
+                        t('$unsent item${unsent == 1 ? '' : 's'} saved offline ${unsent == 1 ? 'has' : 'have'} '
+                            'not been sent yet and will be lost if you log out now.',
+                            'فون میں محفوظ $unsent چیزیں ابھی نہیں بھیجی گئیں۔ ابھی سائن آؤٹ کیا تو یہ ضائع ہو جائیں گی۔'),
+                        style: ur
+                            ? AppText.urdu(size: 13, height: 1.9)
+                            : AppText.sans(size: 12, color: AppColors.ink, weight: FontWeight.w500, height: 1.5),
                       ),
                     ),
                     TextButton(
                       onPressed: _syncing ? null : _syncFirst,
-                      child: Text(_syncing ? 'Sending…' : 'Send now'),
+                      child: Text(_syncing ? t('Sending…', 'بھیج رہے ہیں…') : t('Send now', 'ابھی بھیجیں'),
+                          style: ur ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.5) : null),
                     ),
                   ],
                 ),
@@ -160,27 +173,31 @@ class _LogoutSheetState extends State<_LogoutSheet> {
               Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(
-                  others == 1
-                      ? 'One other device is also logged in to your account. You can log it out as well.'
-                      : '$others other devices are also logged in to your account. You can log them out as well.',
-                  style: AppText.sans(size: 12.5, color: const Color(0xFF7A4A40), weight: FontWeight.w400, height: 1.6),
+                  ur
+                      ? 'آپ کا اکاؤنٹ $others اور فون پر بھی کھلا ہے۔ آپ انہیں بھی سائن آؤٹ کر سکتے ہیں۔'
+                      : others == 1
+                          ? 'One other device is also logged in to your account. You can log it out as well.'
+                          : '$others other devices are also logged in to your account. You can log them out as well.',
+                  style: ur
+                      ? AppText.urdu(size: 13, color: const Color(0xFF7A4A40), height: 1.9)
+                      : AppText.sans(size: 12.5, color: const Color(0xFF7A4A40), weight: FontWeight.w400, height: 1.6),
                 ),
               ),
             const SizedBox(height: 22),
             PrimaryButton(
-                label: 'Log out of this device',
+                label: t('Log out of this device', 'اس فون سے سائن آؤٹ'),
                 height: 54,
                 background: AppColors.clay,
-                onTap: () => doLogout('Logged out')),
+                onTap: () => doLogout(t('Logged out', 'سائن آؤٹ ہو گیا'))),
             if (others > 0) ...[
               const SizedBox(height: 8),
               OutlineActionButton(
-                label: 'Log out of all devices',
+                label: t('Log out of all devices', 'سب فونز سے سائن آؤٹ'),
                 height: 54,
                 color: AppColors.clay,
                 borderColor: const Color(0xFFE4CFC8),
                 track: .24,
-                onTap: () => doLogout('Logged out of all devices', allDevices: true),
+                onTap: () => doLogout(t('Logged out of all devices', 'سب فونز سے سائن آؤٹ ہو گیا'), allDevices: true),
               ),
             ],
             const SizedBox(height: 4),
@@ -189,12 +206,16 @@ class _LogoutSheetState extends State<_LogoutSheet> {
               height: 48,
               child: TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: Text('Cancel', style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w500)),
+                child: Text(t('Cancel', 'واپس'),
+                    style: ur
+                        ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.5)
+                        : AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w500)),
               ),
             ),
           ],
         ),
       ),
+    ),
     );
   }
 

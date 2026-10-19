@@ -55,7 +55,7 @@ class ManagerShell extends StatelessWidget {
                   // Mock order: advisor, messages, notifications, menu — all 14px apart.
                   _iconBtn(Icons.auto_awesome_outlined, iconColor: AppColors.brass, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.mail_outline, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+                  _iconBtn(Icons.mail_outline, badge: app.unreadMessages > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
                   const SizedBox(width: 14),
                   _iconBtn(Icons.notifications_none, badge: app.unreadNotifCount > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
                   const SizedBox(width: 14),

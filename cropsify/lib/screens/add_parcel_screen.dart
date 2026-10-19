@@ -17,8 +17,17 @@ import 'plan_limit_prompt.dart';
 
 enum _DrawPhase { place, connect }
 
+/// Which part of an existing parcel [AddParcelScreen] corrects.
+enum ParcelEditSection { boundary, details }
+
+/// Registers a parcel in three steps — or, given [editing], corrects one that
+/// was registered wrongly: just the boundary (the map step) or just the details
+/// (name, soil, pH, NPK, irrigation), saved with `PATCH /parcels/:id`. Pops with
+/// the saved [ParcelModel] when an edit is saved.
 class AddParcelScreen extends StatefulWidget {
-  const AddParcelScreen({super.key});
+  final ParcelModel? editing;
+  final ParcelEditSection section;
+  const AddParcelScreen({super.key, this.editing, this.section = ParcelEditSection.boundary});
   @override
   State<AddParcelScreen> createState() => _AddParcelScreenState();
 }
@@ -88,8 +97,10 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   final location = TextEditingController();
   final ph = TextEditingController();
   final npk = TextEditingController();
-  String soil = 'Loam';
-  String irrigation = 'Canal';
+  /// Null only when correcting a parcel that never had one recorded — a chip
+  /// is not pre-selected then, so saving does not quietly invent a soil.
+  String? soil = 'Loam';
+  String? irrigation = 'Canal';
   String? _nameError, _phError, _npkError;
   bool _saving = false;
 
@@ -98,12 +109,49 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   /// local estimate; [polygonAcres] only drives the live readout before that.
   double? _serverArea;
 
+  bool get _editing => widget.editing != null;
+
+  /// Correcting a stored soil type the add flow does not offer (Clay, Sandy)
+  /// must still show it selected, so editing offers every type the server takes.
+  List<String> get _soilChoices => _editing ? ParcelModel.soilCodes.keys.toList() : soilOptions;
+  List<String> get _irrigationChoices =>
+      _editing ? ParcelModel.irrigationCodes.keys.toList() : irrOptions;
+
   @override
   void initState() {
     super.initState();
     // Focus alone shows the recent places, so the list has to redraw on it.
     _queryFocus.addListener(() => setState(() {}));
+    final e = widget.editing;
+    if (e != null) _loadExisting(e);
   }
+
+  /// Starts the edit from what is stored: the boundary already closed (drag a
+  /// dot, or reset and redraw) and every field filled in.
+  void _loadExisting(ParcelModel e) {
+    step = widget.section == ParcelEditSection.boundary ? 1 : 2;
+    placeName = e.name;
+    _placeLocation = null;
+    if (e.coordinates.length >= 3) {
+      points.addAll(e.coordinates);
+      connectOrder.addAll(List.generate(points.length, (i) => i));
+      phase = _DrawPhase.connect;
+      closed = true;
+    }
+    name.text = e.name;
+    location.text = e.location ?? '';
+    if (e.phLevel != null) ph.text = _number(e.phLevel!);
+    if (e.nitrogen != null && e.phosphorus != null && e.potassium != null) {
+      npk.text = [e.nitrogen!, e.phosphorus!, e.potassium!].map(_number).join('-');
+    }
+    soil = ParcelModel.soilCodes.entries.where((c) => c.value == e.soilType).firstOrNull?.key;
+    irrigation =
+        ParcelModel.irrigationCodes.entries.where((c) => c.value == e.irrigation).firstOrNull?.key;
+  }
+
+  /// 7.0 -> "7", 7.25 -> "7.25": what a person would have typed.
+  static String _number(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString();
 
   @override
   void dispose() {
@@ -161,10 +209,14 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       _searchResults = const [];
       _searchError = null;
       _searching = false;
-      points.clear();
-      connectOrder.clear();
-      phase = _DrawPhase.place;
-      closed = false;
+      // A new parcel starts again at the new place. Correcting one, the search
+      // only moves the map: the stored boundary stays until Reset.
+      if (!_editing) {
+        points.clear();
+        connectOrder.clear();
+        phase = _DrawPhase.place;
+        closed = false;
+      }
     });
 
     // A district fills the view; a mosque or a farmhouse is zoomed in on. A tiny
@@ -398,19 +450,12 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   }
 
   void _next() {
+    if (_editing) {
+      if (step == 1 ? _boundaryOk() : _validateDetails()) _saveEdit();
+      return;
+    }
     if (step == 1) {
-      if (!closed) {
-        showToast(context, 'Close the boundary before continuing');
-        return;
-      }
-      if (area < 0.1) {
-        showToast(context, 'The boundary is too small — zoom in and mark the whole field');
-        return;
-      }
-      if (area > 10000) {
-        showToast(context, 'The boundary is over 10,000 acres — check the points');
-        return;
-      }
+      if (!_boundaryOk()) return;
       // The searched place and its district — what crop plans and weather read.
       if (location.text.trim().isEmpty && _placeLocation != null) location.text = _placeLocation!;
       setState(() => step = 2);
@@ -420,6 +465,62 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       setState(() => step = 3);
     } else {
       _save();
+    }
+  }
+
+  bool _boundaryOk() {
+    if (!closed) {
+      showToast(context, 'Close the boundary before continuing');
+      return false;
+    }
+    if (area < 0.1) {
+      showToast(context, 'The boundary is too small — zoom in and mark the whole field');
+      return false;
+    }
+    if (area > 10000) {
+      showToast(context, 'The boundary is over 10,000 acres — check the points');
+      return false;
+    }
+    return true;
+  }
+
+  /// Saves a correction: the boundary alone, or the details alone, so one
+  /// section's edit cannot overwrite the other with what this screen loaded.
+  Future<void> _saveEdit() async {
+    if (_saving) return;
+    final state = context.read<AppState>();
+    final id = widget.editing!.id;
+    FocusScope.of(context).unfocus();
+    setState(() => _saving = true);
+    try {
+      final ParcelModel saved;
+      if (step == 1) {
+        saved = await state.updateParcel(id, coordinates: _orderedPoints);
+      } else {
+        saved = await state.updateParcel(
+          id,
+          name: name.text.trim(),
+          location: location.text,
+          soilType: ParcelModel.soilCodes[soil],
+          irrigation: ParcelModel.irrigationCodes[irrigation],
+          soil: (ph: double.tryParse(ph.text.trim()), npk: parseNpk(npk.text)),
+        );
+      }
+      if (!mounted) return;
+      final acres = saved.areaAcres;
+      showToast(
+          context,
+          step == 1 && acres != null
+              ? 'Boundary saved — measured at ${acres.toStringAsFixed(acres < 10 ? 2 : 1)} acres'
+              : 'Parcel details saved');
+      Navigator.of(context).pop(saved);
+    } on AppException catch (e) {
+      if (!mounted) return;
+      final fieldMessage = e.errorFor('coordinates')
+          ?? e.fieldErrors?.map((f) => f['message']).whereType<String>().firstOrNull;
+      showToast(context, fieldMessage ?? e.message);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -465,7 +566,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
 
   void _back() {
     if (_saving) return;
-    if (step > 1) {
+    if (step > 1 && !_editing) {
       setState(() => step--);
     } else {
       Navigator.of(context).maybePop();
@@ -490,15 +591,22 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Kicker('Step $step of 3', color: AppColors.brass, size: 9, track: .18),
+                      Kicker(_editing ? widget.editing!.name : 'Step $step of 3',
+                          color: AppColors.brass, size: 9, track: .18),
                       const SizedBox(height: 2),
-                      Text('Register parcel', style: AppText.serif(size: 22)),
+                      Text(
+                          !_editing
+                              ? 'Register parcel'
+                              : step == 1
+                                  ? 'Edit boundary'
+                                  : 'Edit details',
+                          style: AppText.serif(size: 22)),
                     ],
                   ),
                 ],
               ),
             ),
-            Padding(
+            if (!_editing) Padding(
               padding: const EdgeInsets.symmetric(horizontal: 22),
               child: Row(
                 children: List.generate(3, (i) {
@@ -534,7 +642,11 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
                 border: Border(top: BorderSide(color: AppColors.line)),
               ),
               child: PrimaryButton(
-                label: step == 3 ? 'Save and activate' : 'Continue',
+                label: _editing
+                    ? (step == 1 ? 'Save boundary' : 'Save changes')
+                    : step == 3
+                        ? 'Save and activate'
+                        : 'Continue',
                 loading: _saving,
                 onTap: _saving ? null : _next,
               ),
@@ -708,6 +820,11 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       options: MapOptions(
         initialCenter: _quickPicks.first.point,
         initialZoom: 13,
+        // Correcting a boundary opens on it, not on Multan.
+        initialCameraFit: _editing && points.length >= 3
+            ? CameraFit.coordinates(
+                coordinates: List.of(points), padding: const EdgeInsets.all(36), maxZoom: 18)
+            : null,
         minZoom: 4,
         maxZoom: 19,
         interactionOptions: InteractionOptions(
@@ -954,7 +1071,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       const SizedBox(height: 22),
       const FieldLabel('Soil type'),
       const SizedBox(height: 10),
-      _chips(soilOptions, soil, (v) => setState(() => soil = v)),
+      _chips(_soilChoices, soil, (v) => setState(() => soil = v)),
       const SizedBox(height: 22),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -975,11 +1092,20 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       const SizedBox(height: 22),
       const FieldLabel('Irrigation source'),
       const SizedBox(height: 10),
-      _chips(irrOptions, irrigation, (v) => setState(() => irrigation = v)),
+      _chips(_irrigationChoices, irrigation, (v) => setState(() => irrigation = v)),
+      if (_editing) ...[
+        const SizedBox(height: 22),
+        Text(
+            'Leave pH or NPK empty to clear a value entered by mistake. An accepted crop '
+            'plan keeps the figures it was made with — change the crop plan for one that '
+            'reads the corrected soil.',
+            style: AppText.sans(
+                size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
+      ],
     ];
   }
 
-  Widget _chips(List<String> options, String value, ValueChanged<String> onPick) {
+  Widget _chips(List<String> options, String? value, ValueChanged<String> onPick) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -1028,10 +1154,10 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
             _reviewRow('Location', orDash(location.text)),
             _reviewRow('Area', '${area.toStringAsFixed(2)} acres'),
             _reviewRow('Boundary', '${_orderedPoints.length} GPS points'),
-            _reviewRow('Soil', soil),
+            _reviewRow('Soil', soil ?? '—'),
             _reviewRow('Soil pH', orDash(ph.text)),
             _reviewRow('NPK kg/ac', orDash(npk.text)),
-            _reviewRow('Irrigation', irrigation),
+            _reviewRow('Irrigation', irrigation ?? '—'),
           ],
         ),
       ),

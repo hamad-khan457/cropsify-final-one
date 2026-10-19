@@ -230,3 +230,50 @@ describe('access follows the assignment', () => {
     expect((await as(manager).get(`/api/v1/messages/threads/${threadId}`)).status).toBe(200);
   });
 });
+
+describe('one manager on two parcels is one conversation', () => {
+  let secondParcelId;
+
+  beforeEach(async () => {
+    const p = await as(owner).post('/api/v1/parcels', { name: 'Second message plot' });
+    secondParcelId = p.body.data.parcel.id;
+    await as(owner).post('/api/v1/managers/assignments',
+      { parcelId: secondParcelId, managerId: manager.id });
+  });
+
+  afterEach(async () => {
+    await pool.query('DELETE FROM parcels WHERE id = $1', [secondParcelId]);
+  });
+
+  it('lists the manager once in New message, naming both parcels', async () => {
+    const res = await as(owner).get('/api/v1/messages/contacts');
+    const rows = res.body.data.contacts.filter((c) => c.user_id === manager.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].parcel_names).toEqual(['Message plot', 'Second message plot']);
+    expect(rows[0].parcel_name).toBe('Message plot · Second message plot');
+  });
+
+  it('opens the same thread from either parcel, from either side', async () => {
+    const first = (await openThread()).body.data.thread;
+    const viaSecond = (await openThread(owner, { parcelId: secondParcelId })).body.data.thread;
+    expect(viaSecond.id).toBe(first.id);
+
+    const fromManager = (await as(manager).post('/api/v1/messages/threads',
+      { parcelId: secondParcelId })).body.data.thread;
+    expect(fromManager.id).toBe(first.id);
+  });
+
+  it('moves the conversation, history and all, when its parcel no longer connects them', async () => {
+    const thread = (await openThread()).body.data.thread;
+    await as(owner).post(`/api/v1/messages/threads/${thread.id}`, { body: 'Before the change' });
+    await as(owner).del(`/api/v1/managers/assignments/${assignmentId}`);
+
+    const moved = (await openThread(owner, { parcelId: secondParcelId })).body.data.thread;
+    expect(moved.id).toBe(thread.id);
+    expect(moved.parcel_id).toBe(secondParcelId);
+
+    const read = await as(manager).get(`/api/v1/messages/threads/${thread.id}`);
+    expect(read.status).toBe(200);
+    expect(read.body.data.messages.map((m) => m.body)).toContain('Before the change');
+  });
+});

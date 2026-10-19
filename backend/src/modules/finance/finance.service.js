@@ -426,7 +426,20 @@ async function exportCsv(userId, filters) {
   return lines.join('\n');
 }
 
+/**
+ * Who may see a receipt: anyone who can read the parcel of the expense it backs -
+ * the landowner approving the claim as much as the manager who photographed it.
+ */
+async function canSeeReceipt(userId, attachmentId) {
+  const { resolveAccess } = require('../parcels/parcel.access');
+  for (const parcelId of await repo.parcelsForReceipt(attachmentId)) {
+    if (await resolveAccess(userId, parcelId)) return true;
+  }
+  return false;
+}
+
 module.exports = {
+  canSeeReceipt,
   createVendor, listVendors, deleteVendor,
   setBudget, updateBudget, listBudgets, setParcelBudget, liveBudget, currentSeason,
   submitExpense, listExpenses, getExpense, approveExpense, rejectExpense,

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:record/record.dart';
 
 import '../data/api/app_exception.dart';
+import '../data/models/farm_models.dart' show MessageModel;
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -16,9 +17,10 @@ import '../widgets/voice_message.dart';
 /// One conversation: text and voice messages between two people about one
 /// parcel (landowner ↔ manager, or manager ↔ worker).
 ///
-/// New messages appear by themselves: the screen re-reads the conversation
-/// every few seconds while it is open (and immediately when a push for it
-/// arrives, through the feed refresh).
+/// New messages appear by themselves: the server pushes them over the live
+/// socket the moment they are sent ([AppState.messageArrivals]). If the socket
+/// is down — no signal, or a backend without it — the screen falls back to
+/// re-reading the conversation every few seconds until it is back.
 ///
 /// Voice: tap the mic to start recording, then send or discard. Recordings are
 /// .m4a (AAC), uploaded as an attachment and sent with their length.
@@ -44,6 +46,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   bool _loading = false;
   Timer? _refresh;
   bool _foreground = true;
+  late final AppState _app;
+  StreamSubscription<MessageModel>? _arrivals;
+  StreamSubscription<void>? _resynced;
 
   // Recording
   bool _recording = false;
@@ -56,8 +61,12 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load(scrollToEnd: true));
+    _app = context.read<AppState>()..viewingThread(thread.id);
+    _arrivals = _app.messageArrivals.listen(_onArrival);
+    _resynced = _app.messagesResynced.listen((_) => _load(quiet: true));
+    // Only while live delivery is down.
     _refresh = Timer.periodic(_refreshEvery, (_) {
-      if (_foreground && !_loading) _load(quiet: true);
+      if (_foreground && !_loading && !_app.messagesLive) _load(quiet: true);
     });
   }
 
@@ -65,6 +74,9 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _refresh?.cancel();
+    _arrivals?.cancel();
+    _resynced?.cancel();
+    _app.leftThread(thread.id);
     _recordTick?.cancel();
     _recorder.dispose();
     input.dispose();
@@ -106,6 +118,15 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
     } finally {
       if (mounted && !quiet) setState(() => _loading = false);
     }
+  }
+
+  /// A message pushed live. Added as it is: AppState marks it read, since it
+  /// arrived while this conversation was on screen.
+  void _onArrival(MessageModel m) {
+    if (!mounted || m.threadId != thread.id) return;
+    if (thread.messages.any((b) => b.id == m.id)) return;
+    setState(() => thread.messages.add(m.toChatBubble(_app.user?.id)));
+    _scrollToEnd();
   }
 
   void _send() {

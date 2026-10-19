@@ -37,13 +37,17 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
     super.dispose();
   }
 
+  /// English, or Urdu for a worker who chose it (see [AppState.workerUrdu]).
+  String _t(String en, String ur) => context.read<AppState>().workerUrdu ? ur : en;
+
   Future<void> _sendCode() async {
     final current = context.read<AppState>().user?.email ?? '';
     final errors = <String, String>{
-      if (Validators.email(_email.text) != null) 'newEmail': Validators.email(_email.text)!,
+      if (Validators.email(_email.text) != null)
+        'newEmail': _t(Validators.email(_email.text)!, 'درست ای میل لکھیں۔'),
       if (Validators.email(_email.text) == null && _email.text.trim().toLowerCase() == current.toLowerCase())
-        'newEmail': 'That is already your email.',
-      if (_password.text.isEmpty) 'password': 'Enter your password.',
+        'newEmail': _t('That is already your email.', 'یہ پہلے سے آپ کی ای میل ہے۔'),
+      if (_password.text.isEmpty) 'password': _t('Enter your password.', 'اپنا پاس ورڈ لکھیں۔'),
     };
     setState(() => _errors = errors);
     if (errors.isNotEmpty) return;
@@ -55,7 +59,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
       if (!mounted) return;
       _code.clear();
       setState(() => _sentTo = sentTo);
-      showToast(context, 'Code sent to $sentTo');
+      showToast(context, _t('Code sent to $sentTo', 'کوڈ $sentTo پر بھیج دیا گیا'));
     } on AppException catch (e) {
       _showError(e, ['newEmail', 'password']);
     } finally {
@@ -65,7 +69,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
 
   Future<void> _confirm() async {
     if (!RegExp(r'^\d{6}$').hasMatch(_code.text.trim())) {
-      setState(() => _errors = {'otp': 'Enter the 6-digit code.'});
+      setState(() => _errors = {'otp': _t('Enter the 6-digit code.', '6 ہندسوں کا کوڈ لکھیں۔')});
       return;
     }
     setState(() {
@@ -75,7 +79,8 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
     try {
       await context.read<AppState>().confirmEmailChange(_code.text);
       if (!mounted) return;
-      showToast(context, 'Email updated — sign in with $_sentTo from now on');
+      showToast(context,
+          _t('Email updated — sign in with $_sentTo from now on', 'ای میل بدل گئی — اب $_sentTo سے سائن ان کریں'));
       Navigator.of(context).pop();
     } on AppException catch (e) {
       // A dead code (expired or too many tries) means starting again from step one.
@@ -97,7 +102,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
     setState(() => _errors = found);
     // A code error after going back to step one has no field to sit under.
     if (found.isEmpty || (_sentTo == null && found.containsKey('otp'))) {
-      showToast(context, e.isNetwork ? 'No connection — try again when you have signal' : e.message);
+      showToast(context, e.isNetwork ? _t('No connection — try again when you have signal', 'سگنل نہیں — سگنل آنے پر دوبارہ کوشش کریں') : e.message);
     }
   }
 
@@ -106,14 +111,24 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
     final current = context.watch<AppState>().user?.email ?? '';
     final sentTo = _sentTo;
     void clear(String _) => setState(() => _errors = const {});
+    final ur = context.watch<AppState>().workerUrdu;
+    final body = ur
+        ? AppText.urdu(size: 14, color: AppColors.body, height: 2)
+        : AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6);
+    // An email address stays left-to-right inside an Urdu sentence (LRI … PDI).
+    TextSpan address(String a) => TextSpan(
+        text: ur ? '\u2066$a\u2069' : a,
+        style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600));
 
-    return Scaffold(
+    return Directionality(
+      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           children: [
             SubScreenHeader(
-              title: 'Change email',
+              title: _t('Change email', 'ای میل بدلیں'),
               onBack: () => sentTo == null ? Navigator.of(context).maybePop() : setState(() => _sentTo = null),
             ),
             Expanded(
@@ -123,19 +138,24 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
                     ? [
                         Text.rich(
                           TextSpan(
-                            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
-                            children: [
-                              const TextSpan(text: 'You sign in with '),
-                              TextSpan(
-                                  text: current,
-                                  style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-                              const TextSpan(text: '. We will send a code to the new address to check it is yours.'),
-                            ],
+                            style: body,
+                            children: ur
+                                ? [
+                                    const TextSpan(text: 'آپ '),
+                                    address(current),
+                                    const TextSpan(
+                                        text: ' سے سائن ان کرتے ہیں۔ نئی ای میل پر کوڈ بھیجا جائے گا تاکہ پتا چلے کہ وہ آپ کی ہے۔'),
+                                  ]
+                                : [
+                                    const TextSpan(text: 'You sign in with '),
+                                    address(current),
+                                    const TextSpan(text: '. We will send a code to the new address to check it is yours.'),
+                                  ],
                           ),
                         ),
                         const SizedBox(height: 28),
                         UnderlineField(
-                          label: 'New email',
+                          label: _t('New email', 'نئی ای میل'),
                           hint: 'you@email.com',
                           controller: _email,
                           error: _errors['newEmail'],
@@ -144,8 +164,8 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
                         ),
                         const SizedBox(height: 24),
                         UnderlineField(
-                          label: 'Password',
-                          hint: 'Your current password',
+                          label: _t('Password', 'پاس ورڈ'),
+                          hint: _t('Your current password', 'آپ کا موجودہ پاس ورڈ'),
                           controller: _password,
                           obscure: true,
                           error: _errors['password'],
@@ -155,19 +175,22 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
                     : [
                         Text.rich(
                           TextSpan(
-                            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
-                            children: [
-                              const TextSpan(text: 'Enter the 6-digit code we sent to '),
-                              TextSpan(
-                                  text: sentTo,
-                                  style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-                              const TextSpan(text: '. It expires in a few minutes.'),
-                            ],
+                            style: body,
+                            children: ur
+                                ? [
+                                    address(sentTo),
+                                    const TextSpan(text: ' پر بھیجا گیا 6 ہندسوں کا کوڈ لکھیں۔ یہ چند منٹ میں ختم ہو جاتا ہے۔'),
+                                  ]
+                                : [
+                                    const TextSpan(text: 'Enter the 6-digit code we sent to '),
+                                    address(sentTo),
+                                    const TextSpan(text: '. It expires in a few minutes.'),
+                                  ],
                           ),
                         ),
                         const SizedBox(height: 28),
                         UnderlineField(
-                          label: 'Code',
+                          label: _t('Code', 'کوڈ'),
                           hint: '000000',
                           controller: _code,
                           error: _errors['otp'] ?? _errors['newEmail'],
@@ -179,14 +202,18 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
                           children: [
                             TextButton(
                               onPressed: _busy ? null : _sendCode,
-                              child: Text('Send a new code',
-                                  style: AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
+                              child: Text(_t('Send a new code', 'نیا کوڈ بھیجیں'),
+                                  style: ur
+                                      ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.5)
+                                      : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
                             ),
                             const Spacer(),
                             TextButton(
                               onPressed: _busy ? null : () => setState(() => _sentTo = null),
-                              child: Text('Use a different email',
-                                  style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w500)),
+                              child: Text(_t('Use a different email', 'دوسری ای میل'),
+                                  style: ur
+                                      ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.5)
+                                      : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w500)),
                             ),
                           ],
                         ),
@@ -196,7 +223,9 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
               child: PrimaryButton(
-                label: _busy ? (sentTo == null ? 'Sending' : 'Checking') : (sentTo == null ? 'Send code' : 'Confirm new email'),
+                label: _busy
+                    ? (sentTo == null ? _t('Sending', 'بھیج رہے ہیں') : _t('Checking', 'جانچ رہے ہیں'))
+                    : (sentTo == null ? _t('Send code', 'کوڈ بھیجیں') : _t('Confirm new email', 'نئی ای میل پکی کریں')),
                 loading: _busy,
                 onTap: _busy ? null : (sentTo == null ? _sendCode : _confirm),
               ),
@@ -204,6 +233,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

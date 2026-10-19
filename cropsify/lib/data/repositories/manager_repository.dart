@@ -152,6 +152,22 @@ class ManagerRepository {
   Future<void> revokeInvitation(String invitationId) =>
       _api.authDelete(ApiConfig.managerInvitation(invitationId));
 
+  /// The manager's own service area and experience — shown to landowners
+  /// deciding whom to hire; the area is also part of the region workers are
+  /// suggested from. A null field is left as it is.
+  Future<({String? location, int? yearsExperience})> updateMyProfile(
+      {String? location, int? yearsExperience}) async {
+    final res = await _api.authPut(ApiConfig.managerMyProfile, {
+      if (location != null) 'location': location.trim(),
+      if (yearsExperience != null) 'yearsExperience': yearsExperience,
+    });
+    final profile = (res['data'] as Map<String, dynamic>)['profile'] as Map<String, dynamic>? ?? const {};
+    return (
+      location: profile['location'] as String?,
+      yearsExperience: int.tryParse('${profile['years_experience'] ?? ''}'),
+    );
+  }
+
   /// The manager's own parcels.
   Future<List<AssignedParcel>> myParcels() async {
     final res = await _api.authGet(ApiConfig.managerMyParcels);

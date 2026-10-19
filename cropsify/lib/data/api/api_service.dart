@@ -234,6 +234,10 @@ class ApiService {
 
   // ── Token refresh ───────────────────────────────────────────────────────────
 
+  /// A current access token, refreshed first if it is about to lapse. For the
+  /// live socket ([RealtimeService]), which authenticates outside this client.
+  Future<String> validToken() => _getValidToken();
+
   Future<String> _getValidToken() async {
     final access = await TokenStorage.getAccessToken();
     if (access != null && !_isExpired(access)) return access;

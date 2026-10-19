@@ -18,7 +18,7 @@ Legend: **Done** — works end to end, API + client · **Partial** — some laye
 | 2. Land portfolio & crop planning | **Done** | **Done** | ✅ calendar + plan generation landed |
 | 3. Satellite monitoring & alert agent | **Done** | **Done** | ✅ real Sentinel-2 via Earth Search (no account) or Earth Engine; U-Net replaced by stated statistical checks |
 | 4. Manager appointment & supervision | **Done** | **Done** | ✅ |
-| 5. Task management & delegation | **Done** | **Done** | ✅ manager + worker flows wired 2026-10-02; per-subtask worker assignment UI missing |
+| 5. Task management & delegation | **Done** | **Done** | ✅ full flow tested end to end 2026-10-18 (`task-flow.test.js`): subtasks given to workers, photo proof viewable by the landowner and replaceable before submission, edit/delete/cancel |
 | 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection wired on-device; treatment steps for all 57 disease classes (bundled table); no treatment history yet |
 | 7. Financial overview & expense approval | **Done** | **Partial** | Budgets are set only while assigning/inviting a manager; no standalone budget editor, vendors or CSV export |
 | 8. Weather intelligence | **Done** | **Done** | ✅ crop-stage advisory (FAO-56 water balance), hourly spray windows, 2-year history vs yield, manager banner — 2026-10-14 |
@@ -45,7 +45,7 @@ and task creation land first and the model arrives behind a stub.
 | 3 | Notification preferences | **Done** | `notification_preferences` table + `GET/PUT /users/me/notifications`, read and saved by the settings screen. `push_alerts` and quiet hours gate real phone push (FCM); `email_digest` drives a 7 PM daily summary email; `sms_alerts` sends critical alerts by SMS through Twilio — **implemented, disabled**: needs a paid gateway account, so it logs the text it would send |
 | 4 | Profile & account control | **Done** | `/users/me`, password change, `/me/export`, deactivate |
 | 5 | Task & subtask management | **Done** | `tasks` module with subtasks, photo proof, submit/approve/reject and an append-only `task_events` trail. Overdue escalation runs on a schedule |
-| 6 | Worker registration, attendance, GPS | **Done** | `workers` + `attendance`; check-in is geofenced with `ST_DWithin` against the parcel boundary. `is_within_geofence` is three-state — true / false / **null when it could not be checked**, which is not the same as a failed check |
+| 6 | Worker registration, attendance, GPS | **Done** | `workers` + `attendance`; check-in is geofenced with `ST_DWithin` against the parcel boundary. `is_within_geofence` is three-state — true / false / **null when it could not be checked**, which is not the same as a failed check. Managers also **hire workers who signed up themselves**: Today → Hire workers lists available workers whose profile area is in the manager's region (own area + parcel locations), search reaches everyone, and hiring links the login (`worker_profiles`, `GET /workers/directory`). Area is set in Edit profile; it is not asked at sign-up yet |
 | 7 | Worker performance & feedback | **Done** | `GET/POST /workers/:id/ratings`; attendance and task completion feed the manager's view |
 | 8 | Expense recording & budget | **Done** | See Module 7 |
 | 9 | Crop monitoring & irrigation planning | **Partial** | Disease scans and the seasonal calendar exist; **no irrigation planning** — weekly NDMI per parcel (M3) now exists to plan against |
@@ -57,9 +57,9 @@ and task creation land first and the model arrives behind a stub.
 
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
-| 1 | GPS land registration + auto area | **Done** | `parcels` + PostGIS `boundary`; area is `ST_Area(::geography)` server-side; `ST_IsValid` rejects crossed boundaries with 422. Satisfies FR2.4–2.8 and ER6/ER7. The map's search is type-ahead over any Pakistani place (`GET /places/search`, Photon/OSM), with recents, pasted coordinates or Google Maps links, and "my location" named by reverse lookup; the picked place pre-fills `location` |
+| 1 | GPS land registration + auto area | **Done** | `parcels` + PostGIS `boundary`; area is `ST_Area(::geography)` server-side; `ST_IsValid` rejects crossed boundaries with 422. Satisfies FR2.4–2.8 and ER6/ER7. The map's search is type-ahead over any Pakistani place (`GET /places/search`, Photon/OSM), with recents, pasted coordinates or Google Maps links, and "my location" named by reverse lookup; the picked place pre-fills `location`. **Corrections:** parcel → Details redraws the boundary (area re-measured) and edits name, location, soil, pH, NPK and irrigation (`PATCH /parcels/:id`) |
 | 2 | Cultivation history | **Done** | `crop_history`, `POST /parcels/:id/history` |
-| 3 | Autonomous crop selection & **seasonal planning agent** | **Done** | Selection: zone (Punjab sub-zone, else national) → season and feasibility → yield (wheat model for wheat with 5+ district harvests, else the 4-year district/province/national average of official MNFSR / CRS yields) → economics × parcel area → ranking, with reasons (`agro/services/`). Accepting on a parcel with no manager saves the plan `awaiting_manager` and asks for one; it starts, with the next fortnight's tasks assigned, when a manager joins. Accepting a plan now generates a dated season via `plan.generator.js` — Rabi windows crossing the new year are handled, a closed sowing window is flagged `missed` rather than silently rolled, and a `{min,max}` range with no typical value takes the midpoint instead of the wettest-year maximum |
+| 3 | Autonomous crop selection & **seasonal planning agent** | **Done** | Selection: zone (Punjab sub-zone, else national) → season and feasibility → yield (wheat model for wheat with 5+ district harvests, else the 4-year district/province/national average of official MNFSR / CRS yields) → economics × parcel area → ranking, with reasons (`agro/services/`). Accepting on a parcel with no manager saves the plan `awaiting_manager` and asks for one; it starts, with the next fortnight's tasks assigned, when a manager joins. Accepting a plan now generates a dated season via `plan.generator.js` — Rabi windows crossing the new year are handled, a closed sowing window is flagged `missed` rather than silently rolled, and a `{min,max}` range with no typical value takes the midpoint instead of the wettest-year maximum. Until sowing or irrigation starts the landowner can change the crop (`POST /plans/:id/replan`, parcel → Details): the plan is withdrawn, its tasks cancelled, and a fresh recommendation is made from the parcel as it is now |
 | 4 | Autonomous crop rotation | **Partial** | `rotation_rules` + `rotation.py` used as a *filter* during ranking. No end-of-season trigger that recommends the next crop unprompted (FR2.14, ER13) |
 | 5 | Crop calendar with weather adjustment | **Done** | `GET /plans/calendar` plus a scheduled job that reschedules activities around forecast rain and logs why in `risk_log` |
 | 6 | Cost & profit estimates | **Done** | `economics.py`; input-wise cost, yield in maunds, profit/acre |
@@ -99,8 +99,7 @@ model that actually drew it; an unreachable service marks the parcel `retry` ins
 covering the whole parcel, correctly **not** confirmed, so no task was raised. ~80 s per pass over the
 dev machine's link to the AWS bucket.
 
-**Limits that remain:** push delivery needs the one-time Firebase setup ([PUSH-SETUP.md](PUSH-SETUP.md)) before
-anything reaches a phone. Earth Search reads 5 parcels per wake-up, ~20 new parcels a day. The confirmation thresholds are
+**Limits that remain:** Earth Search reads 5 parcels per wake-up, ~20 new parcels a day. The confirmation thresholds are
 untuned against ground truth — they are the SRS's NDVI bands plus two stated rules.
 
 ## Module 4 — Manager appointment & supervision
@@ -143,6 +142,19 @@ says so rather than presenting itself as a judgement, and an unscored manager is
 
 **Done.** `tasks`, `subtasks`, `task_events` (append-only), photo proof via `attachments`, priority,
 due dates, recurrence, submit → review → approve/reject with a reason, and scheduled overdue escalation.
+
+**2026-10-18 — the flow, fixed and tested end to end** (`backend/tests/task-flow.test.js`, 14 steps):
+- A manager could not submit a landowner's task: `pending → pending_review` was refused and the app has no
+  start button. Submitting now starts a `pending`/`needs_redo` task first, in the log.
+- The landowner could not open the manager's proof photos (or expense receipts): the attachment rule only
+  admitted the uploader, and the review screen drew placeholder squares. `task_proof` and
+  `expense_receipt` are now visible to anyone with access to the linked task / expense's parcel, and the
+  review screen shows the real photos (tap for full size), each job with its worker, and the history.
+- Manager: give each subtask to a worker of the parcel (in the new-subtask dialog or from the row's chip);
+  remove/replace own photos until submitted. A subtask can no longer be given to someone outside the parcel.
+- Landowner: Tasks tab is All · Assigned · Review · Closed; edit a task still with the manager (manager
+  notified); delete it while no work is recorded, otherwise cancel it (history kept).
+- A worker registered by phone before signing up is linked to their login at sign-up or sign-in.
 
 This was the critical-path blocker: every agentic loop in the SRS ends in "create a task and assign it to
 the responsible manager" — ER10 (satellite anomaly), ER27 (high-severity disease), ER33 (risk agent),
@@ -241,7 +253,7 @@ An audit found the manager and worker sides of the app far less wired than this 
 - A failed load after sign-in now shows a banner instead of silently falling back to sample data.
 
 Still not wired: worker photo proof (needs an upload a worker may make without parcel access),
-choosing a worker per subtask in the manager UI, budgets/vendors/export screens, and the AI chat. **Help & support is now real** (see Module 10 row 8). **Billing & plan is now real (beyond the SRS)**: Free /
+budgets/vendors/export screens, and the AI chat. **Help & support is now real** (see Module 10 row 8). **Billing & plan is now real (beyond the SRS)**: Free /
 Pro with limits the server enforces (402 `PLAN_LIMIT`), Pro bought one prepaid month at a time through
 **Safepay's hosted checkout** (sandbox; card typed on Safepay's page), renewal reminders, admin grant
 from the web panel — see [BILLING-SETUP.md](BILLING-SETUP.md). **Security & devices is now real**: every phone
@@ -252,12 +264,12 @@ sign-out sheet.
 
 | Item | SRS ref | Status |
 |---|---|---|
-| Push notifications (FCM) | SI-6, CI-6, most ER rows | **Done, pending setup.** `notify()` → FCM to every registered phone (`device_tokens`), urgent/general Android channels, taps open the matching screen. Off until the Firebase project is configured ([PUSH-SETUP.md](PUSH-SETUP.md)). Tested on Android; iOS configured, unverified |
+| Push notifications (FCM) | SI-6, CI-6, most ER rows | **Done.** `notify()` → FCM to every registered phone (`device_tokens`), urgent/general Android channels, taps open the matching screen. Firebase project configured ([PUSH-SETUP.md](PUSH-SETUP.md)): app (`google-services.json`) and backend key on the same project; verified 2026-10-18 — Google issues the key a token, FCM accepts a dry-run send, and the registered Android phone's token validates. iOS configured, unverified (needs a Mac, APNs key and `GoogleService-Info.plist`) |
 | Firebase Auth / Storage / Realtime DB | OE-7, SI-6 | **Deliberately not used** for auth — see [ARCHITECTURE.md](ARCHITECTURE.md#deliberate-divergences-from-the-srs). Storage still needed for photo proof and receipts |
 | File/photo upload | FR5.14, FR5.20, FR7.12, CI-4 | **Done.** `attachments` module stores task proof and expense receipts with GPS metadata, on a local volume by default or in an S3 bucket with `STORAGE_DRIVER=s3` ([STORAGE-SETUP.md](STORAGE-SETUP.md)) |
 | Urdu i18n + TTS/STT | CON-5, FR1.37, FR5.19, FR9.2 | **None.** Urdu strings are hardcoded, no localisation layer |
 | Live market prices (PASSCO) | FR2.10, ER13 | **Partial.** No public PASSCO API exists; AMIS.pk (Punjab mandis) is scraped every 6 h into `mandi_prices`, and each crop's Punjab price is the median FQP that day (18 of 21 crops). App screen `market_prices_screen.dart` shows the price, its status and every mandi's quote. Not covered: other provinces (national placeholder until an admin enters one), sugarcane/berseem/soybean, harvest-time price forecasting, input costs (still admin figures) |
-| AES-256 at-rest encryption | NFR-S3 | **None.** Passwords are bcrypt-hashed; other sensitive columns are plaintext |
+| AES-256 at-rest encryption | NFR-S3 | **Done for CNIC.** AES-256-GCM per value with a keyed lookup hash (migration 040, `pii.utils.js`); the API refuses to start without `PII_ENCRYPTION_KEY`. Admin CNIC search is exact-match only. Phone stays plaintext — it is the login identifier and the key for worker/invite matching. Passwords are bcrypt-hashed |
 | Offline caching for workers | OE-9, FR5.22 | **Done, and wider.** Every role's screens show the last-synced data offline (read cache in `ApiService.authGet`, per user, wiped on sign-out) with an "Offline · data from 2 h ago" banner. Field work queues on the phone (`data/offline/outbox.dart`) and syncs automatically: worker check-in/out (phone's time, bounded 48 h, marked `recorded_offline`), job ticks, proof photos, task submit, expenses with receipts, text and voice messages. Retries are safe (`Idempotency-Key`). Landowner approvals stay online-only |
 | Admin action audit log | NFR-S5 | **Done for admin actions.** `admin_audit_log` (migration 039) records suspensions, plan grants and salary-scale publishes with admin, target, reason and detail; a trigger makes it append-only at the database. Panel: `AuditLog.jsx`. Knowledge-base edits stay in `kb_audit`. Landowner/manager edits to financial tables are not audited beyond their own append-only histories |
 

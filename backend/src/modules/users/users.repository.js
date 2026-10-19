@@ -1,4 +1,5 @@
 const { query, transaction } = require('../../config/database');
+const { withPlainCnic } = require('../../utils/pii.utils');
 
 // ─── Profile ──────────────────────────────────────────────────────────────────
 
@@ -18,7 +19,7 @@ async function getProfile(userId) {
      WHERE u.id = $1`,
     [userId],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 /**
@@ -36,7 +37,7 @@ async function updateProfile(userId, { fullName, phone, qualification }) {
      RETURNING ${PROFILE_COLUMNS}`,
     [userId, fullName || null, phone || null, qualification !== undefined, qualification || null],
   );
-  return rows[0];
+  return withPlainCnic(rows[0]);
 }
 
 /** The hash and the bits of the account a password-checked change needs. */
@@ -57,7 +58,7 @@ async function setPhoto(userId, photoId) {
      RETURNING ${PROFILE_COLUMNS}, (SELECT photo_id FROM previous) AS previous_photo_id`,
     [userId, photoId],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 /** True while the attachment is the current picture of an active account. */
@@ -133,7 +134,7 @@ async function applyEmailChange(userId, newEmail) {
     );
     await client.query('DELETE FROM email_change_requests WHERE user_id = $1', [userId]);
     await client.query('DELETE FROM pending_registrations WHERE LOWER(email) = LOWER($1)', [newEmail]);
-    return rows[0] || null;
+    return withPlainCnic(rows[0]) || null;
   });
 }
 
@@ -153,7 +154,7 @@ async function exportUserData(userId) {
      WHERE u.id = $1`,
     [userId],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
 // ─── Notification Preferences ─────────────────────────────────────────────────

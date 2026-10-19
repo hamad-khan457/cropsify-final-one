@@ -14,7 +14,8 @@ class TasksTab extends StatefulWidget {
 }
 
 class _TasksTabState extends State<TasksTab> {
-  String filter = 'review';
+  /// Opens on everything, so a task just created is always in sight.
+  String filter = 'all';
 
   @override
   void initState() {
@@ -31,11 +32,13 @@ class _TasksTabState extends State<TasksTab> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final tasks = app.tasks.where((t) {
-      if (filter == 'review') return t.status == TaskStatus.pendingReview;
-      if (filter == 'active') return t.status == TaskStatus.inProgress;
-      return t.status == TaskStatus.done || t.status == TaskStatus.approved || t.status == TaskStatus.rejected;
-    }).toList();
+    final tasks = app.tasks.where((t) => switch (filter) {
+          'all' => true,
+          'review' => t.status == TaskStatus.pendingReview,
+          'assigned' => _withManager(app, t),
+          _ => t.status != TaskStatus.pendingReview && !_withManager(app, t),
+        }).toList();
+    final assigned = app.tasks.where((t) => _withManager(app, t)).length;
 
     return RefreshIndicator(
       onRefresh: _refresh,
@@ -73,14 +76,20 @@ class _TasksTabState extends State<TasksTab> {
         Stack(
           children: [
             const Positioned(bottom: 0, left: 0, right: 0, child: ThinDivider()),
-            Row(
-              children: [
-                _tab('review', 'Review · ${app.reviewCount}'),
-                const SizedBox(width: 26),
-                _tab('active', 'Active'),
-                const SizedBox(width: 26),
-                _tab('done', 'Closed'),
-              ],
+            // Scrolls sideways on a narrow phone rather than squeezing four labels.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _tab('all', 'All · ${app.tasks.length}'),
+                  const SizedBox(width: 22),
+                  _tab('assigned', 'Assigned · $assigned'),
+                  const SizedBox(width: 22),
+                  _tab('review', 'Review · ${app.reviewCount}'),
+                  const SizedBox(width: 22),
+                  _tab('done', 'Closed'),
+                ],
+              ),
             ),
           ],
         ),
@@ -91,9 +100,9 @@ class _TasksTabState extends State<TasksTab> {
               children: [
                 const Icon(Icons.checklist_outlined, size: 30, color: Color(0xFFC3CBC4)),
                 const SizedBox(height: 16),
-                Text('Nothing awaiting you', style: AppText.serif(size: 21, color: AppColors.muted)),
+                Text(filter == 'all' ? 'No tasks yet' : 'Nothing here', style: AppText.serif(size: 21, color: AppColors.muted)),
                 const SizedBox(height: 6),
-                Text('Tasks at this stage will appear here.', style: AppText.sans(size: 12, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
+                Text(filter == 'all' ? 'Tap NEW to give your manager a task.' : 'Tasks at this stage will appear here.', style: AppText.sans(size: 12, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
               ],
             ),
           ),
@@ -102,6 +111,16 @@ class _TasksTabState extends State<TasksTab> {
       ),
     );
   }
+
+  /// Work still in the manager's hands: new (`pending` reads as assigned), started,
+  /// marked done but not yet submitted, or sent back for redo. A sent-back task
+  /// and a cancelled one share [TaskStatus.rejected], so the server's own status
+  /// tells them apart; only approved and cancelled work is closed.
+  static bool _withManager(AppState app, TaskItem t) => switch (t.status) {
+        TaskStatus.assigned || TaskStatus.inProgress || TaskStatus.submitted || TaskStatus.done => true,
+        TaskStatus.rejected => app.taskModelFor(t)?.status == 'needs_redo',
+        TaskStatus.pendingReview || TaskStatus.approved => false,
+      };
 
   Widget _tab(String id, String label) {
     final on = filter == id;

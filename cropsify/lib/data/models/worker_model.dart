@@ -122,6 +122,103 @@ class WorkerModel {
       );
 }
 
+/// A worker account a manager could take on, from `GET /workers/directory`.
+///
+/// [id] is the worker's **user id**, not a `workers` row: they may not work on
+/// any farm yet. Hiring sends it as `userId`, and the server takes the name and
+/// phone from the account rather than from the form.
+class WorkerCandidate {
+  final String id;
+  final String fullName;
+  final String? photoId;
+
+  /// Where they are looking for work, in their own words ("Shujabad, Multan").
+  final String? location;
+  final List<String> skills;
+  final int? yearsExperience;
+  final bool isAvailable;
+  final double? avgRating;
+  final int ratingCount;
+
+  /// Farms they work on across Cropsify, this manager's included.
+  final int activeFarms;
+
+  /// Which of **this manager's** parcels they are already on.
+  final List<String> hiredParcels;
+
+  /// Their location names one of the manager's places.
+  final bool inRegion;
+
+  const WorkerCandidate({
+    required this.id,
+    required this.fullName,
+    this.photoId,
+    this.location,
+    this.skills = const [],
+    this.yearsExperience,
+    this.isAvailable = true,
+    this.avgRating,
+    this.ratingCount = 0,
+    this.activeFarms = 0,
+    this.hiredParcels = const [],
+    this.inRegion = false,
+  });
+
+  factory WorkerCandidate.fromJson(Map<String, dynamic> j) => WorkerCandidate(
+        id: '${j['id']}',
+        fullName: j['full_name'] as String? ?? '',
+        photoId: j['photo_id'] as String?,
+        location: j['location'] as String?,
+        skills: _strings(j['skills']),
+        yearsExperience: _i(j['years_experience']),
+        isAvailable: j['is_available'] != false,
+        avgRating: _d(j['avg_rating']),
+        ratingCount: _i(j['rating_count']) ?? 0,
+        activeFarms: _i(j['active_farms']) ?? 0,
+        hiredParcels: _strings(j['hired_parcels']),
+        inRegion: j['in_region'] == true,
+      );
+
+  bool get isHired => hiredParcels.isNotEmpty;
+
+  String get initials {
+    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts.first[0] + parts.last[0]).toUpperCase();
+  }
+}
+
+/// A page of the directory, with the place names the server took the
+/// manager's region to be — so the screen can say what "near you" means.
+class WorkerDirectoryPage {
+  final List<String> region;
+  final List<WorkerCandidate> workers;
+  const WorkerDirectoryPage({required this.region, required this.workers});
+}
+
+/// The signed-in worker's own listing (`/workers/me/profile`).
+class WorkerProfile {
+  final String? location;
+  final List<String> skills;
+  final int? yearsExperience;
+  final bool isAvailable;
+
+  const WorkerProfile({
+    this.location,
+    this.skills = const [],
+    this.yearsExperience,
+    this.isAvailable = true,
+  });
+
+  factory WorkerProfile.fromJson(Map<String, dynamic> j) => WorkerProfile(
+        location: j['location'] as String?,
+        skills: _strings(j['skills']),
+        yearsExperience: _i(j['years_experience']),
+        isAvailable: j['is_available'] != false,
+      );
+}
+
 class AttendanceModel {
   final String id;
   final String workerId;
@@ -313,6 +410,8 @@ class WageLine {
 double? _d(dynamic v) => v == null ? null : double.tryParse(v.toString());
 int? _i(dynamic v) => v == null ? null : int.tryParse(v.toString());
 DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
+List<String> _strings(dynamic v) =>
+    v is List ? v.map((s) => '$s').where((s) => s.isNotEmpty).toList() : const [];
 
 /// '07:02 AM'
 String _clock(DateTime d) {

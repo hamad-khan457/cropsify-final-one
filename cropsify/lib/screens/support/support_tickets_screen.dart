@@ -28,13 +28,17 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
     _load();
   }
 
+  /// The worker app in Urdu (see [AppState.workerUrdu]).
+  bool get _ur => context.read<AppState>().workerUrdu;
+  String _t(String en, String ur) => _ur ? ur : en;
+
   Future<void> _load() async {
     setState(() => _error = null);
     try {
       final list = await context.read<AppState>().supportTickets();
       if (mounted) setState(() => _tickets = list);
     } on AppException catch (e) {
-      if (mounted) setState(() => _error = e.isNetwork ? 'Connect to the internet to see your requests.' : e.message);
+      if (mounted) setState(() => _error = e.isNetwork ? _t('Connect to the internet to see your requests.', 'اپنی درخواستیں دیکھنے کے لیے انٹرنیٹ سے جڑیں۔') : e.message);
     }
   }
 
@@ -49,12 +53,15 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
   @override
   Widget build(BuildContext context) {
     final tickets = _tickets;
-    return Scaffold(
+    final ur = context.watch<AppState>().workerUrdu;
+    return Directionality(
+      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           children: [
-            const SubScreenHeader(title: 'Your requests', subtitle: 'Help & support'),
+            SubScreenHeader(title: _t('Your requests', 'آپ کی درخواستیں'), subtitle: _t('Help & support', 'مدد اور رابطہ')),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.forest,
@@ -70,8 +77,9 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(_error!,
-                                style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400)),
-                            TextButton(onPressed: _load, child: const Text('Try again')),
+                                style: styleFor(_error!,
+                                    AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400), minUrdu: 13)),
+                            TextButton(onPressed: _load, child: Text(_t('Try again', 'دوبارہ کوشش کریں'))),
                           ],
                         ),
                       )
@@ -92,11 +100,14 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                           children: [
                             const Icon(Icons.inbox_outlined, size: 30, color: AppColors.faint),
                             const SizedBox(height: 12),
-                            Text('No requests yet', style: AppText.serif(size: 22)),
+                            Text(_t('No requests yet', 'ابھی کوئی درخواست نہیں'),
+                                style: ur ? AppText.urdu(size: 20, height: 1.9) : AppText.serif(size: 22)),
                             const SizedBox(height: 6),
-                            Text('When you message us, the conversation appears here.',
+                            Text(_t('When you message us, the conversation appears here.', 'آپ ہمیں پیغام بھیجیں گے تو بات چیت یہاں نظر آئے گی۔'),
                                 textAlign: TextAlign.center,
-                                style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+                                style: ur
+                                    ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
+                                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
                           ],
                         ),
                       )
@@ -105,7 +116,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                       for (final t in tickets) _ticketRow(t),
                     ],
                     const SizedBox(height: 22),
-                    PrimaryButton(label: 'New request', icon: Icons.add, height: 52, onTap: _new),
+                    PrimaryButton(label: _t('New request', 'نئی درخواست'), icon: Icons.add, height: 52, onTap: _new),
                   ],
                 ),
               ),
@@ -113,6 +124,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -124,7 +136,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
             : AppColors.moss;
     final preview = t.lastMessage == null
         ? null
-        : '${t.lastFromStaff ? 'Support: ' : 'You: '}${t.lastMessage!.replaceAll('\n', ' ')}';
+        : '${t.lastFromStaff ? _t('Support: ', 'مدد: ') : _t('You: ', 'آپ: ')}${t.lastMessage!.replaceAll('\n', ' ')}';
     return InkWell(
       onTap: () => _open(t),
       child: Container(
@@ -137,7 +149,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Kicker('#${t.ref} · ${t.statusLabel}', color: tone, size: 8.5, track: .16),
+                  Kicker('#${t.ref} · ${t.statusIn(_ur)}', color: tone, size: 8.5, track: .16),
                   const SizedBox(height: 5),
                   Text(t.subject,
                       maxLines: 1,
@@ -155,7 +167,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Text(supportWhen(t.lastMessageAt),
+            Text(supportWhen(t.lastMessageAt, ur: _ur),
                 style: AppText.sans(size: 10.5, color: AppColors.faint, weight: FontWeight.w400)),
           ],
         ),
@@ -164,8 +176,9 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
   }
 }
 
-/// "9:41 AM" today, "Yesterday", "12 Oct" before that.
-String supportWhen(DateTime? at) {
+/// "9:41 AM" today, "Yesterday", "12 Oct" before that. [ur] says "کل" for
+/// yesterday and keeps the digits; month names stay as they are.
+String supportWhen(DateTime? at, {bool ur = false}) {
   if (at == null) return '';
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   final now = DateTime.now();
@@ -175,6 +188,6 @@ String supportWhen(DateTime? at) {
     final hh = at.hour % 12 == 0 ? 12 : at.hour % 12;
     return '$hh:${at.minute.toString().padLeft(2, '0')} ${at.hour < 12 ? 'AM' : 'PM'}';
   }
-  if (day == today.subtract(const Duration(days: 1))) return 'Yesterday';
+  if (day == today.subtract(const Duration(days: 1))) return ur ? 'کل' : 'Yesterday';
   return '${at.day} ${months[at.month - 1]}';
 }

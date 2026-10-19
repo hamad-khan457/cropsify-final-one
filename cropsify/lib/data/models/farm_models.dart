@@ -139,6 +139,7 @@ class MessageModel {
   bool get isVoice => kind == 'voice';
 
   ChatBubble toChatBubble(String? myUserId) => ChatBubble(
+        id: id,
         me: myUserId != null && senderId == myUserId,
         text: body,
         voice: isVoice,
@@ -827,8 +828,12 @@ class SeasonalPlan {
   final String harvestDate;
   final double? areaAcres;
 
-  /// `active`, `completed` or `abandoned`.
+  /// `active`, `awaiting_manager`, `completed` or `abandoned`.
   final String status;
+
+  /// Sowing or irrigation has been done or is under way. Decided by the server;
+  /// once true the crop can no longer be changed, only the season closed.
+  final bool seasonStarted;
 
   /// What the generator could not do cleanly — a sowing window already past,
   /// stage lengths it had to estimate. Surfaced, not hidden.
@@ -845,6 +850,7 @@ class SeasonalPlan {
     required this.sowingDate,
     required this.harvestDate,
     required this.status,
+    this.seasonStarted = false,
     this.parcelName,
     this.season,
     this.areaAcres,
@@ -867,6 +873,7 @@ class SeasonalPlan {
       harvestDate: '${j['harvest_date']}',
       areaAcres: _d(j['area_acres']),
       status: j['status'] as String? ?? 'active',
+      seasonStarted: j['season_started'] == true,
       warnings: warnings is List
           ? warnings
               .whereType<Map>()
@@ -882,6 +889,9 @@ class SeasonalPlan {
 
   double get progress =>
       activityCount == 0 ? 0 : activitiesDone / activityCount;
+
+  /// Running, or saved and waiting for a manager — either way it holds the parcel.
+  bool get isLive => status == 'active' || status == 'awaiting_manager';
 }
 
 class PlanWarning {

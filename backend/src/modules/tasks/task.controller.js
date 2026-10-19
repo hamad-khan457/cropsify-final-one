@@ -131,8 +131,21 @@ async function deleteTemplate(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function removeProof(req, res, next) {
+  try {
+    const task = await service.removeProof(req.user.sub, req.params.id, req.params.attachmentId);
+    return success(res, { task }, 'Photo removed');
+  } catch (err) { next(err); }
+}
+
+async function remove(req, res, next) {
+  try {
+    return success(res, await service.deleteTask(req.user.sub, req.params.id), 'Task deleted');
+  } catch (err) { next(err); }
+}
+
 module.exports = {
-  create, list, getOne, update, changeStatus, submit, approve, reject,
-  addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, report,
+  create, list, getOne, update, changeStatus, submit, approve, reject, remove,
+  addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, report,
   createTemplate, listTemplates, deleteTemplate,
 };

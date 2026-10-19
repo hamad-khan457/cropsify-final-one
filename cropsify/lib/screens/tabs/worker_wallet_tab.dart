@@ -115,6 +115,16 @@ class WorkerWalletTab extends StatelessWidget {
             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
             child: Text(rtl ? 'حالیہ ادائیگیاں' : 'Recent payments', style: display(22)),
           ),
+          if (app.payments.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22),
+              child: Text(
+                rtl ? 'ابھی کوئی ادائیگی نہیں۔' : 'No payments yet.',
+                style: rtl
+                    ? AppText.urdu(size: 12, color: AppColors.muted, height: 2)
+                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400),
+              ),
+            ),
           ...app.payments.map((p) => Container(
                 padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
                 decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),

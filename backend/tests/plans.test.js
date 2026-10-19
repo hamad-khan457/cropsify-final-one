@@ -346,6 +346,84 @@ describe('turning an activity into work (FR5.5)', () => {
   });
 });
 
+describe('changing the crop before sowing', () => {
+  async function sowingOf(plan) {
+    return (await planRepo.activitiesForPlan(plan.id)).find((a) => a.activity_type === 'sowing');
+  }
+
+  it('withdraws an unsown plan, cancels its tasks and frees the parcel', async () => {
+    const { plan } = await seedPlan();
+    await pool.query("UPDATE parcels SET active_crop = 'Wheat' WHERE id = $1", [parcelId]);
+    const sowing = await sowingOf(plan);
+    const made = await as(owner).post(`/api/v1/plans/activities/${sowing.id}/task`, {});
+    const taskId = made.body.data.task.id;
+
+    const res = await as(owner).post(`/api/v1/plans/${plan.id}/replan`, {});
+    expect(res.status).toBe(200);
+    expect(res.body.data.cancelledTasks).toBe(1);
+
+    const closed = await planRepo.findPlanById(plan.id);
+    expect(closed.status).toBe('abandoned');
+    // Recorded as a change of crop, not a failed season.
+    expect(closed.close_reason).toMatch(/before sowing/);
+
+    // Cancelled, not deleted: the task and its history stay on the record.
+    const task = await as(owner).get(`/api/v1/tasks/${taskId}`);
+    expect(task.body.data.task.status).toBe('cancelled');
+    expect(task.body.data.task.events.at(-1).to_status).toBe('cancelled');
+
+    const { rows } = await pool.query('SELECT active_crop FROM parcels WHERE id = $1', [parcelId]);
+    expect(rows[0].active_crop).toBeNull();
+    expect((await seedPlan()).plan).not.toBeNull();
+  });
+
+  it('refuses once the sowing is marked done', async () => {
+    const { plan } = await seedPlan();
+    await as(owner).patch(`/api/v1/plans/activities/${(await sowingOf(plan)).id}/status`,
+                          { status: 'done' });
+
+    const listed = await as(owner).get(`/api/v1/plans?parcelId=${parcelId}&status=active`);
+    expect(listed.body.data.plans[0].season_started).toBe(true);
+
+    const res = await as(owner).post(`/api/v1/plans/${plan.id}/replan`, {});
+    expect(res.status).toBe(409);
+    expect(res.body.errors[0].field).toBe('plan');
+    expect((await planRepo.findPlanById(plan.id)).status).toBe('active');
+  });
+
+  it('refuses once the manager has started the sowing task, though the activity is not done', async () => {
+    // Finishing a task does not mark its activity done, so the activity alone
+    // would say "not started" for a field that is being sown.
+    const { plan } = await seedPlan();
+    const made = await as(owner).post(
+      `/api/v1/plans/activities/${(await sowingOf(plan)).id}/task`, {});
+    await as(manager).patch(`/api/v1/tasks/${made.body.data.task.id}/status`,
+                            { status: 'in_progress' });
+
+    expect((await as(owner).post(`/api/v1/plans/${plan.id}/replan`, {})).status).toBe(409);
+  });
+
+  it('leaves it to the landowner', async () => {
+    const { plan } = await seedPlan();
+    expect((await as(manager).post(`/api/v1/plans/${plan.id}/replan`, {})).status).toBe(403);
+    expect((await as(stranger).post(`/api/v1/plans/${plan.id}/replan`, {})).status).toBe(404);
+  });
+
+  it('lists a season still waiting for its manager', async () => {
+    const generated = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { areaAcres: 12.5 });
+    await planRepo.createPlan({
+      status: 'awaiting_manager', parcelId, cropId: 'wheat', cropName: 'Wheat', season: 'rabi',
+      sowingDate: generated.sowingDate, harvestDate: generated.harvestDate, areaAcres: 12.5,
+      generatedFrom: generated.generatedFrom, warnings: generated.warnings, createdBy: owner.id,
+    }, generated.activities);
+
+    const res = await as(owner).get(`/api/v1/plans?parcelId=${parcelId}&status=awaiting_manager`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.plans).toHaveLength(1);
+    expect(res.body.data.plans[0].season_started).toBe(false);
+  });
+});
+
 describe('the suggestion job', () => {
   it('nudges once about an activity falling due, not every run', async () => {
     const { plan } = await seedPlan();

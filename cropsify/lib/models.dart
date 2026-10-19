@@ -99,7 +99,12 @@ class Subtask {
   String title;
   String details;
   bool done;
-  Subtask({this.id, required this.title, this.details = '', this.done = false});
+
+  /// The worker the job is given to — their login id and name. Null: unassigned.
+  String? workerId;
+  String? workerName;
+  Subtask({this.id, required this.title, this.details = '', this.done = false,
+      this.workerId, this.workerName});
 }
 
 enum Priority { high, medium, low }
@@ -452,8 +457,13 @@ class ChatBubble {
   /// when the signal returns, and survives the app being closed meanwhile.
   final String? outboxId;
 
+  /// The server's message id, once it has one. Lets a message pushed live be
+  /// recognised if a re-read already brought it in.
+  final String? id;
+
   const ChatBubble({
     required this.me,
+    this.id,
     this.voice = false,
     this.text = '',
     this.dur = '',

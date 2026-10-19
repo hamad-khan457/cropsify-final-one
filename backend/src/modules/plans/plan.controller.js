@@ -61,6 +61,13 @@ async function abandon(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function replan(req, res, next) {
+  try {
+    const { plan, cancelledTasks } = await service.replanPlan(req.user.sub, req.params.id);
+    return success(res, { plan, cancelledTasks }, 'Plan withdrawn - choose a new crop');
+  } catch (err) { next(err); }
+}
+
 async function complete(req, res, next) {
   try {
     const plan = await service.completePlan(req.user.sub, req.params.id);
@@ -70,5 +77,5 @@ async function complete(req, res, next) {
 
 module.exports = {
   list, getOne, calendar, rescheduleActivity, setActivityStatus, createTask,
-  abandon, complete,
+  abandon, replan, complete,
 };

@@ -12,25 +12,31 @@ const SEASONS    = ['rabi','kharif','zaid'];
 //   coordinates - checked by parcel.geometry.js instead, which needs a database
 //                 connection to catch self-intersections. Doing it there is what
 //                 lets create and PATCH share one rule and one 422.
+//
+// The location and the soil-test values accept null, so a landowner correcting a
+// pH or NPK typed in by mistake can clear it rather than only overwrite it with
+// another guess.
+const nullable = { values: 'null' };
+
 const parcelFields = [
-  body('location').optional().trim().isLength({ max: 200 }),
+  body('location').optional(nullable).trim().isLength({ max: 200 }),
 
   body('soilType').optional()
     .isIn(SOIL_TYPES).withMessage(`Soil type must be one of: ${SOIL_TYPES.join(', ')}`),
 
-  body('phLevel').optional()
+  body('phLevel').optional(nullable)
     .isFloat({ min: 0, max: 14 }).withMessage('pH must be 0–14'),
 
-  body('soilEcDsM').optional()
+  body('soilEcDsM').optional(nullable)
     .isFloat({ min: 0, max: 100 }).withMessage('Soil salinity (EC) must be 0–100 dS/m'),
 
-  body('nitrogen').optional()
+  body('nitrogen').optional(nullable)
     .isFloat({ min: 0 }).withMessage('Nitrogen (N) must be a positive number'),
 
-  body('phosphorus').optional()
+  body('phosphorus').optional(nullable)
     .isFloat({ min: 0 }).withMessage('Phosphorus (P) must be a positive number'),
 
-  body('potassium').optional()
+  body('potassium').optional(nullable)
     .isFloat({ min: 0 }).withMessage('Potassium (K) must be a positive number'),
 
   body('irrigation').optional()

@@ -1,6 +1,6 @@
 const { body, param, query } = require('express-validator');
 
-const PLAN_STATUSES = ['active', 'completed', 'abandoned'];
+const PLAN_STATUSES = ['active', 'awaiting_manager', 'completed', 'abandoned'];
 const ACTIVITY_STATUSES = ['pending', 'task_created', 'done', 'skipped'];
 const PRIORITIES = ['high', 'medium', 'low'];
 

@@ -178,6 +178,53 @@ class WorkerRepository {
         'feedback': feedback.trim(),
       });
 
+  // ── Hiring ────────────────────────────────────────────────────────────────
+
+  /// Workers in the manager's region — or, with [query], anyone on Cropsify
+  /// matching it by name, area, skill or full phone number.
+  Future<WorkerDirectoryPage> directory({String? query, int limit = 30, int offset = 0}) async {
+    final params = <String>[
+      if (query != null && query.trim().isNotEmpty) 'q=${Uri.encodeComponent(query.trim())}',
+      'limit=$limit',
+      if (offset > 0) 'offset=$offset',
+    ];
+    final res = await _api.authGet('${ApiConfig.workerDirectory}?${params.join('&')}');
+    final data = res['data'] as Map<String, dynamic>;
+    return WorkerDirectoryPage(
+      region: (data['region'] as List? ?? const []).map((r) => '$r').toList(),
+      workers: (data['workers'] as List? ?? const [])
+          .map((w) => WorkerCandidate.fromJson(w as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  /// The signed-in worker's own listing.
+  Future<WorkerProfile> myProfile() async {
+    final res = await _api.authGet(ApiConfig.workerMyProfile);
+    return _profile(res);
+  }
+
+  /// Fields left null are kept; an empty [location] clears it.
+  Future<WorkerProfile> updateMyProfile({
+    String? location,
+    List<String>? skills,
+    int? yearsExperience,
+    bool? isAvailable,
+  }) async {
+    final res = await _api.authPut(ApiConfig.workerMyProfile, {
+      if (location != null) 'location': location.trim(),
+      if (skills != null) 'skills': skills,
+      if (yearsExperience != null) 'yearsExperience': yearsExperience,
+      if (isAvailable != null) 'isAvailable': isAvailable,
+    });
+    return _profile(res);
+  }
+
+  WorkerProfile _profile(Map<String, dynamic> res) {
+    final data = res['data'] as Map<String, dynamic>;
+    return WorkerProfile.fromJson(data['profile'] as Map<String, dynamic>);
+  }
+
   WorkerModel _worker(Map<String, dynamic> res) {
     final data = res['data'] as Map<String, dynamic>;
     return WorkerModel.fromJson(data['worker'] as Map<String, dynamic>);

@@ -86,6 +86,19 @@ async function getForUser(id, userId) {
       && await require('../users/users.service').canSeeProfilePhoto(id)) {
     return attachment;
   }
+  // Task proof is what the landowner judges the work by, so anyone who can open
+  // the task can see its photos. The tasks module decides; required lazily for
+  // the same reason as messages.
+  if (attachment.kind === 'task_proof'
+      && await require('../tasks/task.service').canSeeProof(userId, id)) {
+    return attachment;
+  }
+  // An expense receipt is the proof behind a claim the landowner approves or
+  // rejects, so anyone who can read the expense's parcel can see it.
+  if (attachment.kind === 'expense_receipt'
+      && await require('../finance/finance.service').canSeeReceipt(userId, id)) {
+    return attachment;
+  }
   // A salary receipt is seen by the manager it was paid to as well as the
   // landowner who uploaded it.
   if (attachment.kind === 'salary_receipt'

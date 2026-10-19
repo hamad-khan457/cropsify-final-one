@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'logout_sheet.dart';
+import 'profile_screen.dart';
 import 'support/help_center.dart';
 
 /// Detail page behind each row of the profile settings list. Each section has
@@ -30,6 +31,19 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   ];
 
   late Map<String, bool> toggles = {for (final t in _notifPrefs) t.key: t.on};
+
+  /// Urdu names of the switches, for the worker app.
+  static const _notifLabelsUr = {
+    'push': 'فون پر اطلاع',
+    'email': 'ای میل خلاصہ',
+    'sms': 'ایس ایم ایس',
+    'quiet': 'خاموش اوقات',
+  };
+
+  /// The worker app in Urdu (see [AppState.workerUrdu]). Billing is never
+  /// shown to a worker, so it stays English.
+  bool get _ur => context.read<AppState>().workerUrdu;
+  String _t(String en, String ur) => _ur ? ur : en;
 
   /// What the server can deliver on right now (push, email, sms, phone), from
   /// the same call as the switches. Empty until loaded — no warnings are shown
@@ -89,7 +103,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
         }
       });
     } catch (_) {
-      if (mounted) showToast(context, 'Could not load your saved preferences');
+      if (mounted) showToast(context, _t('Could not load your saved preferences', 'محفوظ ترتیبات نہیں مل سکیں'));
     }
   }
 
@@ -111,12 +125,21 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     } catch (_) {
       if (!mounted) return;
       setState(() => toggles[key] = !on);
-      showToast(context, 'Could not save — check your connection');
+      showToast(context, _t('Could not save — check your connection', 'محفوظ نہیں ہوا — سگنل دیکھیں'));
     }
   }
 
   /// What a change means, in a line.
-  String _confirmation(String key, bool on) => switch (key) {
+  String _confirmation(String key, bool on) => _ur
+      ? switch (key) {
+          'push' => on ? 'فون پر اطلاعات آن' : 'فون پر اطلاعات بند — اطلاعات ایپ میں ملتی رہیں گی',
+          'email' => on ? 'ای میل خلاصہ آن — اگلا شام 7 بجے' : 'ای میل خلاصہ بند',
+          'sms' => on
+              ? (_channels['sms'] == true ? 'اہم اطلاعات کے لیے ایس ایم ایس آن' : 'محفوظ — ایس ایم ایس سروس شروع ہونے پر آئیں گے')
+              : 'ایس ایم ایس بند',
+          _ => on ? 'خاموش اوقات آن، رات 10 سے صبح 6' : 'خاموش اوقات بند',
+        }
+      : switch (key) {
         'push' => on ? 'Push notifications on' : 'Push notifications off — alerts stay in the app',
         'email' => on ? 'Email summary on — next one at 7 PM' : 'Email summary off',
         'sms' => on
@@ -125,7 +148,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                 : 'Saved — SMS will start once a paid SMS gateway is enabled')
             : 'SMS off',
         _ => on ? 'Quiet hours on, 10 PM – 6 AM' : 'Quiet hours off',
-      };
+        };
 
   /// The line under each switch: what it really does here, and anything in the
   /// way. Notes appear only once the server has said what is available.
@@ -133,6 +156,38 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final loaded = _channels.isNotEmpty;
     final email = app.user?.email;
     final phone = app.user?.phone;
+    if (_ur) {
+      return switch (key) {
+        'push' => (
+            desc: 'اس فون پر اطلاعات، چاہے ایپ بند ہو',
+            note: !loaded
+                ? null
+                : _channels['push'] != true
+                    ? 'سرور پر ابھی یہ سہولت نہیں — اطلاعات ایپ میں ملتی رہیں گی۔'
+                    : !app.pushActive
+                        ? 'اس فون پر Cropsify کی اطلاعات بند ہیں — فون کی سیٹنگز میں اجازت دیں۔'
+                        : null,
+          ),
+        'email' => (
+            desc: 'شام 7 بجے روزانہ خلاصہ، صرف جس دن کوئی خبر ہو',
+            note: loaded && _channels['email'] != true ? 'سرور پر ای میل کی سہولت نہیں۔' : null,
+          ),
+        'sms' => (
+            desc: 'اہم اطلاعات ٹیکسٹ پیغام سے — موسم، فصل کی بیماری، رکا ہوا کام',
+            note: !loaded
+                ? null
+                : _channels['phone'] != true
+                    ? 'ٹیکسٹ پانے کے لیے پروفائل میں موبائل نمبر (03XXXXXXXXX) لکھیں۔'
+                    : _channels['sms'] != true
+                        ? 'اس کے لیے ایس ایم ایس سروس چاہیے جو ابھی شروع نہیں۔ آپ کی پسند محفوظ ہے۔'
+                        : null,
+          ),
+        _ => (
+            desc: 'رات 10 سے صبح 6 تک خاموش',
+            note: 'ضروری اطلاعات (موسم، فصل کی بیماری، رکا ہوا کام) پھر بھی آئیں گی۔',
+          ),
+      };
+    }
     return switch (key) {
       'push' => (
           desc: 'Alerts on this phone, even when Cropsify is closed',
@@ -168,12 +223,15 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    final ur = context.watch<AppState>().workerUrdu;
+    return Directionality(
+      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           children: [
-            SubScreenHeader(title: widget.title),
+            SubScreenHeader(title: settingsRowLabel(widget.title, ur)),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
@@ -189,6 +247,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -212,7 +271,8 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t.label, style: AppText.sans(size: 13.5, weight: FontWeight.w600)),
+                    Text(_ur ? _notifLabelsUr[t.key]! : t.label,
+                        style: _ur ? AppText.urdu(size: 15, height: 1.7) : AppText.sans(size: 13.5, weight: FontWeight.w600)),
                     const SizedBox(height: 2),
                     Text(_describe(t.key, app).desc,
                         style: AppText.sans(
@@ -247,12 +307,12 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final items = app.outbox.items;
     final last = app.lastSyncedAt;
     final status = app.isOffline
-        ? 'Offline'
+        ? _t('Offline', 'آف لائن')
         : app.syncing
-            ? 'Syncing…'
+            ? _t('Syncing…', 'بھیج رہے ہیں…')
             : items.isEmpty
-                ? 'Up to date'
-                : '${items.length} waiting';
+                ? _t('Up to date', 'سب بھیج دیا گیا')
+                : _t('${items.length} waiting', '${items.length} بھیجنے باقی');
     final statusColor = app.isOffline || items.any((i) => i.failed) ? AppColors.clay : AppColors.moss;
 
     return [
@@ -267,13 +327,21 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Kicker('Status — $status', color: statusColor, size: 8.5, track: .18),
+            Kicker(_t('Status — $status', 'حالت — $status'), color: statusColor, size: 8.5, track: .18),
             const SizedBox(height: 8),
-            Text(last == null ? 'Not synced yet' : 'Last synced ${_when(last)}',
-                style: AppText.serif(size: 22)),
+            Text(
+                last == null
+                    ? _t('Not synced yet', 'ابھی تک ہم آہنگ نہیں ہوا')
+                    : _t('Last synced ${_when(last)}', 'آخری بار ${_when(last)}'),
+                style: _ur ? AppText.urdu(size: 20, height: 1.9) : AppText.serif(size: 22)),
             const SizedBox(height: 6),
             Text(
-              app.isOffline
+              _ur
+                  ? (app.isOffline
+                      ? 'سگنل نہیں۔ آپ وہی دیکھ رہے ہیں جو آخری بار ملا تھا۔ حاضری، کام کے نشان، '
+                          'تصویری ثبوت اور پیغامات اس فون میں محفوظ ہیں اور سگنل آتے ہی خود بھیج دیے جائیں گے۔'
+                      : 'ایپ کھلتے ہی معلومات تازہ ہو جاتی ہیں۔ سگنل کے بغیر کیا گیا کام سگنل آتے ہی خود بھیج دیا جاتا ہے۔')
+                  : app.isOffline
                   ? 'No connection. You are seeing your farm as it was at the last sync. '
                       'Check-ins, job ticks, proof photos, expenses and messages are saved on '
                       'this phone and sent automatically when the signal returns.'
@@ -286,7 +354,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
       ),
       if (items.isNotEmpty) ...[
         const SizedBox(height: 18),
-        Kicker('Waiting on this phone · ${items.length}', size: 9, track: .2),
+        Kicker(_t('Waiting on this phone · ${items.length}', 'اس فون میں باقی · ${items.length}'), size: 9, track: .2),
         const SizedBox(height: 4),
         for (final item in items)
           Container(
@@ -305,12 +373,15 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(item.label, style: AppText.sans(size: 13, weight: FontWeight.w600)),
+                      Text(_ur ? item.labelUr : item.label,
+                          style: _ur ? AppText.urdu(size: 14, height: 1.7) : AppText.sans(size: 13, weight: FontWeight.w600)),
                       const SizedBox(height: 2),
                       Text(
                         item.failed
-                            ? 'Not accepted: ${item.lastError ?? 'refused by the server'}'
-                            : 'Saved ${_when(item.createdAt)} · will send automatically',
+                            ? _t('Not accepted: ${item.lastError ?? 'refused by the server'}',
+                                'قبول نہیں ہوا: ${item.lastError ?? 'سرور نے انکار کیا'}')
+                            : _t('Saved ${_when(item.createdAt)} · will send automatically',
+                                '${_when(item.createdAt)} محفوظ ہوا · خود بھیج دیا جائے گا'),
                         style: AppText.sans(
                             size: 11.5,
                             color: item.failed ? AppColors.clay : AppColors.muted,
@@ -321,10 +392,10 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                   ),
                 ),
                 if (item.failed)
-                  TextButton(onPressed: () => app.retryQueued(item.id), child: const Text('Retry')),
+                  TextButton(onPressed: () => app.retryQueued(item.id), child: Text(_t('Retry', 'دوبارہ'))),
                 TextButton(
-                  onPressed: () => _confirmDiscard(app, item.id, item.label),
-                  child: const Text('Discard'),
+                  onPressed: () => _confirmDiscard(app, item.id, _ur ? item.labelUr : item.label),
+                  child: Text(_t('Discard', 'ہٹا دیں')),
                 ),
               ],
             ),
@@ -332,7 +403,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
       ],
       const SizedBox(height: 18),
       PrimaryButton(
-        label: app.syncing ? 'Syncing…' : 'Sync now',
+        label: app.syncing ? _t('Syncing…', 'بھیج رہے ہیں…') : _t('Sync now', 'ابھی بھیجیں'),
         height: 54,
         track: .22,
         // Sends what is waiting, then reloads everything for this role.
@@ -340,7 +411,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
             ? null
             : () async {
                 if (!app.isAuthenticated) {
-                  showToast(context, 'Sign in to load your farm’s data');
+                  showToast(context, _t('Sign in to load your farm’s data', 'معلومات کے لیے سائن ان کریں'));
                   return;
                 }
                 final result = await app.syncNow();
@@ -348,12 +419,14 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                 showToast(
                     context,
                     result == null
-                        ? 'Already syncing'
+                        ? _t('Already syncing', 'پہلے سے بھیج رہے ہیں')
                         : result.offline || app.isOffline
-                            ? 'Still offline — everything stays saved on the phone'
+                            ? _t('Still offline — everything stays saved on the phone',
+                                'ابھی بھی سگنل نہیں — سب کچھ فون میں محفوظ ہے')
                             : result.sent > 0
-                                ? 'Sent ${result.sent} saved item${result.sent == 1 ? '' : 's'} and reloaded'
-                                : 'Up to date — reloaded from the server');
+                                ? _t('Sent ${result.sent} saved item${result.sent == 1 ? '' : 's'} and reloaded',
+                                    '${result.sent} محفوظ چیزیں بھیج دی گئیں')
+                                : _t('Up to date — reloaded from the server', 'سب تازہ ہے'));
               },
       ),
     ];
@@ -364,12 +437,15 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: AppColors.paper,
-        title: Text('Discard this?', style: AppText.serif(size: 20)),
-        content: Text('“$label” will not be sent and cannot be recovered.',
-            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
+        title: Text(_t('Discard this?', 'اسے ہٹا دیں؟'),
+            style: _ur ? AppText.urdu(size: 18, height: 1.8) : AppText.serif(size: 20)),
+        content: Text(_t('“$label” will not be sent and cannot be recovered.', '“$label” نہیں بھیجا جائے گا اور واپس نہیں آئے گا۔'),
+            style: _ur
+                ? AppText.urdu(size: 14, color: AppColors.body, height: 1.9)
+                : AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Keep')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Discard')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(_t('Keep', 'رہنے دیں'))),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(_t('Discard', 'ہٹا دیں'))),
         ],
       ),
     );
@@ -377,15 +453,15 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   }
 
   /// "today, 9:41 AM", "yesterday, 6:05 PM", "12/10, 7:30 AM".
-  static String _when(DateTime at) {
+  String _when(DateTime at) {
     final l = at.toLocal();
     final now = DateTime.now();
     final hh = l.hour % 12 == 0 ? 12 : l.hour % 12;
     final clock = '$hh:${l.minute.toString().padLeft(2, '0')} ${l.hour < 12 ? 'AM' : 'PM'}';
     final today = DateTime(now.year, now.month, now.day);
     final day = DateTime(l.year, l.month, l.day);
-    if (day == today) return 'today, $clock';
-    if (day == today.subtract(const Duration(days: 1))) return 'yesterday, $clock';
+    if (day == today) return _t('today, $clock', 'آج، $clock');
+    if (day == today.subtract(const Duration(days: 1))) return _t('yesterday, $clock', 'کل، $clock');
     return '${l.day}/${l.month}, $clock';
   }
 
@@ -406,7 +482,8 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     } on AppException catch (e) {
       if (mounted) {
         setState(() => _sessionsError = e.isNetwork
-            ? 'Connect to the internet to see the devices logged in to your account.'
+            ? _t('Connect to the internet to see the devices logged in to your account.',
+                'اپنے اکاؤنٹ والے فون دیکھنے کے لیے انٹرنیٹ سے جڑیں۔')
             : e.message);
       }
     } finally {
@@ -421,7 +498,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final others = sessions?.where((s) => !s.current).toList() ?? const <DeviceSession>[];
 
     return [
-      const Kicker('Where you’re logged in', size: 9, track: .2),
+      Kicker(_t('Where you’re logged in', 'آپ کہاں سائن ان ہیں'), size: 9, track: .2),
       const SizedBox(height: 6),
       if (_sessionsError != null) ...[
         Container(
@@ -434,7 +511,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
               Text(_sessionsError!,
                   style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
               const SizedBox(height: 8),
-              TextButton(onPressed: _loadSessions, child: const Text('Try again')),
+              TextButton(onPressed: _loadSessions, child: Text(_t('Try again', 'دوبارہ کوشش کریں'))),
             ],
           ),
         ),
@@ -451,25 +528,35 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
         const SizedBox(height: 22),
         if (others.isNotEmpty) ...[
           OutlineActionButton(
-            label: others.length == 1 ? 'Log out the other device' : 'Log out all ${others.length} other devices',
+            label: _ur
+                ? 'باقی ${others.length} فون سائن آؤٹ کریں'
+                : others.length == 1
+                    ? 'Log out the other device'
+                    : 'Log out all ${others.length} other devices',
             height: 54,
             color: AppColors.clay,
             borderColor: const Color(0xFFE4CFC8),
             onTap: () => _logoutOthers(others.length),
           ),
           const SizedBox(height: 6),
-          Text('This phone stays logged in. The others are sent to their login screen straight away.',
-              style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
+          Text(
+              _t('This phone stays logged in. The others are sent to their login screen straight away.',
+                  'یہ فون سائن ان رہے گا۔ باقی فون فوراً سائن آؤٹ ہو جائیں گے۔'),
+              style: _ur
+                  ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
+                  : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
           const SizedBox(height: 18),
         ] else
           Padding(
             padding: const EdgeInsets.only(bottom: 18),
-            child: Text('Only this phone is logged in to your account.',
-                style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+            child: Text(_t('Only this phone is logged in to your account.', 'آپ کا اکاؤنٹ صرف اسی فون پر کھلا ہے۔'),
+                style: _ur
+                    ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
+                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
           ),
       ],
       PrimaryButton(
-        label: 'Log out of this device',
+        label: _t('Log out of this device', 'اس فون سے سائن آؤٹ'),
         height: 54,
         background: AppColors.clay,
         onTap: () => showLogoutSheet(context),
@@ -509,8 +596,8 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                   const SizedBox(height: 3),
                   Text(
                     [
-                      s.location ?? 'Location unknown',
-                      s.current ? 'This device' : _lastActive(s.lastActiveAt),
+                      s.location ?? _t('Location unknown', 'مقام معلوم نہیں'),
+                      s.current ? _t('This device', 'یہ فون') : _lastActive(s.lastActiveAt),
                     ].join(' · '),
                     style: AppText.sans(
                         size: 12,
@@ -520,7 +607,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                   const SizedBox(height: 2),
                   Text(
                     [
-                      if (s.startedAt != null) 'Logged in ${_loginTime(s.startedAt!)}',
+                      if (s.startedAt != null) _t('Logged in ${_loginTime(s.startedAt!)}', 'سائن ان ${_loginTime(s.startedAt!)}'),
                       if (s.system.isNotEmpty) s.system,
                     ].join(' · '),
                     style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400),
@@ -540,7 +627,9 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final logout = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: AppColors.paper,
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => Directionality(
+        textDirection: _ur ? TextDirection.rtl : TextDirection.ltr,
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
           child: Column(
@@ -550,9 +639,9 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
               Text(s.model, style: AppText.serif(size: 24)),
               const SizedBox(height: 10),
               for (final line in [
-                s.location ?? 'Location unknown',
-                if (s.startedAt != null) 'Logged in ${_loginTime(s.startedAt!)}',
-                'Last active ${_lastActive(s.lastActiveAt)}',
+                s.location ?? _t('Location unknown', 'مقام معلوم نہیں'),
+                if (s.startedAt != null) _t('Logged in ${_loginTime(s.startedAt!)}', 'سائن ان ${_loginTime(s.startedAt!)}'),
+                _t('Last active ${_lastActive(s.lastActiveAt)}', 'آخری بار ${_lastActive(s.lastActiveAt)}'),
                 if (s.system.isNotEmpty) s.system,
               ])
                 Padding(
@@ -561,11 +650,13 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                       style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
                 ),
               const SizedBox(height: 10),
-              Text('Not you? Log it out and change your password.',
-                  style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
+              Text(_t('Not you? Log it out and change your password.', 'یہ آپ نہیں؟ اسے سائن آؤٹ کریں اور پاس ورڈ بدلیں۔'),
+                  style: _ur
+                      ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
+                      : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
               const SizedBox(height: 18),
               PrimaryButton(
-                label: 'Log out',
+                label: _t('Log out', 'سائن آؤٹ'),
                 height: 52,
                 background: AppColors.clay,
                 onTap: () => Navigator.pop(ctx, true),
@@ -574,15 +665,16 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
           ),
         ),
       ),
+      ),
     );
     if (logout != true || !mounted) return;
     try {
       await context.read<AppState>().logoutDevice(s.id);
       if (!mounted) return;
-      showToast(context, '${s.model} has been logged out');
+      showToast(context, _t('${s.model} has been logged out', '${s.model} سائن آؤٹ ہو گیا'));
       await _loadSessions();
     } on AppException catch (e) {
-      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when online' : e.message);
+      if (mounted) showToast(context, e.isNetwork ? _t('No connection — try again when online', 'سگنل نہیں — بعد میں کوشش کریں') : e.message);
     }
   }
 
@@ -591,13 +683,20 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.paper,
-        title: Text(count == 1 ? 'Log out the other device?' : 'Log out $count other devices?',
-            style: AppText.serif(size: 20)),
-        content: Text('Every device except this phone will be logged out straight away.',
-            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
+        title: Text(
+            _ur
+                ? 'باقی $count فون سائن آؤٹ کریں؟'
+                : count == 1
+                    ? 'Log out the other device?'
+                    : 'Log out $count other devices?',
+            style: _ur ? AppText.urdu(size: 18, height: 1.8) : AppText.serif(size: 20)),
+        content: Text(_t('Every device except this phone will be logged out straight away.', 'اس فون کے سوا سب فون فوراً سائن آؤٹ ہو جائیں گے۔'),
+            style: _ur
+                ? AppText.urdu(size: 14, color: AppColors.body, height: 1.9)
+                : AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('Cancel', 'واپس'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_t('Log out', 'سائن آؤٹ'))),
         ],
       ),
     );
@@ -605,10 +704,14 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     try {
       final n = await context.read<AppState>().logoutOtherDevices();
       if (!mounted) return;
-      showToast(context, n == 0 ? 'No other devices were logged in' : 'Logged out $n device${n == 1 ? '' : 's'}');
+      showToast(
+          context,
+          _ur
+              ? (n == 0 ? 'کوئی اور فون سائن ان نہیں تھا' : '$n فون سائن آؤٹ ہو گئے')
+              : (n == 0 ? 'No other devices were logged in' : 'Logged out $n device${n == 1 ? '' : 's'}'));
       await _loadSessions();
     } on AppException catch (e) {
-      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when online' : e.message);
+      if (mounted) showToast(context, e.isNetwork ? _t('No connection — try again when online', 'سگنل نہیں — بعد میں کوشش کریں') : e.message);
     }
   }
 
@@ -623,13 +726,13 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   }
 
   /// "Active now", "5 min ago", "3 h ago", "2 days ago".
-  static String _lastActive(DateTime? at) {
-    if (at == null) return 'activity unknown';
+  String _lastActive(DateTime? at) {
+    if (at == null) return _t('activity unknown', 'معلوم نہیں');
     final d = DateTime.now().difference(at);
-    if (d.inMinutes < 5) return 'Active now';
-    if (d.inMinutes < 60) return '${d.inMinutes} min ago';
-    if (d.inHours < 24) return '${d.inHours} h ago';
-    return d.inDays == 1 ? 'yesterday' : '${d.inDays} days ago';
+    if (d.inMinutes < 5) return _t('Active now', 'ابھی فعال');
+    if (d.inMinutes < 60) return _t('${d.inMinutes} min ago', '${d.inMinutes} منٹ پہلے');
+    if (d.inHours < 24) return _t('${d.inHours} h ago', '${d.inHours} گھنٹے پہلے');
+    return d.inDays == 1 ? _t('yesterday', 'کل') : _t('${d.inDays} days ago', '${d.inDays} دن پہلے');
   }
 
   // ---- Billing & plan ----
@@ -677,7 +780,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
         showToast(context, 'Could not open the Safepay page — no browser found');
       }
     } on AppException catch (e) {
-      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when online' : e.message);
+      if (mounted) showToast(context, e.isNetwork ? _t('No connection — try again when online', 'سگنل نہیں — بعد میں کوشش کریں') : e.message);
     } finally {
       if (mounted) setState(() => _billingBusy = false);
     }
@@ -701,7 +804,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                       ? 'Plan updated'
                       : 'Not paid yet — finish the payment on the Safepay page');
     } on AppException catch (e) {
-      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when online' : e.message);
+      if (mounted) showToast(context, e.isNetwork ? _t('No connection — try again when online', 'سگنل نہیں — بعد میں کوشش کریں') : e.message);
     } finally {
       if (mounted) setState(() => _billingBusy = false);
     }
