@@ -46,6 +46,25 @@ const as = (u) => ({
   del:   (p) => request(app).delete(p).set('Authorization', `Bearer ${u.token}`),
 });
 
+/**
+ * A worker's job made ready the way FR5.18/FR5.20 require — every step in
+ * order, then a photo with a GPS fix — so the worker's "done" is accepted.
+ */
+async function readyJob(w, subtaskId) {
+  const auth = (r) => r.set('Authorization', `Bearer ${w.token}`);
+  const job = (await auth(request(app).get('/api/v1/tasks/subtasks/mine'))).body.data.subtasks
+    .find((s) => s.id === subtaskId);
+  for (let n = 1; n <= job.step_count; n += 1) {
+    await auth(request(app).post(`/api/v1/tasks/subtasks/${subtaskId}/steps`)).send({ step: n });
+  }
+  const up = await auth(request(app).post('/api/v1/attachments'))
+    .field('kind', 'task_proof').field('lat', '33.6').field('lng', '73.0')
+    .attach('file', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 3)]),
+      { filename: 'done.jpg', contentType: 'image/jpeg' });
+  await auth(request(app).post(`/api/v1/tasks/subtasks/${subtaskId}/proof`))
+    .send({ attachmentId: up.body.data.attachment.id });
+}
+
 async function photo(user) {
   const res = await request(app).post('/api/v1/attachments')
     .set('Authorization', `Bearer ${user.token}`)
@@ -180,16 +199,29 @@ describe('the whole task, start to finish', () => {
       const mine = (await as(w).get('/api/v1/tasks/subtasks/mine')).body.data.subtasks
         .filter((s) => s.task_id === taskId);
       expect(mine).toHaveLength(1);
+      await readyJob(w, mine[0].id);
       expect((await as(w).patch(`/api/v1/tasks/subtasks/${mine[0].id}`, { isDone: true })).status)
         .toBe(200);
     }
     expect((await detail(owner, taskId)).subtasks.every((s) => s.is_done)).toBe(true);
   });
 
+  // The photos the two workers took when they finished their jobs (FR5.20).
+  let workerPhotoIds = [];
+  const managerPhotos = async () => (await detail(manager, taskId)).attachments
+    .filter((a) => !workerPhotoIds.includes(a.id));
+
   it('5. the manager photographs the work and replaces a bad photo', async () => {
+    // Each worker's job photo is already on the task as proof.
+    workerPhotoIds = (await detail(manager, taskId)).attachments.map((a) => a.id);
+    expect(workerPhotoIds).toHaveLength(2);
+    // It is the worker's evidence: the manager cannot take it off.
+    expect((await as(manager).del(`/api/v1/tasks/${taskId}/attachments/${workerPhotoIds[0]}`)).status)
+      .toBe(404);
+
     const blurred = await attach(manager, taskId);
     await attach(manager, taskId);
-    expect((await detail(manager, taskId)).attachments).toHaveLength(2);
+    expect(await managerPhotos()).toHaveLength(2);
 
     // Nobody else can take the manager's photo off the task.
     expect((await as(owner).del(`/api/v1/tasks/${taskId}/attachments/${blurred}`)).status).toBe(404);
@@ -201,7 +233,7 @@ describe('the whole task, start to finish', () => {
     expect(rows).toHaveLength(0); // the file went with it
 
     await attach(manager, taskId);
-    expect((await detail(manager, taskId)).attachments).toHaveLength(2);
+    expect(await managerPhotos()).toHaveLength(2);
   });
 
   it('6. the landowner can open the photos; a stranger cannot', async () => {
@@ -242,7 +274,7 @@ describe('the whole task, start to finish', () => {
     expect(await notified(manager.id, 'task_rejected')).toContain('Needs redoing: Apply potassium');
 
     // Photos can change again while it is back with the manager.
-    const [old] = (await detail(manager, taskId)).attachments;
+    const [old] = await managerPhotos();
     expect((await as(manager).del(`/api/v1/tasks/${taskId}/attachments/${old.id}`)).status).toBe(200);
     await attach(manager, taskId);
 
@@ -257,7 +289,7 @@ describe('the whole task, start to finish', () => {
     expect(res.body.data.task.status).toBe('approved');
     expect(await notified(manager.id, 'task_approved')).toContain('Approved: Apply potassium');
 
-    const [p] = (await detail(manager, taskId)).attachments;
+    const [p] = await managerPhotos();
     expect((await as(manager).del(`/api/v1/tasks/${taskId}/attachments/${p.id}`)).status).toBe(422);
     expect((await as(owner).patch(`/api/v1/tasks/${taskId}`, { title: 'Changed' })).status).toBe(422);
     expect((await as(owner).del(`/api/v1/tasks/${taskId}`)).status).toBe(409);

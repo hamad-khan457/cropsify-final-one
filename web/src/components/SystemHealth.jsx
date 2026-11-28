@@ -23,6 +23,8 @@ const LABELS = {
   reschedule_for_weather: 'Weather calendar reschedules',
   suggest_activities:     'Calendar task suggestions',
   daily_briefings:        'Morning briefings',
+  push_announcements:     'Announcement push',
+  send_scheduled_reports: 'Scheduled reports',
 };
 
 export default function SystemHealth() {
@@ -68,12 +70,15 @@ export default function SystemHealth() {
 }
 
 function variantFor(job) {
+  if (job.switchedOff) return 'gray';
   if (job.status === 'failed') return 'red';
   if (job.status === 'never run') return 'gray';
   return job.stale ? 'amber' : 'green';
 }
 
 function labelFor(job) {
+  // Switched off in System settings: not a fault, and not to be read as one.
+  if (job.switchedOff) return 'switched off';
   if (job.status === 'failed') return 'failed';
   if (job.status === 'never run') return 'never run';
   return job.stale ? 'stale' : 'ok';

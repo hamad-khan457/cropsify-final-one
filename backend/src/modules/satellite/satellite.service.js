@@ -34,9 +34,13 @@ const num = (v) => (v === null || v === undefined ? null : Number(v));
 // Step 7 — the investigation task
 // ---------------------------------------------------------------------------
 
-/** FE-4: one tap from the task to navigation. */
+/**
+ * FE-4: one tap from the task to navigation. A directions link, not a search
+ * link: search only drops a pin, and the manager then has to find the route
+ * button; `dir` opens turn-by-turn from wherever the phone is.
+ */
 function mapsUrl(lat, lng) {
-  return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}`;
 }
 
 /**

@@ -121,7 +121,9 @@ async function createTicket(user, body) {
     message: body.message,
     attachmentId,
   });
-  return getTicket(user, ticket.id);
+  const created = await getTicket(user, ticket.id);
+  await screenForModeration(user.sub, created.messages[0]);
+  return created;
 }
 
 async function listTickets(user) {
@@ -139,7 +141,8 @@ async function reply(user, id, body) {
   const ticket = await repo.findTicket(id);
   if (!ticket || ticket.user_id !== user.sub) throw notFound();
   const attachmentId = await checkPhoto(body.attachmentId, user.sub);
-  await repo.addMessage(id, { authorId: user.sub, fromStaff: false, body: body.body, attachmentId });
+  const { message } = await repo.addMessage(id, { authorId: user.sub, fromStaff: false, body: body.body, attachmentId });
+  await screenForModeration(user.sub, message);
   return getTicket(user, id);
 }
 
@@ -151,6 +154,14 @@ async function rate(user, id, { rating, note }) {
   }
   await repo.rate(id, rating, note);
   return getTicket(user, id);
+}
+
+/** The word list reads what users write to the team too (FE-2); staff replies are not screened. */
+async function screenForModeration(userId, message) {
+  if (!message) return;
+  await require('../moderation/moderation.service').screen({
+    entityType: 'support_message', entityId: message.id, ownerId: userId, text: message.body,
+  });
 }
 
 /** The user does not need the team's view of them (name, phone) echoed back. */

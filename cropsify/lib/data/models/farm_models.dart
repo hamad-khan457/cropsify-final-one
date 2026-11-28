@@ -110,6 +110,9 @@ class MessageModel {
   final DateTime? readAt;
   final DateTime? createdAt;
 
+  /// Hidden by a moderator: the server sends no words and no audio.
+  final bool hidden;
+
   const MessageModel({
     required this.id,
     required this.threadId,
@@ -121,6 +124,7 @@ class MessageModel {
     this.durationMs,
     this.readAt,
     this.createdAt,
+    this.hidden = false,
   });
 
   factory MessageModel.fromJson(Map<String, dynamic> j) => MessageModel(
@@ -134,6 +138,7 @@ class MessageModel {
         durationMs: _i(j['duration_ms']),
         readAt: _date(j['read_at']),
         createdAt: _date(j['created_at']),
+        hidden: j['hidden_at'] != null,
       );
 
   bool get isVoice => kind == 'voice';
@@ -142,7 +147,8 @@ class MessageModel {
         id: id,
         me: myUserId != null && senderId == myUserId,
         text: body,
-        voice: isVoice,
+        hidden: hidden,
+        voice: isVoice && !hidden,
         audioId: attachmentId,
         durationMs: durationMs,
         dur: isVoice ? formatVoiceDuration(durationMs ?? 0) : '',
@@ -1044,6 +1050,7 @@ class NotificationModel {
         'calendar_rescheduled' => (icon: Icons.event_repeat_outlined, tone: AppColors.amber, tag: 'CALENDAR'),
         'plan_started' => (icon: Icons.event_available_outlined, tone: AppColors.forest, tag: 'SEASON'),
         'plan_awaiting_manager' => (icon: Icons.person_search_outlined, tone: AppColors.amber, tag: 'SEASON'),
+        'crop_suggestion' => (icon: Icons.autorenew, tone: AppColors.moss, tag: 'NEXT CROP'),
         'daily_briefing' => (icon: Icons.wb_sunny_outlined, tone: AppColors.brassDeep, tag: 'BRIEFING'),
         'manager_assigned' => (icon: Icons.person_add_alt, tone: AppColors.forest, tag: 'MANAGER'),
         _ => (icon: Icons.notifications_none, tone: AppColors.moss, tag: 'UPDATE'),

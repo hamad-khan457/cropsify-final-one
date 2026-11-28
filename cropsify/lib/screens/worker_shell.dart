@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/listen_button.dart';
 import '../widgets/profile_avatar.dart';
 import 'ai_chat_screen.dart';
 import 'messages_screen.dart';
@@ -18,15 +20,16 @@ class WorkerShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final l = AppLocalizations.of(context);
     final rtl = app.lang == 'ur';
     // Messages is the fifth nav item in the mock; it pushes a screen rather
     // than switching tabs, so it owns no index in the IndexedStack.
     final navItems = [
-      (Icons.home_outlined, rtl ? 'آج' : 'Today'),
-      (Icons.task_alt_outlined, rtl ? 'کام' : 'Tasks'),
-      (Icons.schedule_outlined, rtl ? 'حاضری' : 'Attend'),
-      (Icons.account_balance_wallet_outlined, rtl ? 'بٹوہ' : 'Wallet'),
-      (Icons.chat_bubble_outline, rtl ? 'پیغامات' : 'Messages'),
+      (Icons.home_outlined, l.workerToday),
+      (Icons.task_alt_outlined, l.workerTasks),
+      (Icons.schedule_outlined, l.workerAttend),
+      (Icons.account_balance_wallet_outlined, l.workerWallet),
+      (Icons.chat_bubble_outline, l.workerMessages),
     ];
 
     return Scaffold(
@@ -44,7 +47,7 @@ class WorkerShell extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(rtl ? 'ورکر' : 'Worker', style: AppText.kicker(size: 9)),
+                        Text(l.workerKicker, style: AppText.kicker(size: 9)),
                         const SizedBox(height: 2),
                         Text(app.displayName,
                             maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.serif(size: 20)),
@@ -57,7 +60,7 @@ class WorkerShell extends StatelessWidget {
                       onTap: () =>
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
                   const SizedBox(width: 14),
-                  _LangButton(label: rtl ? 'EN' : 'اردو', rtl: rtl, onTap: app.toggleLang),
+                  _LangButton(label: l.workerSwitchLanguage, rtl: rtl, onTap: app.toggleLang),
                   const SizedBox(width: 14),
                   _iconBtn(Icons.notifications_none,
                       badge: app.unreadNotifCount > 0,
@@ -72,13 +75,28 @@ class WorkerShell extends StatelessWidget {
             ),
             const Divider(height: 1, color: AppColors.line),
             Expanded(
-              child: IndexedStack(
-                index: app.workerTab,
+              child: Stack(
                 children: [
-                  WorkerTodayTab(onViewAllTasks: () => app.setWorkerTab(1)),
-                  const WorkerTasksTab(),
-                  const WorkerAttendanceTab(),
-                  const WorkerWalletTab(),
+                  IndexedStack(
+                    index: app.workerTab,
+                    children: [
+                      WorkerTodayTab(onViewAllTasks: () => app.setWorkerTab(1)),
+                      const WorkerTasksTab(),
+                      const WorkerAttendanceTab(),
+                      const WorkerWalletTab(),
+                    ],
+                  ),
+                  // Reads the open tab's main instruction aloud (FR1.37), for a
+                  // worker who reads little. Each tab says what that is.
+                  PositionedDirectional(
+                    end: 18,
+                    bottom: 16,
+                    child: ListenButton(
+                      key: const ValueKey('worker-listen'),
+                      size: 46,
+                      text: () => _spokenSummary(l, app),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -127,6 +145,13 @@ class WorkerShell extends StatelessWidget {
       ),
     );
   }
+
+  static String _spokenSummary(AppLocalizations l, AppState app) => switch (app.workerTab) {
+        0 => WorkerTodayTab.spokenSummary(l, app),
+        1 => WorkerTasksTab.spokenSummary(l, app),
+        2 => WorkerAttendanceTab.spokenSummary(l, app),
+        _ => WorkerWalletTab.spokenSummary(l, app),
+      };
 
   Widget _iconBtn(IconData icon,
       {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {

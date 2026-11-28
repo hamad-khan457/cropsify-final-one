@@ -5,7 +5,7 @@ import 'local_store.dart';
 /// What can be queued while offline. Landowner approvals and setup are not
 /// here on purpose: they are decisions taken with the latest data in front of
 /// you, not field work that must not be lost.
-enum OutboxType { checkIn, checkOut, jobDone, taskProof, taskSubmit, expense, text, voice }
+enum OutboxType { checkIn, checkOut, jobDone, jobStep, jobProof, taskProof, taskSubmit, expense, text, voice }
 
 /// One piece of field work waiting for a connection.
 ///
@@ -70,6 +70,8 @@ class OutboxItem {
         OutboxType.checkIn => 'Check-in',
         OutboxType.checkOut => 'Check-out',
         OutboxType.jobDone => payload['done'] == false ? 'Job marked not done' : 'Job marked done',
+        OutboxType.jobStep => 'Step ${payload['step']} done — ${payload['jobTitle'] ?? 'job'}',
+        OutboxType.jobProof => 'Job photo — ${payload['jobTitle'] ?? 'job'}',
         OutboxType.taskProof => 'Proof photo — ${payload['taskTitle'] ?? 'task'}',
         OutboxType.taskSubmit => 'Task sent for review — ${payload['taskTitle'] ?? 'task'}',
         OutboxType.expense =>
@@ -84,6 +86,8 @@ class OutboxItem {
         OutboxType.checkIn => 'حاضری',
         OutboxType.checkOut => 'چھٹی',
         OutboxType.jobDone => payload['done'] == false ? 'کام نامکمل نشان زد' : 'کام مکمل نشان زد',
+        OutboxType.jobStep => 'مرحلہ ${payload['step']} مکمل — ${payload['jobTitle'] ?? 'کام'}',
+        OutboxType.jobProof => 'کام کی تصویر — ${payload['jobTitle'] ?? 'کام'}',
         OutboxType.taskProof => 'تصویری ثبوت — ${payload['taskTitle'] ?? 'کام'}',
         OutboxType.text => 'پیغام — ${payload['to'] ?? 'گفتگو'}',
         OutboxType.voice => 'صوتی پیغام — ${payload['to'] ?? 'گفتگو'}',

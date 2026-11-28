@@ -63,6 +63,27 @@ async function acknowledgeAlert(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function irrigation(req, res, next) {
+  try {
+    const plan = await service.irrigationPlan(req.user.sub, req.params.id);
+    return success(res, { irrigation: plan }, plan.status === 'ok'
+      ? 'Irrigation plan fetched'
+      : 'No irrigation plan for this parcel yet');
+  } catch (err) { next(err); }
+}
+
+async function scheduleIrrigation(req, res, next) {
+  try {
+    const result = await service.scheduleIrrigation(req.user.sub, req.params.id,
+      { date: req.body.date });
+    return success(res, result, result.created
+      ? 'Irrigation added to the calendar and assigned'
+      : 'The calendar watering and its task were moved to match the plan',
+    result.created ? 201 : 200);
+  } catch (err) { next(err); }
+}
+
 module.exports = {
   forParcel, parcelSummaries, sprayWindows, history, advisory, listAlerts, acknowledgeAlert,
+  irrigation, scheduleIrrigation,
 };

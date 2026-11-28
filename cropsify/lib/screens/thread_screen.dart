@@ -8,10 +8,12 @@ import 'package:record/record.dart';
 
 import '../data/api/app_exception.dart';
 import '../data/models/farm_models.dart' show MessageModel;
+import '../l10n/l10n.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/report_sheet.dart';
 import '../widgets/voice_message.dart';
 
 /// One conversation: text and voice messages between two people about one
@@ -300,51 +302,58 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
   Widget _bubble(ChatBubble m) {
     final fg = m.me ? AppColors.cream : AppColors.ink;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Align(
-        alignment: m.me ? Alignment.centerRight : Alignment.centerLeft,
-        child: ConstrainedBox(
-          // `max-width:80%` of the 22px-inset column.
-          constraints: BoxConstraints(maxWidth: (MediaQuery.of(context).size.width - 44) * .8),
-          child: Opacity(
-            opacity: m.sending ? .7 : 1,
-            child: Container(
-              padding: m.voice
-                  ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
-                  : const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-              decoration: BoxDecoration(
-                color: m.me ? AppColors.forest : AppColors.card,
-                border: Border.all(color: m.me ? AppColors.forest : AppColors.line),
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: Column(
-                crossAxisAlignment: m.me ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (m.voice)
-                    VoiceMessage(bubble: m, tint: m.me ? AppColors.cream : AppColors.brass, text: fg)
-                  else
-                    Text(m.text,
-                        style: AppText.sans(size: 13.5, color: fg, weight: FontWeight.w400, height: 1.55)),
-                  if (m.at != null) ...[
-                    const SizedBox(height: 4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (m.outboxId != null) ...[
-                          Icon(Icons.schedule, size: 11, color: fg.withOpacity(.7)),
-                          const SizedBox(width: 4),
+    final l = AppLocalizations.of(context);
+    // Someone else's message, already on the server and not already hidden,
+    // can be reported with a long press (FE-2).
+    final reportable = !m.me && !m.hidden && m.id != null;
+    return GestureDetector(
+      onLongPress: reportable ? () => showReportSheet(context, target: ReportTarget.message, entityId: m.id!) : null,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Align(
+          alignment: m.me ? Alignment.centerRight : Alignment.centerLeft,
+          child: ConstrainedBox(
+            // `max-width:80%` of the 22px-inset column.
+            constraints: BoxConstraints(maxWidth: (MediaQuery.of(context).size.width - 44) * .8),
+            child: Opacity(
+              opacity: m.sending ? .7 : 1,
+              child: Container(
+                padding: m.voice
+                    ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+                    : const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                decoration: BoxDecoration(
+                  color: m.me ? AppColors.forest : AppColors.card,
+                  border: Border.all(color: m.me ? AppColors.forest : AppColors.line),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Column(
+                  crossAxisAlignment: m.me ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (m.hidden)
+                      Text(l.moderationHiddenMessage,
+                          style: AppText.sans(size: 13, color: fg.withOpacity(.6), weight: FontWeight.w400)
+                              .copyWith(fontStyle: FontStyle.italic))
+                    else if (m.voice)
+                      VoiceMessage(bubble: m, tint: m.me ? AppColors.cream : AppColors.brass, text: fg)
+                    else
+                      Text(m.text, style: AppText.sans(size: 13.5, color: fg, weight: FontWeight.w400, height: 1.55)),
+                    if (m.at != null) ...[
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (m.outboxId != null) ...[
+                            Icon(Icons.schedule, size: 11, color: fg.withOpacity(.7)),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(m.outboxId != null ? '${_time(m.at!)} · waiting for signal' : _time(m.at!),
+                              style: AppText.sans(size: 9.5, color: fg.withOpacity(.6), weight: FontWeight.w500)),
                         ],
-                        Text(
-                            m.outboxId != null
-                                ? '${_time(m.at!)} · waiting for signal'
-                                : _time(m.at!),
-                            style: AppText.sans(size: 9.5, color: fg.withOpacity(.6), weight: FontWeight.w500)),
-                      ],
-                    ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),

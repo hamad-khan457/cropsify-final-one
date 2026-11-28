@@ -29,6 +29,14 @@ const billingRoutes        = require('./modules/billing/billing.routes');
 const billingPublicRoutes  = require('./modules/billing/billing.public.routes');
 const supportRoutes        = require('./modules/support/support.routes');
 const supportAdminRoutes   = require('./modules/support/support.admin.routes');
+const moderationRoutes      = require('./modules/moderation/moderation.routes');
+const moderationAdminRoutes = require('./modules/moderation/moderation.admin.routes');
+const settingsRoutes        = require('./modules/settings/settings.routes');
+const settingsAdminRoutes   = require('./modules/settings/settings.admin.routes');
+const announcementRoutes      = require('./modules/announcements/announcement.routes');
+const announcementAdminRoutes = require('./modules/announcements/announcement.admin.routes');
+const reportAdminRoutes     = require('./modules/reports/report.admin.routes');
+const assistantRoutes       = require('./modules/assistant/assistant.routes');
 const { errorHandler, notFoundHandler } = require('./middleware/error.middleware');
 const { apiLimiter } = require('./middleware/rateLimiter.middleware');
 
@@ -88,6 +96,11 @@ app.use('/api/v1/users',   usersRoutes);
 app.use('/api/v1/admin/agro', agroAdminRoutes);
 // The support queue and help-centre editor (admin's side of /api/v1/support)
 app.use('/api/v1/admin/support', supportAdminRoutes);
+// Moderation, system settings, announcements and exports (M10 FE-2/3/8/9)
+app.use('/api/v1/admin/moderation', moderationAdminRoutes);
+app.use('/api/v1/admin/settings', settingsAdminRoutes);
+app.use('/api/v1/admin/announcements', announcementAdminRoutes);
+app.use('/api/v1/admin', reportAdminRoutes);
 app.use('/api/v1/admin',   adminRoutes);
 
 // Module 2 routes
@@ -108,12 +121,18 @@ app.use('/api/v1/risks', riskRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/billing', billingRoutes);
 app.use('/api/v1/support', supportRoutes);
+app.use('/api/v1/moderation', moderationRoutes);
+app.use('/api/v1/settings', settingsRoutes);
+app.use('/api/v1/announcements', announcementRoutes);
 
 // ML scan
 app.use('/api/v1/scan', scanRoutes);
 
 // Crop recommendation pipeline (landowners only) — proxied to cropsify-agro-service
 app.use('/api/v1/recommendations', recommendationRoutes);
+
+// AI assistant (SRS M9): knowledge base, farm figures, diagnosis; answers stream as SSE
+app.use('/api/v1/assistant', assistantRoutes);
 
 // Error handling
 app.use(notFoundHandler);

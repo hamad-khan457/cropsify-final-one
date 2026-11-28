@@ -1,0 +1,45 @@
+{
+  "crop": "tomato",
+  "name": { "en": "tomato", "ur": "ٹماٹر", "roman_ur": "tamatar" },
+  "causes": [
+    { "id": "leaf_curl",
+      "name": { "en": "tomato leaf curl virus", "ur": "ٹماٹر کا پتا مروڑ وائرس", "roman_ur": "tamatar ka patta maror virus" },
+      "signs": ["curl", "virus", "maror", "مروڑ", "وائرس", "مڑ"],
+      "search": { "en": "tomato leaf curl virus whitefly", "ur": "ٹماٹر کا پتا مروڑ وائرس" } },
+    { "id": "early_blight",
+      "name": { "en": "early blight", "ur": "اگیتا جھلساؤ", "roman_ur": "agheta jhulsao" },
+      "signs": ["ring", "target", "early blight", "دائر"],
+      "search": { "en": "tomato early blight control", "ur": "ٹماٹر کا اگیتا جھلساؤ" } },
+    { "id": "late_blight",
+      "name": { "en": "late blight", "ur": "پچھیتا جھلساؤ", "roman_ur": "pichheta jhulsao" },
+      "signs": ["late blight", "black", "spread", "fog", "کالے", "پھیل"],
+      "search": { "en": "tomato late blight control", "ur": "ٹماٹر کا پچھیتا جھلساؤ" } },
+    { "id": "fruit_borer",
+      "name": { "en": "fruit borer", "ur": "پھل کی سنڈی", "roman_ur": "phal ki sundi" },
+      "signs": ["fruit", "hole", "borer", "phal", "پھل", "سوراخ", "سنڈی"],
+      "search": { "en": "tomato fruit borer control", "ur": "ٹماٹر کی پھل کی سنڈی" } }
+  ],
+  "questions": [
+    { "id": "what_seen",
+      "for": ["leaf_curl", "early_blight", "late_blight", "fruit_borer"],
+      "text": { "en": "What do you see on the plants?", "ur": "پودوں پر آپ کو کیا نظر آتا ہے؟",
+                "roman_ur": "Paudon par aap ko kya nazar aata hai?" },
+      "options": [
+        { "label": { "en": "Leaves curling upward with yellow edges, plants stunted",
+                     "ur": "پتے اوپر کو مڑ رہے ہیں، کنارے پیلے، پودے چھوٹے رہ گئے",
+                     "roman_ur": "Patte upar ko mur rahe hain, kinare peele, paude chhote reh gaye" },
+          "adds": { "leaf_curl": 5 } },
+        { "label": { "en": "Brown spots with rings, like a target, on the older leaves",
+                     "ur": "پرانے پتوں پر بھورے دھبے جن میں نشانے کی طرح دائرے ہوں",
+                     "roman_ur": "Purane patton par bhoore dhabbe jin mein nishane ki tarah daire hon" },
+          "adds": { "early_blight": 5 } },
+        { "label": { "en": "Dark patches spreading fast; fruits with firm brown rot",
+                     "ur": "گہرے دھبے جو تیزی سے پھیلتے ہیں؛ پھل پر سخت بھورا گلاؤ",
+                     "roman_ur": "Gehre dhabbe jo tezi se phailte hain; phal par sakht bhoora galao" },
+          "adds": { "late_blight": 5 } },
+        { "label": { "en": "Holes in the fruit, with caterpillars", "ur": "پھل میں سوراخ اور سنڈیاں",
+                     "roman_ur": "Phal mein surakh aur sundiyan" },
+          "adds": { "fruit_borer": 5 } }
+      ] }
+  ]
+}

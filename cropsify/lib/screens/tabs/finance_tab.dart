@@ -5,8 +5,11 @@ import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../data/api/app_exception.dart';
+import '../budget_editor_screen.dart';
 import '../expense_screen.dart';
 import '../parcel_budget_screen.dart';
+import '../vendors_screen.dart';
 
 /// The ledger (FR7.1-FR7.5).
 ///
@@ -154,8 +157,41 @@ class FinanceTab extends StatelessWidget {
                 style: AppText.sans(
                     size: 12, color: AppColors.muted, weight: FontWeight.w400)),
           ),
+        const SizedBox(height: 18),
+        OutlineActionButton(
+          label: 'Vendors',
+          icon: Icons.storefront_outlined,
+          height: 44,
+          fontSize: 9.5,
+          color: AppColors.forest,
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const VendorsScreen())),
+        ),
+        const SizedBox(height: 10),
+        OutlineActionButton(
+          label: 'Email me this report',
+          icon: Icons.mail_outline,
+          height: 44,
+          fontSize: 9.5,
+          color: AppColors.forest,
+          onTap: () => showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: AppColors.paper,
+            builder: (_) => const _EmailReportSheet(),
+          ),
+        ),
         const SizedBox(height: 26),
-        const SectionHeaderRow(title: 'By parcel'),
+        SectionHeaderRow(
+          title: 'By parcel',
+          trailing: TextButton.icon(
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const BudgetEditorScreen())),
+            icon: const Icon(Icons.add, size: 14, color: AppColors.brass),
+            label: Text('BUDGET',
+                style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .16)),
+          ),
+        ),
         if (budgetLines.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 22),
@@ -254,6 +290,130 @@ class _ExpenseCard extends StatelessWidget {
             Text(expense.amountStr, style: AppText.serif(size: 19)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Pick the parcel and season, then the server mails the CSV to the
+/// landowner's verified address (FR7.5). Its totals are the same rows the
+/// summary is built from, so they match what this tab shows.
+class _EmailReportSheet extends StatefulWidget {
+  const _EmailReportSheet();
+
+  @override
+  State<_EmailReportSheet> createState() => _EmailReportSheetState();
+}
+
+class _EmailReportSheetState extends State<_EmailReportSheet> {
+  String? parcelId;
+  String? season;
+  String format = 'csv';
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _send() async {
+    setState(() { _sending = true; _error = null; });
+    try {
+      final sent = await context
+          .read<AppState>()
+          .emailFinanceReport(parcelId: parcelId, season: season, format: format);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showToast(context,
+          'Report with ${sent.count} expense${sent.count == 1 ? '' : 's'} sent to ${sent.sentTo}');
+    } on AppException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final seasons = {for (final b in app.budgets) b.season}.toList()..sort();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Email me this report', style: AppText.serif(size: 22)),
+            const SizedBox(height: 6),
+            Text('Every expense, with links to the receipts, sent to your verified '
+                'email. CSV opens in Excel; PDF is for printing.',
+                style: AppText.sans(size: 11.5, color: AppColors.muted,
+                    weight: FontWeight.w400, height: 1.5)),
+            const SizedBox(height: 18),
+            const FieldLabel('Parcel'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _chip('All parcels', parcelId == null, () => setState(() => parcelId = null)),
+                ...app.parcelChoices.map((c) =>
+                    _chip(c.name, parcelId == c.id, () => setState(() => parcelId = c.id))),
+              ],
+            ),
+            if (seasons.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              const FieldLabel('Season'),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _chip('All seasons', season == null, () => setState(() => season = null)),
+                  ...seasons.map((s) => _chip(s, season == s, () => setState(() => season = s))),
+                ],
+              ),
+            ],
+            const SizedBox(height: 18),
+            const FieldLabel('Format'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              children: [
+                _chip('CSV', format == 'csv', () => setState(() => format = 'csv')),
+                _chip('PDF', format == 'pdf', () => setState(() => format = 'pdf')),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!,
+                  style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
+            ],
+            const SizedBox(height: 24),
+            PrimaryButton(
+              label: 'Send report',
+              loading: _sending,
+              onTap: _sending ? null : _send,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String label, bool on, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: on ? AppColors.brassWash : Colors.transparent,
+          border: Border.all(color: on ? AppColors.brass : AppColors.line2),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Text(label,
+            style: AppText.sans(
+                size: 12,
+                color: on ? AppColors.brassDeep : AppColors.muted,
+                weight: FontWeight.w600)),
       ),
     );
   }

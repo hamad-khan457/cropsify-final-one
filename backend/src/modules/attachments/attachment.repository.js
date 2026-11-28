@@ -3,7 +3,7 @@ const { query } = require('../../config/database');
 // `client_point` is omitted: it is derived from client_lat/client_lng and would
 // reach a client as unreadable WKB hex. It exists for server-side spatial checks.
 const ATTACHMENT_COLUMNS = `id, uploaded_by, kind, mime_type, size_bytes, original_name,
-       client_lat, client_lng, client_captured_at, created_at`;
+       client_lat, client_lng, client_captured_at, hidden_at, created_at`;
 
 async function insert({ uploadedBy, kind, mimeType, sizeBytes, storagePath, originalName,
                         clientLat, clientLng, clientCapturedAt }) {

@@ -126,6 +126,15 @@ async function accessibleParcelIds(userId) {
   return rows.map((r) => r.id);
 }
 
+/** Parcel ids a user owns — for reports only the landowner may take away. */
+async function ownedParcelIds(userId) {
+  const { rows } = await query(
+    'SELECT id FROM parcels WHERE owner_id = $1 AND is_active',
+    [userId],
+  );
+  return rows.map((r) => r.id);
+}
+
 /** Active managers on a parcel — who to notify when something happens to it. */
 async function managersOfParcel(parcelId) {
   const { rows } = await query(
@@ -139,6 +148,7 @@ module.exports = {
   resolveAccess,
   assertParcelAccess,
   accessibleParcelIds,
+  ownedParcelIds,
   managersOfParcel,
   CAPABILITIES,
 };

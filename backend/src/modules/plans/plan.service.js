@@ -375,18 +375,95 @@ async function replanPlan(userId, planId) {
   return { plan: result.plan, cancelledTasks: result.cancelledTasks.length };
 }
 
+/**
+ * Close a finished season and suggest what to grow next (FR2.14, M2 FE-4).
+ *
+ * The crop is recorded in the parcel's history in the same transaction, so the
+ * rotation rules see it. The suggestion is best effort and after the commit: a
+ * season that could not be suggested for is still closed, and the rotation job
+ * retries the suggestion — a lost close cannot be retried that way.
+ *
+ * @returns the completed plan, or null when it was no longer active
+ */
+async function endSeason(planId, { closeReason = null } = {}) {
+  const plan = await repo.completeSeason(planId, { closeReason });
+  if (!plan) return null;
+  try {
+    await require('../recommendations/recommendation.service').suggestNextCrop(plan);
+  } catch (err) {
+    console.error('[plans] next-crop suggestion failed for plan', planId, err.message);
+  }
+  return plan;
+}
+
 async function completePlan(userId, planId) {
   const plan = await repo.findPlanById(planId);
   if (!plan) throw notFound();
   await assertParcelAccess(userId, plan.parcel_id, 'owner');
   if (plan.status !== 'active') throw invalid('That season is already closed');
-  return repo.setPlanStatus(planId, 'completed');
+  const completed = await endSeason(planId);
+  if (!completed) throw invalid('That season is already closed');
+  return completed;
+}
+
+/** How far either side of the plan's date a calendar watering counts as "the same one". */
+const IRRIGATION_MATCH_DAYS = 7;
+
+/**
+ * Put a watering the irrigation plan chose (weather.service) on the season's
+ * calendar as a task for the parcel's manager.
+ *
+ * The nearest watering already on the calendar is moved to the date rather than
+ * a second one added beside it — two waterings three days apart would be the
+ * calendar contradicting itself. If that one already has a task, the task's due
+ * date moves with it, logged on the task.
+ */
+async function scheduleIrrigation(userId, {
+  planId, parcelId, date, title, instructions, reason, priority,
+}) {
+  await assertParcelAccess(userId, parcelId, 'write');
+  const dueAt = new Date(`${date}T09:00:00.000Z`);
+  const [existing] = await repo.irrigationsNear(planId, date, IRRIGATION_MATCH_DAYS);
+  const overrides = { title, instructions, priority };
+
+  if (existing) {
+    const movedFrom = existing.scheduled_date === date ? null : existing.scheduled_date;
+    let activity = existing;
+    if (movedFrom) {
+      activity = await repo.rescheduleActivity(existing.id, { scheduledDate: date, reason });
+      if (!activity) throw invalid('That watering can no longer be moved', 'date');
+    }
+    if (existing.task_id) {
+      const taskService = require('../tasks/task.service');
+      if (movedFrom) await taskService.moveAgentTaskDue(existing.task_id, dueAt, reason);
+      return { activity, taskId: existing.task_id, created: false, movedFrom };
+    }
+    if (!(await repo.claimForTask(existing.id))) {
+      throw Object.assign(invalid('A task for this watering is being created already', 'date'),
+                          { statusCode: 409 });
+    }
+    try {
+      const { task, activity: updated } = await taskForActivity(
+        { ...activity, scheduled_date: date }, parcelId, overrides);
+      return { activity: updated, taskId: task.id, created: true, movedFrom };
+    } catch (err) {
+      await repo.releaseClaim(existing.id);
+      throw err;
+    }
+  }
+
+  const activity = await repo.insertActivity(planId, {
+    activityType: 'irrigation', title, details: instructions, scheduledDate: date,
+  });
+  await repo.claimForTask(activity.id);
+  const { task, activity: updated } = await taskForActivity(activity, parcelId, overrides);
+  return { activity: updated, taskId: task.id, created: true, movedFrom: null };
 }
 
 module.exports = {
   createFromRecommendation, activateAwaitingPlan, assignWindow, taskForActivity,
   listPlans, getPlan, calendar,
   rescheduleActivity, setActivityStatus, createTaskFromActivity,
-  abandonPlan, replanPlan, completePlan,
+  abandonPlan, replanPlan, completePlan, endSeason, scheduleIrrigation,
   SUGGEST_WITHIN_DAYS, TASK_WINDOW_DAYS,
 };

@@ -33,6 +33,10 @@ class TaskModel {
   final String? rejectionReason;
   final DateTime? createdAt;
 
+  /// The disease scan this task was raised from, when it was. Completing such a
+  /// task asks what was applied, so the scan's treatment record is filled in.
+  final String? scanId;
+
   final List<SubtaskModel> subtasks;
   final List<TaskEventModel> events;
 
@@ -63,6 +67,7 @@ class TaskModel {
     this.approvedAt,
     this.rejectionReason,
     this.createdAt,
+    this.scanId,
     this.subtasks = const [],
     this.events = const [],
     this.photos = const [],
@@ -96,6 +101,7 @@ class TaskModel {
       approvedAt: _date(j['approved_at']),
       rejectionReason: j['rejection_reason'] as String?,
       createdAt: _date(j['created_at']),
+      scanId: j['scan_id'] as String?,
       subtasks: rawSubtasks is List
           ? rawSubtasks
               .whereType<Map>()
@@ -259,6 +265,20 @@ class WorkerJobModel {
   final DateTime? dueAt;
   final String? parcelName;
 
+  /// The parent task's Google Maps directions link, when it has one — a
+  /// satellite zone the worker is sent to look at (M3 FE-4). Server-derived.
+  final String? navigateUrl;
+
+  /// The job's steps, split by the server (FR5.18), and how many are ticked.
+  /// The server decides the count, because completion depends on it.
+  final List<String> steps;
+  final int stepsDone;
+
+  /// The photo of the finished job is on it (FR5.20), and where it was taken:
+  /// on the parcel, off it, or not checkable (null).
+  final bool hasProof;
+  final bool? proofWithinParcel;
+
   const WorkerJobModel({
     required this.id,
     required this.taskId,
@@ -270,6 +290,11 @@ class WorkerJobModel {
     this.details,
     this.dueAt,
     this.parcelName,
+    this.navigateUrl,
+    this.steps = const [],
+    this.stepsDone = 0,
+    this.hasProof = false,
+    this.proofWithinParcel,
   });
 
   factory WorkerJobModel.fromJson(Map<String, dynamic> j) => WorkerJobModel(
@@ -283,6 +308,11 @@ class WorkerJobModel {
         priority: j['priority'] as String? ?? 'medium',
         dueAt: _date(j['due_at']),
         parcelName: j['parcel_name'] as String?,
+        navigateUrl: j['navigate_url'] as String?,
+        steps: (j['steps'] as List? ?? const []).map((s) => '$s').toList(),
+        stepsDone: (j['steps_done'] as num?)?.toInt() ?? 0,
+        hasProof: j['has_proof'] == true,
+        proofWithinParcel: j['proof_within_parcel'] as bool?,
       );
 
   /// The worker screens' view model. The job's own text is shown in both
@@ -309,7 +339,12 @@ class WorkerJobModel {
           : (isDone ? TaskStatus.done : TaskStatus.assigned),
       insEn: instructions,
       insUr: instructions,
+      navigateUrl: navigateUrl,
       live: true,
+      steps: steps,
+      stepsDone: stepsDone,
+      hasProof: hasProof,
+      proofWithinParcel: proofWithinParcel,
     );
   }
 }

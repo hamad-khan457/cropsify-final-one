@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/app_exception.dart';
+import '../../l10n/l10n.dart';
 import '../../data/models/support.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -59,7 +60,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
 
   /// The worker app in Urdu (see [AppState.workerUrdu]).
   bool get _ur => context.read<AppState>().workerUrdu;
-  String _t(String en, String ur) => _ur ? ur : en;
+  AppLocalizations get l => AppLocalizations.of(context);
 
   Future<void> _pick(ImageSource source) async {
     try {
@@ -70,18 +71,18 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
         showToast(
             context,
             source == ImageSource.camera
-                ? _t('Could not open the camera', 'کیمرہ نہیں کھل سکا')
-                : _t('Could not open the gallery', 'گیلری نہیں کھل سکی'));
+                ? l.profileCouldNotOpenCamera
+                : l.profileCouldNotOpenGallery);
       }
     }
   }
 
   Future<void> _send() async {
     final errors = <String, String>{
-      if (_topic == null) 'topic': _t('Choose what this is about', 'چنیں کہ بات کس بارے میں ہے'),
-      if (_subject.text.trim().length < 3) 'subject': _t('Give it a short title', 'ایک چھوٹا سا عنوان لکھیں'),
+      if (_topic == null) 'topic': l.ticketChooseWhatAbout,
+      if (_subject.text.trim().length < 3) 'subject': l.ticketGiveShortTitle,
       if (_message.text.trim().length < 10)
-        'message': _t('Tell us a little more (at least 10 characters)', 'تھوڑا اور بتائیں (کم از کم 10 حروف)'),
+        'message': l.ticketTellUsLittleMore,
     };
     setState(() {
       _fieldErrors = errors;
@@ -99,7 +100,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
         photoPath: _photoPath,
       );
       if (!mounted) return;
-      showToast(context, _t('Request #${t.ref} sent — we will reply here', 'درخواست #${t.ref} بھیج دی گئی — جواب یہیں آئے گا'));
+      showToast(context, l.ticketRequestRefSentWe(t.ref));
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(builder: (_) => SupportTicketScreen(ticketId: t.id, initial: t)),
       );
@@ -111,8 +112,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
             if (e.errorFor(f) != null) f: e.errorFor(f)!,
         };
         _error = e.isNetwork
-            ? _t('No connection — nothing was sent. Try again, or call or email us.',
-                'سگنل نہیں — کچھ نہیں بھیجا گیا۔ دوبارہ کوشش کریں، یا فون یا ای میل کریں۔')
+            ? l.ticketNoConnectionNothingWas
             : _fieldErrors.isEmpty
                 ? e.message
                 : null;
@@ -130,157 +130,153 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
     final suggestions =
         query.length < 3 ? const <SupportFaq>[] : widget.faqs.where((f) => f.matches(query)).take(3).toList();
 
-    return Directionality(
-      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: widget.report ? _t('Report a problem', 'مسئلہ بتائیں') : _t('Message support', 'ہمیں پیغام بھیجیں'),
-              subtitle: _t('We usually reply within a working day', 'ہم عموماً ایک کاروباری دن میں جواب دیتے ہیں'),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                children: [
-                  FieldLabel(_t('What is it about?', 'بات کس بارے میں ہے؟')),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final t in supportTopics)
-                        _Chip(label: supportTopicIn(t.key, ur), selected: _topic == t.key, onTap: () => setState(() => _topic = t.key)),
-                    ],
-                  ),
-                  if (_fieldErrors['topic'] != null) _fieldError(_fieldErrors['topic']!),
-                  const SizedBox(height: 24),
-                  UnderlineField(
-                    label: _t('Title', 'عنوان'),
-                    hint: widget.report
-                        ? _t('e.g. App closes when I open the map', 'مثلاً حاضری لگاتے وقت ایپ بند ہو جاتی ہے')
-                        : _t('e.g. Cannot add a worker', 'مثلاً میری اجرت غلط ہے'),
-                    controller: _subject,
-                    error: _fieldErrors['subject'],
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  if (suggestions.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-                      decoration: BoxDecoration(color: AppColors.brassWash, border: Border.all(color: AppColors.line)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Kicker(_t('These might answer it', 'شاید یہ جواب کام آئیں'), color: AppColors.brassDeep, size: 8.5, track: .18),
-                          for (final f in suggestions)
-                            FaqTile(
-                              faq: f,
-                              lang: lang,
-                              open: _openFaqs.contains(f.id),
-                              onTap: () => setState(
-                                  () => _openFaqs.contains(f.id) ? _openFaqs.remove(f.id) : _openFaqs.add(f.id)),
-                            ),
-                        ],
-                      ),
-                    ),
+    return Scaffold(
+    backgroundColor: AppColors.paper,
+    body: SafeArea(
+      child: Column(
+        children: [
+          SubScreenHeader(
+            title: widget.report ? l.helpReportProblem : l.helpMessageSupport,
+            subtitle: l.ticketWeUsuallyReplyWithin,
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+              children: [
+                FieldLabel(l.ticketWhatAbout),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final t in supportTopics)
+                      _Chip(label: supportTopicIn(t.key, ur), selected: _topic == t.key, onTap: () => setState(() => _topic = t.key)),
                   ],
-                  const SizedBox(height: 24),
-                  FieldLabel(_t('Tell us more', 'تفصیل بتائیں')),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _message,
-                    minLines: 4,
-                    maxLines: 10,
-                    maxLength: 4000,
-                    style: AppText.sans(size: 14, weight: FontWeight.w400, height: 1.5),
-                    cursorColor: AppColors.brass,
-                    decoration: InputDecoration(
-                      hintText: widget.report
-                          ? _t('What were you doing, and what happened? Did it happen more than once?',
-                              'آپ کیا کر رہے تھے، اور کیا ہوا؟ کیا ایسا ایک سے زیادہ بار ہوا؟')
-                          : _t('What do you need help with?', 'آپ کو کس چیز میں مدد چاہیے؟'),
-                      hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
-                      filled: true,
-                      fillColor: AppColors.field,
-                      counterText: '',
-                      errorText: _fieldErrors['message'],
-                      border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
-                      enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
-                      focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.brass)),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  FieldLabel(_t('Photo or screenshot (optional)', 'تصویر یا سکرین شاٹ (اختیاری)')),
-                  const SizedBox(height: 10),
-                  if (_photoPath != null)
-                    Stack(
+                ),
+                if (_fieldErrors['topic'] != null) _fieldError(_fieldErrors['topic']!),
+                const SizedBox(height: 24),
+                UnderlineField(
+                  label: l.ticketTitle,
+                  hint: widget.report
+                      ? l.ticketEGAppCloses
+                      : l.ticketEGCannotAdd,
+                  controller: _subject,
+                  error: _fieldErrors['subject'],
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (suggestions.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                    decoration: BoxDecoration(color: AppColors.brassWash, border: Border.all(color: AppColors.line)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Image.file(File(_photoPath!), height: 160, width: double.infinity, fit: BoxFit.cover),
-                        Positioned(
-                          top: 6,
-                          right: 6,
-                          child: IconButton.filled(
-                            style: IconButton.styleFrom(backgroundColor: AppColors.ink.withOpacity(.7)),
-                            icon: const Icon(Icons.close, size: 16, color: AppColors.cream),
-                            onPressed: () => setState(() => _photoPath = null),
+                        Kicker(l.ticketTheseMightAnswer, color: AppColors.brassDeep, size: 8.5, track: .18),
+                        for (final f in suggestions)
+                          FaqTile(
+                            faq: f,
+                            lang: lang,
+                            open: _openFaqs.contains(f.id),
+                            onTap: () => setState(
+                                () => _openFaqs.contains(f.id) ? _openFaqs.remove(f.id) : _openFaqs.add(f.id)),
                           ),
-                        ),
-                      ],
-                    )
-                  else
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlineActionButton(
-                            label: _t('Camera', 'کیمرہ'),
-                            icon: Icons.photo_camera_outlined,
-                            height: 46,
-                            fontSize: 10,
-                            onTap: () => _pick(ImageSource.camera),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: OutlineActionButton(
-                            label: _t('Gallery', 'گیلری'),
-                            icon: Icons.photo_library_outlined,
-                            height: 46,
-                            fontSize: 10,
-                            onTap: () => _pick(ImageSource.gallery),
-                          ),
-                        ),
                       ],
                     ),
-                  if (_fieldErrors['attachmentId'] != null) _fieldError(_fieldErrors['attachmentId']!),
-                  const SizedBox(height: 22),
-                  _diagnosticsNote(),
-                  if (_error != null) ...[
-                    const SizedBox(height: 14),
-                    Text(_error!,
-                        style: styleFor(_error!, AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.5),
-                            minUrdu: 13)),
-                  ],
-                  const SizedBox(height: 18),
-                  PrimaryButton(
-                    label: _sending ? _t('Sending…', 'بھیج رہے ہیں…') : _t('Send to Cropsify', 'Cropsify کو بھیجیں'),
-                    loading: _sending,
-                    height: 54,
-                    onTap: _sending ? null : _send,
                   ),
                 ],
-              ),
+                const SizedBox(height: 24),
+                FieldLabel(l.ticketTellUsMore),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _message,
+                  minLines: 4,
+                  maxLines: 10,
+                  maxLength: 4000,
+                  style: AppText.sans(size: 14, weight: FontWeight.w400, height: 1.5),
+                  cursorColor: AppColors.brass,
+                  decoration: InputDecoration(
+                    hintText: widget.report
+                        ? l.ticketWhatWereDoingWhat
+                        : l.ticketWhatDoNeedHelp,
+                    hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
+                    filled: true,
+                    fillColor: AppColors.field,
+                    counterText: '',
+                    errorText: _fieldErrors['message'],
+                    border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
+                    enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
+                    focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.brass)),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                FieldLabel(l.ticketPhotoScreenshotOptional),
+                const SizedBox(height: 10),
+                if (_photoPath != null)
+                  Stack(
+                    children: [
+                      Image.file(File(_photoPath!), height: 160, width: double.infinity, fit: BoxFit.cover),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: IconButton.filled(
+                          style: IconButton.styleFrom(backgroundColor: AppColors.ink.withOpacity(.7)),
+                          icon: const Icon(Icons.close, size: 16, color: AppColors.cream),
+                          onPressed: () => setState(() => _photoPath = null),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlineActionButton(
+                          label: l.ticketCamera,
+                          icon: Icons.photo_camera_outlined,
+                          height: 46,
+                          fontSize: 10,
+                          onTap: () => _pick(ImageSource.camera),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlineActionButton(
+                          label: l.ticketGallery,
+                          icon: Icons.photo_library_outlined,
+                          height: 46,
+                          fontSize: 10,
+                          onTap: () => _pick(ImageSource.gallery),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (_fieldErrors['attachmentId'] != null) _fieldError(_fieldErrors['attachmentId']!),
+                const SizedBox(height: 22),
+                _diagnosticsNote(),
+                if (_error != null) ...[
+                  const SizedBox(height: 14),
+                  Text(_error!,
+                      style: styleFor(_error!, AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.5),
+                          minUrdu: 13)),
+                ],
+                const SizedBox(height: 18),
+                PrimaryButton(
+                  label: _sending ? l.ticketSending : l.ticketSendCropsify,
+                  loading: _sending,
+                  height: 54,
+                  onTap: _sending ? null : _send,
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
-    );
+  );
   }
 
   /// What goes with the request — said up front, not sent behind the user's back.

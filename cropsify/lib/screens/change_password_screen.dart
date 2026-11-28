@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
+import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../validators.dart';
@@ -52,18 +53,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   /// English, or Urdu for a worker who chose it (see [AppState.workerUrdu]).
-  String _t(String en, String ur) => context.read<AppState>().workerUrdu ? ur : en;
+  AppLocalizations get l => AppLocalizations.of(context);
 
   Future<void> _submit() async {
     final errors = <String, String>{
-      if (_current.text.isEmpty) 'currentPassword': _t('Enter your current password.', 'اپنا موجودہ پاس ورڈ لکھیں۔'),
+      if (_current.text.isEmpty) 'currentPassword': l.passwordEnterCurrentPassword,
       if (Validators.password(_new.text) != null)
-        'newPassword': _t(Validators.password(_new.text)!,
-            'کم از کم 8 حروف، جن میں ایک بڑا انگریزی حرف اور ایک ہندسہ ہو۔'),
+        // English keeps the validator's own wording, which names the rule missed.
+        'newPassword': l.isUrdu ? l.passwordRule : Validators.password(_new.text)!,
       if (Validators.password(_new.text) == null && _new.text == _current.text)
-        'newPassword': _t('Choose a password different from your current one.', 'موجودہ پاس ورڈ سے مختلف پاس ورڈ چنیں۔'),
+        'newPassword': l.passwordChoosePasswordDifferentFrom,
       if (Validators.confirmPassword(_confirm.text, _new.text) != null)
-        'confirm': _t(Validators.confirmPassword(_confirm.text, _new.text)!, 'دونوں پاس ورڈ ایک جیسے نہیں۔'),
+        'confirm': l.isUrdu ? l.passwordMismatch : Validators.confirmPassword(_confirm.text, _new.text)!,
     };
     setState(() => _errors = errors);
     if (errors.isNotEmpty) return;
@@ -72,7 +73,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     try {
       await context.read<AppState>().changePassword(currentPassword: _current.text, newPassword: _new.text);
       if (!mounted) return;
-      showToast(context, _t('Password changed', 'پاس ورڈ بدل گیا'));
+      showToast(context, l.passwordPasswordChanged);
       Navigator.of(context).pop();
     } on AppException catch (e) {
       if (!mounted) return;
@@ -81,7 +82,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           if (e.errorFor(f) != null) f: e.errorFor(f)!,
       };
       setState(() => _errors = fields);
-      if (fields.isEmpty) showToast(context, e.isNetwork ? _t('No connection — the password was not changed', 'سگنل نہیں — پاس ورڈ نہیں بدلا') : e.message);
+      if (fields.isEmpty) showToast(context, e.isNetwork ? l.passwordNoConnectionPasswordWas : e.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -94,100 +95,94 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     TextStyle note() => ur
         ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
         : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5);
-    return Directionality(
-      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(title: _t('Change password', 'پاس ورڈ بدلیں'), onBack: () => Navigator.of(context).maybePop()),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
-                children: [
-                  if (_justReset) ...[
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: const BoxDecoration(color: Color(0xFFEFEADF)),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.info_outline, size: 16, color: AppColors.brassDeep),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Text(
-                              _t('Once you have chosen a new password from the email link, enter it below as your '
-                                  'current password.',
-                                  'ای میل کے لنک سے نیا پاس ورڈ چن لیں، پھر اسے نیچے موجودہ پاس ورڈ کی جگہ لکھیں۔'),
-                              style: note(),
-                            ),
+    return Scaffold(
+    backgroundColor: AppColors.paper,
+    body: SafeArea(
+      child: Column(
+        children: [
+          SubScreenHeader(title: l.passwordChangePassword, onBack: () => Navigator.of(context).maybePop()),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+              children: [
+                if (_justReset) ...[
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: const BoxDecoration(color: Color(0xFFEFEADF)),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline, size: 16, color: AppColors.brassDeep),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Text(
+                            l.passwordOnceHaveChosenNew,
+                            style: note(),
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                  ],
-                  UnderlineField(
-                    label: _t('Current password', 'موجودہ پاس ورڈ'),
-                    hint: '••••••••',
-                    controller: _current,
-                    obscure: true,
-                    error: _errors['currentPassword'],
-                    onChanged: clear,
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton(
-                      onPressed: _saving ? null : _forgot,
-                      child: Text(_t('Forgot password?', 'پاس ورڈ بھول گئے؟'),
-                          style: styleFor(
-                              _t('Forgot password?', 'پاس ورڈ بھول گئے؟'),
-                              AppText.sans(
-                                  size: 12,
-                                  color: _errors['currentPassword'] != null ? AppColors.clay : AppColors.forest,
-                                  weight: FontWeight.w600),
-                              minUrdu: 13)),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  UnderlineField(
-                    label: _t('New password', 'نیا پاس ورڈ'),
-                    hint: _t('At least 8 characters', 'کم از کم 8 حروف'),
-                    controller: _new,
-                    obscure: true,
-                    error: _errors['newPassword'],
-                    onChanged: clear,
-                  ),
-                  const SizedBox(height: 24),
-                  UnderlineField(
-                    label: _t('Confirm new password', 'نیا پاس ورڈ دوبارہ'),
-                    hint: _t('Type it again', 'دوبارہ لکھیں'),
-                    controller: _confirm,
-                    obscure: true,
-                    error: _errors['confirm'],
-                    onChanged: clear,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                      _t('Use 8 or more characters with at least one capital letter and one number.',
-                          '8 یا زیادہ حروف رکھیں، جن میں کم از کم ایک بڑا انگریزی حرف اور ایک ہندسہ ہو۔'),
-                      style: note()),
+                  const SizedBox(height: 22),
                 ],
-              ),
+                UnderlineField(
+                  label: l.passwordCurrentPassword,
+                  hint: '••••••••',
+                  controller: _current,
+                  obscure: true,
+                  error: _errors['currentPassword'],
+                  onChanged: clear,
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: TextButton(
+                    onPressed: _saving ? null : _forgot,
+                    child: Text(l.passwordForgotPassword,
+                        style: styleFor(
+                            l.passwordForgotPassword,
+                            AppText.sans(
+                                size: 12,
+                                color: _errors['currentPassword'] != null ? AppColors.clay : AppColors.forest,
+                                weight: FontWeight.w600),
+                            minUrdu: 13)),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                UnderlineField(
+                  label: l.passwordNewPassword,
+                  hint: l.passwordAtLeast8Characters,
+                  controller: _new,
+                  obscure: true,
+                  error: _errors['newPassword'],
+                  onChanged: clear,
+                ),
+                const SizedBox(height: 24),
+                UnderlineField(
+                  label: l.passwordConfirmNewPassword,
+                  hint: l.passwordTypeAgain,
+                  controller: _confirm,
+                  obscure: true,
+                  error: _errors['confirm'],
+                  onChanged: clear,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                    l.passwordUse8MoreCharacters,
+                    style: note()),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
-              child: PrimaryButton(
-                label: _saving ? _t('Saving', 'محفوظ ہو رہا ہے') : _t('Change password', 'پاس ورڈ بدلیں'),
-                loading: _saving,
-                onTap: _saving ? null : _submit,
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
+            child: PrimaryButton(
+              label: _saving ? l.profileSaving : l.passwordChangePassword,
+              loading: _saving,
+              onTap: _saving ? null : _submit,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
-    );
+  );
   }
 }

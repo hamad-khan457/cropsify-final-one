@@ -22,5 +22,12 @@ router.get('/parcels/:id',               v.forParcelValidator,      validate, co
 router.get('/parcels/:id/spray-windows', v.sprayWindowsValidator,   validate, controller.sprayWindows);
 router.get('/parcels/:id/history',       v.historyValidator,        validate, controller.history);
 router.get('/parcels/:id/advisory',      v.parcelIdValidator,       validate, controller.advisory);
+// M1 FE-9. The one write here, and it writes the season's calendar, not weather:
+// the plan's watering becomes a calendar activity and a task. The amount and the
+// date both come from the server's own plan; the client only picks which day.
+router.get('/parcels/:id/irrigation',    v.parcelIdValidator,       validate, controller.irrigation);
+router.post('/parcels/:id/irrigation/schedule',
+                                         v.scheduleIrrigationValidator, validate,
+                                         controller.scheduleIrrigation);
 
 module.exports = router;

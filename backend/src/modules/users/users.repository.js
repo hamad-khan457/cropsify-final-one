@@ -4,13 +4,13 @@ const { withPlainCnic } = require('../../utils/pii.utils');
 // ─── Profile ──────────────────────────────────────────────────────────────────
 
 /** What the app is handed after any change to the account itself. */
-const PROFILE_COLUMNS = `id, full_name, email, phone, cnic, role, qualification, photo_id,
+const PROFILE_COLUMNS = `id, full_name, email, phone, cnic, role, qualification, photo_id, lang,
                          is_verified, is_active, created_at`;
 
 async function getProfile(userId) {
   const { rows } = await query(
     `SELECT u.id, u.full_name, u.email, u.phone, u.cnic, u.role,
-            u.qualification, u.photo_id,
+            u.qualification, u.photo_id, u.lang,
             u.is_verified, u.is_active, u.created_at,
             np.push_alerts, np.email_digest, np.sms_alerts,
             np.quiet_hours_start, np.quiet_hours_end
@@ -23,19 +23,21 @@ async function getProfile(userId) {
 }
 
 /**
- * Name and phone are kept when absent or empty. Qualification can be cleared,
- * so "not sent" (keep) and "sent empty" (clear) are told apart by $4.
+ * Name, phone and language are kept when absent or empty. Qualification can be
+ * cleared, so "not sent" (keep) and "sent empty" (clear) are told apart by $4.
  */
-async function updateProfile(userId, { fullName, phone, qualification }) {
+async function updateProfile(userId, { fullName, phone, qualification, lang }) {
   const { rows } = await query(
     `UPDATE users
      SET full_name = COALESCE($2, full_name),
          phone     = COALESCE($3, phone),
          qualification = CASE WHEN $4 THEN $5 ELSE qualification END,
+         lang      = COALESCE($6, lang),
          updated_at = NOW()
      WHERE id = $1
      RETURNING ${PROFILE_COLUMNS}`,
-    [userId, fullName || null, phone || null, qualification !== undefined, qualification || null],
+    [userId, fullName || null, phone || null, qualification !== undefined, qualification || null,
+      lang || null],
   );
   return withPlainCnic(rows[0]);
 }

@@ -15,7 +15,7 @@ async function createUser({ fullName, email, phone, cnic, passwordHash, role }) 
 
 async function findUserByEmail(email) {
   const { rows } = await query(
-    `SELECT id, full_name, email, phone, cnic, password_hash, role, photo_id,
+    `SELECT id, full_name, email, phone, cnic, password_hash, role, photo_id, lang,
             is_verified, is_active, is_locked, locked_until,
             failed_attempts, created_at
      FROM users WHERE LOWER(email) = LOWER($1)`,
@@ -34,7 +34,7 @@ async function findUserByCnic(cnic) {
 
 async function findUserByPhone(phone) {
   const { rows } = await query(
-    `SELECT id, full_name, email, phone, cnic, password_hash, role, photo_id,
+    `SELECT id, full_name, email, phone, cnic, password_hash, role, photo_id, lang,
             is_verified, is_active, is_locked, locked_until,
             failed_attempts, created_at
      FROM users WHERE phone = $1`,

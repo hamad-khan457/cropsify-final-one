@@ -15,6 +15,9 @@ const updateProfileValidator = [
     .isString().withMessage('Qualification must be text')
     .trim()
     .isLength({ max: 120 }).withMessage('Qualification can be at most 120 characters'),
+  body('lang')
+    .optional()
+    .isIn(['en', 'ur']).withMessage('lang must be en or ur'),
 ];
 
 const setPhotoValidator = [

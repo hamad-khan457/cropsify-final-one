@@ -23,6 +23,9 @@ router.get('/reports',             v.reportValidator,   validate, controller.rep
 // A worker's own jobs. Declared before '/subtasks/:id' so "mine" is not an id.
 router.get('/subtasks/mine',       controller.mySubtasks);
 router.patch('/subtasks/:id',      idempotent, v.updateSubtaskValidator, validate, controller.updateSubtask);
+// The worker finishing their own job: each step in order, then the photo (FR5.18, FR5.20).
+router.post('/subtasks/:id/steps', idempotent, v.jobStepValidator,       validate, controller.completeJobStep);
+router.post('/subtasks/:id/proof', idempotent, v.jobProofValidator,      validate, controller.attachJobProof);
 router.delete('/subtasks/:id',     v.subtaskIdValidator,     validate, controller.removeSubtask);
 
 // ── Tasks ───────────────────────────────────────────────────────────────────

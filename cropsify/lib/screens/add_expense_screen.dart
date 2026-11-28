@@ -59,6 +59,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   late String cat = _matchCategory(widget.expense?.cat);
   String? parcelId;
 
+  /// Who it was bought from, if they are on the landowner's vendor list (FR7.5).
+  String? vendorId;
+
   /// The receipt photo on this device, not yet uploaded. `submitExpense` uploads
   /// it and attaches the id in one step.
   String? receiptPath;
@@ -88,6 +91,8 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
           .firstOrNull;
     }
     parcelId ??= choices.length == 1 ? choices.first.id : null;
+    // The picker is optional, so a failed load just leaves it empty.
+    context.read<AppState>().loadVendors().catchError((_) {});
   }
 
   @override
@@ -154,6 +159,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         amountPkr: value,
         description: description,
         receiptPath: receiptPath!,
+        vendorId: vendorId,
       );
       if (!mounted) return;
       showToast(context, switch (outcome) {
@@ -170,6 +176,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
             ?? e.errorFor('amountPkr')
             ?? e.errorFor('category')
             ?? e.errorFor('receiptAttachmentId')
+            ?? e.errorFor('vendorId')
             ?? e.message);
       }
     } finally {
@@ -181,6 +188,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final choices = app.parcelChoices;
+    final vendors = app.vendors ?? const [];
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -228,6 +236,21 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                               () => setState(() => parcelId = c.id)))
                           .toList(),
                     ),
+
+                  if (vendors.isNotEmpty) ...[
+                    const SizedBox(height: 22),
+                    const FieldLabel('Vendor (optional)'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _chip('None', vendorId == null, () => setState(() => vendorId = null)),
+                        ...vendors.map((v) => _chip(v.name, vendorId == v.id,
+                            () => setState(() => vendorId = v.id))),
+                      ],
+                    ),
+                  ],
 
                   const SizedBox(height: 22),
                   UnderlineField(

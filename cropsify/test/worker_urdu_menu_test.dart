@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:cropsify/data/models/auth_user.dart';
 import 'package:cropsify/screens/edit_profile_screen.dart';
 import 'package:cropsify/screens/profile_screen.dart';
+import 'package:cropsify/l10n/l10n.dart';
 import 'package:cropsify/state/app_state.dart';
 import 'package:cropsify/theme.dart';
 import 'package:cropsify/widgets/common.dart';
@@ -18,7 +19,13 @@ Future<void> _pump(WidgetTester tester, AppState app, Widget screen) async {
   await tester.pumpWidget(
     ChangeNotifierProvider.value(
       value: app,
-      child: MaterialApp(theme: buildAppTheme(), home: screen),
+      child: MaterialApp(
+        theme: buildAppTheme(),
+        // As main.dart: Urdu, and with it right to left, only for a worker.
+        locale: appLocale(role: app.role, lang: app.lang),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: screen),
     ),
   );
   await tester.pump();

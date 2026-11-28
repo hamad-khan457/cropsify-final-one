@@ -5,6 +5,7 @@ import { supportApi } from '../api/supportApi';
 import Badge, { roleBadge } from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import Spinner, { PageLoader } from '../components/ui/Spinner';
+import Announcements from '../components/Announcements';
 
 /**
  * Help & support (SRS Module 10 FE-8, FR10.11–FR10.13).
@@ -22,6 +23,7 @@ const TABS = [
   { key: 'active',   label: 'Open' },
   { key: 'resolved', label: 'Resolved' },
   { key: 'faq',      label: 'FAQ' },
+  { key: 'announcements', label: 'Announcements' },
 ];
 
 const PRIORITY = { urgent: 'red', medium: 'amber', low: 'gray' };
@@ -81,7 +83,9 @@ export default function Support() {
         ))}
       </div>
 
-      {tab === 'faq' ? <FaqEditor /> : <Queue key={tab} status={tab} onSummary={setSummary} />}
+      {tab === 'faq' ? <FaqEditor />
+        : tab === 'announcements' ? <Announcements />
+          : <Queue key={tab} status={tab} onSummary={setSummary} />}
     </div>
   );
 }

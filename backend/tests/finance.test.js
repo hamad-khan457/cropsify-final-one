@@ -8,6 +8,7 @@
  */
 const request = require('supertest');
 const app = require('../src/app');
+const { pdfText } = require('./helpers/pdf-text');
 const { pool } = require('../src/config/database');
 const { signAccessToken } = require('../src/utils/jwt.utils');
 
@@ -411,5 +412,209 @@ describe('summary and export', () => {
 
   it('requires a token', async () => {
     expect((await request(app).get('/api/v1/finance/summary')).status).toBe(401);
+  });
+});
+
+describe('vendor pricing history (FR7.5)', () => {
+  it('lists approved purchases from one vendor, grouped by category', async () => {
+    const v = await as(owner).post('/api/v1/finance/vendors', { name: 'Chaudhry Seeds' });
+    const vendorId = v.body.data.vendor.id;
+
+    for (const amountPkr of [12000, 15000]) {
+      const e = await submit({ vendorId, amountPkr, description: `${DESCRIPTION} ${amountPkr}` });
+      await as(owner).post(`/api/v1/finance/expenses/${e.body.data.expense.id}/approve`, {});
+    }
+    // Pending is not a purchase.
+    await submit({ vendorId, amountPkr: 99000, description: `${DESCRIPTION} pending` });
+
+    const res = await as(owner).get(`/api/v1/finance/vendors/${vendorId}/expenses`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.vendor.name).toBe('Chaudhry Seeds');
+    expect(res.body.data.purchases.map((p) => p.amount_pkr).sort()).toEqual([12000, 15000]);
+
+    const fert = res.body.data.byCategory.find((c) => c.category === 'fertiliser');
+    expect(fert).toMatchObject({ count: 2, totalPkr: 27000, avgPkr: 13500, minPkr: 12000, maxPkr: 15000 });
+
+    // The manager picks from this list, so they may see what it cost on their parcel.
+    expect((await as(manager).get(`/api/v1/finance/vendors/${vendorId}/expenses`)).status).toBe(200);
+  });
+
+  it('hides another landowner’s vendor', async () => {
+    const v = await as(owner).post('/api/v1/finance/vendors', { name: 'Private supplier' });
+    const res = await as(stranger).get(`/api/v1/finance/vendors/${v.body.data.vendor.id}/expenses`);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('emailed export (FR7.5)', () => {
+  const mailer = require('../src/utils/email.utils');
+  let sent;
+  beforeEach(() => { sent = jest.spyOn(mailer, 'sendFinanceReportEmail').mockResolvedValue(); });
+  afterEach(() => sent.mockRestore());
+
+  const emailExport = (user, qs) => as(user).post(`/api/v1/finance/export/email?${qs}`, {});
+
+  /** Sum the CSV's Amount column per Status. Descriptions here contain no commas. */
+  function csvTotals(csv) {
+    const totals = { approved: 0, pending: 0, rejected: 0 };
+    const lines = csv.split('\n').slice(1).filter(Boolean);
+    for (const line of lines) {
+      const cells = line.split(',');
+      totals[cells[5]] += Number(cells[3]);
+    }
+    return { ...totals, rows: lines.length };
+  }
+
+  it('refuses a manager on the parcel, and sends nothing', async () => {
+    await submit();
+    expect((await emailExport(manager, `parcelId=${parcelId}`)).status).toBe(403);
+    // Without a parcel it covers the caller's own parcels, and a manager owns none.
+    expect((await emailExport(manager, '')).status).toBe(403);
+    expect(sent).not.toHaveBeenCalled();
+  });
+
+  it('hides the parcel from a stranger', async () => {
+    expect((await emailExport(stranger, `parcelId=${parcelId}`)).status).toBe(404);
+  });
+
+  it('mails the CSV to the landowner’s verified address', async () => {
+    await submit();
+    const res = await emailExport(owner, `parcelId=${parcelId}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.count).toBe(1);
+
+    expect(sent).toHaveBeenCalledTimes(1);
+    const [to, details] = sent.mock.calls[0];
+    const { rows } = await pool.query('SELECT email FROM users WHERE id = $1', [owner.id]);
+    expect(to).toBe(rows[0].email);
+    expect(details.scope).toBe('Finance plot');
+    expect(details.attachment.content.split('\n')[0]).toMatch(/^Submitted,Parcel,Category/);
+    expect(details.receipts).toHaveLength(1);
+  });
+
+  it('refuses an address that was never verified', async () => {
+    await pool.query('UPDATE users SET is_verified = FALSE WHERE id = $1', [owner.id]);
+    try {
+      expect((await emailExport(owner, `parcelId=${parcelId}`)).status).toBe(422);
+      expect(sent).not.toHaveBeenCalled();
+    } finally {
+      await pool.query('UPDATE users SET is_verified = TRUE WHERE id = $1', [owner.id]);
+    }
+  });
+
+  it('leaves out rows outside the date range', async () => {
+    const old = await submit({ amountPkr: 1111, description: `${DESCRIPTION} last year` });
+    await pool.query("UPDATE expenses SET submitted_at = '2025-01-15T08:00:00Z' WHERE id = $1",
+                     [old.body.data.expense.id]);
+    await submit({ amountPkr: 2222, description: `${DESCRIPTION} this week` });
+
+    const from = new Date(Date.now() - 86400000).toISOString();
+    const res = await emailExport(owner, `parcelId=${parcelId}&from=${encodeURIComponent(from)}`);
+    expect(res.body.data.count).toBe(1);
+
+    const csv = sent.mock.calls[0][1].attachment.content;
+    expect(csv).toContain('2222');
+    expect(csv).not.toContain('1111');
+  });
+
+  it('totals exactly what GET /finance/summary shows for the same filters', async () => {
+    const season = 'Rabi 2026-27';
+    await as(owner).post('/api/v1/finance/budgets', { parcelId, season, amountPkr: 500000 });
+    await as(owner).post('/api/v1/finance/budgets', { parcelId, season: 'Kharif 2026', amountPkr: 500000 });
+
+    const approve = (e) => as(owner).post(
+      `/api/v1/finance/expenses/${e.body.data.expense.id}/approve`, { confirm: true });
+    await approve(await submit({ season, amountPkr: 30000.5, description: `${DESCRIPTION} one` }));
+    await approve(await submit({ season, category: 'labour', amountPkr: 12000, description: `${DESCRIPTION} two` }));
+    await submit({ season, category: 'seed', amountPkr: 4500, description: `${DESCRIPTION} three` });
+    const rejected = await submit({ season, category: 'transport', amountPkr: 800, description: `${DESCRIPTION} four` });
+    await as(owner).post(`/api/v1/finance/expenses/${rejected.body.data.expense.id}/reject`,
+      { reason: 'Not our truck' });
+    // Another season: in neither the summary nor the report.
+    await approve(await submit({ season: 'Kharif 2026', amountPkr: 70000, description: `${DESCRIPTION} five` }));
+
+    const qs = `parcelId=${parcelId}&season=${encodeURIComponent(season)}`;
+    const summary = (await as(owner).get(`/api/v1/finance/summary?${qs}`)).body.data;
+    const res = await emailExport(owner, qs);
+    expect(res.status).toBe(200);
+
+    const totals = csvTotals(sent.mock.calls[0][1].attachment.content);
+    expect(totals.rows).toBe(4);
+    expect(totals.approved).toBeCloseTo(summary.approvedPkr, 2);
+    expect(totals.pending).toBeCloseTo(summary.pendingPkr, 2);
+    expect(totals.rejected).toBeCloseTo(summary.rejectedPkr, 2);
+    expect(res.body.data.approvedPkr).toBe(summary.approvedPkr);
+
+    // The download and the email are the same rows.
+    const download = await as(owner).get(`/api/v1/finance/export?${qs}`);
+    expect(csvTotals(download.text)).toEqual(totals);
+  });
+
+  it('mails receipt links that open without a token, and nothing else', async () => {
+    await submit();
+    await emailExport(owner, `parcelId=${parcelId}`);
+    const { url } = sent.mock.calls[0][1].receipts[0];
+    const path = url.slice(url.indexOf('/api/v1/'));
+
+    const file = await request(app).get(path);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-type']).toMatch(/image\/jpeg/);
+
+    const token = path.split('/').pop();
+    expect((await request(app).get(`${path}x`)).status).toBe(404);
+    // A mailed link is not a session.
+    expect((await request(app).get('/api/v1/finance/summary')
+      .set('Authorization', `Bearer ${token}`)).status).toBe(401);
+    // Nor is a session a mailed link.
+    expect((await request(app).get(`/api/v1/finance/receipts/${owner.token}`)).status).toBe(404);
+  });
+
+  it('downloads the same rows as a PDF, with the summary’s totals', async () => {
+    const season = 'Rabi 2026-27';
+    await as(owner).post('/api/v1/finance/budgets', { parcelId, season, amountPkr: 500000 });
+    const e = await submit({ season, amountPkr: 30000.5, description: `${DESCRIPTION} one` });
+    await as(owner).post(`/api/v1/finance/expenses/${e.body.data.expense.id}/approve`, { confirm: true });
+    await submit({ season, category: 'seed', amountPkr: 4500, description: `${DESCRIPTION} two` });
+
+    const qs = `parcelId=${parcelId}&season=${encodeURIComponent(season)}`;
+    const res = await as(owner).get(`/api/v1/finance/export?${qs}&format=pdf`).responseType('blob');
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/application\/pdf/);
+    expect(res.headers['content-disposition']).toMatch(/\.pdf"/);
+
+    // pdfkit compresses the pages, so the text is read back rather than searched for in the bytes.
+    expect(Buffer.from(res.body).toString('latin1').startsWith('%PDF-')).toBe(true);
+    const pdf = pdfText(Buffer.from(res.body));
+    expect(pdf).toContain('expense report: Finance plot');
+    expect(pdf).toContain('30000.50');
+    expect(pdf).toContain('4500.00');
+    // The header totals are the summary's figures for the same filters.
+    const summary = (await as(owner).get(`/api/v1/finance/summary?${qs}`)).body.data;
+    expect(pdf).toContain(`Approved PKR ${summary.approvedPkr.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`);
+  });
+
+  it('mails a PDF when asked, and refuses a format it cannot make', async () => {
+    await submit();
+    const res = await emailExport(owner, `parcelId=${parcelId}&format=pdf`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.format).toBe('pdf');
+
+    const { attachment } = sent.mock.calls[0][1];
+    expect(attachment.contentType).toBe('application/pdf');
+    expect(attachment.filename).toMatch(/\.pdf$/);
+    expect(attachment.content.toString('latin1').startsWith('%PDF-')).toBe(true);
+
+    expect((await emailExport(owner, `parcelId=${parcelId}&format=docx`)).status).toBe(422);
+    expect((await as(owner).get(`/api/v1/finance/export?format=docx`)).status).toBe(422);
+  });
+
+  it('builds a report email that escapes what users typed', () => {
+    const { html, text } = mailer.buildFinanceReportEmail({
+      name: 'Ali <b>Khan</b>', scope: 'Plot <script>', season: 'Rabi 2026-27', count: 2,
+      approvedPkr: 30000, pendingPkr: 4500, rejectedPkr: 0, receipts: [],
+    });
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('PKR 30,000');
+    expect(text).toContain('Season Rabi 2026-27');
   });
 });

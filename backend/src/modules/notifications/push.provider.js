@@ -94,10 +94,21 @@ function isDeadToken(error) {
     && /registration token/i.test(error.message || '');
 }
 
+/**
+ * For the admin panel's integration check: load the key and ask Google for an
+ * access token, which proves the key is real without sending anyone a push.
+ */
+async function healthCheck() {
+  const m = client();
+  if (!m) throw Object.assign(new Error('credentials could not be loaded'), { code: 'BAD_CREDENTIALS' });
+  await m.app.options.credential.getAccessToken();
+  return `Signed in to project ${m.app.options.credential.projectId || 'Firebase'}`;
+}
+
 /** Tests only: forget the cached client so a changed environment is re-read. */
 function reset() {
   initialised = false;
   messaging = undefined;
 }
 
-module.exports = { isConfigured, send, reset, isDeadToken, DEAD_TOKEN_CODES };
+module.exports = { isConfigured, send, healthCheck, reset, isDeadToken, DEAD_TOKEN_CODES };

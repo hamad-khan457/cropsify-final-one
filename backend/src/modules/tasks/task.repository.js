@@ -3,7 +3,7 @@ const { query, transaction } = require('../../config/database');
 const TASK_COLUMNS = `id, parcel_id, created_by, assigned_to, title, instructions,
        success_criteria, priority, status, due_at, source, blocked_by,
        recurrence, recurrence_parent, escalated_at, submitted_at, approved_at,
-       rejection_reason, created_at, updated_at`;
+       rejection_reason, scan_id, created_at, updated_at`;
 
 /**
  * Alias every column, for queries that join tasks to itself (a task and the task
@@ -29,18 +29,19 @@ const prefixed = (alias) => TASK_COLUMNS
  * hole in it from the first second.
  */
 async function create({ parcelId, createdBy, assignedTo, title, instructions, successCriteria,
-                        priority, dueAt, source, blockedBy, recurrence, recurrenceParent }) {
+                        priority, dueAt, source, blockedBy, recurrence, recurrenceParent,
+                        scanId }) {
   return transaction(async (client) => {
     const { rows } = await client.query(
       `INSERT INTO tasks
          (parcel_id, created_by, assigned_to, title, instructions, success_criteria,
-          priority, due_at, source, blocked_by, recurrence, recurrence_parent)
+          priority, due_at, source, blocked_by, recurrence, recurrence_parent, scan_id)
        VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'medium'),$8,COALESCE($9,'landowner'),$10,
-               COALESCE($11,'none'),$12)
+               COALESCE($11,'none'),$12,$13)
        RETURNING ${TASK_COLUMNS}`,
       [parcelId, createdBy, assignedTo ?? null, title, instructions ?? null,
        successCriteria ?? null, priority ?? null, dueAt ?? null, source ?? null,
-       blockedBy ?? null, recurrence ?? null, recurrenceParent ?? null],
+       blockedBy ?? null, recurrence ?? null, recurrenceParent ?? null, scanId ?? null],
     );
     const task = rows[0];
     await client.query(
@@ -207,26 +208,40 @@ async function addSubtask(taskId, { title, details, assignedWorkerId, sortOrder 
 /**
  * The jobs assigned to one worker login, with enough of the parent task to show
  * them on their own — a worker has no parcel access to fetch the task itself.
+ *
+ * `navigate_url` is the parent task's Google Maps link (a satellite zone's,
+ * M3 FE-4) and nothing else of its text: the job a manager hands out from an
+ * investigation is "go and look at this patch", and without the link the worker
+ * would have to ask where it is.
  */
-async function findSubtasksForWorker(workerUserId) {
+/**
+ * A worker's own jobs, or one of them ([subtaskId]). Carries the step and
+ * photo state the worker's screen needs (FR5.18, FR5.20); the steps themselves
+ * are derived from `details` by the service.
+ */
+async function findSubtasksForWorker(workerUserId, subtaskId = null) {
   const { rows } = await query(
     `SELECT s.id, s.task_id, s.title, s.details, s.is_done, s.done_at, s.created_at,
+            s.steps_done, (s.proof_attachment_id IS NOT NULL) AS has_proof, s.proof_attachment_id,
+            s.proof_within_parcel,
             t.title AS task_title, t.priority, t.due_at, t.status AS task_status,
+            substring(t.instructions FROM 'https://www\\.google\\.com/maps/\\S+') AS navigate_url,
             p.name AS parcel_name
      FROM subtasks s
      JOIN tasks t   ON t.id = s.task_id
      JOIN parcels p ON p.id = t.parcel_id
      WHERE s.assigned_worker_id = $1 AND p.is_active AND t.status <> 'cancelled'
+       AND ($2::uuid IS NULL OR s.id = $2)
      ORDER BY s.is_done, t.due_at NULLS LAST, s.created_at DESC
      LIMIT 200`,
-    [workerUserId],
+    [workerUserId, subtaskId],
   );
   return rows;
 }
 
 async function findSubtaskById(id) {
   const { rows } = await query(
-    `SELECT s.*, t.parcel_id, t.assigned_to AS task_assignee
+    `SELECT s.*, t.parcel_id, t.assigned_to AS task_assignee, t.status AS task_status
      FROM subtasks s JOIN tasks t ON t.id = s.task_id
      WHERE s.id = $1`,
     [id],
@@ -249,6 +264,75 @@ async function updateSubtask(id, { title, details, assignedWorkerId, isDone }) {
      RETURNING id, task_id, title, details, assigned_worker_id, is_done, done_at, sort_order, created_at`,
     [id, title ?? null, details ?? null, assignedWorkerId ?? null,
      isDone === undefined ? null : isDone],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Tick step [step] of a job — only when it is the next one and the job is not
+ * already done. The condition is in the UPDATE, so two taps (or a retried
+ * request) cannot skip a step. False when nothing changed.
+ */
+async function advanceSubtaskStep(id, step) {
+  const { rowCount } = await query(
+    `UPDATE subtasks SET steps_done = $2
+     WHERE id = $1 AND steps_done = $2 - 1 AND NOT is_done`,
+    [id, step],
+  );
+  return rowCount === 1;
+}
+
+/**
+ * Where a proof photo was taken, against the parcel: inside (true), outside
+ * (false), or not checkable (null — the photo or the parcel has no location).
+ */
+async function proofLocation(attachmentId, parcelId, toleranceMetres) {
+  const { rows } = await query(
+    `SELECT a.client_lat, a.client_lng,
+            CASE WHEN p.boundary IS NULL OR a.client_point IS NULL THEN NULL
+                 ELSE ST_DWithin(p.boundary::geography, a.client_point::geography, $3::float8)
+            END AS within
+     FROM attachments a, parcels p
+     WHERE a.id = $1 AND p.id = $2`,
+    [attachmentId, parcelId, toleranceMetres],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * The worker's photo of the finished job: on the job, linked to the task as
+ * proof (so the landowner and manager see it), and in the task's history — all
+ * three or none.
+ */
+async function recordJobProof({ subtaskId, taskId, attachmentId, within, workerId, note }) {
+  await transaction(async (client) => {
+    await client.query(
+      'UPDATE subtasks SET proof_attachment_id = $2, proof_within_parcel = $3 WHERE id = $1',
+      [subtaskId, attachmentId, within],
+    );
+    await client.query(
+      `INSERT INTO task_attachments (task_id, attachment_id, added_by)
+       VALUES ($1, $2, $3) ON CONFLICT (task_id, attachment_id) DO NOTHING`,
+      [taskId, attachmentId, workerId],
+    );
+    await client.query(
+      `INSERT INTO task_events (task_id, actor_id, action, note) VALUES ($1, $2, 'proof_added', $3)`,
+      [taskId, workerId, note],
+    );
+  });
+}
+
+/** Who to tell that a worker finished a job, and the names to tell them with. */
+async function jobCompletionContext(subtaskId) {
+  const { rows } = await query(
+    `SELECT s.title, s.task_id, s.proof_within_parcel, t.assigned_to AS manager_id,
+            p.owner_id, p.name AS parcel_name, w.full_name AS worker_name, w.id AS worker_id
+     FROM subtasks s
+     JOIN tasks t   ON t.id = s.task_id
+     JOIN parcels p ON p.id = t.parcel_id
+     LEFT JOIN users w ON w.id = s.assigned_worker_id
+     WHERE s.id = $1`,
+    [subtaskId],
   );
   return rows[0] || null;
 }
@@ -443,6 +527,7 @@ async function deleteTemplate(id, ownerId) {
 module.exports = {
   create, findById, findByIdDetailed, findForParcels, applyStatus, updateFields, addEvent,
   addSubtask, findSubtaskById, findSubtasksForWorker, updateSubtask, deleteSubtask,
+  advanceSubtaskStep, proofLocation, recordJobProof, jobCompletionContext,
   attachProof, countProof, proofAttachmentIds, detachProof, parcelsForProof,
   hasRecordedWork, deleteTask,
   report, managerStats, findEscalatable, markEscalated, findDueForRecurrence,

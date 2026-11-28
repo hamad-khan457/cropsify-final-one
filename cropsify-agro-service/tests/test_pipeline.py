@@ -62,6 +62,19 @@ def test_recommend_requires_its_own_token(client, headers):
     assert r.status_code == 401
 
 
+def test_rotation_rules_read_uses_the_recommend_token(client):
+    # The gateway's disease prevention advice reads these; the admin token is not
+    # the credential for a landowner-facing read.
+    assert client.get(f"{API}/rotation-rules", headers=AUTH).status_code == 401
+    r = client.get(f"{API}/rotation-rules", headers=REC,
+                   params={"previous_crop_id": "wheat", "next_crop_id": "wheat"})
+    assert r.status_code == 200, r.text
+    rules = r.json()
+    assert len(rules) == 1
+    assert rules[0]["verdict"] in ("discouraged", "blocked")
+    assert set(rules[0]) == {"previous_crop_id", "next_crop_id", "verdict", "reason", "source"}
+
+
 def test_recommend_is_disabled_without_a_configured_token(client, monkeypatch):
     monkeypatch.setattr(config, "RECOMMEND_SERVICE_TOKEN", "")
     assert client.post(f"{API}/recommend", headers={"X-Service-Token": ""},

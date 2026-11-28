@@ -8,7 +8,10 @@ import 'package:http_parser/http_parser.dart';
 import '../offline/offline_cache.dart';
 import 'api_config.dart';
 import 'app_exception.dart';
+import 'sse.dart';
 import 'token_storage.dart';
+
+export 'sse.dart' show SseEvent;
 
 /// The single HTTP client for the app.
 ///
@@ -34,8 +37,15 @@ class ApiService {
   /// Told when a GET was answered from the offline copy, with that copy's age.
   void Function(DateTime savedAt)? onServedFromCache;
 
+  /// The language server messages should come back in: `ur` while a worker
+  /// uses the app in Urdu, else `en`. AppState keeps it in step with the
+  /// language switch. The server translates its own text; the app never
+  /// guesses a translation of it.
+  String language = 'en';
+
   Map<String, String> _headers({String? token, String? idempotencyKey}) => {
         'Content-Type': 'application/json',
+        'Accept-Language': language,
         if (token != null) 'Authorization': 'Bearer $token',
         if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
       };
@@ -122,6 +132,44 @@ class ApiService {
         return _parse(await http.Response.fromStream(streamed));
       });
 
+  /// A POST whose answer streams back as Server-Sent Events (the assistant).
+  ///
+  /// A refusal before the stream opens (404, 429, 503...) throws the usual
+  /// [AppException] with the server's message and code. A server that answers
+  /// with the plain envelope instead of a stream is read as a single `done`
+  /// event. A connection lost mid-answer, or [idle] with nothing sent, throws a
+  /// network [AppException] - never a raw socket error.
+  Stream<SseEvent> authPostEvents(String url, Map<String, dynamic> body,
+      {Duration idle = const Duration(seconds: 60)}) async* {
+    http.StreamedResponse? res;
+    final plain = await _guard(() async {
+      final token = await _getValidToken();
+      final req = http.Request('POST', Uri.parse(url))
+        ..headers.addAll(_headers(token: token))
+        ..headers['Accept'] = 'text/event-stream'
+        ..body = jsonEncode(body);
+      final r = await _client.send(req).timeout(idle);
+      if (r.statusCode == 200 && (r.headers['content-type'] ?? '').contains('text/event-stream')) {
+        res = r;
+        return const <String, dynamic>{};
+      }
+      return _parse(await http.Response.fromStream(r));
+    }, timeoutMessage: 'The answer is taking too long. Please try again.');
+    if (res == null) {
+      yield SseEvent('done', plain);
+      return;
+    }
+    try {
+      yield* parseSse(res!.stream.timeout(idle));
+    } on TimeoutException {
+      throw const AppException('The answer is taking too long. Please try again.', statusCode: 0);
+    } on http.ClientException catch (e) {
+      throw AppException(_unreachable(e.message), statusCode: 0);
+    } on SocketException catch (e) {
+      throw AppException(_unreachable(e.message), statusCode: 0);
+    }
+  }
+
   /// Multipart upload. The backend's file filter rejects
   /// application/octet-stream, so the MIME type is always declared explicitly.
   ///
@@ -143,6 +191,7 @@ class ApiService {
         final token = await _getValidToken();
         final request = http.MultipartRequest('POST', Uri.parse(url))
           ..headers['Authorization'] = 'Bearer $token'
+          ..headers['Accept-Language'] = language
           ..fields.addAll(fields);
         if (idempotencyKey != null) request.headers['Idempotency-Key'] = idempotencyKey;
 

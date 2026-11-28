@@ -85,10 +85,16 @@ class ApiConfig {
   // ── Scan ────────────────────────────────────────────────────────────────────
   static String get scanPredict => '$base/scan/predict';
   static String get scanHistory => '$base/scan/history';
+  static String get scanInsights => '$base/scan/insights';
+  static String get scanPrevention => '$base/scan/prevention';
+  static String scanById(String id) => '$base/scan/$id';
+  static String scanTreatments(String scanId) => '$base/scan/$scanId/treatments';
+  static String scanFollowUp(String treatmentId) => '$base/scan/treatments/$treatmentId/follow-up';
 
   // ── Crop recommendations (landowners) ───────────────────────────────────────
   static String get recommendations                => '$base/recommendations';
   static String recommendationAccept(String id)    => '$base/recommendations/$id/accept';
+  static String recommendation(String id)          => '$base/recommendations/$id';
 
   // ── Tasks ───────────────────────────────────────────────────────────────────
   static String get tasks                   => '$base/tasks';
@@ -102,6 +108,8 @@ class ApiConfig {
   static String taskAttachment(String id, String attachmentId) =>
       '$base/tasks/$id/attachments/$attachmentId';
   static String subtask(String id)          => '$base/tasks/subtasks/$id';
+  static String subtaskSteps(String id)     => '$base/tasks/subtasks/$id/steps';
+  static String subtaskProof(String id)     => '$base/tasks/subtasks/$id/proof';
   static String get mySubtasks              => '$base/tasks/subtasks/mine';
   static String get taskReports             => '$base/tasks/reports';
 
@@ -139,8 +147,10 @@ class ApiConfig {
   static String budget(String id)            => '$base/finance/budgets/$id';
   static String get vendors                  => '$base/finance/vendors';
   static String vendor(String id)            => '$base/finance/vendors/$id';
+  static String vendorExpenses(String id)    => '$base/finance/vendors/$id/expenses';
   static String get financeSummary           => '$base/finance/summary';
   static String get financeExport            => '$base/finance/export';
+  static String get financeExportEmail       => '$base/finance/export/email';
 
   // ── Workers, attendance, wages ──────────────────────────────────────────────
   static String get workers                  => '$base/workers';
@@ -170,11 +180,19 @@ class ApiConfig {
   static String sprayWindows(String id)      => '$base/weather/parcels/$id/spray-windows';
   static String weatherHistory(String id)    => '$base/weather/parcels/$id/history';
   static String weatherAdvisory(String id)   => '$base/weather/parcels/$id/advisory';
+  /// M1 FE-9: the seven-day irrigation plan, and putting its watering on the calendar.
+  static String weatherIrrigation(String id) => '$base/weather/parcels/$id/irrigation';
+  static String weatherIrrigationSchedule(String id) =>
+      '$base/weather/parcels/$id/irrigation/schedule';
   static String get weatherAlerts            => '$base/weather/alerts';
   static String weatherAck(String id)        => '$base/weather/alerts/$id/acknowledge';
 
   // ── Market prices (FR2.10) ─────────────────────────────────────────────────
   static String get prices                   => '$base/prices';
+
+  // AI assistant (SRS M9): conversations; a message's answer streams as SSE
+  static String get assistantSessions              => '$base/assistant/sessions';
+  static String assistantMessages(String id)       => '$base/assistant/sessions/$id/messages';
   static String priceHistory(String cropId)  => '$base/prices/$cropId/history';
   static String priceMarkets(String cropId)  => '$base/prices/$cropId/markets';
 
@@ -208,4 +226,12 @@ class ApiConfig {
   static String get risks                    => '$base/risks';
   static String risk(String id)              => '$base/risks/$id';
   static String riskResolve(String id)       => '$base/risks/$id/resolve';
+
+  // ── Moderation, announcements and app settings (admin panel M10) ────────────
+  static String get moderationReports        => '$base/moderation/reports';
+  static String get moderationMine           => '$base/moderation/mine';
+  static String moderationAppeal(String id)  => '$base/moderation/reports/$id/appeal';
+  static String get announcementsActive      => '$base/announcements/active';
+  static String announcementDismiss(String id) => '$base/announcements/$id/dismiss';
+  static String get clientSettings           => '$base/settings/client';
 }

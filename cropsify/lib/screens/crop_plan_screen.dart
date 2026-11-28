@@ -17,10 +17,15 @@ import 'seasonal_calendar_screen.dart';
 /// A signed-in landowner's own parcel gets a live plan from the recommendation
 /// pipeline (`POST /recommendations`). Before sign-in, or for a sample parcel,
 /// the design's sample plan is shown so the flow can still be walked through.
+///
+/// With [recommendationId] it opens a stored recommendation instead of running a
+/// new one — the next-crop suggestion made when a season ended (FR2.14), shown
+/// with the figures it was made with.
 class CropPlanScreen extends StatefulWidget {
   final Parcel? parcel;
   final RecommendationRepository? repository;
-  const CropPlanScreen({super.key, this.parcel, this.repository});
+  final String? recommendationId;
+  const CropPlanScreen({super.key, this.parcel, this.repository, this.recommendationId});
   @override
   State<CropPlanScreen> createState() => _CropPlanScreenState();
 }
@@ -30,7 +35,7 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
 
   /// Crop id for a live plan, crop name for the sample plan.
   String? selectedCrop;
-  late final bool _live;
+  late bool _live;
   late final bool _landowner;
   CropRecommendation? _plan;
   String? _error;
@@ -43,7 +48,7 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
   static const _topCount = 3;
   bool _showAll = false;
 
-  late final Parcel _parcel;
+  late Parcel _parcel;
 
   @override
   void initState() {
@@ -77,9 +82,18 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
 
   Future<void> _fetch() async {
     try {
-      final plan = await _repo.recommend(parcelId: _parcel.id, limit: _fetchLimit);
+      final stored = widget.recommendationId;
+      final plan = stored != null
+          ? await _repo.get(stored)
+          : await _repo.recommend(parcelId: _parcel.id, limit: _fetchLimit);
       if (!mounted) return;
+      // Opened from a notification, the parcel is the suggestion's, not a default.
+      final own = context.read<AppState>().myParcels?.where((m) => m.id == plan.parcelId).firstOrNull;
       setState(() {
+        if (own != null) {
+          _parcel = own.toParcel();
+          _live = true;
+        }
         _plan = plan;
         selectedCrop = plan.acceptedCropId;
         // A crop chosen earlier from further down the list stays visible.
@@ -209,6 +223,15 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
                               '${plan.season == null ? '' : ' (${plan.season})'} by zone suitability, '
                               'expected yield, current market prices and projected profit.',
                       style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+                  if (plan != null && plan.isSeasonEndSuggestion)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                          'Suggested when the last season on ${p.name} ended, without being asked: '
+                          'ranked with the rotation rules for what grew here before and the market prices '
+                          'on ${_day(plan.createdAt)}. Nothing changes until you accept a crop.',
+                          style: AppText.sans(size: 11.5, color: AppColors.moss, weight: FontWeight.w500, height: 1.5)),
+                    ),
                   for (final notice in plan?.notices ?? const <String>[])
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -282,6 +305,12 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
       ),
     );
   }
+}
+
+String _day(DateTime? d) {
+  if (d == null) return 'the day it was made';
+  final l = d.toLocal();
+  return '${l.day}/${l.month}/${l.year}';
 }
 
 /// What one plan card shows — built from the live pipeline or the sample plan.

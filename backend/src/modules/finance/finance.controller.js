@@ -1,3 +1,4 @@
+const { pipeline } = require('stream');
 const service = require('./finance.service');
 const { success } = require('../../utils/response.utils');
 
@@ -100,6 +101,13 @@ async function deleteVendor(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function vendorExpenses(req, res, next) {
+  try {
+    return success(res, await service.vendorExpenses(req.user.sub, req.params.id),
+      'Vendor purchases fetched');
+  } catch (err) { next(err); }
+}
+
 // ── Reporting ───────────────────────────────────────────────────────────────
 
 async function summary(req, res, next) {
@@ -108,19 +116,39 @@ async function summary(req, res, next) {
   } catch (err) { next(err); }
 }
 
-async function exportCsv(req, res, next) {
+async function exportFile(req, res, next) {
   try {
-    const csv = await service.exportCsv(req.user.sub, listFilters(req));
-    res.type('text/csv');
-    res.setHeader('Content-Disposition',
-      `attachment; filename="cropsify-expenses-${new Date().toISOString().slice(0, 10)}.csv"`);
-    return res.send(csv);
+    const file = await service.exportFile(req.user.sub, listFilters(req), req.query.format);
+    res.type(file.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    return res.send(file.content);
+  } catch (err) { next(err); }
+}
+
+async function emailExport(req, res, next) {
+  try {
+    const report = await service.emailExport(req.user.sub, listFilters(req), req.query.format);
+    return success(res, report, `Report sent to ${report.sentTo}`);
+  } catch (err) { next(err); }
+}
+
+/** A receipt opened from an emailed report — a browser, so no Bearer token. */
+async function mailedReceipt(req, res, next) {
+  try {
+    const { attachment, stream, size } = await service.openMailedReceipt(req.params.token);
+    res.type(attachment.mime_type);
+    if (size != null) res.setHeader('Content-Length', size);
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${String(attachment.original_name || 'receipt').replace(/["\r\n]/g, '')}"`,
+    );
+    return pipeline(stream, res, (err) => { if (err && !res.headersSent) next(err); });
   } catch (err) { next(err); }
 }
 
 module.exports = {
   submitExpense, listExpenses, getExpense, approveExpense, rejectExpense,
   setBudget, updateBudget, listBudgets,
-  createVendor, listVendors, deleteVendor,
-  summary, exportCsv,
+  createVendor, listVendors, deleteVendor, vendorExpenses,
+  summary, exportFile, emailExport, mailedReceipt,
 };

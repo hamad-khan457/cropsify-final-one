@@ -27,6 +27,23 @@
    "sources": [
     "https://agritech.tnau.ac.in/crop_protection/chilli_diseases_5.html",
     "https://agripunjab.punjab.gov.pk/node/9182"
+   ],
+   "affected_parts": "Leaves (curled, puckered, small); stunted plants with few fruit",
+   "spread": "By whitefly; not through seed",
+   "favourable_conditions": "Hot, dry weather with many whiteflies; infected crops and weeds nearby",
+   "application_method": "Seedling drench, then foliar spray",
+   "timing": "From transplanting, while whitefly is present",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Raise seedlings under insect-proof net.",
+    "Uproot and destroy infected plants early.",
+    "Keep weeds down around the field.",
+    "Check 10 plants a week for whitefly on the leaf undersides.",
+    "Do not plant next to an infected tomato, chilli or cotton crop."
    ]
   },
   "chili__leaf_spot": {
@@ -53,6 +70,23 @@
    "sources": [
     "https://plantix.net/en/library/plant-diseases/100085/chilli-cercospora-leaf-spot/",
     "https://agritech.tnau.ac.in/crop_protection/chilli_diseases_5.html"
+   ],
+   "affected_parts": "Leaves (round spots with pale centres, or water-soaked spots); sometimes fruit",
+   "spread": "Spores and bacteria splash in rain and irrigation water; carried on seed",
+   "favourable_conditions": "Warm, wet or humid weather; overhead irrigation; dense planting",
+   "application_method": "Foliar spray",
+   "timing": "At first spots, then every 10–14 days in wet weather",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Use clean seed.",
+    "Remove crop debris after harvest.",
+    "Avoid overhead irrigation.",
+    "Space plants for airflow.",
+    "Inspect lower leaves weekly in humid weather."
    ]
   },
   "citrus__canker": {
@@ -79,6 +113,23 @@
    "sources": [
     "https://agritech.tnau.ac.in/crop_protection/citrus_diseases_3.html",
     "https://asj.mnsuam.edu.pk/index.php/asj/article/download/94/73"
+   ],
+   "affected_parts": "Leaves, twigs and fruit (raised corky spots with yellow halos)",
+   "spread": "Bacteria splash in wind-driven rain and enter through wounds and leaf-miner damage; infected nursery plants",
+   "favourable_conditions": "Rainy, windy weather during new flush; leaf-miner damage",
+   "application_method": "Foliar spray",
+   "timing": "On each new flush and at fruit set, every 3–4 weeks in rainy periods",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant canker-free nursery stock.",
+    "Prune and burn infected twigs in dry weather.",
+    "Control leaf miner on new flush.",
+    "Plant windbreaks.",
+    "Inspect new flush after every rainy spell."
    ]
   },
   "citrus__greening": {
@@ -105,6 +156,22 @@
     "https://swfrec.ifas.ufl.edu/hlb/database/pdf/5_Azhar_13.pdf",
     "https://biocontrolfornature.ucr.edu/blog/2010/10/28/tracking-down-asian-citrus-psyllid-pakistan",
     "https://agripunjab.punjab.gov.pk/node/9182"
+   ],
+   "affected_parts": "Leaves (blotchy yellow mottle, yellow shoots), fruit (small, lopsided, bitter), roots",
+   "spread": "By the Asian citrus psyllid feeding on new flush, and by infected budwood and nursery plants",
+   "favourable_conditions": "Flush periods (spring, monsoon, autumn) when psyllid numbers rise",
+   "application_method": "Soil drench on young trees; foliar spray on new flush",
+   "timing": "At each new flush while psyllids are present",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant only certified disease-free nursery plants.",
+    "Remove and destroy confirmed infected trees.",
+    "Inspect new flush for psyllids weekly during flush periods.",
+    "Control psyllids together with neighbouring orchards."
    ]
   },
   "citrus__leaf_spot": {
@@ -130,6 +197,22 @@
    "sources": [
     "https://citrusindustry.net/2026/09/04/strategic-management-alternaria-brown-spot-citrus-scab/",
     "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/osceola/documents/4-h/Citrus-Diseases-Pests-Deficiencies-Presentation.pdf"
+   ],
+   "affected_parts": "Young leaves and fruit (brown spots with yellow halos, or greasy blisters on leaves)",
+   "spread": "Airborne spores from infected leaves and leaf litter",
+   "favourable_conditions": "Wet, humid weather on young growth; dense canopies",
+   "application_method": "Foliar spray",
+   "timing": "On the spring flush and during wet weather",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Rake up and destroy fallen leaves.",
+    "Prune for airflow.",
+    "Avoid overhead irrigation.",
+    "Inspect new flush weekly during wet weather."
    ]
   },
   "cotton__bacterial_blight": {
@@ -157,6 +240,22 @@
     "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (angular water-soaked spots), veins, stems (black arm), bolls",
+   "spread": "Through seed; rain splash and wind-driven rain; crop debris",
+   "favourable_conditions": "Warm, humid, rainy weather; hail or wind damage",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow delinted, treated seed.",
+    "Destroy crop residue.",
+    "Avoid overhead irrigation.",
+    "Inspect the crop after storms."
    ]
   },
   "cotton__curl_virus": {
@@ -184,6 +283,22 @@
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (curled up or down, thickened veins, leaf-like outgrowths underneath); stunted plants",
+   "spread": "By whitefly; not through seed",
+   "favourable_conditions": "Hot weather with many whiteflies; early sowing near infected fields and weeds",
+   "application_method": "Foliar spray against whitefly",
+   "timing": "When whitefly reaches threshold",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow leaf-curl-tolerant varieties approved for your district.",
+    "Sow in the recommended window.",
+    "Remove weed hosts along field borders.",
+    "Check whitefly on 30 leaves per acre weekly."
    ]
   },
   "cotton__fusarium_wilt": {
@@ -213,6 +328,22 @@
     "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Roots and the stem's water tissue (brown streaks); leaves yellow and wilt, often one side first",
+   "spread": "Soil-borne and long-lived; moves with soil, water and infected seed",
+   "favourable_conditions": "Warm soil; light sandy soil; root-knot nematode damage",
+   "application_method": "Seed treatment; drench affected patches",
+   "timing": "At sowing; drench when patches appear",
+   "ppe": "Chemical-resistant gloves, a face mask and long sleeves when treating or handling seed or setts; never eat or feed treated seed to animals; wash hands afterwards",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow wilt-tolerant varieties.",
+    "Rotate with cereals for several seasons.",
+    "Pull out and destroy wilted plants.",
+    "Note where wilt patches appear each season."
    ]
   },
   "cotton__herbicide_damage": {
@@ -239,6 +370,21 @@
    "sources": [
     "https://utia.tennessee.edu/publications/wp-content/uploads/sites/269/2023/10/W291-B.pdf",
     "https://www.dtnpf.com/agriculture/web/ag/crops/article/2018/06/06/guide-dealing-damage-dicamba-2-4-d"
+   ],
+   "affected_parts": "Young leaves (cupped, strap-shaped, twisted), growing points, stems",
+   "spread": "Not infectious: drift from a nearby herbicide spray, or residue left in a sprayer",
+   "favourable_conditions": "Spraying hormone herbicides in wind or heat near cotton; a sprayer not cleaned after herbicide",
+   "application_method": null,
+   "timing": null,
+   "ppe": null,
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Keep a separate sprayer for herbicides or triple-rinse it before using it on cotton.",
+    "Do not spray hormone herbicides on windy or hot days near cotton.",
+    "Agree spray timing with neighbours."
    ]
   },
   "cotton__leaf_hopper": {
@@ -265,6 +411,22 @@
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaf undersides; leaf edges turn yellow, then curl down and redden (hopper burn)",
+   "spread": "Adults fly between fields",
+   "favourable_conditions": "Warm, humid weather; susceptible varieties; excess nitrogen",
+   "application_method": "Foliar spray",
+   "timing": "At threshold (1 nymph or adult per leaf in cotton)",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow jassid-tolerant varieties.",
+    "Avoid excess nitrogen.",
+    "Spare natural enemies by not spraying early in the season.",
+    "Check leaf undersides on 30 leaves per acre weekly."
    ]
   },
   "cotton__leaf_variegation": {
@@ -290,6 +452,21 @@
    "sources": [
     "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ],
+   "affected_parts": "Leaves (patchy yellow-green mottling)",
+   "spread": "Not spread when genetic or nutritional; carried by whitefly when the cause is a virus",
+   "favourable_conditions": "Nutrient-poor or saline soil; high whitefly numbers for the viral cause",
+   "application_method": "Foliar spray",
+   "timing": "After the cause is confirmed (soil or leaf test, or virus symptoms)",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Test the soil and correct magnesium and zinc before sowing.",
+    "Check whitefly weekly on leaf undersides.",
+    "Remove weed hosts around the field."
    ]
   },
   "maize__leaf_blight": {
@@ -318,6 +495,22 @@
     "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Maize%20Observation.pdf",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (spots of various shapes and colours, often starting on lower leaves); sometimes stems",
+   "spread": "Spores splash in rain and irrigation water; carried on seed and crop debris",
+   "favourable_conditions": "Warm, humid weather with long leaf wetness; dense crops",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms; repeat after 10–14 days if the weather stays humid",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
    ]
   },
   "maize__leaf_spot": {
@@ -346,6 +539,22 @@
     "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Maize%20Observation.pdf",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (spots of various shapes and colours, often starting on lower leaves); sometimes stems",
+   "spread": "Spores splash in rain and irrigation water; carried on seed and crop debris",
+   "favourable_conditions": "Warm, humid weather with long leaf wetness; dense crops",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms; repeat after 10–14 days if the weather stays humid",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
    ]
   },
   "maize__rust": {
@@ -370,6 +579,21 @@
    "mapping_note": null,
    "sources": [
     "https://extensionpubs.unl.edu/publication/g1680/na/html/view"
+   ],
+   "affected_parts": "Leaves (brown-red powdery pustules on both surfaces)",
+   "spread": "Wind-borne spores, often over long distances",
+   "favourable_conditions": "Moderate temperatures with dew or high humidity",
+   "application_method": "Foliar spray",
+   "timing": "At first pustules on the upper leaves; repeat after 14 days if wet",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow a rust-tolerant hybrid recommended for your area.",
+    "Avoid very late sowing.",
+    "Check the upper leaves weekly from knee height."
    ]
   },
   "mango__anthracnose": {
@@ -397,6 +621,21 @@
     "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Mango-diseases-and-their-management.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (dark spots), twigs (dying back from the tip), panicles (blossom blight), fruit (black spots as it ripens)",
+   "spread": "Spores splash in rain from infected twigs and leaves",
+   "favourable_conditions": "Wet, humid weather at flowering and fruit development",
+   "application_method": "Foliar spray",
+   "timing": "During flushing and flowering; at panicle emergence and fruit set",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Prune and burn dead twigs after harvest, cutting a few centimetres into healthy wood.",
+    "Remove fallen leaves and mummified fruit.",
+    "Inspect panicles weekly at flowering."
    ]
   },
   "mango__canker": {
@@ -422,6 +661,22 @@
    "sources": [
     "https://apps.lucidcentral.org/pppw_v10/pdf/web_full/mango_bacterial_black_spot_213.pdf",
     "https://edis.ifas.ufl.edu/publication/HS1369/pdf"
+   ],
+   "affected_parts": "Leaves (angular black spots), twigs, fruit (cracked black spots)",
+   "spread": "Rain splash, wind and infected nursery plants; enters through wounds",
+   "favourable_conditions": "Rainy, windy weather; wounds from hail or insects",
+   "application_method": "Foliar spray",
+   "timing": "At new flush, flowering and fruit set, about monthly in wet weather",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant disease-free nursery stock.",
+    "Prune and burn infected twigs.",
+    "Plant windbreaks.",
+    "Inspect leaves and fruit after storms."
    ]
   },
   "mango__cutting_weevil": {
@@ -445,6 +700,20 @@
    "mapping_note": null,
    "sources": [
     "https://databases.nbair.res.in/insectpests/Deporaus-marginatus.php"
+   ],
+   "affected_parts": "Tender new leaves (cut cleanly near the base and dropped)",
+   "spread": "Adult weevils fly between trees; eggs are laid in young leaves, which are then cut and fall",
+   "favourable_conditions": "The new-flush period, especially in the monsoon",
+   "application_method": "Foliar spray on new flush",
+   "timing": "When cut leaves appear on the new flush",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Collect and destroy fallen cut leaves daily during flush, since they carry the eggs.",
+    "Inspect new flush twice a week."
    ]
   },
   "mango__dieback": {
@@ -472,6 +741,21 @@
     "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Mango-diseases-and-their-management.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (dark spots), twigs (dying back from the tip), panicles (blossom blight), fruit (black spots as it ripens)",
+   "spread": "Spores splash in rain from infected twigs and leaves",
+   "favourable_conditions": "Wet, humid weather at flowering and fruit development",
+   "application_method": "Foliar spray",
+   "timing": "During flushing and flowering; at panicle emergence and fruit set",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Prune and burn dead twigs after harvest, cutting a few centimetres into healthy wood.",
+    "Remove fallen leaves and mummified fruit.",
+    "Inspect panicles weekly at flowering."
    ]
   },
   "mango__gall_midge": {
@@ -498,6 +782,21 @@
    "sources": [
     "https://scholarworks.montana.edu/handle/1/13500",
     "https://agripunjab.punjab.gov.pk/node/9182"
+   ],
+   "affected_parts": "Young leaves (small raised galls), new flush, panicles",
+   "spread": "Adult midges fly to new flush and panicles; larvae drop to the soil to pupate",
+   "favourable_conditions": "Flushing and flowering periods; humid weather",
+   "application_method": "Foliar spray on flush or panicles, or a soil application under the canopy",
+   "timing": "At new flush or panicle emergence, when adults emerge",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Rake and turn the soil under the canopy after harvest to expose pupae.",
+    "Prune and destroy galled shoots.",
+    "Inspect new flush weekly while trees are flushing."
    ]
   },
   "mango__powdery_mildew": {
@@ -526,6 +825,21 @@
     "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Mango-Revised-Sept2011.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Panicles (flowers), young leaves and fruitlets (white powder)",
+   "spread": "Wind-borne spores",
+   "favourable_conditions": "Cool nights, warm days and humidity at flowering",
+   "application_method": "Foliar spray",
+   "timing": "At panicle emergence and again after 15 days",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Prune for airflow.",
+    "Remove infected panicles.",
+    "Inspect panicles twice a week at flowering."
    ]
   },
   "mango__sooty_mould": {
@@ -551,6 +865,21 @@
     "https://agritech.tnau.ac.in/crop_protection/mango_7.html",
     "https://apps.lucidcentral.org/pppw_v10/pdf/web_full/sooty_moulds_051.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182"
+   ],
+   "affected_parts": "Leaf surfaces, twigs and fruit (black coating that rubs off)",
+   "spread": "Grows on honeydew from sap-sucking insects (hoppers, scales, mealybugs); spores carried by wind and rain",
+   "favourable_conditions": "Many honeydew-producing insects; humid, still weather; a dense canopy",
+   "application_method": "Foliar spray of starch solution, with an insecticide against the honeydew producer",
+   "timing": "When the coating is visible and the insect causing the honeydew is present",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Control mango hoppers, scales and mealybugs before honeydew builds up.",
+    "Prune for an open canopy.",
+    "Inspect leaf undersides for sucking insects every two weeks."
    ]
   },
   "potato__early_blight": {
@@ -578,6 +907,22 @@
     "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Older leaves first (brown spots with concentric rings), then stems and fruit or tubers",
+   "spread": "Spores from infected debris and soil, carried by wind and rain splash",
+   "favourable_conditions": "Warm days with heavy dew or rain between dry spells; stressed or underfed plants",
+   "application_method": "Foliar spray",
+   "timing": "Protectant sprays at or before first symptoms; a systemic product once it spreads",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Rotate with crops outside the potato and tomato family.",
+    "Destroy crop debris after harvest.",
+    "Keep plants well fed.",
+    "Inspect lower leaves weekly."
    ]
   },
   "potato__late_blight": {
@@ -608,6 +953,22 @@
     "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (water-soaked spots turning brown-black, white mould underneath), stems, fruit or tubers",
+   "spread": "Airborne spores over long distances; infected seed tubers and cull piles",
+   "favourable_conditions": "Cool, humid or foggy weather with long leaf wetness",
+   "application_method": "Foliar spray",
+   "timing": "Preventive at 7-day intervals before symptoms; switch to a systemic premix in high-risk weather",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant certified seed tubers or healthy seedlings.",
+    "Destroy cull piles and volunteer plants.",
+    "Hill up potatoes to protect tubers.",
+    "Inspect the crop twice a week in cool, foggy weather."
    ]
   },
   "rice__bacterial_blight": {
@@ -635,6 +996,23 @@
     "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (wavy yellow-to-white streaks from the tips and edges); young plants may wilt whole",
+   "spread": "Rain, irrigation water and wind; infected stubble",
+   "favourable_conditions": "Heavy rain, flooding and strong winds; excess nitrogen",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow resistant varieties recommended for your area.",
+    "Balance nitrogen.",
+    "Drain the field when the disease appears.",
+    "Destroy infected stubble.",
+    "Inspect leaf tips after storms."
    ]
   },
   "rice__blast": {
@@ -662,6 +1040,22 @@
     "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (diamond-shaped spots with grey centres), leaf collars, the neck and panicle (neck blast)",
+   "spread": "Airborne spores",
+   "favourable_conditions": "Mild nights with long dew periods; high humidity; excess nitrogen",
+   "application_method": "Foliar spray",
+   "timing": "On appearance; protect the neck at booting to heading in blast weather",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow blast-tolerant varieties.",
+    "Split nitrogen into several doses and avoid excess.",
+    "Destroy infected straw.",
+    "Inspect leaves weekly and necks at heading."
    ]
   },
   "rice__leaf_spot": {
@@ -691,6 +1085,22 @@
     "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (spots of various shapes and colours, often starting on lower leaves); sometimes stems",
+   "spread": "Spores splash in rain and irrigation water; carried on seed and crop debris",
+   "favourable_conditions": "Warm, humid weather with long leaf wetness; dense crops",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms; repeat after 10–14 days if the weather stays humid",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
    ]
   },
   "rice__rot": {
@@ -719,6 +1129,22 @@
     "https://zarat.kp.gov.pk/crops",
     "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
     "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html"
+   ],
+   "affected_parts": "Roots, crown and stem base (rot, collapse); seedlings (damping off)",
+   "spread": "Soil-borne fungi; move with water and soil",
+   "favourable_conditions": "Waterlogged or poorly drained soil; high soil temperature; dense nurseries",
+   "application_method": "Seed treatment; drench at disease patches",
+   "timing": "At sowing; drench when patches appear",
+   "ppe": "Chemical-resistant gloves, a face mask and long sleeves when treating or handling seed or setts; never eat or feed treated seed to animals; wash hands afterwards",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Use treated seed.",
+    "Raise nurseries on well-drained beds.",
+    "Do not seed nurseries too densely.",
+    "Remove affected plants."
    ]
   },
   "rice__smut": {
@@ -747,6 +1173,22 @@
     "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Grains, heads or the shoot tip replaced by black spore masses",
+   "spread": "Seed- or sett-borne and soil-borne spores; wind at flowering",
+   "favourable_conditions": "Sowing untreated seed or setts from an infected crop; humid weather at flowering",
+   "application_method": "Seed or sett treatment before sowing",
+   "timing": "Before sowing or planting",
+   "ppe": "Chemical-resistant gloves, a face mask and long sleeves when treating or handling seed or setts; never eat or feed treated seed to animals; wash hands afterwards",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow certified or treated seed and setts.",
+    "Never keep seed from an infected field.",
+    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
+    "Check heads at flowering."
    ]
   },
   "rice__tungro": {
@@ -773,6 +1215,22 @@
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "The plant base (hoppers); leaves turn yellow-orange with tungro; stunted hills",
+   "spread": "Hoppers fly between fields; the green leafhopper carries tungro",
+   "favourable_conditions": "Dense crops, excess nitrogen, standing water",
+   "application_method": "Spray directed at the plant base",
+   "timing": "At threshold (15–20 per plant)",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Uproot and bury tungro-infected hills early.",
+    "Avoid excess nitrogen.",
+    "Transplant in the recommended window together with neighbours.",
+    "Tap plants over water weekly to count hoppers."
    ]
   },
   "sugarcane__banded_chlorosis": {
@@ -796,6 +1254,21 @@
    "mapping_note": null,
    "sources": [
     "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ],
+   "affected_parts": "Leaves (pale white-yellow bands across the blade)",
+   "spread": "Not infectious: cold injury to the young spindle",
+   "favourable_conditions": "Cold nights and frost in winter",
+   "application_method": null,
+   "timing": null,
+   "ppe": null,
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Irrigate lightly before forecast frost nights.",
+    "Plant varieties suited to your area's winter.",
+    "Watch the forecast for frost from December to February."
    ]
   },
   "sugarcane__brown_rust": {
@@ -824,6 +1297,21 @@
     "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (orange-brown pustules on the underside)",
+   "spread": "Wind-borne spores",
+   "favourable_conditions": "Warm, humid weather with dew",
+   "application_method": "Foliar spray",
+   "timing": "On appearance",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow rust-tolerant varieties.",
+    "Avoid excess nitrogen.",
+    "Check leaf undersides monthly."
    ]
   },
   "sugarcane__dried": {
@@ -851,6 +1339,22 @@
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
     "https://zarat.kp.gov.pk",
     "https://agripunjab.punjab.gov.pk/node/9182"
+   ],
+   "affected_parts": "Whole stools: leaves dry from the tips, canes shrivel",
+   "spread": "Depends on the cause: drought is not spread; red rot and wilt travel in setts and soil; termites and borers move through the field",
+   "favourable_conditions": "Water stress, poor drainage, sandy soils prone to termites, borer infestation",
+   "application_method": "Depends on the cause: insecticide in irrigation water for termites, granules for borers, a drench for root fungi",
+   "timing": "Only after the cause has been identified",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant setts from healthy fields only.",
+    "Keep irrigation regular in dry spells.",
+    "Remove and burn dried stools.",
+    "Inspect for borer dead hearts and termites every two weeks."
    ]
   },
   "sugarcane__grassy_shoot": {
@@ -876,6 +1380,22 @@
    "sources": [
     "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_d8.html",
     "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ],
+   "affected_parts": "Shoots (many thin, grassy tillers), leaves (white or yellow)",
+   "spread": "Through infected seed setts and by leafhopper vectors",
+   "favourable_conditions": "Setts taken from infected fields; ratoon crops",
+   "application_method": "Hot-air or steam treatment of setts; foliar spray against leafhoppers",
+   "timing": "Setts before planting; spray when leafhoppers are seen",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant heat-treated or certified healthy setts.",
+    "Uproot and destroy affected stools early.",
+    "Do not ratoon an infected field.",
+    "Check young cane monthly for grassy clumps."
    ]
   },
   "sugarcane__leaf_spot": {
@@ -905,6 +1425,22 @@
     "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (spots of various shapes and colours, often starting on lower leaves); sometimes stems",
+   "spread": "Spores splash in rain and irrigation water; carried on seed and crop debris",
+   "favourable_conditions": "Warm, humid weather with long leaf wetness; dense crops",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms; repeat after 10–14 days if the weather stays humid",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
    ]
   },
   "sugarcane__pokkah_boeng": {
@@ -930,6 +1466,22 @@
    "sources": [
     "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_pokkah_boeng.html",
     "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11677414/"
+   ],
+   "affected_parts": "Young top leaves (wrinkled, twisted, pale), the spindle; in bad cases the top rots",
+   "spread": "Airborne Fusarium spores; also infected setts",
+   "favourable_conditions": "Warm, humid monsoon weather after a dry spell; fast growth",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms, 2–3 sprays about 15 days apart",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant varieties recommended as tolerant for your district.",
+    "Avoid excess nitrogen.",
+    "Cut out badly affected tops.",
+    "Inspect the crop weekly in the monsoon."
    ]
   },
   "sugarcane__red_rot": {
@@ -958,6 +1510,23 @@
     "https://zarat.kp.gov.pk/crops",
     "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
     "https://agripunjab.punjab.gov.pk/node/9182"
+   ],
+   "affected_parts": "Inside the cane (red tissue with white cross-bands, sour smell); leaves dry from the top",
+   "spread": "Infected setts; spores in irrigation water and rain",
+   "favourable_conditions": "Susceptible varieties; waterlogging; ratooning an infected crop",
+   "application_method": "Sett treatment before planting",
+   "timing": "Before planting",
+   "ppe": "Chemical-resistant gloves, a face mask and long sleeves when treating or handling seed or setts; never eat or feed treated seed to animals; wash hands afterwards",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant red-rot-resistant varieties approved for your area.",
+    "Take setts from healthy fields only.",
+    "Uproot and burn affected stools.",
+    "Do not ratoon an infected field.",
+    "Do not run irrigation water from an infected field into a healthy one."
    ]
   },
   "sugarcane__rust": {
@@ -986,6 +1555,21 @@
     "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (orange-brown pustules on the underside)",
+   "spread": "Wind-borne spores",
+   "favourable_conditions": "Warm, humid weather with dew",
+   "application_method": "Foliar spray",
+   "timing": "On appearance",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Grow rust-tolerant varieties.",
+    "Avoid excess nitrogen.",
+    "Check leaf undersides monthly."
    ]
   },
   "sugarcane__sett_rot": {
@@ -1014,6 +1598,22 @@
     "https://celkau.in/crops/cashcrops/Sugarcane/setrot.php",
     "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_d7.html",
     "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ],
+   "affected_parts": "Planted setts (reddening then blackening inside, a pineapple smell); poor germination",
+   "spread": "Soil- and sett-borne fungus entering through the cut ends",
+   "favourable_conditions": "Waterlogged or heavy soil; cold weather at planting; slow germination",
+   "application_method": "Sett dip before planting",
+   "timing": "Before planting",
+   "ppe": "Chemical-resistant gloves, a face mask and long sleeves when treating or handling seed or setts; never eat or feed treated seed to animals; wash hands afterwards",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant in well-drained fields.",
+    "Use healthy setts with 2–3 buds.",
+    "Plant when the soil is warm enough for quick germination.",
+    "Check germination 3–4 weeks after planting."
    ]
   },
   "sugarcane__smut": {
@@ -1042,6 +1642,22 @@
     "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Grains, heads or the shoot tip replaced by black spore masses",
+   "spread": "Seed- or sett-borne and soil-borne spores; wind at flowering",
+   "favourable_conditions": "Sowing untreated seed or setts from an infected crop; humid weather at flowering",
+   "application_method": "Seed or sett treatment before sowing",
+   "timing": "Before sowing or planting",
+   "ppe": "Chemical-resistant gloves, a face mask and long sleeves when treating or handling seed or setts; never eat or feed treated seed to animals; wash hands afterwards",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow certified or treated seed and setts.",
+    "Never keep seed from an infected field.",
+    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
+    "Check heads at flowering."
    ]
   },
   "sugarcane__yellow_disease": {
@@ -1067,6 +1683,21 @@
    "mapping_note": null,
    "sources": [
     "https://sugarcane.icar.gov.in/wp-content/uploads/2022/08/YLD.pdf"
+   ],
+   "affected_parts": "Leaves (yellowing of the midrib underneath, spreading across the blade)",
+   "spread": "Through infected setts and by aphids",
+   "favourable_conditions": "Setts from infected fields; aphid build-up; ratoon crops",
+   "application_method": "Foliar spray against aphids",
+   "timing": "When aphids are numerous",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant healthy or tissue-culture seed cane.",
+    "Do not ratoon a badly affected field.",
+    "Check aphids on leaf undersides monthly."
    ]
   },
   "tomato__curl_virus": {
@@ -1095,6 +1726,23 @@
    "sources": [
     "https://ipm.ifas.ufl.edu/pdfs/TYLCV.pdf",
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ],
+   "affected_parts": "Leaves (curled, small, thickened veins); stunted plants with few fruit",
+   "spread": "By whitefly; not through seed",
+   "favourable_conditions": "Hot, dry weather with many whiteflies; infected crops and weeds nearby",
+   "application_method": "Soil drench at transplanting, then foliar spray",
+   "timing": "From transplanting, while whitefly is present",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Raise seedlings under insect-proof net.",
+    "Uproot and destroy infected plants early.",
+    "Keep weeds down around the field.",
+    "Check 10 plants a week for whitefly on the leaf undersides.",
+    "Do not plant next to an infected tomato, chilli or cotton crop."
    ]
   },
   "tomato__early_blight": {
@@ -1122,6 +1770,22 @@
     "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
     "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Older leaves first (brown spots with concentric rings), then stems and fruit or tubers",
+   "spread": "Spores from infected debris and soil, carried by wind and rain splash",
+   "favourable_conditions": "Warm days with heavy dew or rain between dry spells; stressed or underfed plants",
+   "application_method": "Foliar spray",
+   "timing": "Protectant sprays at or before first symptoms; a systemic product once it spreads",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Rotate with crops outside the potato and tomato family.",
+    "Destroy crop debris after harvest.",
+    "Keep plants well fed.",
+    "Inspect lower leaves weekly."
    ]
   },
   "tomato__late_blight": {
@@ -1151,6 +1815,22 @@
     "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
     "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (water-soaked spots turning brown-black, white mould underneath), stems, fruit or tubers",
+   "spread": "Airborne spores over long distances; infected seed tubers and cull piles",
+   "favourable_conditions": "Cool, humid or foggy weather with long leaf wetness",
+   "application_method": "Foliar spray",
+   "timing": "Preventive at 7-day intervals before symptoms; switch to a systemic premix in high-risk weather",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Plant certified seed tubers or healthy seedlings.",
+    "Destroy cull piles and volunteer plants.",
+    "Hill up potatoes to protect tubers.",
+    "Inspect the crop twice a week in cool, foggy weather."
    ]
   },
   "tomato__leaf_spot": {
@@ -1178,6 +1858,22 @@
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
     "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (spots of various shapes and colours, often starting on lower leaves); sometimes stems",
+   "spread": "Spores splash in rain and irrigation water; carried on seed and crop debris",
+   "favourable_conditions": "Warm, humid weather with long leaf wetness; dense crops",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms; repeat after 10–14 days if the weather stays humid",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
    ]
   },
   "tomato__mosaic_virus": {
@@ -1207,6 +1903,22 @@
    "sources": [
     "https://ipm.ucanr.edu/legacy_assets/PDF/PMG/TomBrochure03.pdf",
     "https://agritech.tnau.ac.in/crop_protection/tabacco_diseases/tobacco_d7.html"
+   ],
+   "affected_parts": "Leaves (light and dark green mosaic, distorted); fruit (uneven ripening)",
+   "spread": "Seed, hands, tools and plant-to-plant contact; survives a long time in crop debris",
+   "favourable_conditions": "Handling plants during pruning and tying; tobacco use near plants",
+   "application_method": "Seed treatment",
+   "timing": "Before sowing",
+   "ppe": null,
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Use certified or treated seed.",
+    "Wash hands with soap before handling plants and do not smoke near them.",
+    "Disinfect tools.",
+    "Remove infected plants and debris."
    ]
   },
   "tomato__yellow_disease": {
@@ -1236,6 +1948,23 @@
    "sources": [
     "https://ipm.ifas.ufl.edu/pdfs/TYLCV.pdf",
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ],
+   "affected_parts": "Young leaves (small, curled upwards, yellow edges); whole plant stunted with few fruit",
+   "spread": "By whitefly; not through seed",
+   "favourable_conditions": "Hot, dry weather with many whiteflies; infected crops and weeds nearby",
+   "application_method": "Soil drench at transplanting, then foliar spray",
+   "timing": "From transplanting, while whitefly is present",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Raise seedlings under insect-proof net.",
+    "Uproot and destroy infected plants early.",
+    "Keep weeds down around the field.",
+    "Check 10 plants a week for whitefly on the leaf undersides.",
+    "Do not plant next to an infected tomato, chilli or cotton crop."
    ]
   },
   "wheat__aphid": {
@@ -1264,6 +1993,21 @@
     "https://ipm.ucanr.edu/PMG/PESTNOTES",
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves, stems and ears (colonies of small soft insects)",
+   "spread": "Winged aphids fly in; colonies grow quickly",
+   "favourable_conditions": "Mild, dry weather in late winter and spring; excess nitrogen",
+   "application_method": "Foliar spray",
+   "timing": "Only above threshold",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Avoid excess nitrogen.",
+    "Spare ladybirds and other predators.",
+    "Count aphids on tillers weekly from February."
    ]
   },
   "wheat__black_rust": {
@@ -1292,6 +2036,22 @@
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves and leaf sheaths (stripes of yellow pustules for yellow rust; scattered orange-brown pustules for brown rust); stems for black rust",
+   "spread": "Wind-borne spores, often from other districts",
+   "favourable_conditions": "Yellow rust: cool, humid weather with dew; brown and black rust: warmer, humid weather",
+   "application_method": "Foliar spray",
+   "timing": "At first appearance, especially before the flag leaf emerges",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow rust-resistant varieties approved for your area and replace old ones.",
+    "Sow within the recommended window.",
+    "Avoid excess nitrogen.",
+    "Inspect the field weekly from January, starting with sheltered and early-sown patches."
    ]
   },
   "wheat__blast": {
@@ -1317,6 +2077,21 @@
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Ears (bleached above the point of infection), the rachis, leaves",
+   "spread": "Airborne spores; infected seed",
+   "favourable_conditions": "Warm, wet weather at heading",
+   "application_method": "Foliar spray",
+   "timing": "At heading where the disease is present",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Use certified seed from blast-free areas.",
+    "Avoid late sowing into warm weather.",
+    "Inspect ears at heading."
    ]
   },
   "wheat__brown_rust": {
@@ -1345,6 +2120,22 @@
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves and leaf sheaths (stripes of yellow pustules for yellow rust; scattered orange-brown pustules for brown rust); stems for black rust",
+   "spread": "Wind-borne spores, often from other districts",
+   "favourable_conditions": "Yellow rust: cool, humid weather with dew; brown and black rust: warmer, humid weather",
+   "application_method": "Foliar spray",
+   "timing": "At first appearance, especially before the flag leaf emerges",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow rust-resistant varieties approved for your area and replace old ones.",
+    "Sow within the recommended window.",
+    "Avoid excess nitrogen.",
+    "Inspect the field weekly from January, starting with sheltered and early-sown patches."
    ]
   },
   "wheat__leaf_spot": {
@@ -1374,6 +2165,22 @@
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves (spots of various shapes and colours, often starting on lower leaves); sometimes stems",
+   "spread": "Spores splash in rain and irrigation water; carried on seed and crop debris",
+   "favourable_conditions": "Warm, humid weather with long leaf wetness; dense crops",
+   "application_method": "Foliar spray",
+   "timing": "At first symptoms; repeat after 10–14 days if the weather stays humid",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
    ]
   },
   "wheat__mite": {
@@ -1399,6 +2206,21 @@
    "sources": [
     "https://extension.okstate.edu/fact-sheets/mites-in-small-grains.html",
     "https://ipm.ucanr.edu/agriculture/small-grains/mites"
+   ],
+   "affected_parts": "Leaves (fine yellow stippling, silvering; tightly curled leaves with curl mite)",
+   "spread": "Mites crawl and are blown by wind; curl mite also carries wheat streak mosaic",
+   "favourable_conditions": "Dry weather and moisture stress; volunteer wheat and grass weeds",
+   "application_method": "Foliar spray",
+   "timing": "Only above threshold, and when no rain is expected",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Destroy volunteer wheat and grass weeds before sowing.",
+    "Avoid moisture stress.",
+    "Check leaves weekly in dry spells."
    ]
   },
   "wheat__powdery_mildew": {
@@ -1427,6 +2249,21 @@
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves, sheaths and ears (white powdery patches)",
+   "spread": "Wind-borne spores",
+   "favourable_conditions": "Cool, humid weather in dense, heavily fertilised crops",
+   "application_method": "Foliar spray",
+   "timing": "On first appearance",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Do not sow too densely or over-apply nitrogen.",
+    "Grow tolerant varieties.",
+    "Check lower leaves weekly."
    ]
   },
   "wheat__rot": {
@@ -1453,6 +2290,22 @@
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Ears (bleached spikelets, pink-orange mould); roots and crown",
+   "spread": "Spores from crop residue (especially maize and wheat stubble), wind and rain splash",
+   "favourable_conditions": "Warm, wet weather at flowering; wheat after maize or wheat with residue left on the surface",
+   "application_method": "Seed treatment; foliar spray at flowering",
+   "timing": "At sowing; at flowering in high-risk weather",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Rotate away from maize and wheat.",
+    "Bury or remove crop residue.",
+    "Use treated seed.",
+    "Inspect ears at flowering after wet spells."
    ]
   },
   "wheat__smut": {
@@ -1480,6 +2333,22 @@
     "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Grains, heads or the shoot tip replaced by black spore masses",
+   "spread": "Seed- or sett-borne and soil-borne spores; wind at flowering",
+   "favourable_conditions": "Sowing untreated seed or setts from an infected crop; humid weather at flowering",
+   "application_method": "Seed or sett treatment before sowing",
+   "timing": "Before sowing or planting",
+   "ppe": "Chemical-resistant gloves, a face mask and long sleeves when treating or handling seed or setts; never eat or feed treated seed to animals; wash hands afterwards",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow certified or treated seed and setts.",
+    "Never keep seed from an infected field.",
+    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
+    "Check heads at flowering."
    ]
   },
   "wheat__stem_fly": {
@@ -1505,6 +2374,21 @@
    "sources": [
     "https://epubs.icar.org.in/index.php/IJPP/article/view/105056",
     "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop_insectpest%20_cereals_maize.html"
+   ],
+   "affected_parts": "The central shoot of seedlings and tillers (dead heart)",
+   "spread": "Adult flies lay eggs on seedlings; maggots bore into the shoot",
+   "favourable_conditions": "Sowing outside the recommended window; a field with a history of shoot fly",
+   "application_method": "Seed treatment before sowing; foliar spray at early tillering",
+   "timing": "Seed treatment at sowing; spray only if dead hearts pass the threshold",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow within the recommended window.",
+    "Use treated seed where shoot fly has been seen before.",
+    "Count dead hearts along a few metres of row weekly in the first month."
    ]
   },
   "wheat__yellow_rust": {
@@ -1533,6 +2417,22 @@
     "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
+   ],
+   "affected_parts": "Leaves and leaf sheaths (stripes of yellow pustules for yellow rust; scattered orange-brown pustules for brown rust); stems for black rust",
+   "spread": "Wind-borne spores, often from other districts",
+   "favourable_conditions": "Yellow rust: cool, humid weather with dew; brown and black rust: warmer, humid weather",
+   "application_method": "Foliar spray",
+   "timing": "At first appearance, especially before the flag leaf emerges",
+   "ppe": "Chemical-resistant gloves, long sleeves and trousers, closed shoes, a face mask and goggles while mixing and spraying; do not eat, drink or smoke while spraying; wash hands, face and clothes afterwards; keep children and animals out of the sprayed area",
+   "dose_per_acre": null,
+   "reentry_hours": null,
+   "phi_days": null,
+   "dose_source_url": null,
+   "prevention": [
+    "Sow rust-resistant varieties approved for your area and replace old ones.",
+    "Sow within the recommended window.",
+    "Avoid excess nitrogen.",
+    "Inspect the field weekly from January, starting with sheltered and early-sown patches."
    ]
   }
  },

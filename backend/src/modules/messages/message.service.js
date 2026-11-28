@@ -182,6 +182,9 @@ async function sendMessage(userId, threadId, { kind = 'text', body, attachmentId
     const text = (body || '').trim();
     if (!text) throw invalid('Write something before sending', 'body');
     message = await repo.sendMessage({ threadId, senderId: userId, kind: 'text', body: text });
+    await require('../moderation/moderation.service').screen({
+      entityType: 'message', entityId: message.id, ownerId: userId, text,
+    });
     // Enough to decide whether to open it, not the whole message.
     preview = text.length > 140 ? `${text.slice(0, 137)}...` : text;
   }
@@ -243,7 +246,17 @@ async function canHearVoice(userId, attachmentId) {
 
 const unreadTotal = (userId) => repo.unreadTotal(userId);
 
+/** Is the caller (still) in this conversation? Asked by moderation before accepting a report. */
+async function canSeeThread(userId, threadId) {
+  try {
+    await loadThread(userId, threadId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
   openThread, listThreads, contacts, getMessages, sendMessage, markRead, unreadTotal,
-  canHearVoice, participants, MAX_VOICE_MS,
+  canHearVoice, canSeeThread, participants, MAX_VOICE_MS,
 };

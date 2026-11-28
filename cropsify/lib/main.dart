@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'l10n/l10n.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'screens/notification_router.dart';
@@ -127,11 +128,16 @@ class _NotificationRootState extends State<_NotificationRoot> with WidgetsBindin
 
   @override
   Widget build(BuildContext context) {
+    // Rebuilt only when the language or role changes, not on every notify.
+    final locale = context.select<AppState, Locale>((a) => appLocale(role: a.role, lang: a.lang));
     return MaterialApp(
       title: 'Cropsify',
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: const SplashScreen(),
     );
   }

@@ -14,6 +14,17 @@ const ACTIONS = {
   'plan.grant':           { label: 'Pro granted',         variant: 'purple' },
   'plan.revoke':          { label: 'Pro removed',         variant: 'gray' },
   'salary_scale.publish': { label: 'Salary scale published', variant: 'amber' },
+  'moderation.dismiss':   { label: 'Report dismissed',    variant: 'gray' },
+  'moderation.warn':      { label: 'Author warned',       variant: 'amber' },
+  'moderation.hide':      { label: 'Content hidden',      variant: 'red' },
+  'moderation.uphold':    { label: 'Appeal upheld',       variant: 'gray' },
+  'moderation.overturn':  { label: 'Appeal overturned',   variant: 'green' },
+  'setting.update':       { label: 'Setting changed',     variant: 'blue' },
+  'announcement.publish': { label: 'Announcement published', variant: 'blue' },
+  'announcement.end':     { label: 'Announcement ended',  variant: 'gray' },
+  'export.download':      { label: 'Data exported',       variant: 'purple' },
+  'report_schedule.create':  { label: 'Report scheduled', variant: 'blue' },
+  'report_schedule.disable': { label: 'Report schedule off', variant: 'gray' },
 };
 
 export default function AuditLog() {
@@ -120,6 +131,22 @@ function Target({ entry }) {
         {bands} band{bands === 1 ? '' : 's'} · {moved} manager salar{moved === 1 ? 'y' : 'ies'} re-rated
       </p>
     );
+  }
+  const d = entry.detail || {};
+  if (entry.target_type === 'setting') {
+    return <p className="text-xs text-gray-600 font-mono">{d.key}: {String(d.from)} → {String(d.to)}</p>;
+  }
+  if (entry.target_type === 'export') {
+    return <p className="text-xs text-gray-600">{d.dataset} · {d.format} · {d.from} to {d.to} · {d.rows} rows</p>;
+  }
+  if (entry.target_type === 'content_report') {
+    return <p className="text-xs text-gray-600">{d.entityType?.replace('_', ' ')} · report {entry.target_id?.slice(0, 8)}</p>;
+  }
+  if (entry.target_type === 'announcement') {
+    return <p className="text-xs text-gray-600">{d.title}</p>;
+  }
+  if (entry.target_type === 'report_schedule') {
+    return <p className="text-xs text-gray-600">{d.dataset} · {d.frequency}</p>;
   }
   if (entry.target_name) {
     return (

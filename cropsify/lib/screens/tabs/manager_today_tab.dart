@@ -5,6 +5,7 @@ import '../../data/models/farm_models.dart' show WeatherAlert;
 import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/announcement_banner.dart';
 import '../../widgets/common.dart';
 import '../add_expense_screen.dart';
 import '../crop_scan_screen.dart';
@@ -35,6 +36,7 @@ class ManagerTodayTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
       children: [
+        const AnnouncementBanner(),
         const Kicker('Field operations', track: .24),
         const SizedBox(height: 9),
         Text(

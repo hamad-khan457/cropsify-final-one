@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/maps_link.dart';
 import '../widgets/proof_photos.dart';
+import '../widgets/treatment_sheets.dart';
 
 class ManagerTaskDetailScreen extends StatefulWidget {
   final TaskItem task;
@@ -122,7 +123,35 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
       showToast(context, queued
           ? 'No signal — it will be sent for review when you are back online'
           : 'Submitted to the landowner for review');
-      Navigator.of(context).maybePop();
+      if (!queued) await _askAboutTreatment();
+      if (mounted) Navigator.of(context).maybePop();
+    }
+  }
+
+  /// A task raised from a disease scan ends by filling in the scan's record
+  /// (FR6.5): a treatment task asks what was applied, pre-filled with this task;
+  /// the job's re-scan task asks how well the earlier treatment worked. Skipped
+  /// once the record already has the answer, and always skippable.
+  Future<void> _askAboutTreatment() async {
+    final d = _detail;
+    final scanId = d?.scanId;
+    if (d == null || scanId == null || d.source != 'disease') return;
+    final app = context.read<AppState>();
+    try {
+      final scan = await app.scanDetail(scanId);
+      if (!mounted) return;
+      final rescanOf = scan.treatments.where((t) => t.rescanTaskId == d.id).firstOrNull;
+      if (rescanOf != null) {
+        if (rescanOf.followUps.isNotEmpty) return;
+        await showRateTreatmentSheet(context, treatment: rescanOf, disease: scan.disease);
+        return;
+      }
+      if (scan.treatments.any((t) => t.taskId == d.id)) return;
+      await showRecordTreatmentSheet(context, scanId: scanId, disease: scan.disease, taskId: d.id);
+    } catch (e) {
+      // The submission went through; the record can still be filled in from the
+      // scan history, so this is a note, not a failure.
+      if (mounted) showToast(context, 'Record the treatment from the disease history. ${_messageOf(e)}');
     }
   }
 

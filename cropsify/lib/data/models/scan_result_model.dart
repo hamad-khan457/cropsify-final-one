@@ -1,3 +1,5 @@
+import 'scan_treatment_model.dart';
+
 enum ScanStatus { healthy, warning, danger }
 
 ScanStatus scanStatusFromString(String value) {
@@ -66,6 +68,13 @@ class ScanResultModel {
   /// on the face of it to show — this is that missing signal.
   final String? openTopCrop;
 
+  /// What was applied against this scan, oldest first, with each one's ratings.
+  /// Only read back from the server; a freshly computed scan has none.
+  final List<ScanTreatment> treatments;
+
+  /// Who filed it, on a parcel's history where it may be someone else.
+  final String? scannedByName;
+
   const ScanResultModel({
     required this.disease,
     required this.rawLabel,
@@ -77,13 +86,17 @@ class ScanResultModel {
     this.parcelId,
     this.top5 = const [],
     this.openTopCrop,
+    this.treatments = const [],
+    this.scannedByName,
   });
 
   bool get crossesCrop => openTopCrop != null;
 
   /// FR6.6 / ER26: below this the result is shown as uncertain, treatment is
-  /// withheld and the farmer is pointed to a helpline instead.
-  static const double lowConfidenceBelow = 60.0;
+  /// withheld and the farmer is pointed to a helpline instead. An admin sets it
+  /// (system settings, scan_low_confidence_pct); AppState.loadClientSettings
+  /// replaces this default after sign-in.
+  static double lowConfidenceBelow = 60.0;
 
   bool get isLowConfidence => confidence < lowConfidenceBelow;
 
@@ -101,6 +114,11 @@ class ScanResultModel {
         scanTime: j['created_at'] != null
             ? DateTime.parse(j['created_at'] as String).toLocal()
             : DateTime.now(),
+        treatments: (j['treatments'] as List? ?? const [])
+            .whereType<Map>()
+            .map((t) => ScanTreatment.fromJson(t.cast<String, dynamic>()))
+            .toList(),
+        scannedByName: j['scanned_by_name'] as String?,
       );
 
   /// The locally computed result, plus what the server added when it was

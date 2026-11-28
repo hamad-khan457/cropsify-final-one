@@ -1,8 +1,13 @@
 const repo = require('./finance.repository');
 const { query } = require('../../config/database');
-const { assertParcelAccess, accessibleParcelIds } = require('../parcels/parcel.access');
+const { assertParcelAccess, accessibleParcelIds, ownedParcelIds } = require('../parcels/parcel.access');
 const notifications = require('../notifications/notification.service');
 const attachmentRepo = require('../attachments/attachment.repository');
+const usersRepo = require('../users/users.repository');
+const parcelRepo = require('../parcels/parcel.repository');
+const mailer = require('../../utils/email.utils');
+const { signAttachmentLink, verifyAttachmentLink } = require('../../utils/jwt.utils');
+const { toPdf } = require('../../utils/tabular.utils');
 
 /** FR7.13 / ER23: how far back the duplicate probe looks. */
 const DUPLICATE_WINDOW_DAYS = 7;
@@ -59,6 +64,40 @@ async function deleteVendor(userId, id) {
   if (!await repo.deactivateVendor(id, userId)) throw notFound('Vendor');
 }
 
+/**
+ * One vendor's purchases and pricing history per category (FR7.5). Visible to
+ * whoever can see that landowner's vendor list, but only the purchases on
+ * parcels the caller can reach — a manager sees what was bought for their land.
+ */
+async function vendorExpenses(userId, vendorId) {
+  const vendor = await repo.findVendor(vendorId);
+  if (!vendor || !(await ownerFor(userId)).includes(vendor.owner_id)) throw notFound('Vendor');
+
+  const parcelIds = await accessibleParcelIds(userId);
+  const [purchases, history] = await Promise.all([
+    repo.vendorPurchases(vendorId, parcelIds),
+    repo.vendorPriceHistory(vendorId, parcelIds),
+  ]);
+
+  return {
+    vendor: {
+      id: vendor.id, name: vendor.name, phone: vendor.phone,
+      payment_terms: vendor.payment_terms, notes: vendor.notes,
+    },
+    purchases: purchases.map((p) => ({ ...p, amount_pkr: Number(p.amount_pkr) })),
+    byCategory: history.map((h) => ({
+      category: h.category,
+      count: h.count,
+      totalPkr: Number(h.total_pkr),
+      avgPkr: Math.round(Number(h.avg_pkr)),
+      minPkr: Number(h.min_pkr),
+      maxPkr: Number(h.max_pkr),
+      firstAt: h.first_at,
+      lastAt: h.last_at,
+    })),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Budgets
 // ---------------------------------------------------------------------------
@@ -74,7 +113,13 @@ async function setBudget(userId, body) {
       { statusCode: 409, details: { budgetId: existing.id } },
     );
   }
-  return repo.createBudget({ ...body, createdBy: userId });
+  return repo.createBudget({ ...body, alertThresholdPct: await alertPctOrDefault(body.alertThresholdPct), createdBy: userId });
+}
+
+/** The landowner's own threshold, else the platform default an admin sets (FE-3). */
+async function alertPctOrDefault(chosen) {
+  if (chosen !== undefined && chosen !== null) return chosen;
+  return require('../settings/settings.service').get('budget_alert_default_pct');
 }
 
 async function updateBudget(userId, id, body) {
@@ -115,7 +160,10 @@ async function setParcelBudget(userId, parcelId, amountPkr) {
 
   const existing = await repo.findActiveBudget(parcelId, null);
   if (existing) return repo.updateBudget(existing.id, { amountPkr });
-  return repo.createBudget({ parcelId, season: currentSeason(), amountPkr, createdBy: userId });
+  return repo.createBudget({
+    parcelId, season: currentSeason(), amountPkr,
+    alertThresholdPct: await alertPctOrDefault(), createdBy: userId,
+  });
 }
 
 /**
@@ -405,14 +453,8 @@ function csvCell(value) {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-async function exportCsv(userId, filters) {
-  let parcelIds = await accessibleParcelIds(userId);
-  if (filters.parcelId) {
-    await assertParcelAccess(userId, filters.parcelId, 'read');
-    parcelIds = [filters.parcelId];
-  }
-  const rows = await repo.exportRows(parcelIds, filters);
-
+/** The export rows as CSV. Every format is built from the same rows, so they cannot disagree. */
+function toCsv(rows) {
   const headers = ['Submitted', 'Parcel', 'Category', 'Amount (PKR)', 'Description', 'Status',
                    'Reviewed', 'Review note', 'Submitted by', 'Reviewed by', 'Vendor', 'Receipt'];
   const lines = [headers.join(',')];
@@ -424,6 +466,193 @@ async function exportCsv(userId, filters) {
     ].map(csvCell).join(','));
   }
   return lines.join('\n');
+}
+
+/**
+ * The PDF's columns: a page is narrower than a spreadsheet, so the reviewer and
+ * review note stay in the CSV only. The rows themselves are the same.
+ */
+const PDF_COLUMNS = [
+  { key: 'submitted_at', label: 'Submitted' },
+  { key: 'parcel', label: 'Parcel' },
+  { key: 'category', label: 'Category' },
+  { key: 'amount_pkr', label: 'Amount (PKR)' },
+  { key: 'status', label: 'Status' },
+  { key: 'description', label: 'Description' },
+  { key: 'vendor', label: 'Vendor' },
+  { key: 'submitted_by', label: 'Submitted by' },
+  { key: 'receipt', label: 'Receipt' },
+];
+
+/** Approved, pending and rejected totals of the export rows, to the paisa. */
+function exportTotals(rows) {
+  const totals = { approved: 0, pending: 0, rejected: 0 };
+  for (const r of rows) totals[r.status] += Number(r.amount_pkr);
+  // Summed in floating point; back to paisa so they match the database's SUM.
+  for (const k of Object.keys(totals)) totals[k] = Math.round(totals[k] * 100) / 100;
+  return totals;
+}
+
+const pkr = (n) => `PKR ${Number(n).toLocaleString('en-PK', { maximumFractionDigits: 2 })}`;
+
+/**
+ * The report as a file. CSV and PDF are built from the same rows, so the two
+ * formats cannot disagree about what was spent.
+ */
+async function reportFile(rows, format, { scope, filters }) {
+  const date = new Date().toISOString().slice(0, 10);
+  if (format !== 'pdf') {
+    return { filename: `cropsify-expenses-${date}.csv`, contentType: 'text/csv', content: toCsv(rows) };
+  }
+  const t = exportTotals(rows);
+  const period = [
+    filters.season ? `Season ${filters.season}` : null,
+    filters.from || filters.to
+      ? `${filters.from ? filters.from.slice(0, 10) : 'start'} to ${filters.to ? filters.to.slice(0, 10) : 'today'}`
+      : null,
+  ].filter(Boolean).join(' · ') || 'All dates';
+  return {
+    filename: `cropsify-expenses-${date}.pdf`,
+    contentType: 'application/pdf',
+    content: await toPdf({
+      title: `Cropsify — expense report: ${scope}`,
+      subtitle: [
+        `${period} · ${rows.length} expense${rows.length === 1 ? '' : 's'}`,
+        `Approved ${pkr(t.approved)} · Awaiting approval ${pkr(t.pending)} · Rejected ${pkr(t.rejected)}`,
+        `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`
+          + ' · long cells are shortened here; the CSV export has them in full',
+      ],
+      columns: PDF_COLUMNS,
+      rows: rows.map((r) => ({ ...r, receipt: r.has_receipt ? 'yes' : 'no' })),
+    }),
+  };
+}
+
+/** GET /finance/export — anyone who can read the parcel, as a CSV or a PDF. */
+async function exportFile(userId, filters, format = 'csv') {
+  let parcelIds = await accessibleParcelIds(userId);
+  let scope = 'All parcels';
+  if (filters.parcelId) {
+    await assertParcelAccess(userId, filters.parcelId, 'read');
+    parcelIds = [filters.parcelId];
+  }
+  const rows = await repo.exportRows(parcelIds, filters);
+  if (filters.parcelId && rows.length) scope = rows[0].parcel;
+  return reportFile(rows, format, { scope, filters });
+}
+
+/** How long the mail server gets before the request is answered with a failure. */
+const EXPORT_EMAIL_TIMEOUT_MS = Number(process.env.EXPORT_EMAIL_TIMEOUT_MS || 20000);
+
+/**
+ * A receipt link that works from an email, where there is no Bearer token to
+ * send. Signed for the landowner who asked for the report; see openMailedReceipt.
+ */
+function receiptLink(userId, attachmentId) {
+  const base = (process.env.PUBLIC_URL || 'http://localhost:5000').replace(/\/+$/, '');
+  return `${base}/api/v1/finance/receipts/${signAttachmentLink({ sub: userId, att: attachmentId })}`;
+}
+
+/**
+ * Open a receipt from a mailed link. The link only says who asked for it; the
+ * ordinary attachment rule runs again now, so a landowner who has since lost the
+ * parcel — or a link for anything that is not a receipt — opens nothing.
+ */
+async function openMailedReceipt(token) {
+  const gone = () => Object.assign(
+    new Error('This receipt link has expired or is not valid. Email the report again from the app.'),
+    { statusCode: 404 },
+  );
+  let claims;
+  try {
+    claims = verifyAttachmentLink(token);
+  } catch {
+    throw gone();
+  }
+  const attachmentService = require('../attachments/attachment.service');
+  try {
+    const attachment = await attachmentService.getForUser(claims.att, claims.sub);
+    if (attachment.kind !== 'expense_receipt') throw gone();
+  } catch {
+    throw gone();
+  }
+  return attachmentService.openFileForUser(claims.att, claims.sub);
+}
+
+/**
+ * Email the expense report to the landowner's own verified address (FR7.5).
+ *
+ * Owner-only: a report leaves the app, so a manager — who can read the ledger
+ * in the app — cannot send it anywhere. Without a parcel filter it covers every
+ * parcel the caller owns, never ones they merely manage.
+ */
+async function emailExport(userId, filters, format = 'csv') {
+  let parcelIds;
+  let scope = 'All your parcels';
+  if (filters.parcelId) {
+    await assertParcelAccess(userId, filters.parcelId, 'owner');
+    parcelIds = [filters.parcelId];
+    const parcel = await parcelRepo.findByIdAndOwner(filters.parcelId, userId);
+    scope = parcel?.name || scope;
+  } else {
+    parcelIds = await ownedParcelIds(userId);
+    if (!parcelIds.length) {
+      throw Object.assign(new Error('Only the landowner can do that'), { statusCode: 403 });
+    }
+  }
+
+  const user = await usersRepo.getProfile(userId);
+  if (!user?.email || !user.is_verified) {
+    throw invalid('Verify your email address before reports can be sent to it');
+  }
+
+  const rows = await repo.exportRows(parcelIds, filters);
+  const totals = exportTotals(rows);
+  const file = await reportFile(rows, format, { scope, filters });
+
+  let timer;
+  try {
+    await Promise.race([
+      mailer.sendFinanceReportEmail(user.email, {
+        name: user.full_name,
+        scope,
+        season: filters.season || null,
+        from: filters.from || null,
+        to: filters.to || null,
+        count: rows.length,
+        approvedPkr: totals.approved,
+        pendingPkr: totals.pending,
+        rejectedPkr: totals.rejected,
+        receipts: rows.filter((r) => r.receipt_attachment_id).map((r) => ({
+          date: new Date(r.submitted_at).toISOString().slice(0, 10),
+          parcel: r.parcel,
+          category: r.category,
+          amountPkr: Number(r.amount_pkr),
+          url: receiptLink(userId, r.receipt_attachment_id),
+        })),
+        attachment: file,
+      }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('mail server did not answer in time')),
+          EXPORT_EMAIL_TIMEOUT_MS);
+      }),
+    ]);
+  } catch (err) {
+    console.error('[finance] report email failed', err.message);
+    throw Object.assign(new Error('The report could not be emailed. Try again in a moment.'),
+      { statusCode: 502, expose: true });
+  } finally {
+    clearTimeout(timer);
+  }
+
+  return {
+    sentTo: user.email,
+    format: format === 'pdf' ? 'pdf' : 'csv',
+    count: rows.length,
+    approvedPkr: totals.approved,
+    pendingPkr: totals.pending,
+    rejectedPkr: totals.rejected,
+  };
 }
 
 /**
@@ -440,9 +669,9 @@ async function canSeeReceipt(userId, attachmentId) {
 
 module.exports = {
   canSeeReceipt,
-  createVendor, listVendors, deleteVendor,
+  createVendor, listVendors, deleteVendor, vendorExpenses,
   setBudget, updateBudget, listBudgets, setParcelBudget, liveBudget, currentSeason,
   submitExpense, listExpenses, getExpense, approveExpense, rejectExpense,
-  summary, exportCsv,
+  summary, exportFile, emailExport, openMailedReceipt,
   DUPLICATE_WINDOW_DAYS, MIN_DESCRIPTION_LENGTH,
 };

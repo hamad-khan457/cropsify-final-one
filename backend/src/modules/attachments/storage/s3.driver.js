@@ -66,4 +66,10 @@ async function remove(key) {
   await s3().send(new sdk.DeleteObjectCommand(target(key)));
 }
 
-module.exports = { name: 's3', put, open, remove };
+/** For the admin panel's integration check: can the bucket be reached with these credentials? */
+async function healthCheck() {
+  await s3().send(new sdk.HeadBucketCommand({ Bucket: process.env.S3_BUCKET }));
+  return 'Bucket reachable';
+}
+
+module.exports = { name: 's3', put, open, remove, healthCheck };

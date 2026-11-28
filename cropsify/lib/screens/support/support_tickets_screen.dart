@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/app_exception.dart';
+import '../../l10n/l10n.dart';
 import '../../data/models/support.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -30,7 +31,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
 
   /// The worker app in Urdu (see [AppState.workerUrdu]).
   bool get _ur => context.read<AppState>().workerUrdu;
-  String _t(String en, String ur) => _ur ? ur : en;
+  AppLocalizations get l => AppLocalizations.of(context);
 
   Future<void> _load() async {
     setState(() => _error = null);
@@ -38,7 +39,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
       final list = await context.read<AppState>().supportTickets();
       if (mounted) setState(() => _tickets = list);
     } on AppException catch (e) {
-      if (mounted) setState(() => _error = e.isNetwork ? _t('Connect to the internet to see your requests.', 'اپنی درخواستیں دیکھنے کے لیے انٹرنیٹ سے جڑیں۔') : e.message);
+      if (mounted) setState(() => _error = e.isNetwork ? l.ticketsConnectInternetSeeRequests : e.message);
     }
   }
 
@@ -54,78 +55,75 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
   Widget build(BuildContext context) {
     final tickets = _tickets;
     final ur = context.watch<AppState>().workerUrdu;
-    return Directionality(
-      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(title: _t('Your requests', 'آپ کی درخواستیں'), subtitle: _t('Help & support', 'مدد اور رابطہ')),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.forest,
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                  children: [
-                    if (_error != null && tickets == null)
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(_error!,
-                                style: styleFor(_error!,
-                                    AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400), minUrdu: 13)),
-                            TextButton(onPressed: _load, child: Text(_t('Try again', 'دوبارہ کوشش کریں'))),
-                          ],
-                        ),
-                      )
-                    else if (tickets == null)
-                      const Padding(
-                        padding: EdgeInsets.all(30),
-                        child: Center(
-                          child: SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-                        ),
-                      )
-                    else if (tickets.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 30),
-                        child: Column(
-                          children: [
-                            const Icon(Icons.inbox_outlined, size: 30, color: AppColors.faint),
-                            const SizedBox(height: 12),
-                            Text(_t('No requests yet', 'ابھی کوئی درخواست نہیں'),
-                                style: ur ? AppText.urdu(size: 20, height: 1.9) : AppText.serif(size: 22)),
-                            const SizedBox(height: 6),
-                            Text(_t('When you message us, the conversation appears here.', 'آپ ہمیں پیغام بھیجیں گے تو بات چیت یہاں نظر آئے گی۔'),
-                                textAlign: TextAlign.center,
-                                style: ur
-                                    ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
-                                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-                          ],
-                        ),
-                      )
-                    else ...[
-                      Container(height: 1, color: AppColors.ink),
-                      for (final t in tickets) _ticketRow(t),
-                    ],
-                    const SizedBox(height: 22),
-                    PrimaryButton(label: _t('New request', 'نئی درخواست'), icon: Icons.add, height: 52, onTap: _new),
+    return Scaffold(
+    backgroundColor: AppColors.paper,
+    body: SafeArea(
+      child: Column(
+        children: [
+          SubScreenHeader(title: l.helpRequests, subtitle: l.ticketsHelpSupport),
+          Expanded(
+            child: RefreshIndicator(
+              color: AppColors.forest,
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+                children: [
+                  if (_error != null && tickets == null)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_error!,
+                              style: styleFor(_error!,
+                                  AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400), minUrdu: 13)),
+                          TextButton(onPressed: _load, child: Text(l.settingsTryAgain)),
+                        ],
+                      ),
+                    )
+                  else if (tickets == null)
+                    const Padding(
+                      padding: EdgeInsets.all(30),
+                      child: Center(
+                        child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
+                      ),
+                    )
+                  else if (tickets.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 30),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.inbox_outlined, size: 30, color: AppColors.faint),
+                          const SizedBox(height: 12),
+                          Text(l.ticketsNoRequestsYet,
+                              style: ur ? AppText.urdu(size: 20, height: 1.9) : AppText.serif(size: 22)),
+                          const SizedBox(height: 6),
+                          Text(l.ticketsWhenMessageUsConversation,
+                              textAlign: TextAlign.center,
+                              style: ur
+                                  ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
+                                  : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+                        ],
+                      ),
+                    )
+                  else ...[
+                    Container(height: 1, color: AppColors.ink),
+                    for (final t in tickets) _ticketRow(t),
                   ],
-                ),
+                  const SizedBox(height: 22),
+                  PrimaryButton(label: l.ticketsNewRequest, icon: Icons.add, height: 52, onTap: _new),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
-    );
+  );
   }
 
   Widget _ticketRow(SupportTicket t) {
@@ -136,7 +134,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
             : AppColors.moss;
     final preview = t.lastMessage == null
         ? null
-        : '${t.lastFromStaff ? _t('Support: ', 'مدد: ') : _t('You: ', 'آپ: ')}${t.lastMessage!.replaceAll('\n', ' ')}';
+        : '${t.lastFromStaff ? l.ticketsSupport : l.ticketsYou}${t.lastMessage!.replaceAll('\n', ' ')}';
     return InkWell(
       onTap: () => _open(t),
       child: Container(
@@ -188,6 +186,10 @@ String supportWhen(DateTime? at, {bool ur = false}) {
     final hh = at.hour % 12 == 0 ? 12 : at.hour % 12;
     return '$hh:${at.minute.toString().padLeft(2, '0')} ${at.hour < 12 ? 'AM' : 'PM'}';
   }
-  if (day == today.subtract(const Duration(days: 1))) return ur ? 'کل' : 'Yesterday';
+  if (day == today.subtract(const Duration(days: 1))) {
+    // Called outside any widget (list rows, the ticket header), so it looks the
+    // word up by language rather than from a BuildContext.
+    return lookupAppLocalizations(Locale(ur ? 'ur' : 'en')).ticketsYesterday;
+  }
   return '${at.day} ${months[at.month - 1]}';
 }

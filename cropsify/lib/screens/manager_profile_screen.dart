@@ -6,6 +6,7 @@ import '../data/models/manager_model.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/report_sheet.dart';
 import '../widgets/user_avatar.dart';
 import 'assign_manager_sheet.dart';
 import 'manager_performance_screen.dart';
@@ -173,6 +174,14 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
                   color: hired || _m.isAvailable
                       ? AppColors.moss
                       : AppColors.faint),
+              // An offensive profile picture can be reported (FE-2).
+              if (_m.photoId != null)
+                TextButton.icon(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+                  onPressed: () => showReportSheet(context, target: ReportTarget.profilePhoto, entityId: _m.photoId!),
+                  icon: const Icon(Icons.flag_outlined, size: 14, color: AppColors.muted),
+                  label: Text('Report photo', style: AppText.sans(size: 11, color: AppColors.muted)),
+                ),
             ],
           ),
         ),

@@ -18,6 +18,10 @@ Every response, success or failure, uses the same shape (`backend/src/utils/resp
 
 - `errors[]` is present only for field-level failures. It is produced by `validate.middleware` **and** by
   any service that throws an error carrying `err.errors` (forwarded for 4xx by `error.middleware`).
+- **Language.** With `Accept-Language: ur` (the app sends it while a worker uses it in Urdu), `message` and
+  each `errors[].message` come back in Urdu when `src/utils/i18n.utils.js` has a line for that exact text —
+  today the worker's own paths: check-in, check-out, `/tasks/subtasks/mine` and marking a job done. Anything
+  else stays English. Clients show the server's text as sent and never translate it themselves.
   The Flutter client reads exactly this via `AppException.errorFor('<field>')` — **do not invent a second
   error shape.**
 - Machine-readable context (`code`, `attemptsRemaining`, `lockedUntil`, …) is merged into the body root
@@ -87,7 +91,7 @@ everything under `/api/v1` 200 req/15 min.
 
 | Method | Path | Notes |
 |---|---|---|
-| GET / PATCH | `/users/me` | Profile. PATCH takes `fullName`, `phone`, `qualification` (≤120 chars; send `""` to clear, omit to keep) and returns `user` with `qualification` and `photo_id` |
+| GET / PATCH | `/users/me` | Profile. PATCH takes `fullName`, `phone`, `qualification` (≤120 chars; send `""` to clear, omit to keep) and `lang` (`en`\|`ur`, else 422 `field: lang`) and returns `user` with `qualification`, `photo_id` and `lang`. `lang` is `null` until chosen — the app then uses the role default (Urdu for a worker); it is also returned on `/auth/login` so it follows the user to a new phone |
 | PUT | `/users/me/password` | `currentPassword`, `newPassword`. Wrong current → 400 `field: currentPassword`; same as current → 422 `field: newPassword` |
 | PUT / DELETE | `/users/me/photo` | PUT `{ attachmentId }` — a `profile_photo` attachment this user uploaded (anything else is 404 `field: attachmentId`). The replaced or removed picture is deleted, file and row. Returns `user` |
 | POST | `/users/me/email` | `{ newEmail, password }` → mails a 6-digit code to `newEmail`; the account keeps its email until it is confirmed. Wrong password 400 `field: password`; address in use 409 `field: newEmail`; mail failure 503 with nothing left pending. Rate-limited like auth |
@@ -146,9 +150,19 @@ Answers are cached in memory for 24 h (500 queries), keyed by the query and the 
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/recommendations` | Runs the pipeline for a parcel and stores the result |
-| GET | `/recommendations` | List, newest first |
-| GET | `/recommendations/:id` | One stored recommendation |
+| GET | `/recommendations` | List, newest first. Rows carry `trigger` (`landowner` / `season_end`) and `source_plan_id` |
+| GET | `/recommendations/:id` | One stored recommendation, with `trigger` and `sourcePlanId` |
 | POST | `/recommendations/:id/accept` | Records `accepted_crop_id` + `accepted_at` and lays out the season: adds `plan`, `planActivities`, `planStatus` (`active` / `awaiting_manager`), `needsManager`, `tasksCreated`, `planConflict` |
+
+**Next-crop suggestions (FR2.14, M2 FE-4).** When a season ends — the landowner completes it
+(`POST /plans/:id/complete`), or the `close_finished_seasons` job finds its harvest activity done or the
+planned harvest date more than 14 days past — the crop is written to `crop_history`, `active_crop` is
+cleared, and the same pipeline runs unasked (`trigger: 'season_end'`). The crop just harvested is now the
+newest `previous_crops` entry, so the agro service's rotation rules rank the next crop from it; profit
+uses that day's prices. The landowner gets a `crop_suggestion` notification whose `entity_id` is the
+recommendation. Nothing is accepted: accepting is the ordinary `/accept`. At most one suggestion per
+season (unique `source_plan_id`); a suggestion that failed (agro service down) is retried by the job for
+30 days, until the parcel has a new season.
 
 The request sent to the agro service is built from the **parcel row**, not from client input — soil,
 pH, EC, irrigation, boundary and `area_acres` all come from the database (`recommendation.service.js`).
@@ -172,8 +186,20 @@ boundary's coordinates is kept only when none of them is a known district.
 | Method | Path | Notes |
 |---|---|---|
 | POST | `/scan/predict` | **Records** a result the phone computed. No inference happens server-side. `parcelId` is optional but access-checked — a parcel the caller cannot reach is a 404 |
-| GET | `/scan/history` | The caller's own scans, newest first. A scan is a person's observation, so it is user-scoped, not parcel-scoped |
-| GET | `/scan/:id` | One scan |
+| GET | `/scan/history[?parcelId=]` | The caller's own scans, newest first. A scan is a person's observation, so the feed is user-scoped; with `parcelId` it is that parcel's record — every scan anyone filed there (needs read access, 404 otherwise). Each scan carries `treatments[]` (oldest first, each with `followups[]` oldest first and `rescan_task_id`) |
+| GET | `/scan/:id` | One scan with its treatment chain: the caller's own, or one on a parcel they can read |
+| POST | `/scan/:id/treatments` | Record what was applied. Body `{ method: cultural\|biological\|chemical, product? (required for chemical), doseText?, notes?, taskId? }`. **Write** access to the scan's parcel; a scan the caller cannot reach is 404, a view_only manager 403, a scan with no parcel 422. `parcel_id` comes from the scan and `applied_at` from the server; a client copy is ignored. `taskId` must be the task raised from this scan (`field: taskId`). 201 `{ treatment }` |
+| POST | `/scan/treatments/:id/follow-up` | Rate a treatment. Body `{ effectiveness: 1–5, followUpScanId?, photoId?, notes? }`. **Read** access is enough (a rating is an observation, like a scan). The follow-up scan must be a different scan on the same parcel (`field: followUpScanId`); `photoId` must be the caller's own `treatment_photo` upload (`field: photoId`). 201 `{ followUp }` |
+| GET | `/scan/insights[?parcelId=]` | Recurrence by disease × parcel × season kind: `{ insights: [{ parcel_id, parcel_name, raw_label, disease, crop, season_type: Rabi\|Kharif, seen_in, of_last, seasons[], scan_count, last_seen_at, recurring, summary }] }`. Season is derived server-side (Karachi time; Rabi Oct–Mar, "Rabi 2025-26"; Kharif Apr–Sep). `of_last` counts the last ≤4 seasons of that kind **in which the parcel was scanned at all**; healthy and <60% scans mark a season as looked at but are not sightings |
+| GET | `/scan/prevention[?parcelId=]` | `{ items: [{ parcel_id, parcel_name, raw_label, disease, recurring, kind: prevention\|rotation, text, basis, source }], limitations: [] }`. `prevention` items come from the disease table's `prevention` column for every disease confidently seen on the parcel; a `rotation` item from the agro service's same-crop rotation rule when the disease recurred (≥2 seasons). `basis` is the history fact behind the item. **No history → no items**; there is no generic list. If the agro service is unreachable, `limitations` says so |
+
+There is no edit or delete route for treatments or follow-ups, and none may be added: both tables refuse
+`UPDATE`/`DELETE` at the database (migration 049).
+
+A task created with `POST /tasks { …, scanId }` becomes `source: 'disease'` with `scan_id` set; the scan
+must be one the caller can see, filed on the same parcel (`field: scanId`). The daily job
+`rescan_after_treatment` raises a "Re-scan: <disease>" disease task for any treatment 7–30 days old with no
+follow-up, due 10 days after the treatment.
 
 `POST /scan/predict` answers **flat**, not in the `{ success, message, data }` envelope — it predates the
 envelope and `ScanRepository` reads `id` straight off the body. `backend/tests/wire-shape.test.js` pins
@@ -291,8 +317,10 @@ number.
 | POST | `/tasks/:id/approve` · `/reject` | Landowner only; reject needs a `reason` |
 | POST | `/tasks/:id/subtasks` · `/attachments` | `assignedWorkerId` must be an active worker **of the task's parcel** (by login) — 422 on `assignedWorkerId` otherwise |
 | DELETE | `/tasks/:id/attachments/:attachmentId` | Remove one of **your own** proof photos (file deleted too). 422 once the task is under review, approved or cancelled |
-| PATCH/DELETE | `/tasks/subtasks/:id` | A worker may only set `isDone` on their own. Setting `assignedWorkerId` (same parcel rule) notifies that worker |
-| GET | `/tasks/subtasks/mine` | The caller's own jobs (subtasks assigned to their login) with `task_title`, `task_status`, `priority`, `due_at`, `parcel_name`. Needs no parcel access — how a worker sees their work |
+| PATCH/DELETE | `/tasks/subtasks/:id` | A worker may only set `isDone` on their own. **A worker's `isDone: true` is 422 until every step is ticked and the photo is on the job** (`errors` on `steps` and/or `proof`, FR5.21); on success the task's manager (else the landowner) gets `job_completed` — worker name, time (PKT), parcel, `entity_id` = task, and a note if the photo was taken off the parcel. A manager may still tick a job for a worker. Setting `assignedWorkerId` (same parcel rule) notifies that worker |
+| GET | `/tasks/subtasks/mine` | The caller's own jobs (subtasks assigned to their login) with `task_title`, `task_status`, `priority`, `due_at`, `parcel_name`, `navigate_url` (the parent task's Google Maps link, else null), and the completion state: `steps[]` (the job's details split into lines/sentences by the server, or the title alone), `step_count`, `steps_done`, `has_proof`, `proof_within_parcel` (true/false/null), `ready_to_complete`. Needs no parcel access — how a worker sees their work |
+| POST | `/tasks/subtasks/:id/steps` | FR5.18. `{ step }` (1-based). The assigned worker only (else 404). Only the next step: out of order is **409** `{ code: 'STEP_LOCKED', nextStep }`; a step already ticked is answered 200 (safe to retry); past the last step is 422 `step`. 409 once the job is done or the task is with the landowner. Logged as `subtask_step_done`. Returns the job as in `/mine`. Idempotency-Key supported |
+| POST | `/tasks/subtasks/:id/proof` | FR5.20. `{ attachmentId }` — a `task_proof` upload by this worker **with GPS** (`lat`/`lng` on the upload), else 422 `attachmentId`. Only after every step (409 `STEPS_NOT_DONE`). Checked against the parcel boundary with the attendance tolerance (100 m) → `proof_within_parcel`. Linked to the task as proof (the landowner and manager can open it; the manager cannot remove it) and logged as `proof_added`, in one transaction. A retake replaces the job's photo; the earlier one stays on the task |
 | GET | `/tasks/reports` | Completion rate, turnaround, overdue |
 
 The lifecycle is enforced server-side: `pending ⇄ in_progress ⇄ done → pending_review → approved`,
@@ -307,7 +335,10 @@ or `→ needs_redo → in_progress`. An illegal transition is 422. A manager can
 | POST | `/finance/expenses/:id/approve` · `/reject` | Landowner only; reject needs a `reason` |
 | GET/POST | `/finance/budgets` · PATCH `/:id` | Allocation is the landowner's |
 | GET/POST/DELETE | `/finance/vendors` | |
-| GET | `/finance/summary` · `/finance/export` | Summary is camelCase; rows are snake_case |
+| GET | `/finance/vendors/:id/expenses` | FR7.5 pricing history: approved `purchases` on parcels the caller can reach, plus `byCategory` (`count`, `totalPkr`, `avgPkr`, `minPkr`, `maxPkr`). Another landowner's vendor is 404 |
+| GET | `/finance/summary` · `/finance/export` | Summary is camelCase; rows are snake_case. Both take `parcelId`, `season`, `from`, `to` and filter identically. Export takes `format=csv` (default) or `pdf`; both are built from the same rows |
+| POST | `/finance/export/email` | FR7.5. Same query filters and `format`; mails the CSV or PDF plus signed receipt links to the caller's **verified** email. Owner-only: a manager gets 403, an unverified address 422, a mail failure 502 |
+| GET | `/finance/receipts/:token` | **No Bearer token** — the signed link from that email (30 days). Re-checks attachment access on open; anything else is 404 |
 
 **Approving past the budget threshold returns 409** with `code: BUDGET_THRESHOLD` and the figures
 (`afterPct`, `thresholdPct`, `season`, `amountPkr`, `spentPkr`). It proceeds only on `confirm: true`.
@@ -384,6 +415,8 @@ conversation every 5 s while the socket is down.
 | GET | `/weather/parcels/:id` | Current + forecast + alerts + `hasData` |
 | GET | `/weather/parcels/:id/spray-windows` | Next 5 days rated `safe`/`caution`/`unsafe`, each with `reasons` and `bestWindow: {from, to}` — the best run of ≥ 2 calm, dry daylight hours (null when rated on daily figures) |
 | GET | `/weather/parcels/:id/advisory` | FR8.4/8.9: `{ crop, stage, kc, general, advisories[3–5], waterBalance, calendarChanges, hasData }` — see below |
+| GET | `/weather/parcels/:id/irrigation` | M1 FE-9: `{ irrigation: { status, message, crop, stage, rainfed, method, efficiency, balance, basis, days[7], next, calendar[], satellite, limitations[] } }` — see below |
+| POST | `/weather/parcels/:id/irrigation/schedule` | `{ date? }` — a day the plan marks `irrigate` (default: the first). Puts that watering on the season's calendar as a task for the parcel's manager: `{ activity, taskId, created, movedFrom }`. 201 when added, 200 when the calendar's own watering within 7 days was moved instead (its task's due date moves too). 422 on `date` for a day the plan did not choose, on `parcelId` when there is no plan. Needs write access |
 | GET | `/weather/parcels/:id/history?from&to` | FR8.6/FE-3: `{ from, to, earliest, days, months, totals, seasons, thisSeason }`. `from` is clamped to two years back; `to` before `from` → 422 on `to` |
 | GET/POST | `/weather/alerts` · `/alerts/:id/acknowledge` | |
 
@@ -415,6 +448,20 @@ is `{ id, kind, severity: high|medium|info, title, detail, basis }` — `basis` 
 - *Spray, sowing, fertiliser, harvest*: activities due in the next 5 days checked against the forecast.
 - Without an active plan the advice is `general: true` and says so. `calendarChanges` lists activities
   the reschedule job moved (`original_date` → `scheduled_date`, `reschedule_reason`).
+
+**Irrigation plan** (`weather.irrigation.js`, pure). The advisory's water balance carried day by day
+through the 7-day forecast: each day the root zone loses ET0 × Kc and gains effective rain, and on the day
+it reaches the readily available water the action is `irrigate`, with the amount that refills it —
+`netMm`, `grossMm` (net ÷ application efficiency: surface/flood 0.6 for canal, tubewell and other,
+sprinkler 0.75, drip 0.9), `grossInches` and `volumeM3` (from the boundary-measured `area_acres`). Other
+actions: `watch` (over 70 % used), `hold_for_rain` (≥ 10 mm effective rain that day and the next, and at
+least half the shortfall), `short` (rainfed parcel — no irrigation to recommend), `none` (also within 14
+days of harvest). `calendar` sets each live calendar watering against `next`: `keep`, `move`
+(`suggestedDate`), `later`, or `confirm` for a past one still pending, which the balance counts as done.
+`satellite` reads the latest clear pass's NDMI (dry < 0, moist ≥ 0.2; not read under NDVI 0.2 or after
+10 days) and sets `agrees: false` when it contradicts the balance. A watering marked done today — the
+activity, or its task finished — starts the balance from a full root zone. Every assumption (soil type,
+water source, last watering date, canal turns) is listed in `limitations`.
 
 Alerts raised for a parcel with an active plan get a crop- and stage-specific first recommendation
 (FE-2), which is also the push notification's body.
@@ -477,7 +524,7 @@ A zone's `investigation_task` is `true` only when a task really exists.
 | GET | `/plans` · `/plans/:id` · `/plans/calendar` | `?status=` takes `active`, `awaiting_manager`, `completed`, `abandoned`. Plan rows carry `season_started` |
 | PATCH | `/plans/activities/:id` · `/:id/status` | Rescheduling needs a `reason` |
 | POST | `/plans/activities/:id/task` | FR5.5 one-tap confirm |
-| POST | `/plans/:id/complete` · `/abandon` | Landowner only |
+| POST | `/plans/:id/complete` · `/abandon` | Landowner only. Completing records the crop in `crop_history`, clears `active_crop` and suggests the next crop (see Recommendations) |
 | POST | `/plans/:id/replan` | Landowner only. Withdraws a live plan **before sowing** so another crop can be accepted: `{ plan, cancelledTasks }`. 409 on `plan` once `season_started` |
 
 `season_started` is true once a sowing or irrigation activity is `done`, or the task made from one has
@@ -506,6 +553,36 @@ permanent. Do not add either.
 `finance.utilisationPct` is **null when no budget is set** — "no budget" and "nothing spent" are
 different answers and a progress bar cannot show both. The briefing claims nothing about crop health,
 because nothing measures it yet.
+
+## AI assistant — `/assistant` (landowner, manager, worker)
+
+SRS Module 9. `POST /assistant/sessions` `{parcelId?, cropId?, title?}` → 201, a conversation ·
+`GET /assistant/sessions` (yours, newest first, with `last_message`) · `GET /assistant/sessions/:id/messages`
+`?limit=&before=` (oldest first) · `DELETE /assistant/sessions/:id` (archived) ·
+`POST /assistant/sessions/:id/messages` `{text, scanId?}`. Another user's conversation is **404**.
+
+Each question is classified by the agro service (`/nlp/classify`: intent and `ur` / `roman_ur` / `en`) and
+routed: greetings and off-topic questions get a canned reply in the user's language; farm status, finance
+and market prices are answered from the farm's own figures (workers are not given finances or prices),
+and an answer stating a number that is not in those figures is replaced by the figures; knowledge
+questions are rewritten into English and Urdu, searched (`/kb/search`, hybrid) and answered only from the
+passages, cited `[n]`; symptoms start a guided diagnosis (one multiple-choice question per turn, then the
+cause's treatment from the knowledge base, or a referral to a scan and the helpline when no cause clearly
+leads). Doses from non-Pakistani passages are removed before the model sees them; any answer about
+spraying ends with the protective-equipment line and the helpline 0800-17000.
+
+With `Accept: text/event-stream` the answer streams: `event: meta` `{intent, lang, route, confidence}`,
+`event: token` `{text}`…, then `event: done` with the usual envelope, or `event: error` `{success:false,
+message}`. Without it, the envelope arrives once the answer is complete (201). `data`: `user_message`,
+`message` (the stored answer), `intent`, `lang`, `route` (`knowledge`, `figures`, `diagnosis`, `greeting`,
+`out_of_scope`), `citations` `[{n, chunkId, document, title, publisher, country, edition, pageStart,
+pageEnd, section, lang}]`, `warnings`, `rewrites`, `diagnosis` (`{id, text, options:[{n, label}]}` while a
+question is pending, else null), `diagnosed` (`{crop, cause, name}` when concluded).
+
+Refusals arrive as a normal JSON error even in streaming mode: **429** `code: ASSISTANT_DAILY_LIMIT`
+(per user per Pakistan day, `ASSISTANT_DAILY_LIMIT`), 429 per minute (`ASSISTANT_RATE_PER_MINUTE`),
+**503** `code: ASSISTANT_DISABLED` (admin flag `assistant_enabled`) or `ASSISTANT_NOT_CONFIGURED`
+(no `OPENROUTER_API_KEY`).
 
 ## Billing & plan — `/billing` (landowner)
 
@@ -580,7 +657,10 @@ Support photos (`/attachments/:id/file`) are readable by the sender and by admin
 | GET | `/admin/users`, `/admin/users/:id` | Search, filter, paginate |
 | PATCH | `/admin/users/:id/status` | FR10.7. `{ isActive: boolean, reason }`; `reason` is required both ways (5–500 chars, else 422). The change and its audit entry commit together; deactivating revokes every session. The user is emailed the reason afterwards, and a mail failure never undoes the change. 400 on the admin's own account. `/admin/users/:id` returns `status_reason`, `status_changed_at`, `status_changed_by` |
 | PUT | `/admin/users/:id/plan` | `{ pro: boolean }` — Pro without payment (landowners only, else 422). Audited as `plan.grant` / `plan.revoke`; a refused grant leaves no entry. The user list and detail carry `plan` and `pro_granted` |
-| GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish` |
+| GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish`, `moderation.dismiss\|warn\|hide\|uphold\|overturn`, `setting.update`, `announcement.publish\|end`, `export.download`, `report_schedule.create\|disable` |
+| GET | `/admin/export` | FE-9, FR10.5. `?dataset=users\|finance\|tasks\|kpis&from=YYYY-MM-DD&to=YYYY-MM-DD&format=csv\|pdf` — the file itself, not the envelope (`Content-Disposition: attachment`, `X-Row-Count`). Dates are Pakistan days, applied in SQL; default the last 30 days, at most 366 (else 422 `from`). CNIC is masked (`*****-*******-9`) in every format; CSV cells that start with `= + - @` are defused. Every download is an `export.download` audit row with dataset, window and row count. Non-admin → 403 |
+| GET / POST | `/admin/report-schedules` | POST `{ dataset, frequency: weekly\|monthly, recipients[1–10 emails], format? }` → 201. Weekly ones go out Monday 08:00 PKT (the previous 7 days), monthly on the 1st (the previous month), by the `send_scheduled_reports` job. Audited |
+| POST | `/admin/report-schedules/:id/disable` | `{ reason }` (≥ 5 chars). Switched off, never deleted. 409 if already off |
 
 The `insights/*` routes span **every** account and exist only here. The
 landowner-facing reports scope to `accessibleParcelIds`, which is empty for an
@@ -595,6 +675,55 @@ behalf.
 |---|---|---|
 | GET | `/admin/manager-salary-scale` | `{ current, history }` — every published version, newest first |
 | POST | `/admin/manager-salary-scale` | `{ bands: [{min_acres, max_acres\|null, monthly_salary_pkr}], note }`. Bands start at 0, follow on without gaps, last is open-ended (else 422 `bands`). Inserts a new version and moves live assignments still on the scale to their new band from today; hand-set salaries are untouched. Returns `reratedAssignments` |
+
+### Content moderation (admin) — `/admin/moderation` (FE-2)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/moderation/reports` | `?status=queue\|open\|appealed\|closed\|all&source=user\|word_list&entityType=&page=&limit=`. Appeals first, then most-reported, then oldest. Each report has `flagged_by` ("flagged by word list" / "reported by a user"), `matched_terms`, the author, and `content` as written (hidden or not). Plus `summary {open, appealed, open_word_list}` |
+| POST | `/admin/moderation/reports/:id/resolve` | `{ action: dismiss\|warn\|hide, reason }` (≥ 5 chars). Only an `open` report (else 409). `hide` sets `hidden_at` on the content — nothing is deleted. Warn/hide notify the author (`moderation_warning` / `moderation_hidden`). Audited as `moderation.<action>` in the same transaction |
+| POST | `/admin/moderation/reports/:id/appeal-decision` | `{ decision: uphold\|overturn, reason }`. Only an `appealed` report. Overturning a hide clears `hidden_at`. Author notified (`moderation_appeal_decided`); audited |
+
+Reported profile photos and voice messages are readable by admins through `/attachments/:id/file`
+while a report about them exists, hidden or not.
+
+### System settings (admin) — `/admin/settings` (FE-3)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/settings` | Every setting with `kind` (flag/int), `value`, `default`, `isDefault`, `min/max/unit`, `updatedAt/By`. Defaults live in `settings.service.js`; a missing or invalid row reads as the default |
+| PUT | `/admin/settings/:key` | `{ value, reason }`. 404 for a key not declared in code (there is no way to store an API key), 422 `value` outside the setting's rule. Kept in append-only `system_settings_history` and audited as `setting.update` with `{ key, from, to }`. Takes effect within 30 s (cache) |
+| GET | `/admin/settings/history` | `?key=` — newest first |
+| GET | `/admin/settings/integrations` | FCM, Open-Meteo, Earth Search (via the satellite service), S3, SMTP: `{ key, label, envVars[names only], configured, status: ok\|failed\|missing\|not_used, detail, ms }`. A live check per integration (8 s limit). **Never a key's value** — only the error code reaches the panel |
+
+Settings: `sms_alerts_enabled`, `satellite_job_enabled`, `weather_polling_enabled`, `email_digest_enabled`
+(flags — a switched-off job still records a skipped run, and `/admin/insights/jobs` reports `switchedOff`);
+`budget_alert_default_pct` (80), `overdue_escalation_hours` (24), `auto_checkout_hour_pkt` (18),
+`scan_low_confidence_pct` (60 — also used by `/scan/insights`).
+
+### Announcements (admin) — `/admin/announcements` (FR10.14)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/announcements` | Newest first, with `status` (scheduled/active/ended), `notified`, `dismissed` |
+| POST | `/admin/announcements` | `{ title, body, bodyUr?, targetRoles[landowner\|manager\|worker], startsAt?, endsAt? }` → 201. Live now: `notify('announcement')` to every active account in those roles at once (`data.notified`); later: the `push_announcements` job pushes it once when the window opens. Audited |
+| POST | `/admin/announcements/:id/end` | `{ reason }`. Ends it now (never deleted); 409 if already ended. Audited |
+
+## Moderation, announcements, app settings — the app's side (authenticated)
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/moderation/reports` | `{ entityType: message\|profile_photo\|manager_rating\|worker_rating, entityId, reason }`. Only content the caller was shown (the other person in the thread, a profile photo in use, the person a rating is about) — else 404. Own content → 422 `entityId`. 201, or 200 `{ alreadyReported: true }` — a second report from the same person is not counted. Evidence (task proof, receipts, task history, risks) cannot be reported or hidden |
+| GET | `/moderation/mine` | Warnings and hides on the caller's own content: `{ notices[{ id, entityLabel, action, status, reason, appealText, appealNote, canAppeal, content }] }` |
+| POST | `/moderation/reports/:id/appeal` | `{ text }` (≥ 5 chars). The author only (else 404), once (409 the second time). Back into the queue as `appealed` |
+| GET | `/announcements/active` | Live, for the caller's role, not dismissed: `{ announcements[{ id, title, body, lang, startsAt, endsAt }] }`. `body` is Urdu (`lang: 'ur'`) for anyone who reads Urdu (a worker unless they chose English) when the admin wrote one |
+| POST | `/announcements/:id/dismiss` | 404 for one not addressed to the caller's role |
+| GET | `/settings/client` | `{ scanLowConfidencePct }` — the admin-set threshold the app's scan screen uses |
+
+Hidden content in the existing reads: a hidden message keeps its place with `body: ''`, `attachment_id: null`
+and `hidden_at` set (thread previews blank it too, and the voice file returns 404); a hidden rating comment
+returns `feedback`/`note: null` with `hidden_at` (the stars still count); a hidden profile photo returns 404
+to everyone but its owner and a reviewing admin; a hidden support message has `body: ''`.
 
 ## Agro admin proxy — `/admin/agro` (role `admin`)
 

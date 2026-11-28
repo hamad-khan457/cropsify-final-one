@@ -5,6 +5,7 @@ import { PageLoader } from '../components/ui/Spinner';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
+import ExportButton from '../components/ExportButton';
 
 /**
  * Financial oversight (FR10.7).
@@ -51,6 +52,7 @@ export default function FinancialOversight() {
             Across every account. Read-only — approval stays with the landowner.
           </p>
         </div>
+        <ExportButton dataset="finance" label="Export expenses" />
       </header>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

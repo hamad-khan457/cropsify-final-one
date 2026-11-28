@@ -20,6 +20,10 @@ class AuthUser {
   /// The attachment holding the profile picture, or null for initials.
   final String? photoId;
 
+  /// `en` or `ur` as last chosen, or null when never chosen — the app then
+  /// uses the role's default (Urdu for a worker, FR1.34).
+  final String? lang;
+
   const AuthUser({
     required this.id,
     required this.fullName,
@@ -31,6 +35,7 @@ class AuthUser {
     this.isActive = true,
     this.qualification,
     this.photoId,
+    this.lang,
   });
 
   factory AuthUser.fromJson(Map<String, dynamic> j) => AuthUser(
@@ -44,6 +49,7 @@ class AuthUser {
         isActive: (j['is_active'] ?? j['isActive'] ?? true) as bool,
         qualification: (j['qualification'] as String?)?.trim().isEmpty ?? true ? null : j['qualification'] as String,
         photoId: (j['photo_id'] ?? j['photoId']) as String?,
+        lang: switch (j['lang']) { 'en' => 'en', 'ur' => 'ur', _ => null },
       );
 
   /// First name only — the shells greet the user by it.

@@ -18,13 +18,15 @@ const PKT_OFFSET_MINUTES = 5 * 60;
  * put a made-up time into the record that decides someone's pay.
  *
  * Idempotent: the query only finds rows where check_out_at is still null.
+ * `endOfDayHour` is the admin's setting (auto_checkout_hour_pkt); the scheduler
+ * passes it in.
  */
-async function autoCheckOutWorkers({ now = new Date() } = {}) {
+async function autoCheckOutWorkers({ now = new Date(), endOfDayHour = END_OF_DAY_HOUR_PKT } = {}) {
   const localHour = Math.floor(
     ((now.getUTCHours() * 60 + now.getUTCMinutes() + PKT_OFFSET_MINUTES) % (24 * 60)) / 60,
   );
   // Before the end of the day there is nothing to close: people are still working.
-  if (localHour < END_OF_DAY_HOUR_PKT) {
+  if (localHour < endOfDayHour) {
     return { open: 0, closed: 0, skipped: 'before end of day' };
   }
 

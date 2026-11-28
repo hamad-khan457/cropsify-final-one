@@ -1,6 +1,7 @@
 const parcelRepo = require('../parcels/parcel.repository');
 const repo = require('./recommendation.repository');
 const { agroRequest, recommendToken } = require('../../utils/agro.client');
+const notifications = require('../notifications/notification.service');
 
 // parcel.validators.js soil codes -> the USDA texture names the agro service scores.
 const SOIL_TEXTURE = {
@@ -101,6 +102,8 @@ function present(row) {
     yieldModelId: row.yield_model_id,
     acceptedCropId: row.accepted_crop_id,
     acceptedAt: row.accepted_at,
+    trigger: row.trigger,
+    sourcePlanId: row.source_plan_id,
     request: row.request,
     ...row.result,
   };
@@ -159,8 +162,57 @@ async function recommendForParcel(userId, options) {
     request: sent,
     result,
     yieldModelId: result.pipeline?.yield_model?.id ?? null,
+    trigger: options.trigger,
+    sourcePlanId: options.sourcePlanId,
   });
-  return present(saved);
+  // Only a season-end suggestion can collide (one per season); it already exists.
+  return saved ? present(saved) : null;
+}
+
+/** "Wheat, Chickpea or Mustard" — the suggestion's crops, for the notification. */
+function cropList(names) {
+  if (names.length <= 1) return names[0] || '';
+  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+}
+
+/**
+ * FR2.14 / M2 FE-4: the season on `plan` has ended — recommend what to grow next,
+ * unasked, and tell the landowner.
+ *
+ * It is the same pipeline the landowner runs, so the suggestion carries the same
+ * reasons: the crop just harvested is now the parcel's latest history entry, and
+ * the agro service's rotation rules (rotation_rules — blocked, discouraged,
+ * beneficial, e.g. a legume after a cereal) shape the ranking from it; the
+ * profit figures use the day's market prices. Soil nutrients are deliberately
+ * not an input there (agro service filters.py), so "soil recovery" means the
+ * rotation rules, not an NPK model.
+ *
+ * Nothing is accepted: the landowner reviews it and accepts or ignores it
+ * (FR2.14: "does not overwrite without user confirmation").
+ *
+ * @returns the stored suggestion, or null when this season already has one
+ */
+async function suggestNextCrop(plan) {
+  const parcel = await parcelRepo.findOwnerOf(plan.parcel_id);
+  if (!parcel || !parcel.is_active) return null;
+
+  const suggestion = await recommendForParcel(parcel.owner_id, {
+    parcelId: plan.parcel_id, trigger: 'season_end', sourcePlanId: plan.id,
+  });
+  if (!suggestion) return null;
+
+  const crops = (suggestion.recommendations || []).slice(0, 3).map((r) => r.crop_name);
+  await notifications.notify(parcel.owner_id, 'crop_suggestion', {
+    title: `What to grow next on ${parcel.name}`,
+    body: crops.length
+      ? `${plan.crop_name} is done. Suggested next: ${cropList(crops)} — chosen with the `
+        + 'rotation rules and today’s prices. Open it to review; nothing changes until you accept.'
+      : `${plan.crop_name} is done, but no crop fits this parcel's next sowing window. `
+        + 'Open it to see why.',
+    entityType: 'crop_recommendation',
+    entityId: suggestion.id,
+  });
+  return suggestion;
 }
 
 function listForUser(userId, parcelId) {
@@ -207,4 +259,4 @@ async function acceptCrop(id, userId, cropId) {
   };
 }
 
-module.exports = { recommendForParcel, listForUser, getForUser, acceptCrop };
+module.exports = { recommendForParcel, suggestNextCrop, listForUser, getForUser, acceptCrop };

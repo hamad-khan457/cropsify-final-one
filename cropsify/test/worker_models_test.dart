@@ -61,6 +61,12 @@ void main() {
       expect(t.insEn, contains('Rows 1 to 12'));
     });
 
+    test('carries the task’s directions link to the worker, and none without one (M3 FE-4)', () {
+      const link = 'https://www.google.com/maps/dir/?api=1&destination=31.420000,73.080000';
+      expect(WorkerJobModel.fromJson({...json, 'navigate_url': link}).toWorkerTask().navigateUrl, link);
+      expect(WorkerJobModel.fromJson(json).toWorkerTask().navigateUrl, isNull);
+    });
+
     test('a done job reads as done, and an approved task as approved', () {
       expect(WorkerJobModel.fromJson({...json, 'is_done': true}).toWorkerTask().status,
           TaskStatus.done);

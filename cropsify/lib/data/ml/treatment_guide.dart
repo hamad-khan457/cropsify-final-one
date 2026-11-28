@@ -46,6 +46,29 @@ class Treatment {
   final List<String> sources;
   final String safetyNote;
 
+  // ── Diagnosis (FE-2) ──
+  final String? affectedParts;
+  final String? spread;
+  final String? favourableConditions;
+
+  // ── Application and safety (FE-3, FE-4) ──
+  final String? applicationMethod;
+  final String? timing;
+
+  /// Protective equipment; only set where the chemical step names a pesticide.
+  final String? ppe;
+
+  /// Label figures. Present only when the table names [doseSourceUrl] — the
+  /// build drops any figure without a source, so null means "follow the label",
+  /// never "none needed".
+  final String? dosePerAcre;
+  final int? reentryHours;
+  final int? phiDays;
+  final String? doseSourceUrl;
+
+  /// Resistant varieties, sanitation and monitoring, one action each (FE-6).
+  final List<String> prevention;
+
   const Treatment({
     required this.recordId,
     required this.sourceCrop,
@@ -62,6 +85,17 @@ class Treatment {
     required this.mappingNote,
     required this.sources,
     required this.safetyNote,
+    this.affectedParts,
+    this.spread,
+    this.favourableConditions,
+    this.applicationMethod,
+    this.timing,
+    this.ppe,
+    this.dosePerAcre,
+    this.reentryHours,
+    this.phiDays,
+    this.doseSourceUrl,
+    this.prevention = const [],
   });
 
   factory Treatment.fromJson(Map<String, dynamic> j, String safetyNote) => Treatment(
@@ -80,7 +114,32 @@ class Treatment {
         mappingNote: j['mapping_note'] as String?,
         sources: (j['sources'] as List? ?? const []).cast<String>(),
         safetyNote: safetyNote,
+        affectedParts: j['affected_parts'] as String?,
+        spread: j['spread'] as String?,
+        favourableConditions: j['favourable_conditions'] as String?,
+        applicationMethod: j['application_method'] as String?,
+        timing: j['timing'] as String?,
+        ppe: j['ppe'] as String?,
+        // Belt and braces: the build already drops unsourced figures, and the
+        // app refuses one too rather than trust a hand-edited asset.
+        dosePerAcre: j['dose_source_url'] == null ? null : j['dose_per_acre'] as String?,
+        reentryHours: j['dose_source_url'] == null ? null : (j['reentry_hours'] as num?)?.toInt(),
+        phiDays: j['dose_source_url'] == null ? null : (j['phi_days'] as num?)?.toInt(),
+        doseSourceUrl: j['dose_source_url'] as String?,
+        prevention: (j['prevention'] as List? ?? const []).cast<String>(),
       );
+
+  bool get hasDiagnosis =>
+      affectedParts != null || spread != null || favourableConditions != null;
+
+  /// A safety card belongs wherever a pesticide is named.
+  bool get hasSafety => chemical != null && chemicalSafety;
+
+  /// The dose line under the chemical step: the sourced figure, or an honest
+  /// "follow the label" — never an invented number.
+  String get doseLine => dosePerAcre == null
+      ? 'Dose: follow the product label. Cropsify has no sourced per-acre figure for this entry.'
+      : 'Dose: $dosePerAcre per acre (${Uri.tryParse(doseSourceUrl!)?.host.replaceFirst('www.', '') ?? doseSourceUrl}).';
 
   /// The plan in the order a farmer should work through it: confirm the
   /// diagnosis, decide whether it is worth acting on, then the cheapest and
@@ -117,6 +176,11 @@ class Treatment {
       out.add(TreatmentStep(
         title: 'Chemical control — only if needed',
         body: chemical,
+        points: [
+          if (chemicalSafety) doseLine,
+          if (applicationMethod != null) 'How: $applicationMethod.',
+          if (timing != null) 'When: $timing.',
+        ],
         warning: chemicalSafety ? safetyNote : null,
       ));
     }

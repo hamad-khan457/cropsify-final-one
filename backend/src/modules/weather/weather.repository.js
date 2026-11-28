@@ -251,7 +251,8 @@ async function cropHistory(parcelId) {
 async function activePlanContext(parcelId) {
   const { rows: plans } = await query(
     `SELECT sp.id, sp.crop_id, sp.crop_name, sp.sowing_date::text AS sowing_date,
-            sp.harvest_date::text AS harvest_date, sp.generated_from, p.soil_type
+            sp.harvest_date::text AS harvest_date, sp.generated_from, p.soil_type,
+            p.irrigation, p.area_acres, p.name AS parcel_name
      FROM seasonal_plans sp JOIN parcels p ON p.id = sp.parcel_id
      WHERE sp.parcel_id = $1 AND sp.status = 'active'
      LIMIT 1`,
@@ -260,7 +261,8 @@ async function activePlanContext(parcelId) {
   const plan = plans[0];
   if (!plan) return null;
 
-  const [{ rows: upcoming }, { rows: changes }, { rows: watered }] = await Promise.all([
+  const [{ rows: upcoming }, { rows: changes }, { rows: watered }, { rows: irrigations }] =
+    await Promise.all([
     query(
       `SELECT id, activity_type, title, stage, scheduled_date::text AS scheduled_date
        FROM plan_activities
@@ -282,9 +284,30 @@ async function activePlanContext(parcelId) {
     // The water balance counts from the last watering the calendar knows about.
     // A skipped one did not happen; anything else on a past date is taken as done.
     query(
-      `SELECT MAX(scheduled_date)::text AS day FROM plan_activities
-       WHERE plan_id = $1 AND activity_type IN ('irrigation', 'sowing')
-         AND status <> 'skipped' AND scheduled_date < ${KARACHI_TODAY}`,
+      // A watering marked done today counts at once: the manager has just
+      // filled the root zone, and telling them to irrigate again would be wrong.
+      // Done is the activity marked done, or its task finished by whoever had it.
+      `SELECT MAX(a.scheduled_date) FILTER (WHERE a.scheduled_date < ${KARACHI_TODAY})::text AS day,
+              COALESCE(BOOL_OR(a.activity_type = 'irrigation'
+                               AND a.scheduled_date = ${KARACHI_TODAY}
+                               AND (a.status = 'done'
+                                    OR t.status IN ('done', 'pending_review', 'approved'))),
+                       FALSE) AS today
+       FROM plan_activities a
+       LEFT JOIN tasks t ON t.id = a.task_id
+       WHERE a.plan_id = $1 AND a.activity_type IN ('irrigation', 'sowing')
+         AND a.status <> 'skipped' AND a.scheduled_date <= ${KARACHI_TODAY}`,
+      [plan.id],
+    ),
+    // The irrigation plan sets the calendar's waterings against the balance.
+    query(
+      `SELECT id, title, status, task_id, scheduled_date::text AS scheduled_date,
+              original_date::text AS original_date
+       FROM plan_activities
+       WHERE plan_id = $1 AND activity_type = 'irrigation'
+         AND status IN ('pending', 'task_created')
+         AND scheduled_date BETWEEN ${KARACHI_TODAY} - 3 AND ${KARACHI_TODAY} + 10
+       ORDER BY scheduled_date`,
       [plan.id],
     ),
   ]);
@@ -297,8 +320,13 @@ async function activePlanContext(parcelId) {
     harvestDate: plan.harvest_date,
     stageBoundaries: plan.generated_from?.stageBoundaries || [],
     soilType: plan.soil_type,
+    irrigationSource: plan.irrigation,
+    areaAcres: plan.area_acres === null ? null : Number(plan.area_acres),
+    parcelName: plan.parcel_name,
     lastIrrigationDate: watered[0]?.day || null,
+    wateredToday: Boolean(watered[0]?.today),
     upcoming,
+    irrigations,
     calendarChanges: changes,
   };
 }

@@ -49,6 +49,8 @@ const KIND_TYPES = {
   // A screenshot or a photo of the problem, sent with a support request.
   support_photo: ['image/jpeg', 'image/png'],
   profile_photo: ['image/jpeg', 'image/png'],
+  // A before/after photo on a treatment follow-up, uploaded only when the user chooses to.
+  treatment_photo: ['image/jpeg', 'image/png'],
 };
 const DEFAULT_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 const typesFor = (kind) => KIND_TYPES[kind] || DEFAULT_TYPES;

@@ -412,7 +412,11 @@ async function rateWorker(userId, workerId, { stars, feedback }) {
   if (!feedback || feedback.trim().length < 10) {
     throw invalid('Write at least 10 characters of feedback', 'feedback');
   }
-  return repo.rateWorker({ workerId, managerId: userId, stars, feedback: feedback.trim() });
+  const rating = await repo.rateWorker({ workerId, managerId: userId, stars, feedback: feedback.trim() });
+  await require('../moderation/moderation.service').screen({
+    entityType: 'worker_rating', entityId: rating.id, ownerId: userId, text: rating.feedback,
+  });
+  return rating;
 }
 
 async function listRatings(userId, workerId) {

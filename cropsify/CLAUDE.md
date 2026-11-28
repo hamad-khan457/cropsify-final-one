@@ -22,7 +22,8 @@ Default host is `10.0.2.2` (emulator → host loopback). `.vscode/launch.json` h
 
 | Wired to the API | Still `SampleData` |
 |---|---|
-| auth, parcels (list + detail + crop history), tasks — landowner, manager (proof + submit) and worker | AI assistant chat (`ai_chat_screen`, `advisor_tab`) |
+| auth, parcels (list + detail + crop history), tasks — landowner, manager (proof + submit) and worker | |
+| AI assistant chat (`ai_chat_screen`, `advisor_tab`) via `AssistantRepository`: streamed answers (SSE, `ApiService.authPostEvents`), cited sources, diagnosis quick replies. Canned replies only before sign-in | |
 | managers (search, assign, invite, rate, performance), manager salary — parcel → manager screen (`parcel_manager_screen.dart`) and the manager's My pay (`my_pay_screen.dart`) | |
 | workers, attendance, wages — incl. the worker's own record and jobs (`/tasks/subtasks/mine`) | |
 | expenses, budgets, notifications (feed has no sample fallback once signed in) | |
@@ -106,9 +107,15 @@ Navigation is imperative `MaterialPageRoute` — **no named routes**.
   can only produce a failed request — or, worse, one that matches a real row by *name*. `AppState`
   exposes [ParcelChoice] via `parcelChoices` for exactly this; it deliberately does **not** fall back to
   sample data the way `parcels` does.
-- **Urdu worker strings are hardcoded.** There is no i18n layer, no TTS, no voice guidance yet. Do not
-  introduce a partial localisation for one screen — either do it properly across the worker role or
-  stay consistent with what exists.
+- **Worker and shared screens read every string from `lib/l10n/app_{en,ur}.arb`** (`AppLocalizations.of(context)`,
+  generated into `lib/l10n/` by `flutter gen-l10n`, which `pub get` runs). Add new text to **both** ARB files,
+  never as a literal. The locale is Urdu only for a worker (`appLocale` in `l10n/l10n.dart`); RTL follows
+  from it, so do not wrap screens in a hand-set `Directionality`. Landowner/manager screens are still
+  English literals. `test/worker_shell_urdu_test.dart` fails if English appears in the Urdu worker shell.
+  Server text is never translated on the phone — the backend answers in Urdu for `Accept-Language: ur`.
+- **Read aloud never falls back to another language's voice.** `data/device/speech_service.dart`
+  (`flutter_tts`, pinned 4.0.2 — 4.2+ needs minSdk 24 / compileSdk 36 / Kotlin 2.2). With no Urdu voice
+  on the phone, `widgets/listen_button.dart` explains how to install one instead of reading Urdu in English.
 - **The disease model's weights are gitignored here.** `assets/ml/label.json` is committed;
   `assets/ml/*.tflite` is not, because the same 21 MB already lives in `ml/model/`. A fresh clone must
   run `cp ml/model/cropsify_disease_b3_fp16.tflite cropsify/assets/ml/` before `flutter run`, or the

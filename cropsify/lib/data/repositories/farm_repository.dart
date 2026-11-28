@@ -3,6 +3,7 @@ import '../api/api_config.dart';
 import '../api/api_service.dart';
 import '../api/realtime_service.dart';
 import '../models/farm_models.dart';
+import '../models/irrigation_model.dart';
 
 /// Wraps the remaining endpoints: messages, weather, the seasonal calendar, the
 /// notification feed, the risk log and the dashboard.
@@ -171,6 +172,22 @@ class FarmRepository {
   Future<WeatherAdvisory> weatherAdvisory(String parcelId) async {
     final res = await _api.authGet(ApiConfig.weatherAdvisory(parcelId));
     return WeatherAdvisory.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  /// M1 FE-9: when the parcel next needs water, how much, and the calendar against it.
+  Future<IrrigationPlan> irrigationPlan(String parcelId) async {
+    final res = await _api.authGet(ApiConfig.weatherIrrigation(parcelId));
+    final data = res['data'] as Map<String, dynamic>;
+    return IrrigationPlan.fromJson(data['irrigation'] as Map<String, dynamic>);
+  }
+
+  /// Puts the plan's watering on the calendar as a task for the parcel's manager.
+  /// [date] must be a day the plan marks "irrigate"; the server sets the amount.
+  Future<IrrigationScheduled> scheduleIrrigation(String parcelId, {String? date}) async {
+    final res = await _api.authPost(ApiConfig.weatherIrrigationSchedule(parcelId), {
+      if (date != null) 'date': date,
+    });
+    return IrrigationScheduled.fromJson(res['data'] as Map<String, dynamic>);
   }
 
   /// FR8.6: past weather between two dates ('YYYY-MM-DD'), at most two years.

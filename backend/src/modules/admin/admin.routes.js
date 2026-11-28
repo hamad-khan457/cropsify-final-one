@@ -62,8 +62,7 @@ router.post(
 router.get(
   '/audit',
   [
-    query('action').optional().isIn(['user.deactivate', 'user.activate', 'plan.grant', 'plan.revoke',
-      'salary_scale.publish']).withMessage('Unknown action'),
+    query('action').optional().isIn(require('./admin.audit.repository').ACTIONS).withMessage('Unknown action'),
     query('targetId').optional().isUUID().withMessage('targetId must be a UUID'),
     query('page').optional().isInt({ min: 1 }),
     query('limit').optional().isInt({ min: 1, max: 100 }),

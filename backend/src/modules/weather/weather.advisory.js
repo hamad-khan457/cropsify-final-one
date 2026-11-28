@@ -187,17 +187,22 @@ function soilWaterPerM(soilType) {
  * @param days  stored weather days (past and forecast), each { forecastDate,
  *              et0Mm, rainMm }
  * @param lastIrrigationDate  the calendar's latest irrigation before today
+ * @param wateredToday  an irrigation on today's date is marked done: the root
+ *              zone is full, whatever the days before it say
  * @returns null when there is no crop, no Kc, or fewer than 3 recorded days
  */
 function waterBalance({
   plan, crop, soilType, days, today, lastIrrigationDate = plan?.lastIrrigationDate ?? null,
+  wateredToday = Boolean(plan?.wateredToday),
 }) {
   if (!plan || !crop?.kc || !growing(stageOn(plan, today))) return null;
 
   // Where the count starts: the last watering we know of, or an assumption we name.
   const floor = addDays(today, -MAX_BALANCE_DAYS);
   let since; let sinceSource;
-  if (lastIrrigationDate && lastIrrigationDate >= floor && lastIrrigationDate < today) {
+  if (wateredToday) {
+    since = today; sinceSource = 'watered_today';
+  } else if (lastIrrigationDate && lastIrrigationDate >= floor && lastIrrigationDate < today) {
     since = lastIrrigationDate; sinceSource = 'calendar_irrigation';
   } else if (plan.sowingDate >= addDays(today, -ASSUMED_LAST_WATERING_DAYS)
              && plan.sowingDate < today) {
@@ -208,7 +213,11 @@ function waterBalance({
 
   const past = days.filter((d) => d.forecastDate >= since && d.forecastDate < today
                                   && d.et0Mm != null);
-  if (past.length < 3) return null;
+  // Three days to average over — or every day since a watering we know of, when
+  // that was only a day or two ago. Without this a field watered two days ago
+  // had "no water balance" exactly when it was easiest to compute.
+  const needed = Math.min(3, daysBetween(since, today));
+  if (!wateredToday && past.length < needed) return null;
 
   const useOf = (d) => d.et0Mm * (kcOn(plan, crop.kc, d.forecastDate) ?? 0);
   const cropUse = sum(past.map(useOf));
@@ -223,7 +232,8 @@ function waterBalance({
   const next = days.filter((d) => d.forecastDate >= today && d.forecastDate <= addDays(today, 2));
   const nextUse = sum(next.filter((d) => d.et0Mm != null).map(useOf));
   const nextRain = sum(next.map((d) => effectiveRain(d.rainMm || 0)));
-  const dailyUse = cropUse / past.length || 1;
+  // Watered today there is no past to average, so the rate is the forecast's.
+  const dailyUse = (past.length ? cropUse / past.length : nextUse / Math.max(1, next.length)) || 1;
 
   let decision;
   if (depletion >= 0.7 * readily && nextRain >= 10 && nextRain >= Math.min(depletion, readily / 2)) {
@@ -245,6 +255,9 @@ function waterBalance({
     cropUseMm: round(cropUse),
     effectiveRainMm: round(rain),
     depletionMm: round(depletion),
+    // Unrounded, for carrying the balance forward day by day (weather.irrigation):
+    // rounding the start once is half a millimetre wrong on every later day.
+    depletionExactMm: round(depletion, 2),
     readilyAvailableMm: round(readily),
     daysUntilNeeded: Math.max(0, Math.floor((readily - depletion) / dailyUse)),
     next3DaysUseMm: round(nextUse),
@@ -257,6 +270,7 @@ function waterBalance({
 
 function balanceBasis(wb, cropName) {
   const from = {
+    watered_today: 'since it was watered today',
     calendar_irrigation: `since the last watering on the calendar (${wb.since})`,
     sowing: `since sowing on ${wb.since}`,
     assumed: `over the last ${wb.daysCounted} days (assumes the field was last watered on ${wb.since})`,
@@ -678,6 +692,6 @@ function protectionFor(eventType, crop, plan, today) {
 
 module.exports = {
   buildAdvisories, protectionFor, waterBalance, bestSprayWindow,
-  stageOn, kcOn, rootDepthOn, soilWaterPerM, effectiveRain, daysBetween,
-  DISEASE_WEATHER, SOIL_WATER, EFFECTIVE_RAIN,
+  stageOn, kcOn, rootDepthOn, soilWaterPerM, effectiveRain, daysBetween, addDays, dayLabel,
+  balanceBasis, DISEASE_WEATHER, SOIL_WATER, EFFECTIVE_RAIN,
 };

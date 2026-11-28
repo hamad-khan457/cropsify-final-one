@@ -35,6 +35,10 @@ void main() {
       expect(tab(targetFor('expense_approved', 'manager')), 3);
     });
 
+    test('a worker finishing a job opens the Tasks tab', () {
+      expect(tab(targetFor('job_completed', 'manager')), 1);
+    });
+
     test('being given a parcel opens the Field tab, not the landowner screen', () {
       expect(tab(targetFor('manager_assigned', 'manager')), 4);
     });
@@ -52,6 +56,25 @@ void main() {
       expect(screen(targetFor('support_reply', role)), ScreenKind.support);
       expect(screen(targetFor('support_resolved', role)), ScreenKind.support);
     }
+  });
+
+  test('a moderation decision opens the notices, where it can be appealed', () {
+    for (final role in ['landowner', 'manager', 'worker']) {
+      for (final type in ['moderation_warning', 'moderation_hidden', 'moderation_appeal_decided']) {
+        expect(screen(targetFor(type, role)), ScreenKind.moderation);
+      }
+    }
+  });
+
+  test('an announcement opens Home, where its banner is', () {
+    for (final role in ['landowner', 'manager', 'worker']) {
+      expect(tab(targetFor('announcement', role)), 0);
+    }
+  });
+
+  test('a next-crop suggestion goes to the landowner’s land, never to a worker (FR2.14)', () {
+    expect(tab(targetFor('crop_suggestion', 'landowner')), 1);
+    expect(targetFor('crop_suggestion', 'worker'), isA<NoTarget>());
   });
 
   test('an unknown or missing type stays on the list', () {

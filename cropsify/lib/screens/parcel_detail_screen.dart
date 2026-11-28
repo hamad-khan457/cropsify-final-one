@@ -9,6 +9,7 @@ import '../data/models/farm_models.dart';
 import '../data/models/manager_model.dart';
 import '../data/models/parcel_model.dart';
 import '../data/models/satellite_model.dart';
+import '../data/models/scan_treatment_model.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -23,6 +24,7 @@ import 'manager_performance_screen.dart';
 import 'managers_screen.dart';
 import 'parcel_manager_screen.dart';
 import 'satellite_fullscreen_screen.dart';
+import 'scan_history_screen.dart';
 import 'seasonal_calendar_screen.dart';
 import 'weather_screen.dart';
 
@@ -66,6 +68,10 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
 
   bool _replanning = false;
 
+  /// The next-crop suggestion made when the last season ended (FR2.14), if the
+  /// landowner has not answered it yet.
+  ({String id, List<String> crops})? _suggestion;
+
   /// The parcel as last fetched, so a correction shows in the header and the
   /// overview as soon as it is saved.
   Parcel get _parcel => detail?.toParcel() ?? widget.parcel;
@@ -86,6 +92,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     final app = context.read<AppState>();
     if (!app.isAuthenticated) return;
     _loadSatellite(app);
+    _loadSuggestion(app);
     try {
       final results = await Future.wait([
         app.parcelDetail(widget.parcel.id),
@@ -100,6 +107,15 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       });
     } on AppException catch (e) {
       if (mounted) setState(() => _loadError = e.message);
+    }
+  }
+
+  Future<void> _loadSuggestion(AppState app) async {
+    try {
+      final s = await app.openCropSuggestion(widget.parcel.id);
+      if (mounted) setState(() => _suggestion = s);
+    } on AppException {
+      // The card then offers a fresh recommendation, which is still right.
     }
   }
 
@@ -338,7 +354,16 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
               MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: p.crop, parcel: p))),
         )
       else
-        _NoCropPlanCard(onTap: _openCropPlan),
+        _NoCropPlanCard(
+          onTap: _openCropPlan,
+          suggestedCrops: _suggestion?.crops,
+          onReviewSuggestion: _suggestion == null
+              ? null
+              : () => Navigator.of(context)
+                  .push(MaterialPageRoute(
+                      builder: (_) => CropPlanScreen(parcel: _parcel, recommendationId: _suggestion!.id)))
+                  .then((_) => _load()),
+        ),
     ];
   }
 
@@ -468,6 +493,8 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       const SizedBox(height: 30),
       const SectionHeaderRow(title: 'Cultivation history', titleSize: 20),
       ..._history(d),
+      const SizedBox(height: 30),
+      _DiseaseRecordSection(parcelId: widget.parcel.id, parcelName: widget.parcel.name),
     ];
   }
 
@@ -804,9 +831,56 @@ class _CropPlanActiveRow extends StatelessWidget {
 /// Overview empty state for a parcel whose crop has no seasonal plan.
 class _NoCropPlanCard extends StatelessWidget {
   final VoidCallback onTap;
-  const _NoCropPlanCard({required this.onTap});
+
+  /// The crops suggested when the last season ended, with the way to review
+  /// them. Without them the card offers a fresh recommendation only.
+  final List<String>? suggestedCrops;
+  final VoidCallback? onReviewSuggestion;
+  const _NoCropPlanCard({required this.onTap, this.suggestedCrops, this.onReviewSuggestion});
+
   @override
   Widget build(BuildContext context) {
+    final crops = suggestedCrops ?? const <String>[];
+    if (onReviewSuggestion != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: DashedBox(
+          background: AppColors.card,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Kicker('Next crop suggested', color: AppColors.moss, size: 8.5, track: .18),
+              const SizedBox(height: 6),
+              Text(
+                crops.isEmpty
+                    ? 'The last season ended and Cropsify looked for the next crop, but none fits this '
+                        "parcel's next sowing window. Open it to see why."
+                    : 'The last season ended. Suggested next: ${crops.join(', ')} — ranked with the '
+                        'rotation rules for what grew here and the day’s market prices. Nothing changes '
+                        'until you accept one.',
+                style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
+              ),
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: 'Review suggestion',
+                height: 48,
+                fontSize: 10,
+                track: .22,
+                onTap: onReviewSuggestion,
+              ),
+              const SizedBox(height: 6),
+              Center(
+                child: TextButton(
+                  onPressed: onTap,
+                  child: Text('Get a fresh recommendation instead',
+                      style: AppText.sans(size: 11.5, color: AppColors.forest, weight: FontWeight.w500)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: DashedBox(
@@ -923,4 +997,92 @@ class _SatelliteTexture extends CustomPainter {
 
   @override
   bool shouldRepaint(_SatelliteTexture oldDelegate) => false;
+}
+
+/// The parcel's disease record (FR6.5, M6 FE-5/6): what keeps coming back and
+/// how to prevent it, from `/scan/insights` and `/scan/prevention`, with a way
+/// into the full scan and treatment history. Loads on its own so a slow or
+/// failed answer never holds up the rest of the parcel.
+class _DiseaseRecordSection extends StatefulWidget {
+  final String parcelId;
+  final String parcelName;
+  const _DiseaseRecordSection({required this.parcelId, required this.parcelName});
+
+  @override
+  State<_DiseaseRecordSection> createState() => _DiseaseRecordSectionState();
+}
+
+class _DiseaseRecordSectionState extends State<_DiseaseRecordSection> {
+  List<ScanInsight> _insights = const [];
+  PreventionAdvice _advice = const PreventionAdvice();
+  bool _loaded = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final app = context.read<AppState>();
+    if (!app.isAuthenticated) {
+      setState(() => _loaded = true);
+      return;
+    }
+    try {
+      final r = await Future.wait([
+        app.scanInsights(parcelId: widget.parcelId),
+        app.scanPrevention(parcelId: widget.parcelId),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _insights = r[0] as List<ScanInsight>;
+        _advice = r[1] as PreventionAdvice;
+        _loaded = true;
+      });
+    } on AppException catch (e) {
+      if (mounted) setState(() { _error = e.message; _loaded = true; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final recurring = _insights.where((i) => i.recurring).toList();
+    final muted = AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SectionHeaderRow(title: 'Disease record', titleSize: 20),
+        const SizedBox(height: 10),
+        if (!_loaded) Text('Loading...', style: muted),
+        if (_error != null) Text(_error!, style: muted.copyWith(color: AppColors.clay)),
+        if (_loaded && _error == null && _insights.isEmpty)
+          Text('No confirmed disease on this parcel yet.', style: muted),
+        for (final i in recurring)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(i.summary,
+                style: AppText.sans(size: 12.5, color: AppColors.amber, weight: FontWeight.w600, height: 1.5)),
+          ),
+        if (!_advice.isEmpty) ...[
+          const SizedBox(height: 8),
+          PreventionSection(advice: _advice),
+        ],
+        const SizedBox(height: 14),
+        OutlineActionButton(
+          label: 'Scans & treatments',
+          icon: Icons.history,
+          height: 46,
+          fontSize: 10,
+          color: AppColors.forest,
+          onTap: () async {
+            await Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ScanHistoryScreen(parcelId: widget.parcelId, parcelName: widget.parcelName)));
+            if (mounted) _load();
+          },
+        ),
+      ],
+    );
+  }
 }

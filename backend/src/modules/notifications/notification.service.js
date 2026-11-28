@@ -35,6 +35,8 @@ const TYPES = {
   task_updated:         { severity: 'routine' },
   task_overdue:         { severity: 'routine' },
   task_escalated:       { severity: 'urgent'  },
+  // FR5.21: a worker finished a job, with the photo — told to the manager.
+  job_completed:        { severity: 'routine' },
   manager_assigned:     { severity: 'routine' },
   manager_invited:      { severity: 'routine' },
   manager_unassigned:   { severity: 'routine' },
@@ -51,6 +53,7 @@ const TYPES = {
   calendar_rescheduled: { severity: 'routine' },
   plan_started:         { severity: 'routine' },
   plan_awaiting_manager:{ severity: 'routine' },
+  crop_suggestion:      { severity: 'routine' },
   weather_alert:        { severity: 'urgent'  },
   satellite_anomaly:    { severity: 'urgent'  },
   disease_detected:     { severity: 'urgent'  },
@@ -65,6 +68,11 @@ const TYPES = {
   // Help & support
   support_reply:        { severity: 'routine' },
   support_resolved:     { severity: 'routine' },
+  // Admin panel (M10)
+  moderation_warning:   { severity: 'routine' },
+  moderation_hidden:    { severity: 'routine' },
+  moderation_appeal_decided: { severity: 'routine' },
+  announcement:         { severity: 'routine' },
 };
 
 // Pakistan is UTC+5 year-round with no daylight saving, and the product is
@@ -143,7 +151,9 @@ async function notify(userId, type, { title, body, entityType, entityId } = {}) 
       track(deliverPush(userId, type, notification));
     }
     // SMS is for critical alerts only — the switch says so, and every text costs.
-    if (channels.sms && TYPES[type]?.severity === 'urgent') {
+    // The admin's SMS switch (system settings) stops every text at once.
+    if (channels.sms && TYPES[type]?.severity === 'urgent'
+        && await require('../settings/settings.service').get('sms_alerts_enabled')) {
       track(deliverSms(userId, notification));
     }
     return { notification, channels };

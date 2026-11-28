@@ -143,7 +143,8 @@ class _ManagerFieldTabState extends State<ManagerFieldTab> {
           Icons.water_drop_outlined,
           'Plan irrigation',
           'Schedule by soil moisture & weather',
-          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const IrrigationScreen())),
+          () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => IrrigationScreen(parcelId: selected?.id))),
         ),
         _toolRow(
           Icons.wb_sunny_outlined,

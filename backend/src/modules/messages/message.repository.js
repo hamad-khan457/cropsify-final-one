@@ -122,7 +122,9 @@ async function listThreads(userId) {
               ELSE CASE WHEN th.party_a = $1 THEN 'worker' ELSE 'manager' END
             END AS other_user_role,
             last.kind AS last_message_kind,
-            last.body AS last_message,
+            -- A message a moderator hid is never previewed (FE-2).
+            CASE WHEN last.hidden_at IS NULL THEN last.body ELSE '' END AS last_message,
+            (last.hidden_at IS NOT NULL) AS last_message_hidden,
             last.duration_ms AS last_message_duration_ms,
             (SELECT COUNT(*)::int FROM messages x
               WHERE x.thread_id = th.id AND x.read_at IS NULL
@@ -130,7 +132,7 @@ async function listThreads(userId) {
      FROM th
      JOIN users other ON other.id = CASE WHEN th.party_a = $1 THEN th.party_b ELSE th.party_a END
      LEFT JOIN LATERAL (
-       SELECT kind, body, duration_ms FROM messages x
+       SELECT kind, body, duration_ms, hidden_at FROM messages x
        WHERE x.thread_id = th.id ORDER BY x.created_at DESC LIMIT 1
      ) last ON TRUE
      ORDER BY th.last_message_at DESC NULLS LAST, th.created_at DESC`,
@@ -141,7 +143,12 @@ async function listThreads(userId) {
 
 async function listMessages(threadId, { limit = 50, before } = {}) {
   const { rows } = await query(
-    `SELECT m.id, m.thread_id, m.sender_id, m.kind, m.body, m.attachment_id, m.duration_ms,
+    // A hidden message keeps its place in the conversation but not its words or
+    // its audio: hidden_at is set, body is empty and the recording is withheld.
+    `SELECT m.id, m.thread_id, m.sender_id, m.kind,
+            CASE WHEN m.hidden_at IS NULL THEN m.body ELSE '' END AS body,
+            CASE WHEN m.hidden_at IS NULL THEN m.attachment_id END AS attachment_id,
+            m.duration_ms, m.hidden_at,
             m.read_at, m.created_at, u.full_name AS sender_name
      FROM messages m
      LEFT JOIN users u ON u.id = m.sender_id
@@ -202,7 +209,8 @@ async function unreadTotal(userId) {
 /** The thread a voice recording was sent in — to decide who may hear it. */
 async function threadOfAttachment(attachmentId) {
   const { rows } = await query(
-    'SELECT thread_id FROM messages WHERE attachment_id = $1 LIMIT 1', [attachmentId]);
+    'SELECT thread_id FROM messages WHERE attachment_id = $1 AND hidden_at IS NULL LIMIT 1',
+    [attachmentId]);
   return rows[0]?.thread_id || null;
 }
 

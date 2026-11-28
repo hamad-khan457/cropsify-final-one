@@ -186,6 +186,11 @@ class AuthRepository {
     return user;
   }
 
+  /// The language the app is shown in, kept on the account so it follows the
+  /// user to another phone.
+  Future<AuthUser> updateLang(String lang) async =>
+      _userFrom(await _api.authPatch(ApiConfig.me, {'lang': lang}));
+
   Future<void> changePassword({required String currentPassword, required String newPassword}) =>
       _api.authPut(ApiConfig.changePassword, {
         'currentPassword': currentPassword,

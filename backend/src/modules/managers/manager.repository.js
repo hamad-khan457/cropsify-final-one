@@ -411,7 +411,9 @@ async function upsertRating({ managerId, landownerId, parcelId, month, stars, no
 
 async function listRatings(managerId, { parcelId } = {}) {
   const { rows } = await query(
-    `SELECT id, manager_id, landowner_id, parcel_id, month, stars, note, created_at
+    // The stars stand; a note a moderator hid is withheld (FE-2).
+    `SELECT id, manager_id, landowner_id, parcel_id, month, stars,
+            CASE WHEN hidden_at IS NULL THEN note END AS note, hidden_at, created_at
      FROM manager_ratings
      WHERE manager_id = $1 AND ($2::uuid IS NULL OR parcel_id = $2)
      ORDER BY month DESC`,

@@ -63,11 +63,32 @@ function buildTokenPair(user, sessionId = null) {
   };
 }
 
+/**
+ * The key for links mailed out of the app (a receipt in an emailed report).
+ * Derived from the access secret rather than equal to it, so a link can never be
+ * presented as an access token, nor an access token as a link.
+ */
+const linkSecret = () => crypto.createHmac('sha256', ACCESS_SECRET).update('mailed-link').digest();
+
+/**
+ * A link that opens one attachment as `sub` would see it. It proves only who
+ * asked for the link; whether they may still see the file is checked on open.
+ */
+function signAttachmentLink({ sub, att }, expiresIn = '30d') {
+  return jwt.sign({ sub, att }, linkSecret(), { expiresIn });
+}
+
+function verifyAttachmentLink(token) {
+  return jwt.verify(token, linkSecret());
+}
+
 module.exports = {
   signAccessToken,
   signRefreshToken,
   verifyAccessToken,
   verifyRefreshToken,
+  signAttachmentLink,
+  verifyAttachmentLink,
   hashToken,
   buildTokenPair,
 };

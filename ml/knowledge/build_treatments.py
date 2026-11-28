@@ -11,6 +11,15 @@ where its generic profile fits; the app labels that guidance "general", not
 crop-specific. A label with no defensible match is left out, and the app says it has
 no guidance rather than guessing.
 
+Diagnosis and safety columns (affected_parts, spread, favourable_conditions,
+application_method, timing, ppe, prevention) are copied as written. The three label
+figures - dose_per_acre, reentry_hours and phi_days - are copied only when the row
+names the dose_source_url they were read from. A figure without one is dropped here,
+so an unsourced dose can never reach the app; the app then says "follow the label".
+
+Two outputs: the app's bundled table, and a smaller file the API reads for the
+prevention advice it derives from a parcel's scan history.
+
 Run from the repo root after editing the CSV or the mapping:
 
     python ml/knowledge/build_treatments.py
@@ -26,6 +35,7 @@ ROOT = HERE.parent.parent
 CSV_PATH = HERE / "crop_pest_disease_control.csv"
 LABELS_PATH = ROOT / "cropsify" / "assets" / "ml" / "label.json"
 OUT_PATH = ROOT / "cropsify" / "assets" / "ml" / "treatments.json"
+API_OUT_PATH = ROOT / "backend" / "src" / "modules" / "scan" / "disease-knowledge.json"
 
 # Appended to every chemical_control cell. Stored once and shown once as a warning.
 SAFETY_SUFFIX = (
@@ -33,6 +43,10 @@ SAFETY_SUFFIX = (
 )
 # biological_control cells that mean "nothing to do", so no step is shown.
 NO_BIOCONTROL = ("No proven biocontrol in routine use", "Not applicable", "Not established")
+
+# Read off a product label or spray schedule. Kept only with the dose_source_url
+# that says where; see the module docstring.
+LABEL_FIGURES = ("dose_per_acre", "reentry_hours", "phi_days")
 
 # model label -> (record_id, mapping note or None)
 MAPPING = {
@@ -121,6 +135,41 @@ def split_actions(text: str) -> list[str]:
     return out
 
 
+def text_or_none(row: dict, column: str) -> str | None:
+    """A cell's text, or None when the column is blank or missing."""
+    value = (row.get(column) or "").strip()
+    return value or None
+
+
+def whole_number(record_id: str, column: str, value: str | None) -> int | None:
+    if value is None:
+        return None
+    if not re.fullmatch(r"\d{1,4}", value):
+        raise SystemExit(f"{record_id}: {column} must be a whole number, got {value!r}")
+    return int(value)
+
+
+def label_figures(row: dict) -> tuple[dict, list[str]]:
+    """The dose, re-entry and PHI figures, or None for each without a source.
+
+    Returns the figures and the names of any that were dropped for want of a
+    dose_source_url, so the build can report them.
+    """
+    source = text_or_none(row, "dose_source_url")
+    if source and not re.match(r"https?://", source):
+        raise SystemExit(f"{row['record_id']}: dose_source_url must be a web address, got {source!r}")
+    raw = {c: text_or_none(row, c) for c in LABEL_FIGURES}
+    if not source:
+        return ({"dose_per_acre": None, "reentry_hours": None, "phi_days": None, "dose_source_url": None},
+                [c for c, v in raw.items() if v is not None])
+    return ({
+        "dose_per_acre": raw["dose_per_acre"],
+        "reentry_hours": whole_number(row["record_id"], "reentry_hours", raw["reentry_hours"]),
+        "phi_days": whole_number(row["record_id"], "phi_days", raw["phi_days"]),
+        "dose_source_url": source,
+    }, [])
+
+
 def crop_key(crop_name: str) -> str:
     """'Potato (White)' -> 'potato', matching the model's crop prefix."""
     return re.sub(r"\s*\(.*\)", "", crop_name).strip().lower()
@@ -136,6 +185,7 @@ def main() -> None:
         raise SystemExit(f"MAPPING names labels the model does not have: {unknown}")
 
     treatments = {}
+    dropped: dict[str, list[str]] = {}
     for label in classes:
         if label not in MAPPING:
             continue
@@ -146,6 +196,10 @@ def main() -> None:
         chemical_safety = SAFETY_SUFFIX in row["chemical_control"]
         chemical = row["chemical_control"].replace(SAFETY_SUFFIX, "").strip()
         biological = row["biological_control"].strip()
+        figures, unsourced = label_figures(row)
+        if unsourced:
+            dropped[record_id] = unsourced
+        prevention = text_or_none(row, "prevention")
         treatments[label] = {
             "record_id": record_id,
             "source_crop": row["crop_name"],
@@ -162,6 +216,15 @@ def main() -> None:
             "data_note": row["data_note"].strip() or None,
             "mapping_note": mapping_note,
             "sources": [s.strip() for s in row["source_urls"].split(" ; ") if s.strip()],
+            "affected_parts": text_or_none(row, "affected_parts"),
+            "spread": text_or_none(row, "spread"),
+            "favourable_conditions": text_or_none(row, "favourable_conditions"),
+            "application_method": text_or_none(row, "application_method"),
+            "timing": text_or_none(row, "timing"),
+            # PPE only means something next to a pesticide step.
+            "ppe": text_or_none(row, "ppe") if chemical_safety else None,
+            **figures,
+            "prevention": split_actions(prevention) if prevention else [],
         }
 
     diseases = [c for c in classes if not c.endswith("__healthy")]
@@ -173,7 +236,26 @@ def main() -> None:
         "unmapped": unmapped,
     }
     OUT_PATH.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+    # The API needs only what it reasons over: the prevention list and where it came from.
+    api_out = {
+        "generated_from": "ml/knowledge/crop_pest_disease_control.csv",
+        "diseases": {
+            label: {k: t[k] for k in ("record_id", "standard_name", "source_crop", "crop_specific",
+                                      "prevention", "sources")}
+            for label, t in treatments.items()
+        },
+    }
+    API_OUT_PATH.write_text(json.dumps(api_out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+    sourced = sum(1 for t in treatments.values() if t["dose_per_acre"])
     print(f"{len(treatments)} of {len(diseases)} disease labels mapped -> {OUT_PATH.relative_to(ROOT)}")
+    print(f"  {sourced} carry a sourced dose per acre; the rest say 'follow the label'")
+    print(f"  prevention for {sum(1 for t in treatments.values() if t['prevention'])} -> "
+          f"{API_OUT_PATH.relative_to(ROOT)}")
+    if dropped:
+        print("  dropped for want of dose_source_url:",
+              "; ".join(f"{rid} ({', '.join(cols)})" for rid, cols in sorted(dropped.items())))
     print("unmapped:", ", ".join(unmapped))
 
 

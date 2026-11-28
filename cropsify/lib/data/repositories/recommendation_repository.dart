@@ -36,6 +36,24 @@ class RecommendationRepository {
     return _recommendation(res);
   }
 
+  /// A stored recommendation exactly as it was made — never re-run, so a
+  /// suggestion shows the figures it was made with.
+  Future<CropRecommendation> get(String id) async =>
+      _recommendation(await _api.authGet(ApiConfig.recommendation(id)));
+
+  /// The parcel's open next-crop suggestion (FR2.14): made when a season ended
+  /// and not yet accepted. Null when there is none.
+  Future<({String id, List<String> crops})?> openSuggestion(String parcelId) async {
+    final res = await _api.authGet('${ApiConfig.recommendations}?parcelId=$parcelId');
+    final list = (res['data'] as Map<String, dynamic>)['recommendations'] as List? ?? const [];
+    // Newest first, and only the newest counts: once the landowner has asked for
+    // a recommendation of their own, or accepted one, the suggestion is answered.
+    if (list.isEmpty) return null;
+    final r = list.first as Map<String, dynamic>;
+    if (r['trigger'] != 'season_end' || r['accepted_crop_id'] != null) return null;
+    return (id: '${r['id']}', crops: (r['crops'] as List? ?? const []).map((c) => '$c').toList());
+  }
+
   CropRecommendation _recommendation(Map<String, dynamic> res) {
     final data = res['data'] as Map<String, dynamic>;
     return CropRecommendation.fromJson(data['recommendation'] as Map<String, dynamic>);

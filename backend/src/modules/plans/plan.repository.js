@@ -406,10 +406,102 @@ async function findActivitiesInWindow(parcelId, { from, to, activityTypes }) {
   return rows;
 }
 
+/**
+ * The season's live waterings within `days` of `date`, nearest first — the one
+ * an irrigation-plan date should move rather than add beside.
+ */
+async function irrigationsNear(planId, date, days) {
+  const { rows } = await query(
+    `SELECT ${prefixed(ACTIVITY_COLUMNS, 'a')}, p.parcel_id, p.crop_name
+     FROM plan_activities a
+     JOIN seasonal_plans p ON p.id = a.plan_id AND p.status = 'active'
+     WHERE a.plan_id = $1 AND a.activity_type = 'irrigation'
+       AND a.status IN ('pending','task_created')
+       AND a.scheduled_date BETWEEN $2::date - $3::int AND $2::date + $3::int
+     ORDER BY ABS(a.scheduled_date - $2::date), a.scheduled_date`,
+    [planId, date, days],
+  );
+  return rows;
+}
+
+/** One activity added to a running season — a watering the irrigation plan asked for. */
+async function insertActivity(planId, { activityType, title, details, stage, scheduledDate }) {
+  const { rows } = await query(
+    `INSERT INTO plan_activities
+       (plan_id, activity_type, title, details, stage, scheduled_date, original_date, sort_order)
+     SELECT $1, $2, $3, $4, $5, $6, $6, COALESCE(MAX(sort_order) + 1, 0)
+     FROM plan_activities WHERE plan_id = $1
+     RETURNING ${ACTIVITY_COLUMNS}`,
+    [planId, activityType, title, details ?? null, stage ?? null, scheduledDate],
+  );
+  return rows[0];
+}
+
+/**
+ * End a season (FR2.14): the plan is completed, its crop goes into the parcel's
+ * cultivation history, and the parcel no longer says it is growing it. One
+ * transaction, conditional on the plan still being active, so the job and the
+ * landowner closing the same season at once record the crop once.
+ *
+ * @returns the completed plan, or null when it was not active
+ */
+async function completeSeason(id, { closeReason = null } = {}) {
+  return transaction(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE seasonal_plans
+       SET status = 'completed', close_reason = COALESCE($2, close_reason), updated_at = NOW()
+       WHERE id = $1 AND status = 'active'
+       RETURNING ${PLAN_COLUMNS}`,
+      [id, closeReason],
+    );
+    const plan = rows[0];
+    if (!plan) return null;
+
+    // The season's harvest year, which is how crop_history and the rotation
+    // rules count seasons: a Rabi crop sown in November is the next year's.
+    await client.query(
+      `INSERT INTO crop_history (parcel_id, crop_name, season, year, notes)
+       VALUES ($1, $2,
+               CASE WHEN $3::text IN ('rabi','kharif','zaid') THEN $3::text END,
+               EXTRACT(YEAR FROM COALESCE($4::date, CURRENT_DATE))::smallint,
+               'Recorded when the season was completed')`,
+      [plan.parcel_id, plan.crop_name, plan.season, plan.harvest_date],
+    );
+    await client.query(
+      `UPDATE parcels SET active_crop = NULL, updated_at = NOW()
+       WHERE id = $1 AND LOWER(TRIM(active_crop)) = LOWER(TRIM($2))`,
+      [plan.parcel_id, plan.crop_name],
+    );
+    return plan;
+  });
+}
+
+/**
+ * Seasons that are over in fact but still open on paper: the harvest is marked
+ * done, or the planned harvest date is more than `graceDays` behind us.
+ */
+async function findFinishedSeasons(graceDays, { parcelIds = null } = {}) {
+  const { rows } = await query(
+    `SELECT ${prefixed(PLAN_COLUMNS, 'p')}
+     FROM seasonal_plans p
+     JOIN parcels pc ON pc.id = p.parcel_id AND pc.is_active
+     WHERE p.status = 'active'
+       AND (p.harvest_date < CURRENT_DATE - ($1::int)
+            OR EXISTS (SELECT 1 FROM plan_activities a
+                       WHERE a.plan_id = p.id AND a.activity_type = 'harvest'
+                         AND a.status = 'done'))
+       AND ($2::uuid[] IS NULL OR p.parcel_id = ANY($2))
+     ORDER BY p.harvest_date`,
+    [graceDays, parcelIds],
+  );
+  return rows;
+}
+
 module.exports = {
   createPlan, findPlanById, findActivePlan, findAwaitingPlan, activatePlan,
   findPlanByRecommendation, listPlans, activitiesForPlan, calendar, findActivityById,
   rescheduleActivity, setActivityStatus, claimForTask, releaseClaim, markSuggested,
   setPlanStatus, replanForNewCrop, findDueSoon, findPendingWithin, findActivitiesInWindow,
+  irrigationsNear, insertActivity, completeSeason, findFinishedSeasons,
   PLAN_COLUMNS, ACTIVITY_COLUMNS,
 };

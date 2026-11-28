@@ -4,6 +4,7 @@ import Badge from '../components/ui/Badge';
 import { PageLoader } from '../components/ui/Spinner';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import toast from 'react-hot-toast';
+import ExportButton from '../components/ExportButton';
 
 /**
  * Task & workflow insights (FR10.6).
@@ -48,11 +49,14 @@ export default function TaskInsights() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-xl font-bold text-gray-900">Task &amp; workflow insights</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Across every account on the platform.
-        </p>
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-gray-900">Task &amp; workflow insights</h1>
+          <p className="text-sm text-gray-500 mt-0.5">
+            Across every account on the platform.
+          </p>
+        </div>
+        <ExportButton dataset="tasks" label="Export tasks" />
       </header>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

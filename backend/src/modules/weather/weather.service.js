@@ -1,6 +1,8 @@
 const repo = require('./weather.repository');
 const defaultProvider = require('./weather.provider');
 const advisory = require('./weather.advisory');
+const irrigation = require('./weather.irrigation');
+const satelliteRepo = require('../satellite/satellite.repository');
 const { assertParcelAccess, accessibleParcelIds } = require('../parcels/parcel.access');
 const { agroRequest, recommendToken } = require('../../utils/agro.client');
 
@@ -417,6 +419,96 @@ async function cropAdvisory(userId, parcelId, { cropLoader = loadCrop } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Irrigation plan (M1 FE-9)
+// ---------------------------------------------------------------------------
+
+/** The latest clear satellite pass, for the canopy-moisture cross-check. Null if none. */
+async function latestUsableScene(parcelId) {
+  const scene = await satelliteRepo.latestScene(parcelId, { status: 'usable' });
+  if (!scene) return null;
+  return {
+    acquiredOn: scene.acquired_on,
+    ndmiMean: num(scene.ndmi_mean),
+    ndviMean: num(scene.ndvi_mean),
+  };
+}
+
+async function buildIrrigationPlan(parcelId, { cropLoader, sceneLoader }) {
+  const [plan, past, ahead, scene] = await Promise.all([
+    repo.activePlanContext(parcelId),
+    repo.recentDays(parcelId, ADVISORY_PAST_DAYS),
+    repo.forecastFor(parcelId, 7),
+    sceneLoader(parcelId),
+  ]);
+  const crop = plan ? await cropLoader(plan.cropId) : null;
+  const days = [...past, ...ahead].map(toForecast);
+  const today = karachiDate(new Date());
+  return {
+    plan,
+    today,
+    result: irrigation.irrigationPlan({ plan, crop, days, scene, today }),
+  };
+}
+
+/**
+ * When the parcel next needs water, how much, and how the calendar's waterings
+ * compare. Read-only; whoever can see the parcel can see its plan.
+ */
+async function irrigationPlan(userId, parcelId,
+  { cropLoader = loadCrop, sceneLoader = latestUsableScene } = {}) {
+  await assertParcelAccess(userId, parcelId, 'read');
+  const { result } = await buildIrrigationPlan(parcelId, { cropLoader, sceneLoader });
+  return { parcelId, ...result };
+}
+
+/**
+ * Put the plan's watering on the calendar and give it to someone (FE-9: "plan
+ * irrigation schedules accordingly").
+ *
+ * The date must be one the plan itself chose, and the amount is recomputed here —
+ * a client never says how much water a field needs. The watering goes through
+ * plan.service so it lands on the season's calendar, which is what the water
+ * balance counts from once it is done. It goes to the parcel's manager, as every
+ * calendar task does; they hand it to a worker from there.
+ */
+async function scheduleIrrigation(userId, parcelId, { date } = {},
+  { cropLoader = loadCrop, sceneLoader = latestUsableScene } = {}) {
+  await assertParcelAccess(userId, parcelId, 'write');
+  const { plan, today, result } = await buildIrrigationPlan(parcelId, { cropLoader, sceneLoader });
+  if (result.status !== 'ok') throw invalid(result.message, 'parcelId');
+
+  const day = date
+    ? result.days.find((d) => d.date === date && d.action === 'irrigate')
+    : result.days.find((d) => d.action === 'irrigate');
+  if (!day) {
+    throw invalid(date
+      ? `The plan does not call for irrigation on ${date}. Pick one of the days it marks "irrigate".`
+      : 'The plan does not call for irrigation in the next 7 days.', 'date');
+  }
+
+  const w = day.water;
+  const volume = w.volumeM3 != null ? `, about ${w.volumeM3} m³ over ${plan.areaAcres} acres` : '';
+  const instructions = [
+    `Apply about ${w.grossMm} mm (${w.grossInches} in)${volume}.`,
+    day.reason,
+    `That is ${w.netMm} mm for the roots at ${Math.round(result.efficiency * 100)}% `
+      + `${result.method} application efficiency.`,
+    result.basis,
+  ].join('\n');
+
+  const planService = require('../plans/plan.service');
+  return planService.scheduleIrrigation(userId, {
+    planId: plan.planId,
+    parcelId,
+    date: day.date,
+    title: `Irrigate ${plan.parcelName} — ~${w.grossMm} mm`,
+    instructions,
+    reason: `Irrigation plan: ${day.reason}`,
+    priority: day.date === today ? 'high' : 'medium',
+  });
+}
+
+// ---------------------------------------------------------------------------
 // History (FR8.6, FE-3)
 // ---------------------------------------------------------------------------
 
@@ -618,6 +710,7 @@ async function acknowledgeAlert(userId, alertId) {
 
 module.exports = {
   forParcel, parcelSummaries, sprayWindows, history, cropAdvisory, listAlerts, acknowledgeAlert,
+  irrigationPlan, scheduleIrrigation,
   refreshParcel, evaluateAlerts, rateSprayWindow, toForecast, karachiDate, addDays, loadCrop,
   thisSeasonVsNormal,
   ALERT_RULES, ALERT_HORIZON_DAYS, SPRAY, STALE_AFTER_MINUTES,

@@ -81,8 +81,9 @@ async function getForUser(id, userId) {
       && await require('../support/support.service').canSeePhoto(userId, id)) {
     return attachment;
   }
-  // A profile picture is seen by anyone shown its owner, while it is in use.
-  if (attachment.kind === 'profile_photo'
+  // A profile picture is seen by anyone shown its owner, while it is in use and
+  // a moderator has not hidden it.
+  if (attachment.kind === 'profile_photo' && !attachment.hidden_at
       && await require('../users/users.service').canSeeProfilePhoto(id)) {
     return attachment;
   }
@@ -103,6 +104,17 @@ async function getForUser(id, userId) {
   // landowner who uploaded it.
   if (attachment.kind === 'salary_receipt'
       && await require('../managers/manager.pay.service').managerCanSeeReceipt(userId, id)) {
+    return attachment;
+  }
+  // An admin reviewing a report sees the reported photo or recording, hidden or not.
+  if (['profile_photo', 'voice_message'].includes(attachment.kind)
+      && await require('../moderation/moderation.service').adminCanReview(userId, id)) {
+    return attachment;
+  }
+  // A treatment follow-up photo is part of the parcel's disease record, so anyone
+  // who can read that parcel can see it. The scan module decides.
+  if (attachment.kind === 'treatment_photo'
+      && await require('../scan/scan.service').canSeeTreatmentPhoto(userId, id)) {
     return attachment;
   }
   throw notFound();

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
+import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../validators.dart';
@@ -38,16 +39,16 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
   }
 
   /// English, or Urdu for a worker who chose it (see [AppState.workerUrdu]).
-  String _t(String en, String ur) => context.read<AppState>().workerUrdu ? ur : en;
+  AppLocalizations get l => AppLocalizations.of(context);
 
   Future<void> _sendCode() async {
     final current = context.read<AppState>().user?.email ?? '';
     final errors = <String, String>{
       if (Validators.email(_email.text) != null)
-        'newEmail': _t(Validators.email(_email.text)!, 'درست ای میل لکھیں۔'),
+        'newEmail': l.isUrdu ? l.emailInvalid : Validators.email(_email.text)!,
       if (Validators.email(_email.text) == null && _email.text.trim().toLowerCase() == current.toLowerCase())
-        'newEmail': _t('That is already your email.', 'یہ پہلے سے آپ کی ای میل ہے۔'),
-      if (_password.text.isEmpty) 'password': _t('Enter your password.', 'اپنا پاس ورڈ لکھیں۔'),
+        'newEmail': l.emailThatAlreadyEmail,
+      if (_password.text.isEmpty) 'password': l.emailEnterPassword,
     };
     setState(() => _errors = errors);
     if (errors.isNotEmpty) return;
@@ -59,7 +60,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
       if (!mounted) return;
       _code.clear();
       setState(() => _sentTo = sentTo);
-      showToast(context, _t('Code sent to $sentTo', 'کوڈ $sentTo پر بھیج دیا گیا'));
+      showToast(context, l.emailCodeSent(sentTo));
     } on AppException catch (e) {
       _showError(e, ['newEmail', 'password']);
     } finally {
@@ -69,7 +70,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
 
   Future<void> _confirm() async {
     if (!RegExp(r'^\d{6}$').hasMatch(_code.text.trim())) {
-      setState(() => _errors = {'otp': _t('Enter the 6-digit code.', '6 ہندسوں کا کوڈ لکھیں۔')});
+      setState(() => _errors = {'otp': l.emailEnter6DigitCode});
       return;
     }
     setState(() {
@@ -80,7 +81,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
       await context.read<AppState>().confirmEmailChange(_code.text);
       if (!mounted) return;
       showToast(context,
-          _t('Email updated — sign in with $_sentTo from now on', 'ای میل بدل گئی — اب $_sentTo سے سائن ان کریں'));
+          l.emailUpdated(_sentTo ?? ''));
       Navigator.of(context).pop();
     } on AppException catch (e) {
       // A dead code (expired or too many tries) means starting again from step one.
@@ -102,7 +103,7 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
     setState(() => _errors = found);
     // A code error after going back to step one has no field to sit under.
     if (found.isEmpty || (_sentTo == null && found.containsKey('otp'))) {
-      showToast(context, e.isNetwork ? _t('No connection — try again when you have signal', 'سگنل نہیں — سگنل آنے پر دوبارہ کوشش کریں') : e.message);
+      showToast(context, e.isNetwork ? l.emailNoConnectionTryAgain : e.message);
     }
   }
 
@@ -120,120 +121,117 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
         text: ur ? '\u2066$a\u2069' : a,
         style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600));
 
-    return Directionality(
-      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: _t('Change email', 'ای میل بدلیں'),
-              onBack: () => sentTo == null ? Navigator.of(context).maybePop() : setState(() => _sentTo = null),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
-                children: sentTo == null
-                    ? [
-                        Text.rich(
-                          TextSpan(
-                            style: body,
-                            children: ur
-                                ? [
-                                    const TextSpan(text: 'آپ '),
-                                    address(current),
-                                    const TextSpan(
-                                        text: ' سے سائن ان کرتے ہیں۔ نئی ای میل پر کوڈ بھیجا جائے گا تاکہ پتا چلے کہ وہ آپ کی ہے۔'),
-                                  ]
-                                : [
-                                    const TextSpan(text: 'You sign in with '),
-                                    address(current),
-                                    const TextSpan(text: '. We will send a code to the new address to check it is yours.'),
-                                  ],
+    return Scaffold(
+    backgroundColor: AppColors.paper,
+    body: SafeArea(
+      child: Column(
+        children: [
+          SubScreenHeader(
+            title: l.emailChangeEmail,
+            onBack: () => sentTo == null ? Navigator.of(context).maybePop() : setState(() => _sentTo = null),
+          ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+              children: sentTo == null
+                  ? [
+                      Text.rich(
+                        TextSpan(
+                          style: body,
+                          children: ur
+                              ? [
+                                  const TextSpan(text: 'آپ '),
+                                  address(current),
+                                  const TextSpan(
+                                      text: ' سے سائن ان کرتے ہیں۔ نئی ای میل پر کوڈ بھیجا جائے گا تاکہ پتا چلے کہ وہ آپ کی ہے۔'),
+                                ]
+                              : [
+                                  const TextSpan(text: 'You sign in with '),
+                                  address(current),
+                                  const TextSpan(text: '. We will send a code to the new address to check it is yours.'),
+                                ],
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      UnderlineField(
+                        label: l.emailNewEmail,
+                        hint: 'you@email.com',
+                        controller: _email,
+                        error: _errors['newEmail'],
+                        keyboardType: TextInputType.emailAddress,
+                        onChanged: clear,
+                      ),
+                      const SizedBox(height: 24),
+                      UnderlineField(
+                        label: l.profilePassword,
+                        hint: l.emailYourCurrentPassword,
+                        controller: _password,
+                        obscure: true,
+                        error: _errors['password'],
+                        onChanged: clear,
+                      ),
+                    ]
+                  : [
+                      Text.rich(
+                        TextSpan(
+                          style: body,
+                          children: ur
+                              ? [
+                                  address(sentTo),
+                                  const TextSpan(text: ' پر بھیجا گیا 6 ہندسوں کا کوڈ لکھیں۔ یہ چند منٹ میں ختم ہو جاتا ہے۔'),
+                                ]
+                              : [
+                                  const TextSpan(text: 'Enter the 6-digit code we sent to '),
+                                  address(sentTo),
+                                  const TextSpan(text: '. It expires in a few minutes.'),
+                                ],
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      UnderlineField(
+                        label: l.emailCode,
+                        hint: '000000',
+                        controller: _code,
+                        error: _errors['otp'] ?? _errors['newEmail'],
+                        keyboardType: TextInputType.number,
+                        onChanged: clear,
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          TextButton(
+                            onPressed: _busy ? null : _sendCode,
+                            child: Text(l.emailSendNewCode,
+                                style: ur
+                                    ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.5)
+                                    : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
                           ),
-                        ),
-                        const SizedBox(height: 28),
-                        UnderlineField(
-                          label: _t('New email', 'نئی ای میل'),
-                          hint: 'you@email.com',
-                          controller: _email,
-                          error: _errors['newEmail'],
-                          keyboardType: TextInputType.emailAddress,
-                          onChanged: clear,
-                        ),
-                        const SizedBox(height: 24),
-                        UnderlineField(
-                          label: _t('Password', 'پاس ورڈ'),
-                          hint: _t('Your current password', 'آپ کا موجودہ پاس ورڈ'),
-                          controller: _password,
-                          obscure: true,
-                          error: _errors['password'],
-                          onChanged: clear,
-                        ),
-                      ]
-                    : [
-                        Text.rich(
-                          TextSpan(
-                            style: body,
-                            children: ur
-                                ? [
-                                    address(sentTo),
-                                    const TextSpan(text: ' پر بھیجا گیا 6 ہندسوں کا کوڈ لکھیں۔ یہ چند منٹ میں ختم ہو جاتا ہے۔'),
-                                  ]
-                                : [
-                                    const TextSpan(text: 'Enter the 6-digit code we sent to '),
-                                    address(sentTo),
-                                    const TextSpan(text: '. It expires in a few minutes.'),
-                                  ],
+                          const Spacer(),
+                          TextButton(
+                            onPressed: _busy ? null : () => setState(() => _sentTo = null),
+                            child: Text(l.emailUseDifferentEmail,
+                                style: ur
+                                    ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.5)
+                                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w500)),
                           ),
-                        ),
-                        const SizedBox(height: 28),
-                        UnderlineField(
-                          label: _t('Code', 'کوڈ'),
-                          hint: '000000',
-                          controller: _code,
-                          error: _errors['otp'] ?? _errors['newEmail'],
-                          keyboardType: TextInputType.number,
-                          onChanged: clear,
-                        ),
-                        const SizedBox(height: 14),
-                        Row(
-                          children: [
-                            TextButton(
-                              onPressed: _busy ? null : _sendCode,
-                              child: Text(_t('Send a new code', 'نیا کوڈ بھیجیں'),
-                                  style: ur
-                                      ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.5)
-                                      : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
-                            ),
-                            const Spacer(),
-                            TextButton(
-                              onPressed: _busy ? null : () => setState(() => _sentTo = null),
-                              child: Text(_t('Use a different email', 'دوسری ای میل'),
-                                  style: ur
-                                      ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.5)
-                                      : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w500)),
-                            ),
-                          ],
-                        ),
-                      ],
-              ),
+                        ],
+                      ),
+                    ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
-              child: PrimaryButton(
-                label: _busy
-                    ? (sentTo == null ? _t('Sending', 'بھیج رہے ہیں') : _t('Checking', 'جانچ رہے ہیں'))
-                    : (sentTo == null ? _t('Send code', 'کوڈ بھیجیں') : _t('Confirm new email', 'نئی ای میل پکی کریں')),
-                loading: _busy,
-                onTap: _busy ? null : (sentTo == null ? _sendCode : _confirm),
-              ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
+            child: PrimaryButton(
+              label: _busy
+                  ? (sentTo == null ? l.emailSending : l.emailChecking)
+                  : (sentTo == null ? l.emailSendCode : l.emailConfirmNewEmail),
+              loading: _busy,
+              onTap: _busy ? null : (sentTo == null ? _sendCode : _confirm),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
-    );
+  );
   }
 }

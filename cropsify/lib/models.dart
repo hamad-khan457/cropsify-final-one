@@ -249,7 +249,79 @@ class NotifItem {
 class ChatMessage {
   final bool me;
   final String text;
-  const ChatMessage({required this.me, required this.text});
+
+  /// The knowledge-base passages an assistant answer cites, numbered as in its text.
+  final List<ChatSource> sources;
+
+  /// What the answer cannot rest on (foreign guidance, unread sources...), from the server.
+  final List<String> warnings;
+
+  /// A diagnosis question's choices, sent back as the reply when tapped.
+  final List<String> options;
+
+  /// Still being written (streaming), or the request failed.
+  final bool pending;
+  final bool failed;
+
+  const ChatMessage({
+    required this.me,
+    required this.text,
+    this.sources = const [],
+    this.warnings = const [],
+    this.options = const [],
+    this.pending = false,
+    this.failed = false,
+  });
+
+  /// Urdu script in the text itself: lay it out right-to-left whatever the app language.
+  bool get isUrduScript {
+    final letters = text.runes.where((r) => r > 64).toList();
+    if (letters.isEmpty) return false;
+    final urdu = letters.where((r) => r >= 0x0600 && r <= 0x06FF).length;
+    return urdu * 2 >= letters.length;
+  }
+}
+
+/// One cited passage: which document, which page.
+class ChatSource {
+  final int n;
+  final String chunkId;
+  final String title;
+  final String publisher;
+  final String country;
+  final String? edition;
+  final int? pageStart;
+  final int? pageEnd;
+  final String? section;
+
+  const ChatSource({
+    required this.n,
+    required this.chunkId,
+    required this.title,
+    required this.publisher,
+    required this.country,
+    this.edition,
+    this.pageStart,
+    this.pageEnd,
+    this.section,
+  });
+
+  factory ChatSource.fromJson(Map<String, dynamic> j) => ChatSource(
+        n: (j['n'] as num).toInt(),
+        chunkId: j['chunkId'] as String,
+        title: j['title'] as String,
+        publisher: (j['publisher'] as String?) ?? '',
+        country: (j['country'] as String?) ?? '',
+        edition: j['edition'] as String?,
+        pageStart: (j['pageStart'] as num?)?.toInt(),
+        pageEnd: (j['pageEnd'] as num?)?.toInt(),
+        section: j['section'] as String?,
+      );
+
+  /// "p. 14" or "pp. 14-15"; empty for a table row.
+  String get pages => pageStart == null
+      ? ''
+      : (pageEnd != null && pageEnd != pageStart ? 'pp. $pageStart-$pageEnd' : 'p. $pageStart');
 }
 
 class BudgetLine {
@@ -265,6 +337,9 @@ class BudgetLine {
   final String parcelId;
   final String season;
 
+  /// The server's budget row, for editing it. Empty on the sample rows.
+  final String budgetId;
+
   /// Committed but not yet approved, and utilisation if it all were. This is the
   /// number that says whether the owner is about to overspend.
   final int pending;
@@ -275,6 +350,7 @@ class BudgetLine {
     required this.spent,
     required this.cap,
     required this.pct,
+    this.budgetId = '',
     this.parcelId = '',
     this.season = '',
     this.pending = 0,
@@ -401,8 +477,22 @@ class WorkerTaskModel {
   String? fbUr;
   String fbBy;
 
+  /// Where the job is, as a Google Maps link, when the task names a place.
+  final String? navigateUrl;
+
   /// A real job from the server, whose id is a subtask id. False for sample.
   final bool live;
+
+  /// A real job's steps as the server split them (FR5.18), how many are ticked,
+  /// and the photo of the finished work (FR5.20). Empty / zero / false for sample.
+  final List<String> steps;
+  int stepsDone;
+  bool hasProof;
+  bool? proofWithinParcel;
+
+  /// The photo just taken on this phone, to show it back before (or instead
+  /// of) downloading it.
+  String? proofLocalPath;
   WorkerTaskModel({
     required this.id,
     required this.titleEn,
@@ -416,15 +506,31 @@ class WorkerTaskModel {
     this.fbEn,
     this.fbUr,
     this.fbBy = '',
+    this.navigateUrl,
     this.live = false,
+    this.steps = const [],
+    this.stepsDone = 0,
+    this.hasProof = false,
+    this.proofWithinParcel,
+    this.proofLocalPath,
   });
+
+  /// Every step ticked and the photo on it: what the worker's "done" needs (FR5.21).
+  bool get readyToComplete => stepsDone >= steps.length && hasProof;
 }
 
 class AttendanceDay {
   final String day;
   final String hrs;
   final bool present;
-  const AttendanceDay({required this.day, required this.hrs, required this.present});
+
+  /// The raw values behind [hrs] for a real record, so the screen can word
+  /// them in the worker's language: hours worked once checked out, or the
+  /// check-in time while still on shift. Null for sample rows.
+  final double? workedHours;
+  final String? inSince;
+  const AttendanceDay(
+      {required this.day, required this.hrs, required this.present, this.workedHours, this.inSince});
 }
 
 class PaymentEntry {
@@ -461,9 +567,13 @@ class ChatBubble {
   /// recognised if a re-read already brought it in.
   final String? id;
 
+  /// A moderator hid it (FE-2): it keeps its place, its words are withheld.
+  final bool hidden;
+
   const ChatBubble({
     required this.me,
     this.id,
+    this.hidden = false,
     this.voice = false,
     this.text = '',
     this.dur = '',

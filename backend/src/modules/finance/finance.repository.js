@@ -283,26 +283,74 @@ async function summary(parcelIds, { parcelId, season, from, to } = {}) {
   return { totals: totals[0], byCategory };
 }
 
-/** Flat rows for the CSV export (FR7.5). */
-async function exportRows(parcelIds, { parcelId, from, to } = {}) {
+/**
+ * Flat rows for the export (FR7.5). Filtered exactly as `summary` is — parcel,
+ * dates, and season through the expense's budget — so a report's totals always
+ * match the figures the app showed for the same filters.
+ */
+async function exportRows(parcelIds, { parcelId, season, from, to } = {}) {
   if (!parcelIds.length) return [];
   const { rows } = await query(
-    `SELECT e.submitted_at, p.name AS parcel, e.category, e.amount_pkr, e.description,
+    `SELECT e.id, e.submitted_at, p.name AS parcel, e.category, e.amount_pkr, e.description,
             e.status, e.reviewed_at, e.review_note,
             s.full_name AS submitted_by, r.full_name AS reviewed_by,
             v.name AS vendor,
+            e.receipt_attachment_id,
             (e.receipt_attachment_id IS NOT NULL) AS has_receipt
      FROM expenses e
      JOIN parcels p      ON p.id = e.parcel_id
      LEFT JOIN users s   ON s.id = e.submitted_by
      LEFT JOIN users r   ON r.id = e.reviewed_by
      LEFT JOIN vendors v ON v.id = e.vendor_id
+     LEFT JOIN budgets b ON b.id = e.budget_id
      WHERE e.parcel_id = ANY($1::uuid[])
        AND ($2::uuid IS NULL OR e.parcel_id = $2)
        AND ($3::timestamptz IS NULL OR e.submitted_at >= $3)
        AND ($4::timestamptz IS NULL OR e.submitted_at <= $4)
+       AND ($5::text IS NULL OR b.season = $5)
      ORDER BY e.submitted_at DESC`,
-    [parcelIds, parcelId ?? null, from ?? null, to ?? null],
+    [parcelIds, parcelId ?? null, from ?? null, to ?? null, season ?? null],
+  );
+  return rows;
+}
+
+/**
+ * What was bought from one vendor, on the parcels the caller can see (FR7.5).
+ * Approved only — a pending claim is not yet a purchase, as in `listVendors`.
+ */
+async function vendorPurchases(vendorId, parcelIds) {
+  if (!parcelIds.length) return [];
+  const { rows } = await query(
+    `SELECT e.id, e.parcel_id, p.name AS parcel_name, e.category, e.amount_pkr,
+            e.description, e.submitted_at, e.reviewed_at
+     FROM expenses e
+     JOIN parcels p ON p.id = e.parcel_id
+     WHERE e.vendor_id = $1 AND e.status = 'approved'
+       AND e.parcel_id = ANY($2::uuid[])
+     ORDER BY e.submitted_at DESC`,
+    [vendorId, parcelIds],
+  );
+  return rows;
+}
+
+/** The same purchases grouped by category: the supplier's pricing history. */
+async function vendorPriceHistory(vendorId, parcelIds) {
+  if (!parcelIds.length) return [];
+  const { rows } = await query(
+    `SELECT e.category,
+            COUNT(*)::int        AS count,
+            SUM(e.amount_pkr)    AS total_pkr,
+            AVG(e.amount_pkr)    AS avg_pkr,
+            MIN(e.amount_pkr)    AS min_pkr,
+            MAX(e.amount_pkr)    AS max_pkr,
+            MIN(e.submitted_at)  AS first_at,
+            MAX(e.submitted_at)  AS last_at
+     FROM expenses e
+     WHERE e.vendor_id = $1 AND e.status = 'approved'
+       AND e.parcel_id = ANY($2::uuid[])
+     GROUP BY e.category
+     ORDER BY total_pkr DESC`,
+    [vendorId, parcelIds],
   );
   return rows;
 }
@@ -336,6 +384,6 @@ module.exports = {
   createBudget, updateBudget, findBudgetById, findActiveBudget, listBudgets, budgetSpend,
   createExpense, findExpenseById, findExpenseDetailed, listExpenses,
   findPossibleDuplicate, reviewExpense,
-  summary, exportRows, managerExpenseStats,
+  summary, exportRows, vendorPurchases, vendorPriceHistory, managerExpenseStats,
   EXPENSE_COLUMNS, BUDGET_COLUMNS,
 };

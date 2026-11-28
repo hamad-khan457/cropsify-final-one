@@ -17,6 +17,10 @@ class CropRecommendation {
   final String? province;
   final String? acceptedCropId;
 
+  /// 'landowner' (asked for), or 'season_end' — suggested unasked when the
+  /// previous season on the parcel ended (FR2.14).
+  final String trigger;
+
   /// How the parcel was placed: 'district name', or a nearest-centroid method
   /// when it was placed by its map position.
   final String? placedBy;
@@ -48,6 +52,7 @@ class CropRecommendation {
     this.district,
     this.province,
     this.acceptedCropId,
+    this.trigger = 'landowner',
     this.placedBy,
     this.distanceKm,
     this.otherDistricts = const [],
@@ -72,6 +77,7 @@ class CropRecommendation {
       district: resolution?['district'] as String?,
       province: resolution?['province'] as String?,
       acceptedCropId: j['acceptedCropId'] as String?,
+      trigger: j['trigger'] as String? ?? 'landowner',
       placedBy: resolution?['method'] as String?,
       distanceKm: _d(resolution?['distance_km']),
       otherDistricts: _strings(resolution?['other_districts']),
@@ -86,6 +92,9 @@ class CropRecommendation {
       planConflict: j['planConflict'] as String?,
     );
   }
+
+  /// The system's own next-crop suggestion, made when a season ended.
+  bool get isSeasonEndSuggestion => trigger == 'season_end';
 
   /// "Okara, Punjab" — where the pipeline placed the parcel.
   String get place => [district, province].whereType<String>().join(', ');

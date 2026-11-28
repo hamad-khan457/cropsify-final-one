@@ -1,5 +1,13 @@
 const { query } = require('../../config/database');
 
+/** Every action the table accepts — mirrors admin_audit_log_action_check (migrations 039, 045–048). */
+const ACTIONS = [
+  'user.deactivate', 'user.activate', 'plan.grant', 'plan.revoke', 'salary_scale.publish',
+  'moderation.dismiss', 'moderation.warn', 'moderation.hide', 'moderation.uphold', 'moderation.overturn',
+  'setting.update', 'announcement.publish', 'announcement.end',
+  'export.download', 'report_schedule.create', 'report_schedule.disable',
+];
+
 /**
  * NFR-S5: the admin audit trail. Insert-only — the table's trigger refuses
  * UPDATE and DELETE, so there is deliberately nothing here that would try.
@@ -65,4 +73,4 @@ async function latestStatusChange(userId) {
   return rows[0] || null;
 }
 
-module.exports = { insert, list, latestStatusChange };
+module.exports = { ACTIONS, insert, list, latestStatusChange };

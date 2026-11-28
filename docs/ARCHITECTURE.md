@@ -139,7 +139,7 @@ server stays the authority: queued attendance keeps the phone's time only within
 | Schema | Owner | Holds |
 |---|---|---|
 | `public` | Node API | users, otps, refresh_tokens, password_resets, pending_registrations, notification_preferences, parcels (+ PostGIS `boundary`), crop_history, scans, crop_recommendations |
-| `agro_kb` | agro service | crops, crops_history, national_zones, punjab_zones, districts, zone_districts, zone_crops, crop_calendar, yield_observations, market_prices, mandi_prices, yield_models, rotation_rules, kb_audit, dataset_meta |
+| `agro_kb` | agro service | crops, crops_history, national_zones, punjab_zones, districts, zone_districts, zone_crops, crop_calendar, yield_observations, market_prices, mandi_prices, yield_models, rotation_rules, kb_audit, dataset_meta, kb_documents, kb_chunks |
 
 Full column detail: [DATA-MODEL.md](DATA-MODEL.md).
 

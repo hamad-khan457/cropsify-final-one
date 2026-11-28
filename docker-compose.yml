@@ -138,6 +138,15 @@ services:
       AGRO_RECOMMEND_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
       AGRO_ADMIN_TOKEN:     ${AGRO_ADMIN_TOKEN:-dev_agro_admin_token_change_in_prod}
 
+      # AI assistant's language model (OpenRouter). Without a key the assistant answers
+      # 503 ASSISTANT_NOT_CONFIGURED; ASSISTANT_LLM=fake gives canned answers for a demo.
+      OPENROUTER_API_KEY:       ${OPENROUTER_API_KEY:-}
+      ASSISTANT_MODEL:          ${ASSISTANT_MODEL:-openrouter/auto}
+      ASSISTANT_FALLBACK_MODEL: ${ASSISTANT_FALLBACK_MODEL:-}
+      ASSISTANT_REWRITE_MODEL:  ${ASSISTANT_REWRITE_MODEL:-}
+      ASSISTANT_DAILY_LIMIT:    ${ASSISTANT_DAILY_LIMIT:-100}
+      ASSISTANT_LLM:            ${ASSISTANT_LLM:-}
+
       # Satellite ML microservice (ml/satellite-service). The token must match
       # SATELLITE_SERVICE_TOKEN on satellite-service below.
       SATELLITE_SERVICE_URL:   http://satellite-service:8001

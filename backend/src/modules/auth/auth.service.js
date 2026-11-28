@@ -360,6 +360,9 @@ async function login({ identifier, password, deviceInfo, ipAddress, deviceName }
       // The app reads the profile picture's id from here after a sign-in;
       // without it the picture only came back on the next cold start.
       photo_id:    user.photo_id || null,
+      // The language they last chose, or null for the role's default — so a
+      // worker on a new phone opens in the language they left in.
+      lang:        user.lang || null,
       is_verified: user.is_verified,
       is_active:   user.is_active,
       created_at:  user.created_at,

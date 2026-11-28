@@ -82,6 +82,20 @@ async function updateSubtask(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function completeJobStep(req, res, next) {
+  try {
+    const subtask = await service.completeJobStep(req.user.sub, req.params.id, req.body.step);
+    return success(res, { subtask }, 'Step done');
+  } catch (err) { next(err); }
+}
+
+async function attachJobProof(req, res, next) {
+  try {
+    const subtask = await service.attachJobProof(req.user.sub, req.params.id, req.body.attachmentId);
+    return success(res, { subtask }, 'Photo saved');
+  } catch (err) { next(err); }
+}
+
 async function mySubtasks(req, res, next) {
   try {
     return success(res, { subtasks: await service.mySubtasks(req.user.sub) }, 'Subtasks fetched');
@@ -147,5 +161,6 @@ async function remove(req, res, next) {
 module.exports = {
   create, list, getOne, update, changeStatus, submit, approve, reject, remove,
   addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, report,
+  completeJobStep, attachJobProof,
   createTemplate, listTemplates, deleteTemplate,
 };

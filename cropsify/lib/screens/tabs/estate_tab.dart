@@ -5,6 +5,7 @@ import '../../data/sample_data.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/announcement_banner.dart';
 import '../../widgets/common.dart';
 import '../add_parcel_screen.dart';
 import '../health_map_screen.dart';
@@ -57,6 +58,7 @@ class EstateTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
       physics: const AlwaysScrollableScrollPhysics(),
       children: [
+        const AnnouncementBanner(),
         const Kicker('Overview', track: .24),
         const SizedBox(height: 9),
         Text(headline, style: AppText.serif(size: 31, height: 1.16)),

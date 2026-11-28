@@ -23,33 +23,50 @@ const { sendEmailDigests } = require('./digest.jobs');
 const { importMarketPrices } = require('./price.jobs');
 const { runBillingRenewals } = require('./billing.jobs');
 const idempotencyKeys = require('../modules/idempotency/idempotency.repository');
+const settings = require('../modules/settings/settings.service');
+const { sendScheduledReports } = require('./report.jobs');
+const { pushStartedAnnouncements } = require('./announcement.jobs');
+const { requestRescans } = require('./scan.jobs');
+const { closeFinishedSeasons } = require('./rotation.jobs');
 
 /**
- * name → { everyMinutes, run }
+ * name → { everyMinutes, run, flag? }
  * Jobs are staggered so two do not wake at the same moment on the hour.
+ *
+ * `flag` names the admin switch (system settings, FE-3) that can turn a job off.
+ * A switched-off job still records a run that says so: System health then shows
+ * "switched off" rather than a stale job that looks broken.
  */
 const JOBS = {
-  escalate_overdue_tasks: { everyMinutes: 30, run: escalateOverdueTasks },
+  escalate_overdue_tasks: {
+    everyMinutes: 30,
+    run: async () => escalateOverdueTasks({ graceHours: await settings.get('overdue_escalation_hours') }),
+  },
   spawn_recurring_tasks:  { everyMinutes: 60, run: spawnRecurringTasks },
-  auto_check_out_workers: { everyMinutes: 45, run: autoCheckOutWorkers },
+  auto_check_out_workers: {
+    everyMinutes: 45,
+    run: async () => autoCheckOutWorkers({ endOfDayHour: await settings.get('auto_checkout_hour_pkt') }),
+  },
   // ER28: every 30 minutes, for every parcel with a boundary.
-  poll_weather:           { everyMinutes: 30, run: pollWeather },
+  poll_weather:           { everyMinutes: 30, run: pollWeather, flag: 'weather_polling_enabled' },
   // FR8.6: two years of daily history from the archive, incremental per parcel.
   backfill_weather_history: { everyMinutes: 360, run: backfillWeatherHistory },
   // Runs on a longer cycle than the poller: it reads the alerts that job
   // raised, and a calendar that reshuffles every half hour is not a calendar.
   // FR3.1 is weekly per parcel; the job wakes every six hours so a new parcel is
   // picked up the same day (FR2.8) and a failed one is retried inside NFR-P3's 24 h.
-  poll_satellite:         { everyMinutes: 360, run: pollSatellite },
+  poll_satellite:         { everyMinutes: 360, run: pollSatellite, flag: 'satellite_job_enabled' },
   reschedule_for_weather: { everyMinutes: 180, run: rescheduleForWeather },
   suggest_activities:     { everyMinutes: 360, run: suggestUpcomingActivities },
   // The rolling fortnight: running seasons' activities become the manager's tasks.
   assign_activities:      { everyMinutes: 360, run: assignUpcomingActivities },
+  // FR2.14: a finished season is closed and the next crop suggested, unasked.
+  close_finished_seasons: { everyMinutes: 360, run: () => closeFinishedSeasons() },
   // Checks every half hour and only acts at 07:00 local, so a restart cannot
   // miss the window and nobody is woken at midnight.
   daily_briefings:        { everyMinutes: 30, run: sendDailyBriefings },
   // The Email switch: one summary at 19:00 local, only on days with news.
-  email_digests:          { everyMinutes: 30, run: sendEmailDigests },
+  email_digests:          { everyMinutes: 30, run: sendEmailDigests, flag: 'email_digest_enabled' },
   // FR2.10: AMIS uploads mandi rates through the day; each run replaces the day's
   // figures, so four runs a day catch late uploads without ever double-counting.
   import_market_prices:   { everyMinutes: 360, run: importMarketPrices },
@@ -58,6 +75,13 @@ const JOBS = {
   // Safepay Pro: settle checkouts nobody came back from, and remind before
   // a prepaid month ends — nothing renews by itself.
   billing_renewals:       { everyMinutes: 60, run: () => runBillingRenewals() },
+  // M6 FE-5: a treatment 7+ days old with no follow-up gets a "re-scan this spot"
+  // task. Daily; claims make a second run in the same day a no-op.
+  rescan_after_treatment: { everyMinutes: 1440, run: () => requestRescans() },
+  // FR10.14: an announcement scheduled for later is pushed when its window opens.
+  push_announcements:     { everyMinutes: 15, run: () => pushStartedAnnouncements() },
+  // FR10.5: weekly and monthly admin reports by email.
+  send_scheduled_reports: { everyMinutes: 60, run: () => sendScheduledReports() },
 };
 
 const timers = [];
@@ -79,7 +103,9 @@ async function runJob(name) {
   const runId = rows[0].id;
 
   try {
-    const detail = await job.run();
+    const detail = job.flag && !(await settings.get(job.flag))
+      ? { skipped: 'switched off by an admin', flag: job.flag }
+      : await job.run();
     await query(
       `UPDATE job_runs SET finished_at = NOW(), status = 'ok', detail = $2 WHERE id = $1`,
       [runId, JSON.stringify(detail)],

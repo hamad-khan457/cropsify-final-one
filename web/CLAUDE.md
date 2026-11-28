@@ -43,6 +43,7 @@ flight. Check the request before editing anything here.
 
 ## What is not built
 
-Content moderation, system configuration (API keys, feature flags), support tickets, FAQ, announcements,
-task and financial oversight dashboards, and scheduled report export. The last two are blocked on the
-backend task and expense modules existing at all. See [../docs/SRS-COVERAGE.md](../docs/SRS-COVERAGE.md#module-10--web-admin-panel).
+Every Module 10 feature now has a page. `Moderation.jsx`, `Settings.jsx` (flags, parameters, integration
+status — never a key's value), `ReportSchedules.jsx`, the Announcements tab in `Support.jsx`, and
+`components/ExportButton.jsx` (CSV/PDF) on Dashboard, TaskInsights and FinancialOversight. See
+[../docs/SRS-COVERAGE.md](../docs/SRS-COVERAGE.md#module-10--web-admin-panel).

@@ -1,0 +1,71 @@
+{
+  "crop": "maize",
+  "name": { "en": "maize", "ur": "مکئی", "roman_ur": "makai" },
+  "causes": [
+    { "id": "fall_armyworm",
+      "name": { "en": "fall armyworm", "ur": "فال آرمی ورم", "roman_ur": "fall armyworm" },
+      "signs": ["armyworm", "whorl", "sawdust", "ragged", "sundi", "سنڈی", "برادہ"],
+      "search": { "en": "maize fall armyworm control", "ur": "مکئی میں فال آرمی ورم کا انسداد" } },
+    { "id": "stem_borer",
+      "name": { "en": "maize stem borer", "ur": "تنے کی سنڈی", "roman_ur": "tane ki sundi" },
+      "signs": ["borer", "shot hole", "dead heart", "tana", "تنا", "سوراخ"],
+      "search": { "en": "maize stem borer control", "ur": "مکئی کی تنے کی سنڈی" } },
+    { "id": "nitrogen",
+      "name": { "en": "nitrogen shortage", "ur": "نائٹروجن کی کمی", "roman_ur": "nitrogen ki kami" },
+      "signs": ["yellow", "pale", "peel", "پیل", "زرد"],
+      "search": { "en": "maize nitrogen urea application", "ur": "مکئی کو یوریا کھاد" } },
+    { "id": "zinc",
+      "name": { "en": "zinc shortage", "ur": "زنک کی کمی", "roman_ur": "zinc ki kami" },
+      "signs": ["zinc", "white band", "stripe", "زنک", "سفید"],
+      "search": { "en": "maize zinc deficiency", "ur": "مکئی میں زنک کی کمی" } },
+    { "id": "leaf_blight",
+      "name": { "en": "leaf blight", "ur": "پتوں کا جھلساؤ", "roman_ur": "patton ka jhulsao" },
+      "signs": ["blight", "lesion", "grey", "jhuls", "جھلس", "دھب"],
+      "search": { "en": "maize leaf blight control", "ur": "مکئی کے پتوں کا جھلساؤ" } }
+  ],
+  "questions": [
+    { "id": "what_seen",
+      "for": ["fall_armyworm", "stem_borer", "nitrogen", "zinc", "leaf_blight"],
+      "text": { "en": "What do you see on the plants?", "ur": "پودوں پر آپ کو کیا نظر آتا ہے؟",
+                "roman_ur": "Paudon par aap ko kya nazar aata hai?" },
+      "options": [
+        { "label": { "en": "Holes or ragged, eaten leaves", "ur": "سوراخ یا پھٹے، کھائے ہوئے پتے",
+                     "roman_ur": "Surakh ya phate, khaye hue patte" },
+          "adds": { "fall_armyworm": 2, "stem_borer": 2 } },
+        { "label": { "en": "Yellow or pale leaves", "ur": "پیلے یا ہلکے پتے", "roman_ur": "Peele ya halke patte" },
+          "adds": { "nitrogen": 2, "zinc": 2 } },
+        { "label": { "en": "Long grey-brown spots on the leaves", "ur": "پتوں پر لمبے سلیٹی بھورے دھبے",
+                     "roman_ur": "Patton par lambe salaiti bhoore dhabbe" },
+          "adds": { "leaf_blight": 5 } }
+      ] },
+    { "id": "damage",
+      "for": ["fall_armyworm", "stem_borer"],
+      "text": { "en": "Look into the top funnel (whorl). What is there?",
+                "ur": "پودے کی اوپری کیپ (گوبھ) میں دیکھیں۔ وہاں کیا ہے؟",
+                "roman_ur": "Paude ki upar wali gobh mein dekhen. Wahan kya hai?" },
+      "options": [
+        { "label": { "en": "Wet sawdust-like waste and a caterpillar",
+                     "ur": "گیلا برادے جیسا فضلہ اور سنڈی",
+                     "roman_ur": "Geela burade jaisa fazla aur sundi" },
+          "adds": { "fall_armyworm": 4 } },
+        { "label": { "en": "Small holes in a row across the leaf, or the central shoot is dead",
+                     "ur": "پتے پر قطار میں چھوٹے سوراخ، یا درمیانی شاخ سوکھ گئی",
+                     "roman_ur": "Patte par qatar mein chhote surakh, ya darmiyani shakh sookh gayi" },
+          "adds": { "stem_borer": 4 } }
+      ] },
+    { "id": "yellow_pattern",
+      "for": ["nitrogen", "zinc"],
+      "text": { "en": "Which leaves are yellow, and how?", "ur": "کون سے پتے پیلے ہیں اور کس طرح؟",
+                "roman_ur": "Kaun se patte peele hain aur kis tarah?" },
+      "options": [
+        { "label": { "en": "Lower leaves, a V of yellow from the tip along the middle vein",
+                     "ur": "نچلے پتے، سرے سے درمیانی رگ کے ساتھ V کی شکل میں پیلا پن",
+                     "roman_ur": "Nichle patte, sire se darmiyani rag ke sath V ki shakal mein peela pan" },
+          "adds": { "nitrogen": 4 } },
+        { "label": { "en": "Young upper leaves, pale white bands on both sides of the middle vein",
+                     "ur": "نئے اوپری پتے، درمیانی رگ کے دونوں طرف ہلکی سفید پٹیاں",
+                     "roman_ur": "Naye upar ke patte, darmiyani rag ke dono taraf halki safed pattiyan" },
+          "adds": { "zinc": 4 } }
+      ] }
+  ]
+}

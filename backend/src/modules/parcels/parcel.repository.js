@@ -160,9 +160,19 @@ async function addCropHistory({ parcelId, cropName, season, year, yieldMds, note
   return rows[0];
 }
 
+/** Who owns a parcel — for system jobs acting on the landowner's behalf. */
+async function findOwnerOf(id) {
+  const { rows } = await query(
+    'SELECT id, owner_id, name, is_active FROM parcels WHERE id = $1',
+    [id],
+  );
+  return rows[0] || null;
+}
+
 module.exports = {
   findAllByOwner,
   findByIdAndOwner,
+  findOwnerOf,
   create,
   update,
   softDelete,

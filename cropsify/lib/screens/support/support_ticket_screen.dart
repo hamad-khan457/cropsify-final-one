@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../data/api/app_exception.dart';
+import '../../l10n/l10n.dart';
 import '../../data/models/support.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
@@ -66,14 +67,14 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
       }
     } on AppException catch (e) {
       if (mounted) {
-        setState(() => _error = e.isNetwork ? _t('No connection — showing what was last loaded.', 'سگنل نہیں — آخری بار والی معلومات دکھا رہے ہیں۔') : e.message);
+        setState(() => _error = e.isNetwork ? l.ticketNoConnectionShowingWhat : e.message);
       }
     }
   }
 
   /// The worker app in Urdu (see [AppState.workerUrdu]).
   bool get _ur => context.read<AppState>().workerUrdu;
-  String _t(String en, String ur) => _ur ? ur : en;
+  AppLocalizations get l => AppLocalizations.of(context);
 
   Future<void> _send() async {
     final text = _reply.text.trim();
@@ -89,7 +90,7 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
         _photoPath = null;
       });
     } on AppException catch (e) {
-      if (mounted) showToast(context, e.isNetwork ? _t('No connection — your message was not sent', 'سگنل نہیں — پیغام نہیں گیا') : e.message);
+      if (mounted) showToast(context, e.isNetwork ? l.ticketNoConnectionMessageWas : e.message);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -102,9 +103,9 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
       final t = await context.read<AppState>().rateSupportTicket(widget.ticketId, _stars, note: _note.text);
       if (!mounted) return;
       setState(() => _ticket = t);
-      showToast(context, _t('Thank you — that helps us improve', 'شکریہ — اس سے ہمیں بہتر ہونے میں مدد ملتی ہے'));
+      showToast(context, l.ticketThankThatHelpsUs);
     } on AppException catch (e) {
-      if (mounted) showToast(context, e.isNetwork ? _t('No connection — try again when online', 'سگنل نہیں — بعد میں کوشش کریں') : e.message);
+      if (mounted) showToast(context, e.isNetwork ? l.settingsNoConnectionTryAgain : e.message);
     } finally {
       if (mounted) setState(() => _rating = false);
     }
@@ -115,7 +116,7 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
       final file = await _picker.pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
       if (file != null && mounted) setState(() => _photoPath = file.path);
     } catch (_) {
-      if (mounted) showToast(context, _t('Could not open the gallery', 'گیلری نہیں کھل سکی'));
+      if (mounted) showToast(context, l.profileCouldNotOpenGallery);
     }
   }
 
@@ -123,70 +124,64 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
   Widget build(BuildContext context) {
     final t = _ticket;
     final ur = context.watch<AppState>().workerUrdu;
-    return Directionality(
-      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: t == null ? _t('Request', 'درخواست') : _t('Request #${t.ref}', 'درخواست #${t.ref}'),
-              subtitle: t == null ? null : '${supportTopicIn(t.topic, ur)} · ${t.statusIn(ur)}',
-            ),
-            Expanded(
-              child: t == null
-                  ? Center(
-                      child: _error != null
-                          ? Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(_error!, textAlign: TextAlign.center),
-                            )
-                          : const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
-                      children: [
-                        Text(t.subject, style: AppText.serif(size: 24, height: 1.15)),
-                        const SizedBox(height: 6),
-                        Text(
-                          t.isResolved
-                              ? _t('Resolved ${supportWhen(t.resolvedAt)}. Write again below if it is not fixed.',
-                                  '${supportWhen(t.resolvedAt, ur: ur)} حل ہو گیا۔ اگر ٹھیک نہیں ہوا تو نیچے دوبارہ لکھیں۔')
-                              : t.awaitingYou
-                                  ? _t('We have replied — answer below if you need more help.',
-                                      'ہم نے جواب دے دیا — مزید مدد چاہیے تو نیچے لکھیں۔')
-                                  : _t('With the Cropsify team. You will get a notification when we reply.',
-                                      'Cropsify ٹیم کے پاس ہے۔ جواب آنے پر آپ کو اطلاع ملے گی۔'),
-                          style: ur
-                              ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
-                              : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
-                        ),
-                        const SizedBox(height: 18),
-                        if (!_loaded && t.messages.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Center(
-                              child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-                            ),
+    return Scaffold(
+    backgroundColor: AppColors.paper,
+    body: SafeArea(
+      child: Column(
+        children: [
+          SubScreenHeader(
+            title: t == null ? l.ticketRequest : l.ticketRequestRef(t.ref),
+            subtitle: t == null ? null : '${supportTopicIn(t.topic, ur)} · ${t.statusIn(ur)}',
+          ),
+          Expanded(
+            child: t == null
+                ? Center(
+                    child: _error != null
+                        ? Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(_error!, textAlign: TextAlign.center),
+                          )
+                        : const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
+                    children: [
+                      Text(t.subject, style: AppText.serif(size: 24, height: 1.15)),
+                      const SizedBox(height: 6),
+                      Text(
+                        t.isResolved
+                            ? l.ticketResolved(supportWhen(t.resolvedAt, ur: ur))
+                            : t.awaitingYou
+                                ? l.ticketWeHaveRepliedAnswer
+                                : l.ticketCropsifyTeamGetNotification,
+                        style: ur
+                            ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
+                            : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
+                      ),
+                      const SizedBox(height: 18),
+                      if (!_loaded && t.messages.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Center(
+                            child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
                           ),
-                        for (final m in t.messages) _bubble(m),
-                        if (t.isResolved) _ratingCard(t),
-                      ],
-                    ),
-            ),
-            if (t != null) _composer(t),
-          ],
-        ),
+                        ),
+                      for (final m in t.messages) _bubble(m),
+                      if (t.isResolved) _ratingCard(t),
+                    ],
+                  ),
+          ),
+          if (t != null) _composer(t),
+        ],
       ),
     ),
-    );
+  );
   }
 
   Widget _bubble(SupportMessage m) {
@@ -206,7 +201,7 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!mine) ...[
-              Kicker(_t('Cropsify support', 'Cropsify مدد'), color: AppColors.brass, size: 8, track: .16),
+              Kicker(l.ticketCropsifySupport, color: AppColors.brass, size: 8, track: .16),
               const SizedBox(height: 5),
             ],
             Text(m.body,
@@ -235,8 +230,8 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
             for (var i = 1; i <= 5; i++)
               Icon(i <= t.rating! ? Icons.star : Icons.star_border, size: 16, color: AppColors.brass),
             const SizedBox(width: 8),
-            Text(_t('Your rating', 'آپ کی رائے'),
-                style: styleFor(_t('Your rating', 'آپ کی رائے'),
+            Text(l.ticketRating,
+                style: styleFor(l.ticketRating,
                     AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400))),
           ],
         ),
@@ -249,7 +244,7 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Kicker(_t('How did we do?', 'ہماری مدد کیسی رہی؟'), color: AppColors.brass, size: 8.5, track: .18),
+          Kicker(l.ticketHowDidWeDo, color: AppColors.brass, size: 8.5, track: .18),
           const SizedBox(height: 10),
           Row(
             children: [
@@ -262,9 +257,9 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
             ],
           ),
           if (_stars > 0) ...[
-            UnderlineField(hint: _t('Anything we could do better? (optional)', 'ہم کیا بہتر کر سکتے تھے؟ (اختیاری)'), controller: _note),
+            UnderlineField(hint: l.ticketAnythingWeCouldDo, controller: _note),
             const SizedBox(height: 14),
-            PrimaryButton(label: _t('Send rating', 'رائے بھیجیں'), height: 46, loading: _rating, onTap: _rating ? null : _rate),
+            PrimaryButton(label: l.ticketSendRating, height: 46, loading: _rating, onTap: _rating ? null : _rate),
           ],
         ],
       ),
@@ -286,8 +281,8 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
                   const Icon(Icons.image_outlined, size: 15, color: AppColors.moss),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(_t('Photo attached', 'تصویر لگ گئی'),
-                        style: styleFor(_t('Photo attached', 'تصویر لگ گئی'),
+                    child: Text(l.ticketPhotoAttached,
+                        style: styleFor(l.ticketPhotoAttached,
                             AppText.sans(size: 11.5, color: AppColors.moss, weight: FontWeight.w500))),
                   ),
                   IconButton(
@@ -314,8 +309,8 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
                     decoration: InputDecoration(
                       isDense: true,
                       hintText: t.isResolved
-                          ? _t('Write again to reopen…', 'دوبارہ کھولنے کے لیے لکھیں…')
-                          : _t('Write a reply…', 'جواب لکھیں…'),
+                          ? l.ticketWriteAgainReopen
+                          : l.ticketWriteReply,
                       hintStyle: AppText.sans(size: 13, color: AppColors.faint, weight: FontWeight.w400),
                       border: InputBorder.none,
                     ),

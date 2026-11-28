@@ -122,6 +122,22 @@ async function createTask(userId, body) {
     }
   }
 
+  // A task raised off a disease scan is the disease agent's work (FR5.15 labels
+  // it so), and keeps the link so completing it can ask what was applied. The
+  // scan must be one the caller can see, filed on this same parcel.
+  if (body.scanId) {
+    const scanService = require('../scan/scan.service');
+    let scan = null;
+    try {
+      scan = await scanService.loadScan(userId, body.scanId, 'read');
+    } catch (err) {
+      if (err.statusCode !== 404) throw err;
+    }
+    if (!scan || scan.parcel_id !== body.parcelId) {
+      throw invalid('That scan was not filed on this parcel', 'scanId');
+    }
+  }
+
   const task = await repo.create({
     parcelId: body.parcelId,
     createdBy: userId,
@@ -131,9 +147,10 @@ async function createTask(userId, body) {
     successCriteria: body.successCriteria,
     priority: body.priority,
     dueAt: body.dueAt,
-    source: access.isOwner ? 'landowner' : 'manager',
+    source: body.scanId ? 'disease' : (access.isOwner ? 'landowner' : 'manager'),
     blockedBy: body.blockedBy,
     recurrence: body.recurrence,
+    scanId: body.scanId,
   });
 
   if (task.assigned_to && task.assigned_to !== userId) {
@@ -154,13 +171,13 @@ async function createTask(userId, body) {
  * system. It is exported for those modules rather than reachable over HTTP.
  */
 async function createAgentTask({ parcelId, title, instructions, priority = 'high',
-                                 source, dueAt, assignedTo }) {
+                                 source, dueAt, assignedTo, scanId }) {
   const { managersOfParcel } = require('../parcels/parcel.access');
   const assignee = assignedTo || (await managersOfParcel(parcelId))[0] || null;
 
   const task = await repo.create({
     parcelId, createdBy: null, assignedTo: assignee, title, instructions,
-    priority, dueAt, source,
+    priority, dueAt, source, scanId,
   });
 
   const { rows } = await query('SELECT owner_id FROM parcels WHERE id = $1', [parcelId]);
@@ -419,6 +436,13 @@ async function updateSubtask(userId, subtaskId, body) {
   }
   await assertWorkerOnParcel(body.assignedWorkerId, subtask.parcel_id);
 
+  // FR5.21: the worker's own "done" needs every step ticked and the photo of
+  // the finished work. A manager ticking it on the worker's behalf is the
+  // manager's call, and their own proof goes on the task.
+  const workerOnly = isAssignedWorker && !(access && access.can('write'));
+  const completing = body.isDone === true && !subtask.is_done;
+  if (workerOnly && completing) assertJobReady(subtask);
+
   const updated = await repo.updateSubtask(subtaskId, body);
   if (body.assignedWorkerId && body.assignedWorkerId !== subtask.assigned_worker_id) {
     await repo.addEvent(subtask.task_id, {
@@ -433,12 +457,157 @@ async function updateSubtask(userId, subtaskId, body) {
       note: updated.title,
     });
   }
+  if (workerOnly && completing) await notifyJobCompleted(subtaskId, updated.done_at);
   return updated;
+}
+
+// ---------------------------------------------------------------------------
+// The worker finishing a job (FR5.18, FR5.20, FR5.21)
+// ---------------------------------------------------------------------------
+
+/**
+ * A job's steps, as the worker follows them (FR5.18): one per line or
+ * sentence of the job's details, or the job's title alone when it has none.
+ *
+ * Derived here rather than on the phone so the step count — which gates
+ * completion — is the server's, not something an app could report as smaller.
+ */
+function jobSteps(subtask) {
+  const steps = String(subtask.details || '')
+    .split(/\n+/)
+    .flatMap((para) => para.split(/(?<=[.!?\u06D4])\s+/))
+    .map((step) => step.trim())
+    .filter(Boolean);
+  return steps.length ? steps : [subtask.title];
+}
+
+/** A worker's job row with its steps and whether it may now be completed. */
+function withSteps(row) {
+  const steps = jobSteps(row);
+  return {
+    ...row,
+    steps,
+    step_count: steps.length,
+    ready_to_complete: row.steps_done >= steps.length && Boolean(row.proof_attachment_id),
+  };
+}
+
+function assertJobReady(subtask) {
+  const stepsLeft = subtask.steps_done < jobSteps(subtask).length;
+  const noPhoto = !subtask.proof_attachment_id;
+  if (!stepsLeft && !noPhoto) return;
+  const errors = [];
+  if (stepsLeft) errors.push({ field: 'steps', message: 'Do every step before marking the job done' });
+  if (noPhoto) {
+    errors.push({ field: 'proof', message: 'Take the photo of the finished work before marking the job done' });
+  }
+  const err = invalid(stepsLeft && noPhoto
+    ? 'Do every step and take the photo before marking the job done'
+    : errors[0].message);
+  err.errors = errors;
+  throw err;
+}
+
+/**
+ * The caller's own job, still open for work. Someone else's job is 404; a job
+ * already done, or on a task that has left the manager's hands, is 409.
+ */
+async function loadOwnOpenJob(userId, subtaskId) {
+  const job = await repo.findSubtaskById(subtaskId);
+  if (!job || job.assigned_worker_id !== userId) throw notFound('Subtask');
+  if (TERMINAL.includes(job.task_status) || job.task_status === 'pending_review') {
+    throw Object.assign(new Error('This task is already with the landowner'), { statusCode: 409 });
+  }
+  if (job.is_done) {
+    throw Object.assign(new Error('This job is already marked done'), { statusCode: 409 });
+  }
+  return job;
+}
+
+async function workerJobView(userId, subtaskId) {
+  const [row] = await repo.findSubtasksForWorker(userId, subtaskId);
+  if (!row) throw notFound('Subtask');
+  return withSteps(row);
+}
+
+/**
+ * Tick step [step] (1-based). Only the next one: step 3 before step 2 is
+ * refused (FR5.18). Ticking a step already ticked is answered, not refused, so a
+ * request retried after a dropped connection does no harm.
+ */
+async function completeJobStep(userId, subtaskId, step) {
+  const job = await loadOwnOpenJob(userId, subtaskId);
+  const steps = jobSteps(job);
+  if (step > steps.length) throw invalid('There is no such step in this job', 'step');
+  if (step <= job.steps_done) return workerJobView(userId, subtaskId);
+  if (step !== job.steps_done + 1 || !await repo.advanceSubtaskStep(subtaskId, step)) {
+    throw Object.assign(new Error('Finish the earlier steps first'), {
+      statusCode: 409, details: { code: 'STEP_LOCKED', nextStep: job.steps_done + 1 },
+    });
+  }
+  await repo.addEvent(job.task_id, {
+    actorId: userId, action: 'subtask_step_done', note: `${job.title} — step ${step} of ${steps.length}`,
+  });
+  return workerJobView(userId, subtaskId);
+}
+
+/**
+ * The photo of the finished job, on the final step (FR5.20): taken after every
+ * step is ticked, by the worker, as task proof, with a GPS fix. Where it was
+ * taken is checked against the parcel the same way attendance is, and kept
+ * three-state — a photo with no boundary to check against is not "outside".
+ * A retake replaces the job's photo; the earlier one stays on the task as proof.
+ */
+async function attachJobProof(userId, subtaskId, attachmentId) {
+  const job = await loadOwnOpenJob(userId, subtaskId);
+  if (job.steps_done < jobSteps(job).length) {
+    throw Object.assign(new Error('Finish every step before taking the photo'), {
+      statusCode: 409, details: { code: 'STEPS_NOT_DONE' },
+    });
+  }
+  const attachment = await attachmentRepo.findById(attachmentId);
+  if (!attachment || attachment.uploaded_by !== userId) {
+    throw invalid('That photo was not found — take it again', 'attachmentId');
+  }
+  if (attachment.kind !== 'task_proof') {
+    throw invalid('That file was not uploaded as task proof', 'attachmentId');
+  }
+  if (attachment.client_lat === null || attachment.client_lng === null) {
+    throw invalid('The photo has no location — turn on GPS and take it again', 'attachmentId');
+  }
+  const { GEOFENCE_TOLERANCE_METRES } = require('../workers/worker.service');
+  const where = await repo.proofLocation(attachmentId, job.parcel_id, GEOFENCE_TOLERANCE_METRES);
+  await repo.recordJobProof({
+    subtaskId, taskId: job.task_id, attachmentId, within: where?.within ?? null, workerId: userId,
+    note: `Worker photo: ${job.title}`,
+  });
+  return workerJobView(userId, subtaskId);
+}
+
+const PKT_OFFSET_MS = 5 * 60 * 60 * 1000;
+const pktTime = (at) => new Date(new Date(at).getTime() + PKT_OFFSET_MS).toISOString().slice(11, 16);
+
+/**
+ * FR5.21: tell the manager a job is finished — who, when and on which task. The
+ * landowner hears when the manager submits the task; a job is the manager's to
+ * check first. With no manager on the task, the landowner is told instead.
+ */
+async function notifyJobCompleted(subtaskId, doneAt) {
+  const c = await repo.jobCompletionContext(subtaskId);
+  if (!c) return;
+  const where = c.proof_within_parcel === false ? ' — photo taken outside the parcel'
+    : c.proof_within_parcel === null ? ' — photo location not checked' : '';
+  await notifications.notify(c.manager_id || c.owner_id, 'job_completed', {
+    title: `${c.worker_name || 'A worker'} finished: ${c.title}`,
+    body: `${c.parcel_name} · ${pktTime(doneAt || Date.now())} PKT · photo attached${where}`,
+    entityType: 'task',
+    entityId: c.task_id,
+  });
 }
 
 /** A worker's own jobs (FR1.25). Scoped by assignment, so it needs no parcel access. */
 async function mySubtasks(userId) {
-  return repo.findSubtasksForWorker(userId);
+  return (await repo.findSubtasksForWorker(userId)).map(withSteps);
 }
 
 async function removeSubtask(userId, subtaskId) {
@@ -572,6 +741,11 @@ async function report(userId, filters) {
 const createTemplate = (userId, body) => repo.createTemplate(userId, body);
 const listTemplates = (userId) => repo.listTemplates(userId);
 
+/** The bare task row, for the scan module's "was this raised from that scan?" check. */
+function findTaskForScan(taskId) {
+  return repo.findById(taskId);
+}
+
 async function deleteTemplate(userId, id) {
   if (!await repo.deleteTemplate(id, userId)) throw notFound('Template');
 }
@@ -580,7 +754,8 @@ module.exports = {
   createTask, createAgentTask, moveAgentTaskDue, listTasks, getTask, updateTask,
   changeStatus, submitForReview, approve, reject,
   addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, deleteTask,
-  canSeeProof,
+  completeJobStep, attachJobProof, jobSteps,
+  canSeeProof, findTaskForScan,
   report, createTemplate, listTemplates, deleteTemplate,
   assertNoDependencyCycle,
   TRANSITIONS, MANAGER_SETTABLE, ESCALATION_GRACE_HOURS,

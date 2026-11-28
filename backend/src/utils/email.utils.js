@@ -279,7 +279,100 @@ async function sendAccountStatusEmail(to, details) {
   await transporter.sendMail({ from: FROM, to, subject, html });
 }
 
+const pkr = (n) => `PKR ${Math.round(Number(n) || 0).toLocaleString('en-PK')}`;
+
+/**
+ * The landowner's expense report (FR7.5): totals in the body, every row in the
+ * attached CSV, and a link to each receipt. Pure apart from the attachment, so
+ * the wording can be tested without sending anything.
+ */
+function buildFinanceReportEmail({ name, scope, season, from, to, count, format = 'csv',
+                                   approvedPkr, pendingPkr, rejectedPkr, receipts = [] }) {
+  const who = name ? escapeHtml(name.split(' ')[0]) : 'there';
+  const kind = format === 'pdf' ? 'a PDF' : 'a CSV';
+  const period = [
+    season ? `Season ${season}` : null,
+    from || to ? `${from ? from.slice(0, 10) : 'start'} to ${to ? to.slice(0, 10) : 'today'}` : null,
+  ].filter(Boolean).join(', ') || 'All dates';
+  const receiptRows = receipts.map((r) => `
+        <li><a href="${escapeHtml(r.url)}">${escapeHtml(r.date)} · ${escapeHtml(r.parcel)} · ${escapeHtml(r.category)} · ${pkr(r.amountPkr)}</a></li>`).join('');
+
+  return {
+    subject: `Cropsify — expense report: ${scope}`,
+    html: `
+      <p>Hello ${who},</p>
+      <p>Your expense report for <strong>${escapeHtml(scope)}</strong> (${escapeHtml(period)}) is attached as ${kind} file.</p>
+      <table style="border-collapse:collapse;font-size:14px;">
+        <tr><td style="padding:4px 16px 4px 0;">Expenses</td><td><strong>${count}</strong></td></tr>
+        <tr><td style="padding:4px 16px 4px 0;">Approved</td><td><strong>${pkr(approvedPkr)}</strong></td></tr>
+        <tr><td style="padding:4px 16px 4px 0;">Awaiting approval</td><td>${pkr(pendingPkr)}</td></tr>
+        <tr><td style="padding:4px 16px 4px 0;">Rejected</td><td>${pkr(rejectedPkr)}</td></tr>
+      </table>
+      ${receipts.length ? `<p><strong>Receipts</strong></p><ul>${receiptRows}</ul>
+      <p style="color:#666;font-size:12px;">Receipt links work for 30 days, and only while you still own the parcel.
+         Do not forward this email: anyone with a link can open that receipt.</p>` : ''}
+    `,
+    text: [
+      `Hello ${name ? name.split(' ')[0] : 'there'},`,
+      '',
+      `Your expense report for ${scope} (${period}) is attached as ${kind} file.`,
+      '',
+      `Expenses: ${count}`,
+      `Approved: ${pkr(approvedPkr)}`,
+      `Awaiting approval: ${pkr(pendingPkr)}`,
+      `Rejected: ${pkr(rejectedPkr)}`,
+      ...(receipts.length ? ['', 'Receipts:',
+        ...receipts.map((r) => `${r.date} · ${r.parcel} · ${r.category} · ${pkr(r.amountPkr)}: ${r.url}`)] : []),
+    ].join('\n'),
+  };
+}
+
+async function sendFinanceReportEmail(to, { attachment, ...details }) {
+  const format = attachment.contentType === 'application/pdf' ? 'pdf' : 'csv';
+  const { subject, html, text } = buildFinanceReportEmail({ ...details, format });
+  await transporter.sendMail({
+    from: FROM, to, subject, html, text,
+    attachments: [{
+      filename: attachment.filename, content: attachment.content, contentType: attachment.contentType,
+    }],
+  });
+}
+
+/** For the admin panel's integration check: does the SMTP server accept us? */
+async function verifySmtp() {
+  await transporter.verify();
+}
+
+/**
+ * A scheduled admin report (FR10.5): the dataset as an attachment and one line
+ * saying what it covers. The recipients are the addresses the admin entered.
+ */
+function buildAdminReportEmail({ label, from, to, rowCount }) {
+  const period = `${from.slice(0, 10)} to ${to.slice(0, 10)}`;
+  return {
+    subject: `Cropsify — ${label} report, ${period}`,
+    html: `
+      <p>The scheduled <strong>${escapeHtml(label)}</strong> report for ${escapeHtml(period)} is attached
+         (${rowCount} row${rowCount === 1 ? '' : 's'}).</p>
+      <p style="color:#666;font-size:12px;">Sent because an administrator scheduled it in the Cropsify admin panel.
+         CNIC numbers are masked in every export.</p>
+    `,
+    text: `The scheduled ${label} report for ${period} is attached (${rowCount} rows).`,
+  };
+}
+
+async function sendAdminReportEmail(recipients, { attachment, ...details }) {
+  const { subject, html, text } = buildAdminReportEmail(details);
+  await transporter.sendMail({
+    from: FROM, to: recipients.join(', '), subject, html, text,
+    attachments: [{ filename: attachment.filename, content: attachment.content,
+      contentType: attachment.contentType }],
+  });
+}
+
 module.exports = {
+  verifySmtp, buildAdminReportEmail, sendAdminReportEmail,
+  buildFinanceReportEmail, sendFinanceReportEmail,
   buildAccountStatusEmail, sendAccountStatusEmail,
   sendEmailChangeOtpEmail, sendEmailChangedNotice,
   buildSupportReplyEmail, sendSupportReplyEmail,

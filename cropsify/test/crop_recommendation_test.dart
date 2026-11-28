@@ -76,6 +76,12 @@ void main() {
     expect(rec.tasksCreated, 0);
   });
 
+  test('a suggestion made when a season ended says so; one asked for does not (FR2.14)', () {
+    expect(CropRecommendation.fromJson({..._accepted(), 'trigger': 'season_end'}).isSeasonEndSuggestion,
+        isTrue);
+    expect(CropRecommendation.fromJson(_accepted()).isSeasonEndSuggestion, isFalse);
+  });
+
   test('a parcel placed by district name has nothing to explain', () {
     final rec = CropRecommendation.fromJson({
       ..._accepted(),

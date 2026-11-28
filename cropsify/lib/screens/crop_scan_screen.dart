@@ -13,6 +13,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'scan_history_screen.dart';
 
 /// Disease scan (FR6.1–FR6.3).
 ///
@@ -217,6 +218,10 @@ class _CropScanScreenState extends State<CropScanScreen> {
               ? const Duration(days: 1)
               : const Duration(days: 3),
         ),
+        // Links the task to the saved scan: the server marks it a disease task,
+        // and completing it asks what was applied. An unsaved scan has no id, and
+        // the task is then an ordinary one.
+        scanId: result.id,
       );
       if (!mounted) return;
       showToast(context, 'Treatment task created');
@@ -277,7 +282,21 @@ class _CropScanScreenState extends State<CropScanScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            const SubScreenHeader(title: 'Disease scan'),
+            SubScreenHeader(
+              title: 'Disease scan',
+              trailing: app.isAuthenticated
+                  ? IconButton(
+                      tooltip: 'Disease history',
+                      icon: const Icon(Icons.history, color: AppColors.forest),
+                      onPressed: () {
+                        final parcel = targets.where((t) => t.id == _parcelId).firstOrNull;
+                        Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => ScanHistoryScreen(parcelId: parcel?.id, parcelName: parcel?.name),
+                        ));
+                      },
+                    )
+                  : null,
+            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
@@ -697,6 +716,14 @@ class _CropScanScreenState extends State<CropScanScreen> {
                   size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
             ),
           ],
+          if (t.hasDiagnosis) ...[
+            const SizedBox(height: 18),
+            _diagnosis(t),
+          ],
+          if (t.hasSafety) ...[
+            const SizedBox(height: 14),
+            _safetyCard(t),
+          ],
           const SizedBox(height: 16),
           for (var i = 0; i < steps.length; i++) _stepRow(i + 1, steps[i]),
           if (hosts.isNotEmpty) ...[
@@ -707,6 +734,78 @@ class _CropScanScreenState extends State<CropScanScreen> {
                   size: 10.5, color: AppColors.faint, weight: FontWeight.w400, height: 1.5),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// FE-2: where it shows, how it travels, what weather favours it — the things
+  /// that let a farmer check the model's answer against the field.
+  Widget _diagnosis(Treatment t) {
+    final rows = <(String, String)>[
+      if (t.affectedParts != null) ('Look at', t.affectedParts!),
+      if (t.spread != null) ('Spreads by', t.spread!),
+      if (t.favourableConditions != null) ('Favoured by', t.favourableConditions!),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Kicker('Diagnosis'),
+        const SizedBox(height: 8),
+        for (final (label, text) in rows)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 86,
+                  child: Text(label,
+                      style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w600, height: 1.5)),
+                ),
+                Expanded(
+                  child: Text(text,
+                      style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// FE-4: protective equipment, re-entry and pre-harvest interval. The two
+  /// intervals are label figures, so without a sourced one the card says to read
+  /// the label rather than print a number nobody can trace.
+  Widget _safetyCard(Treatment t) {
+    final style = AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.55);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.clayWash,
+        border: Border.all(color: AppColors.clay.withOpacity(.35)),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Kicker('Safety before you spray', color: AppColors.clay),
+          const SizedBox(height: 8),
+          if (t.ppe != null) Text('Wear: ${t.ppe}.', style: style),
+          const SizedBox(height: 4),
+          Text(
+            t.reentryHours == null
+                ? 'Re-entry: keep people out of the sprayed area for the time on the product label.'
+                : 'Re-entry: keep people out for ${t.reentryHours} hours after spraying.',
+            style: style,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            t.phiDays == null
+                ? 'Harvest: wait the pre-harvest interval (PHI) printed on the label before picking or grazing.'
+                : 'Harvest: wait ${t.phiDays} days after the last spray (pre-harvest interval).',
+            style: style,
+          ),
         ],
       ),
     );

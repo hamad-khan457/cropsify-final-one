@@ -10,6 +10,7 @@ import '../data/api/app_exception.dart';
 import '../data/api/api_config.dart';
 import '../data/api/api_service.dart';
 import '../data/device/device_label.dart';
+import '../data/device/speech_service.dart';
 import '../data/ml/disease_detection_service.dart';
 import '../data/ml/treatment_guide.dart';
 import '../data/offline/local_store.dart';
@@ -19,18 +20,23 @@ import '../data/push/push_service.dart';
 import '../data/models/auth_user.dart';
 import '../data/models/billing.dart';
 import '../data/models/farm_models.dart';
+import '../data/models/irrigation_model.dart';
 import '../data/models/device_session.dart';
 import '../data/models/finance_model.dart';
 import '../data/models/manager_model.dart';
 import '../data/models/manager_pay_model.dart';
 import '../data/models/parcel_model.dart';
 import '../data/models/place_model.dart';
+import '../data/models/platform_models.dart';
 import '../data/models/price_model.dart';
 import '../data/models/satellite_model.dart';
 import '../data/models/support.dart';
 import '../data/models/scan_result_model.dart';
+import '../data/models/scan_treatment_model.dart';
 import '../data/models/task_model.dart';
 import '../data/models/worker_model.dart';
+import '../data/models/assistant_model.dart';
+import '../data/repositories/assistant_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/billing_repository.dart';
 import '../data/repositories/farm_repository.dart';
@@ -38,7 +44,9 @@ import '../data/repositories/finance_repository.dart';
 import '../data/repositories/manager_repository.dart';
 import '../data/repositories/parcel_repository.dart';
 import '../data/repositories/place_repository.dart';
+import '../data/repositories/platform_repository.dart';
 import '../data/repositories/price_repository.dart';
+import '../data/repositories/recommendation_repository.dart';
 import '../data/repositories/satellite_repository.dart';
 import '../data/repositories/scan_repository.dart';
 import '../data/repositories/support_repository.dart';
@@ -80,7 +88,12 @@ class AppState extends ChangeNotifier {
     PriceRepository? prices,
     BillingRepository? billing,
     SupportRepository? support,
-  })  : _auth = auth ?? AuthRepository(),
+    PlatformRepository? platform,
+    AssistantRepository? assistant,
+    SpeechService? speech,
+  })  : _speech = speech ?? SpeechService(),
+        _assistant = assistant ?? AssistantRepository(),
+        _auth = auth ?? AuthRepository(),
         _parcels = parcels ?? ParcelRepository(),
         _tasks = tasks ?? TaskRepository(),
         _managers = managers ?? ManagerRepository(),
@@ -92,7 +105,8 @@ class AppState extends ChangeNotifier {
         _places = places ?? PlaceRepository(),
         _prices = prices ?? PriceRepository(),
         _billingRepo = billing ?? BillingRepository(),
-        _supportRepo = support ?? SupportRepository() {
+        _supportRepo = support ?? SupportRepository(),
+        _platformRepo = platform ?? PlatformRepository() {
     // A refresh token rejected mid-flight means the session is gone; drop it
     // here so every listening screen reacts at once. Constructing AppState
     // must stay free of I/O -- widget tests build it with no platform channels.
@@ -115,6 +129,8 @@ class AppState extends ChangeNotifier {
   final PriceRepository _prices;
   final BillingRepository _billingRepo;
   final SupportRepository _supportRepo;
+  final PlatformRepository _platformRepo;
+  final AssistantRepository _assistant;
 
   /// The bundled TFLite model. Not a repository -- it reaches no network at
   /// all -- but it is held here for the same reason the repositories are: so a
@@ -192,6 +208,7 @@ class AppState extends ChangeNotifier {
 
   void setRole(String r) {
     role = r;
+    _syncApiLanguage();
     _resetChatGreeting();
     notifyListeners();
   }
@@ -428,6 +445,8 @@ class AppState extends ChangeNotifier {
     _loadProfilePhoto();
     // Admins have no mobile shell of their own; landowner is the closest fit.
     role = u.role == 'admin' ? 'landowner' : u.role;
+    lang = langFor(chosen: u.lang, role: role);
+    _syncApiLanguage();
     _resetChatGreeting();
     // This user's offline copy and queue first, so the first loads can fall
     // back to the copy and queued work is never forgotten across restarts.
@@ -576,6 +595,18 @@ class AppState extends ChangeNotifier {
       case OutboxType.jobDone:
         await _tasks.setSubtaskDone(p['subtaskId'] as String, p['done'] as bool,
             idempotencyKey: item.id);
+      case OutboxType.jobStep:
+        await _tasks.completeJobStep(p['subtaskId'] as String, p['step'] as int, idempotencyKey: item.id);
+      case OutboxType.jobProof:
+        await _tasks.attachJobProof(
+          p['subtaskId'] as String,
+          file(),
+          lat: (p['lat'] as num).toDouble(),
+          lng: (p['lng'] as num).toDouble(),
+          capturedAt: item.createdAt,
+          uploadKey: p['uploadKey'] as String?,
+          linkKey: item.id,
+        );
       case OutboxType.taskProof:
         await _tasks.attachProof(
           p['taskId'] as String,
@@ -623,6 +654,18 @@ class AppState extends ChangeNotifier {
           for (final j in _jobItems ?? const <WorkerTaskModel>[]) {
             if (j.id == item.payload['subtaskId']) {
               j.status = item.payload['done'] == true ? TaskStatus.done : TaskStatus.assigned;
+            }
+          }
+        case OutboxType.jobStep:
+          for (final j in _jobItems ?? const <WorkerTaskModel>[]) {
+            final step = item.payload['step'] as int;
+            if (j.id == item.payload['subtaskId'] && step > j.stepsDone) j.stepsDone = step;
+          }
+        case OutboxType.jobProof:
+          for (final j in _jobItems ?? const <WorkerTaskModel>[]) {
+            if (j.id == item.payload['subtaskId']) {
+              j.hasProof = true;
+              j.proofLocalPath = item.files.isEmpty ? null : item.files.first;
             }
           }
         default:
@@ -684,6 +727,8 @@ class AppState extends ChangeNotifier {
     final work = <Future<bool>>[
       _quietly(loadNotifications),
       _quietly(loadThreads),
+      _quietly(loadAnnouncements),
+      _quietly(loadClientSettings),
     ];
 
     // Not awaited and not in `work`: it can wait on the permission prompt.
@@ -820,11 +865,48 @@ class AppState extends ChangeNotifier {
   Future<Map<String, dynamic>?> updateNotificationPrefs(Map<String, dynamic> changes) =>
       _auth.updateNotificationPrefs(changes);
 
+  // ── What the platform's admins decide (M10: moderation, announcements) ──────
+
+  /// Live announcements for this role, in the language the server picked.
+  List<Announcement> announcements = const [];
+
+  Future<void> loadAnnouncements() async {
+    announcements = await _platformRepo.activeAnnouncements();
+    notifyListeners();
+  }
+
+  /// Gone from the screen at once; the server remembers it for the next phone.
+  Future<void> dismissAnnouncement(String id) async {
+    announcements = announcements.where((a) => a.id != id).toList();
+    notifyListeners();
+    await _platformRepo.dismissAnnouncement(id);
+  }
+
+  /// Admin-set values the app acts on. The scan threshold has a built-in
+  /// default, so a failed read leaves the app working on 60%.
+  Future<void> loadClientSettings() async {
+    final s = await _platformRepo.clientSettings();
+    final pct = s['scanLowConfidencePct'];
+    if (pct is num && pct > 0 && pct < 100) ScanResultModel.lowConfidenceBelow = pct.toDouble();
+  }
+
+  /// Report someone else's message, photo or rating comment. True when this
+  /// user had already reported it.
+  Future<bool> reportContent({required String entityType, required String entityId, required String reason}) =>
+      _platformRepo.report(entityType: entityType, entityId: entityId, reason: reason);
+
+  Future<List<ModerationNotice>> moderationNotices() => _platformRepo.myNotices();
+
+  Future<void> appealModeration(String reportId, String text) => _platformRepo.appeal(reportId, text);
+
   /// Re-read everything for the current role. Exposed for pull-to-refresh.
   Future<void> refreshAll() => bootstrap();
 
   void _clearSession() {
     user = null;
+    announcements = const [];
+    lang = 'en';
+    _syncApiLanguage();
     profilePhoto = null;
     _profilePhotoFor = null;
     _otherPhotos.clear();
@@ -882,6 +964,7 @@ class AppState extends ChangeNotifier {
     _voiceFiles.clear();
     budgets = const [];
     financeSummary = null;
+    vendors = null;
     cropCalendar = const [];
     risks = const [];
     dashboard = null;
@@ -1284,20 +1367,69 @@ class AppState extends ChangeNotifier {
     return result.flaggedDuplicate ? ExpenseOutcome.flaggedDuplicate : ExpenseOutcome.submitted;
   }
 
-  Future<void> setBudget({
+  /// Allocate a season's budget. Returns the budget as the server now reports
+  /// it — spend and utilisation derived there, never computed on the phone.
+  Future<BudgetModel?> setBudget({
     required String parcelId,
     required String season,
     required double amountPkr,
     int alertThresholdPct = 80,
   }) async {
-    await _finance.setBudget(
+    final created = await _finance.setBudget(
       parcelId: parcelId,
       season: season,
       amountPkr: amountPkr,
       alertThresholdPct: alertThresholdPct,
     );
     await loadFinance();
+    return budgetById(created.id);
   }
+
+  /// Change a budget's amount or alert threshold. Parcel and season are fixed
+  /// once allocated — expenses are already counted against them.
+  Future<BudgetModel?> updateBudget(String id, {double? amountPkr, int? alertThresholdPct}) async {
+    await _finance.updateBudget(id, amountPkr: amountPkr, alertThresholdPct: alertThresholdPct);
+    await loadFinance();
+    return budgetById(id);
+  }
+
+  BudgetModel? budgetById(String id) {
+    for (final b in budgets) {
+      if (b.id == id) return b;
+    }
+    return null;
+  }
+
+  /// The landowner's vendors (a manager sees their landowner's). Null until loaded.
+  List<VendorModel>? vendors;
+
+  Future<void> loadVendors() async {
+    if (!isAuthenticated) return;
+    vendors = await _finance.vendors();
+    notifyListeners();
+  }
+
+  Future<void> addVendor({
+    required String name,
+    String? phone,
+    String? paymentTerms,
+    String? notes,
+  }) async {
+    await _finance.addVendor(name: name, phone: phone, paymentTerms: paymentTerms, notes: notes);
+    await loadVendors();
+  }
+
+  Future<void> removeVendor(String id) async {
+    await _finance.removeVendor(id);
+    await loadVendors();
+  }
+
+  Future<VendorHistory> vendorHistory(String id) => _finance.vendorHistory(id);
+
+  /// Email the expense report to the signed-in landowner (FR7.5).
+  Future<FinanceReportReceipt> emailFinanceReport(
+          {String? parcelId, String? season, String format = 'csv'}) =>
+      _finance.emailReport(parcelId: parcelId, season: season, format: format);
 
   /// Parcels saved on the backend for the signed-in landowner. Null until
   /// [loadParcels] has succeeded once, so screens can fall back to sample data.
@@ -1437,6 +1569,7 @@ class AppState extends ChangeNotifier {
     Priority priority = Priority.medium,
     DateTime? dueAt,
     String recurrence = 'none',
+    String? scanId,
   }) async {
     final created = await _tasks.create(
       parcelId: parcelId,
@@ -1447,6 +1580,7 @@ class AppState extends ChangeNotifier {
       priority: priority.name.toLowerCase(),
       dueAt: dueAt,
       recurrence: recurrence,
+      scanId: scanId,
     );
     await loadTasks();
     return created;
@@ -1494,6 +1628,57 @@ class AppState extends ChangeNotifier {
     scanHistory = await _scans.history();
     notifyListeners();
   }
+
+  // ---- Treatment record, recurrence and prevention (FR6.4–FR6.6, M6 FE-5/6) ----
+  //
+  // Read per call rather than cached: these are parcel records several people
+  // write to, and a stale chain would hide a treatment someone else recorded.
+
+  /// A parcel's scans by everyone on it, each with its treatment chain.
+  Future<List<ScanResultModel>> parcelScanHistory(String parcelId) =>
+      _scans.history(parcelId: parcelId);
+
+  /// One scan with its treatment chain — what a disease task links back to.
+  Future<ScanResultModel> scanDetail(String scanId) => _scans.scan(scanId);
+
+  Future<ScanTreatment> recordTreatment(
+    String scanId, {
+    required TreatmentMethod method,
+    String? product,
+    String? doseText,
+    String? notes,
+    String? taskId,
+  }) async {
+    final t = await _scans.recordTreatment(scanId,
+        method: method, product: product, doseText: doseText, notes: notes, taskId: taskId);
+    // The personal feed carries the chain too; refresh it if it was loaded.
+    if (scanHistory != null) await loadScanHistory();
+    return t;
+  }
+
+  /// Rates a treatment. [photoPath] is uploaded only when the user picked one —
+  /// the one place a disease photo leaves the phone, and only by choice.
+  Future<void> rateTreatment(
+    String treatmentId, {
+    required int effectiveness,
+    String? followUpScanId,
+    String? photoPath,
+    String? notes,
+  }) async {
+    final photoId = photoPath == null ? null : await _scans.uploadTreatmentPhoto(photoPath);
+    await _scans.addFollowUp(treatmentId,
+        effectiveness: effectiveness,
+        followUpScanId: followUpScanId,
+        photoId: photoId,
+        notes: notes);
+    if (scanHistory != null) await loadScanHistory();
+  }
+
+  Future<List<ScanInsight>> scanInsights({String? parcelId}) =>
+      _scans.insights(parcelId: parcelId);
+
+  Future<PreventionAdvice> scanPrevention({String? parcelId}) =>
+      _scans.prevention(parcelId: parcelId);
 
 
   // ---- Managers a landowner can hire ----
@@ -2432,6 +2617,63 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Tick step [step] of a real job (FR5.18). Shown at once; with no signal it
+  /// is queued and sent in order, before the photo and the "done" that follow it.
+  Future<void> completeJobStep(WorkerTaskModel t, int step) async {
+    final previous = t.stepsDone;
+    if (step > t.stepsDone) t.stepsDone = step;
+    notifyListeners();
+    try {
+      final job = await _tasks.completeJobStep(t.id, step);
+      t.stepsDone = job.stepsDone;
+      notifyListeners();
+    } on AppException catch (e) {
+      if (e.isNetwork) {
+        await _queue(OutboxType.jobStep, {'subtaskId': t.id, 'step': step, 'jobTitle': t.titleEn});
+        return;
+      }
+      t.stepsDone = previous;
+      notifyListeners();
+      rethrow;
+    }
+  }
+
+  /// The photo of the finished job, with the phone's GPS fix (FR5.20). Without a
+  /// fix nothing is sent — the server would refuse it, and the worker is better
+  /// told now to switch location on. With no signal the photo is kept on the
+  /// phone with its time and place, and sent when the connection returns.
+  Future<JobProofOutcome> attachJobProof(WorkerTaskModel t, String filePath) async {
+    final fix = await _currentFix();
+    if (fix == null) return JobProofOutcome.noLocation;
+    try {
+      final job = await _tasks.attachJobProof(t.id, filePath, lat: fix.$1, lng: fix.$2);
+      t
+        ..hasProof = job.hasProof
+        ..proofWithinParcel = job.proofWithinParcel
+        ..proofLocalPath = filePath;
+      notifyListeners();
+      return JobProofOutcome.sent;
+    } on AppException catch (e) {
+      if (!e.isNetwork) rethrow;
+      await _queue(OutboxType.jobProof, {
+        'subtaskId': t.id,
+        'jobTitle': t.titleEn,
+        'lat': fix.$1,
+        'lng': fix.$2,
+        'uploadKey': newUuid(),
+      }, files: [filePath]);
+      t
+        ..hasProof = true
+        ..proofLocalPath = filePath;
+      notifyListeners();
+      return JobProofOutcome.queued;
+    }
+  }
+
+  /// The job's photo is on the phone, waiting for signal.
+  bool jobProofQueued(String subtaskId) => outbox.pending
+      .any((i) => i.type == OutboxType.jobProof && i.payload['subtaskId'] == subtaskId);
+
   /// Report a real job done, or not done after all. Shown at once, put back if
   /// the server refuses.
   Future<void> setJobDone(WorkerTaskModel t, bool done) async {
@@ -2714,6 +2956,26 @@ class AppState extends ChangeNotifier {
   /// FR8.4 / FR8.9: advice for the parcel's crop and growth stage.
   Future<WeatherAdvisory> weatherAdvisory(String parcelId) => _farm.weatherAdvisory(parcelId);
 
+  /// FR2.14: the parcel's open next-crop suggestion, made when its last season
+  /// ended. Null when there is none — or for anyone but the landowner, who alone
+  /// can read recommendations.
+  final RecommendationRepository _recommendations = RecommendationRepository();
+  Future<({String id, List<String> crops})?> openCropSuggestion(String parcelId) async {
+    if (role != 'landowner') return null;
+    return _recommendations.openSuggestion(parcelId);
+  }
+
+  /// M1 FE-9: the seven-day irrigation plan for one parcel.
+  Future<IrrigationPlan> irrigationPlan(String parcelId) => _farm.irrigationPlan(parcelId);
+
+  /// Puts the plan's watering on the calendar and assigns it to the parcel's
+  /// manager, then reloads tasks so it shows up in the task list straight away.
+  Future<IrrigationScheduled> scheduleIrrigation(String parcelId, {String? date}) async {
+    final result = await _farm.scheduleIrrigation(parcelId, date: date);
+    await loadTasks();
+    return result;
+  }
+
   /// FR8.6: past weather, summarised on the server.
   Future<WeatherHistory> weatherHistory(String parcelId, {String? from, String? to}) =>
       _farm.weatherHistory(parcelId, from: from, to: to);
@@ -2858,9 +3120,20 @@ class AppState extends ChangeNotifier {
   Lang get langPack => _langPack;
 
   void _resetChatGreeting() {
+    _assistantSessionId = null;
     chat
       ..clear()
       ..add(ChatMessage(me: false, text: _langPack.greeting));
+  }
+
+  /// The server conversation the chat belongs to, started on the first question.
+  String? _assistantSessionId;
+
+  /// Start over: a new conversation, so earlier turns no longer shape the answers.
+  void newChat() {
+    if (aiTyping) return;
+    _resetChatGreeting();
+    notifyListeners();
   }
 
   void toggleLang() {
@@ -2870,13 +3143,59 @@ class AppState extends ChangeNotifier {
     if (wasOnlyGreeting) {
       _resetChatGreeting();
     }
+    _syncApiLanguage();
+    _speech.stop();
     notifyListeners();
+    _saveLang(next);
   }
 
+  /// Kept on the account so the choice follows the user to a new phone. With
+  /// no signal it stays on this phone for now and goes with the next switch;
+  /// the screens never wait on it.
+  Future<void> _saveLang(String value) async {
+    if (!isAuthenticated) return;
+    try {
+      final saved = await _auth.updateLang(value);
+      if (user?.id == saved.id) user = saved;
+    } catch (_) {}
+  }
+
+  /// The language a user signs in to: the one they chose last, on any phone;
+  /// a worker who never chose gets Urdu (FR1.34), everyone else English.
+  static String langFor({required String? chosen, required String role}) =>
+      chosen ?? (role == 'worker' ? 'ur' : 'en');
+
+  /// Server messages in the language the screens are in.
+  void _syncApiLanguage() => ApiService().language = workerUrdu ? 'ur' : 'en';
+
+  // ---- Read aloud (FR1.37, FR5.19) ----
+
+  final SpeechService _speech;
+
+  /// The phone's voice locale for the app's language.
+  String get speechLocale => workerUrdu ? 'ur-PK' : 'en-US';
+
+  /// Read [text] aloud in the app's language. Never with another language's
+  /// voice: [SpeakOutcome.noVoice] when the phone has none for it.
+  Future<SpeakOutcome> readAloud(String text) => _speech.speak(text, speechLocale);
+
+  Future<void> stopReading() => _speech.stop();
+
+  /// The "this phone has no Urdu voice" explanation is shown once per run;
+  /// after that a tap only gets a short reminder.
+  bool noVoiceExplained = false;
+
+  /// Ask the assistant. Signed in, the question goes to the server (SRS M9) and the
+  /// answer streams into the last bubble, with its sources and warnings. Signed
+  /// out (the demo before login), the canned replies stand in.
   void sendChat(String text) {
     final t = text.trim();
-    if (t.isEmpty) return;
+    if (t.isEmpty || aiTyping) return;
     chat.add(ChatMessage(me: true, text: t));
+    if (isAuthenticated) {
+      unawaited(_askAssistant(t));
+      return;
+    }
     aiTyping = true;
     notifyListeners();
     final isWorker = role == 'worker';
@@ -2886,6 +3205,52 @@ class AppState extends ChangeNotifier {
       notifyListeners();
     });
   }
+
+  Future<void> _askAssistant(String question) async {
+    aiTyping = true;
+    final placeholder = ChatMessage(me: false, text: '', pending: true);
+    chat.add(placeholder);
+    notifyListeners();
+    var current = placeholder;
+    // The bubble is replaced in place; if the chat was reset meanwhile, the
+    // answer is dropped rather than written into another conversation.
+    void show(ChatMessage m) {
+      final i = chat.indexOf(current);
+      if (i < 0) return;
+      chat[i] = m;
+      current = m;
+      notifyListeners();
+    }
+
+    final text = StringBuffer();
+    try {
+      _assistantSessionId ??= await _assistant.startSession();
+      await for (final e in _assistant.ask(_assistantSessionId!, question)) {
+        switch (e) {
+          case AssistantToken(text: final piece):
+            text.write(piece);
+            aiTyping = false;
+            show(ChatMessage(me: false, text: text.toString(), pending: true));
+          case AssistantDone(:final reply):
+            show(reply.toChatMessage());
+          case AssistantFailed(:final message):
+            show(ChatMessage(me: false, text: message, failed: true));
+          case AssistantMeta():
+            break;
+        }
+      }
+      if (current.pending) {
+        show(ChatMessage(me: false, text: text.toString(), failed: true));
+      }
+    } on AppException catch (e) {
+      // The conversation is gone (deleted elsewhere): the next question starts a new one.
+      if (e.statusCode == 404) _assistantSessionId = null;
+      show(ChatMessage(me: false, text: e.isNetwork ? '' : e.message, failed: true));
+    } finally {
+      aiTyping = false;
+      notifyListeners();
+    }
+  }
 }
 
 /// What a check-in tap actually achieved.
@@ -2894,6 +3259,10 @@ class AppState extends ChangeNotifier {
 /// and "recorded but we could not tell" are different facts and the worker is
 /// owed the right one.
 enum ExpenseOutcome { submitted, flaggedDuplicate, queued }
+
+/// What taking a job's photo achieved: sent, kept on the phone until there is
+/// signal, or refused on the phone because there was no GPS fix (FR5.20).
+enum JobProofOutcome { sent, queued, noLocation }
 
 enum CheckInOutcome {
   /// Inside the parcel, or within the tolerance of its edge.

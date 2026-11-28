@@ -63,4 +63,53 @@ void main() {
   test('a healthy leaf has no treatment', () async {
     expect(await TreatmentGuide().forLabel('rice__healthy'), isNull);
   });
+
+  test('every disease class carries diagnosis and prevention, and PPE where it sprays', () async {
+    final treatments = (jsonDecode(await rootBundle.loadString('assets/ml/treatments.json'))
+        as Map<String, dynamic>)['treatments'] as Map<String, dynamic>;
+    for (final label in treatments.keys) {
+      final t = (await TreatmentGuide().forLabel(label))!;
+      expect(t.hasDiagnosis, isTrue, reason: label);
+      expect(t.prevention, isNotEmpty, reason: label);
+      if (t.hasSafety) expect(t.ppe, isNotNull, reason: label);
+    }
+  });
+
+  test('no label figure ships without the source it was read from', () async {
+    final treatments = (jsonDecode(await rootBundle.loadString('assets/ml/treatments.json'))
+        as Map<String, dynamic>)['treatments'] as Map<String, dynamic>;
+    for (final entry in treatments.entries) {
+      final j = entry.value as Map<String, dynamic>;
+      if (j['dose_source_url'] == null) {
+        expect(j['dose_per_acre'], isNull, reason: entry.key);
+        expect(j['phi_days'], isNull, reason: entry.key);
+        expect(j['reentry_hours'], isNull, reason: entry.key);
+      }
+    }
+  });
+
+  test('an unsourced dose in a hand-edited asset is refused; the step says follow the label', () {
+    final t = Treatment.fromJson({
+      'record_id': 'X1', 'source_crop': 'Wheat', 'standard_name': 'Rust',
+      'chemical': 'Propiconazole', 'chemical_safety': true,
+      'dose_per_acre': '999 ml', 'phi_days': 1, 'reentry_hours': 1,
+    }, 'Use only products registered in Pakistan.');
+
+    expect(t.dosePerAcre, isNull);
+    expect(t.phiDays, isNull);
+    expect(t.reentryHours, isNull);
+    final chem = t.steps.firstWhere((s) => s.title.startsWith('Chemical'));
+    expect(chem.points.first, startsWith('Dose: follow the product label'));
+  });
+
+  test('a sourced dose is shown with where it came from', () {
+    final t = Treatment.fromJson({
+      'record_id': 'X2', 'source_crop': 'Wheat', 'standard_name': 'Rust',
+      'chemical': 'Propiconazole', 'chemical_safety': true,
+      'dose_per_acre': '200 ml', 'phi_days': 30,
+      'dose_source_url': 'https://www.example.gov.pk/schedule.pdf',
+    }, '');
+    expect(t.doseLine, 'Dose: 200 ml per acre (example.gov.pk).');
+    expect(t.phiDays, 30);
+  });
 }

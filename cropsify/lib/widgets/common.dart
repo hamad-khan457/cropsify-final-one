@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../models.dart';
 import '../theme.dart';
 
 /// Text in Urdu script. The worker app runs in Urdu, and Urdu must not be
@@ -405,4 +406,45 @@ class _DashedBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorderPainter old) => old.color != color || old.radius != radius;
+}
+
+
+// ── Icons beside every task label (NFR-U4) ───────────────────────────────────
+//
+// A worker who reads little recognises a job by its picture, so every task
+// type and every status carries its own icon next to the words.
+
+/// One icon per status; no two statuses share one.
+IconData taskStatusIcon(TaskStatus s) => switch (s) {
+      TaskStatus.assigned => Icons.assignment_outlined,
+      TaskStatus.inProgress => Icons.timelapse,
+      TaskStatus.submitted => Icons.upload_outlined,
+      TaskStatus.pendingReview => Icons.hourglass_top,
+      TaskStatus.done => Icons.check_circle_outline,
+      TaskStatus.approved => Icons.verified_outlined,
+      TaskStatus.rejected => Icons.replay,
+    };
+
+/// The kind of field work a job is, from words in its title (English or
+/// Urdu). Jobs have no type field — a manager writes the title freely — so
+/// this reads the title the way the worker would, and falls back to a plain
+/// task icon rather than guessing.
+const taskTypeIcons = <(List<String>, IconData)>[
+  (['irrigat', 'water', 'channel', 'canal', 'پانی', 'آبپاشی', 'نالی'], Icons.water_drop_outlined),
+  (['spray', 'pesticide', 'insect', 'اسپرے', 'سپرے', 'کیڑ'], Icons.sanitizer_outlined),
+  (['fertili', 'urea', 'dap', 'potash', 'potassium', 'nitrogen', 'کھاد', 'یوریا'], Icons.science_outlined),
+  (['harvest', 'pick', 'cut', 'کٹائی', 'چنائی'], Icons.agriculture_outlined),
+  (['weed', 'جڑی', 'گوڈی'], Icons.grass_outlined),
+  (['sow', 'plant', 'seed', 'بوائی', 'بیج'], Icons.spa_outlined),
+  (['repair', 'fix', 'pump', 'tube', 'engine', 'مرمت', 'پمپ', 'ٹیوب'], Icons.build_outlined),
+  (['inspect', 'check', 'scout', 'survey', 'investigat', 'معائن', 'جانچ'], Icons.search),
+  (['buy', 'bring', 'carry', 'load', 'deliver', 'خرید', 'لائیں'], Icons.local_shipping_outlined),
+];
+
+IconData taskTypeIcon(String title) {
+  final t = title.toLowerCase();
+  for (final (words, icon) in taskTypeIcons) {
+    if (words.any(t.contains)) return icon;
+  }
+  return Icons.task_alt_outlined;
 }

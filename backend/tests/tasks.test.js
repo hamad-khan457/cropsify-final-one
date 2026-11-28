@@ -37,6 +37,25 @@ const as = (u) => ({
   del:   (p) => request(app).delete(p).set('Authorization', `Bearer ${u.token}`),
 });
 
+/**
+ * A worker's job made ready the way FR5.18/FR5.20 require — every step in
+ * order, then a photo with a GPS fix — so the worker's "done" is accepted.
+ */
+async function readyJob(w, subtaskId) {
+  const auth = (r) => r.set('Authorization', `Bearer ${w.token}`);
+  const job = (await auth(request(app).get('/api/v1/tasks/subtasks/mine'))).body.data.subtasks
+    .find((s) => s.id === subtaskId);
+  for (let n = 1; n <= job.step_count; n += 1) {
+    await auth(request(app).post(`/api/v1/tasks/subtasks/${subtaskId}/steps`)).send({ step: n });
+  }
+  const up = await auth(request(app).post('/api/v1/attachments'))
+    .field('kind', 'task_proof').field('lat', '33.6').field('lng', '73.0')
+    .attach('file', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 3)]),
+      { filename: 'done.jpg', contentType: 'image/jpeg' });
+  await auth(request(app).post(`/api/v1/tasks/subtasks/${subtaskId}/proof`))
+    .send({ attachmentId: up.body.data.attachment.id });
+}
+
 /** Upload a proof photo as `user` and attach it to `taskId`. */
 async function attachProof(user, taskId) {
   const up = await request(app).post('/api/v1/attachments')
@@ -346,6 +365,7 @@ describe('subtasks', () => {
     const detail = await as(owner).get(`/api/v1/tasks/${id}`);
     const subtaskId = detail.body.data.task.subtasks[0].id;
 
+    await readyJob(worker, subtaskId);
     const done = await as(worker).patch(`/api/v1/tasks/subtasks/${subtaskId}`, { isDone: true });
     expect(done.status).toBe(200);
     expect(done.body.data.subtask.done_at).not.toBeNull();
@@ -363,6 +383,7 @@ describe('subtasks', () => {
 
     expect((await as(worker).patch(`/api/v1/tasks/subtasks/${subtaskId}`, { title: 'Nothing to do' }))
       .status).toBe(403);
+    await readyJob(worker, subtaskId);
     expect((await as(worker).patch(`/api/v1/tasks/subtasks/${subtaskId}`, { isDone: true }))
       .status).toBe(200);
   });
@@ -385,6 +406,22 @@ describe('subtasks', () => {
     // A manager with no jobs of their own gets an empty list, not someone else's.
     const other = await as(otherManager).get('/api/v1/tasks/subtasks/mine');
     expect(other.body.data.subtasks).toEqual([]);
+  });
+
+  it('gives a worker the parent task’s maps link, and none when it has no link (M3 FE-4)', async () => {
+    const link = 'https://www.google.com/maps/dir/?api=1&destination=31.420000,73.080000';
+    const zone = await newTask({
+      title: 'Inspect 0.40 ha stressed patch',
+      instructions: `The satellite pass found a high stressed patch.\nLocation: 31.42, 73.08 — ${link}\nCheck the leaves.`,
+    });
+    const plain = await newTask();
+    const [withLink, without] = await Promise.all([zone, plain].map((t) =>
+      as(manager).post(`/api/v1/tasks/${t.body.data.task.id}/subtasks`,
+        { title: 'Walk to the patch', assignedWorkerId: worker.id })));
+
+    const rows = (await as(worker).get('/api/v1/tasks/subtasks/mine')).body.data.subtasks;
+    expect(rows.find((s) => s.id === withLink.body.data.subtask.id).navigate_url).toBe(link);
+    expect(rows.find((s) => s.id === without.body.data.subtask.id).navigate_url).toBeNull();
   });
 
   it('hides a subtask from a worker it was not given to', async () => {

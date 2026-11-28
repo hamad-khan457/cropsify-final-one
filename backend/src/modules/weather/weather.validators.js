@@ -1,4 +1,4 @@
-const { param, query } = require('express-validator');
+const { body, param, query } = require('express-validator');
 
 const parcelIdValidator = [
   param('id').isUUID().withMessage('A valid parcel id is required'),
@@ -33,7 +33,14 @@ const listAlertsValidator = [
   query('includeAcknowledged').optional().isBoolean(),
 ];
 
+const scheduleIrrigationValidator = [
+  ...parcelIdValidator,
+  body('date').optional({ nullable: true }).isISO8601({ strict: true })
+    .withMessage('date must be a day from the irrigation plan (YYYY-MM-DD)')
+    .customSanitizer((d) => String(d).slice(0, 10)),
+];
+
 module.exports = {
   parcelIdValidator, alertIdValidator, forParcelValidator,
-  sprayWindowsValidator, historyValidator, listAlertsValidator,
+  sprayWindowsValidator, historyValidator, listAlertsValidator, scheduleIrrigationValidator,
 };

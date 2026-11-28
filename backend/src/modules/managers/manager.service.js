@@ -446,11 +446,17 @@ async function rate(userId, managerId, { parcelId, month, stars, note }) {
     throw badRequest('That manager is not assigned to this parcel', 'managerId');
   }
   // Default to the current month; the repository normalises to its first day.
-  return repo.upsertRating({
+  const rating = await repo.upsertRating({
     managerId, landownerId: userId, parcelId,
     month: month || new Date().toISOString().slice(0, 10),
     stars, note,
   });
+  if (rating.note) {
+    await require('../moderation/moderation.service').screen({
+      entityType: 'manager_rating', entityId: rating.id, ownerId: userId, text: rating.note,
+    });
+  }
+  return rating;
 }
 
 /**

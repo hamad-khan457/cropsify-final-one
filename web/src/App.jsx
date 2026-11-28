@@ -17,6 +17,9 @@ import MarketPrices from './pages/MarketPrices';
 import KnowledgeBase from './pages/KnowledgeBase';
 import Support from './pages/Support';
 import AuditLog from './pages/AuditLog';
+import Moderation from './pages/Moderation';
+import Settings from './pages/Settings';
+import ReportSchedules from './pages/ReportSchedules';
 
 export default function App() {
   return (
@@ -37,6 +40,9 @@ export default function App() {
               <Route path="manager-salary-scale" element={<ManagerSalaryScale />} />
               <Route path="support" element={<Support />} />
               <Route path="audit-log" element={<AuditLog />} />
+              <Route path="moderation" element={<Moderation />} />
+              <Route path="reports" element={<ReportSchedules />} />
+              <Route path="settings" element={<Settings />} />
               <Route path="crop-pipeline"  element={<CropPipeline />} />
               <Route path="training-data"  element={<TrainingData />} />
               <Route path="market-prices"  element={<MarketPrices />} />

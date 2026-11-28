@@ -159,6 +159,7 @@ class BudgetModel {
       );
 
   BudgetLine toBudgetLine() => BudgetLine(
+        budgetId: id,
         name: parcelName ?? season,
         spent: spentPkr.round(),
         cap: amountPkr.round(),
@@ -175,6 +176,7 @@ class VendorModel {
   final String name;
   final String? phone;
   final String? paymentTerms;
+  final String? notes;
   final double totalSpent;
   final int purchaseCount;
   final DateTime? lastPurchaseAt;
@@ -184,6 +186,7 @@ class VendorModel {
     required this.name,
     this.phone,
     this.paymentTerms,
+    this.notes,
     this.totalSpent = 0,
     this.purchaseCount = 0,
     this.lastPurchaseAt,
@@ -194,9 +197,126 @@ class VendorModel {
         name: j['name'] as String? ?? '',
         phone: j['phone'] as String?,
         paymentTerms: j['payment_terms'] as String?,
+        notes: j['notes'] as String?,
         totalSpent: _d(j['total_spent']) ?? 0,
         purchaseCount: _i(j['purchase_count']) ?? 0,
         lastPurchaseAt: _date(j['last_purchase_at']),
+      );
+}
+
+/// What was bought from one vendor (`GET /finance/vendors/:id/expenses`, FR7.5).
+/// Approved purchases only; the server groups them so every client shows the
+/// same averages.
+class VendorHistory {
+  final VendorModel vendor;
+  final List<VendorPurchase> purchases;
+  final List<VendorCategoryPrice> byCategory;
+
+  const VendorHistory({
+    required this.vendor,
+    required this.purchases,
+    required this.byCategory,
+  });
+
+  factory VendorHistory.fromJson(Map<String, dynamic> j) {
+    final purchases = j['purchases'];
+    final cats = j['byCategory'];
+    return VendorHistory(
+      vendor: VendorModel.fromJson((j['vendor'] as Map).cast<String, dynamic>()),
+      purchases: purchases is List
+          ? purchases
+              .whereType<Map>()
+              .map((p) => VendorPurchase.fromJson(p.cast<String, dynamic>()))
+              .toList()
+          : const [],
+      byCategory: cats is List
+          ? cats
+              .whereType<Map>()
+              .map((c) => VendorCategoryPrice.fromJson(c.cast<String, dynamic>()))
+              .toList()
+          : const [],
+    );
+  }
+}
+
+class VendorPurchase {
+  final String id;
+  final String? parcelName;
+  final String category;
+  final double amountPkr;
+  final String description;
+  final DateTime? submittedAt;
+
+  const VendorPurchase({
+    required this.id,
+    required this.category,
+    required this.amountPkr,
+    required this.description,
+    this.parcelName,
+    this.submittedAt,
+  });
+
+  factory VendorPurchase.fromJson(Map<String, dynamic> j) => VendorPurchase(
+        id: '${j['id']}',
+        parcelName: j['parcel_name'] as String?,
+        category: j['category'] as String? ?? 'other',
+        amountPkr: _d(j['amount_pkr']) ?? 0,
+        description: j['description'] as String? ?? '',
+        submittedAt: _date(j['submitted_at']),
+      );
+
+  String get date => submittedAt == null ? '' : _shortDate(submittedAt!);
+}
+
+class VendorCategoryPrice {
+  final String category;
+  final int count;
+  final double totalPkr;
+  final double avgPkr;
+  final double minPkr;
+  final double maxPkr;
+  final DateTime? lastAt;
+
+  const VendorCategoryPrice({
+    required this.category,
+    required this.count,
+    required this.totalPkr,
+    required this.avgPkr,
+    required this.minPkr,
+    required this.maxPkr,
+    this.lastAt,
+  });
+
+  factory VendorCategoryPrice.fromJson(Map<String, dynamic> j) => VendorCategoryPrice(
+        category: j['category'] as String? ?? 'other',
+        count: _i(j['count']) ?? 0,
+        totalPkr: _d(j['totalPkr']) ?? 0,
+        avgPkr: _d(j['avgPkr']) ?? 0,
+        minPkr: _d(j['minPkr']) ?? 0,
+        maxPkr: _d(j['maxPkr']) ?? 0,
+        lastAt: _date(j['lastAt']),
+      );
+
+  String get label =>
+      category.isEmpty ? 'Other' : category[0].toUpperCase() + category.substring(1);
+}
+
+/// What `POST /finance/export/email` reports back: where it went and its totals.
+class FinanceReportReceipt {
+  final String sentTo;
+  final int count;
+  final double approvedPkr;
+
+  const FinanceReportReceipt({
+    required this.sentTo,
+    required this.count,
+    required this.approvedPkr,
+  });
+
+  factory FinanceReportReceipt.fromJson(Map<String, dynamic> j) => FinanceReportReceipt(
+        sentTo: j['sentTo'] as String? ?? '',
+        count: _i(j['count']) ?? 0,
+        approvedPkr: _d(j['approvedPkr']) ?? 0,
       );
 }
 

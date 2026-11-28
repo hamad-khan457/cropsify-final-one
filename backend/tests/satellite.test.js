@@ -147,7 +147,7 @@ describe('step 7 — the investigation task', () => {
       causeExplanation: 'Low canopy moisture (NDMI -0.05) with sparse vegetation — likely water stress.',
     }, { parcelName: 'North', acquiredOn: '2026-09-08', now: new Date('2026-09-09T00:00:00Z') });
     expect(t.taskTitle).toBe('Inspect 0.36 ha stressed patch — North');
-    expect(t.taskInstructions).toContain('https://www.google.com/maps/search/?api=1&query=33.600000,73.000000');
+    expect(t.taskInstructions).toContain('https://www.google.com/maps/dir/?api=1&destination=33.600000,73.000000');
     expect(t.taskInstructions).toContain('down 65% since 2026-09-01');
     expect(t.taskInstructions).toContain('Likely cause: Low canopy moisture (NDMI -0.05)');
     expect(t.priority).toBe('high');

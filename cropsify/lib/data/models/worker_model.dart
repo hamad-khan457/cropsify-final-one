@@ -302,6 +302,10 @@ class AttendanceModel {
         day: workDate.length >= 10 ? workDate.substring(8, 10) : workDate,
         hrs: hours,
         present: present,
+        workedHours: checkInAt != null && checkOutAt != null
+            ? checkOutAt!.difference(checkInAt!).inMinutes / 60
+            : null,
+        inSince: checkInAt != null && checkOutAt == null ? _clock(checkInAt!) : null,
       );
 }
 

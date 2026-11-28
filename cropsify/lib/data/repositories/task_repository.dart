@@ -56,6 +56,7 @@ class TaskRepository {
     DateTime? dueAt,
     String? blockedBy,
     String recurrence = 'none',
+    String? scanId,
   }) async {
     final res = await _api.authPost(ApiConfig.tasks, {
       'parcelId': parcelId,
@@ -69,6 +70,9 @@ class TaskRepository {
       if (dueAt != null) 'dueAt': dueAt.toUtc().toIso8601String(),
       if (blockedBy != null) 'blockedBy': blockedBy,
       if (recurrence != 'none') 'recurrence': recurrence,
+      // Makes it a disease task linked to the scan; the server checks the scan
+      // is on this parcel and sets the source itself.
+      if (scanId != null) 'scanId': scanId,
     });
     return _task(res);
   }
@@ -146,6 +150,44 @@ class TaskRepository {
         idempotencyKey: idempotencyKey);
     final data = res['data'] as Map<String, dynamic>;
     return SubtaskModel.fromJson(data['subtask'] as Map<String, dynamic>);
+  }
+
+  /// Tick step [step] of the worker's own job (FR5.18). Out of order is a 409
+  /// (`STEP_LOCKED`); a step already ticked is answered, so a retry is harmless.
+  Future<WorkerJobModel> completeJobStep(String subtaskId, int step, {String? idempotencyKey}) async {
+    final res = await _api.authPost(ApiConfig.subtaskSteps(subtaskId), {'step': step},
+        idempotencyKey: idempotencyKey);
+    return WorkerJobModel.fromJson((res['data'] as Map<String, dynamic>)['subtask'] as Map<String, dynamic>);
+  }
+
+  /// The photo of the finished job (FR5.20): uploaded as task proof with its
+  /// GPS fix, then put on the job — two requests, like the manager's proof, so
+  /// a photo that uploaded but did not link can be linked again.
+  Future<WorkerJobModel> attachJobProof(
+    String subtaskId,
+    String filePath, {
+    required double lat,
+    required double lng,
+    DateTime? capturedAt,
+    String? uploadKey,
+    String? linkKey,
+  }) async {
+    final upload = await _api.authPostFile(
+      ApiConfig.attachments,
+      filePath,
+      fieldName: 'file',
+      fields: {
+        'kind': 'task_proof',
+        'lat': '$lat',
+        'lng': '$lng',
+        'capturedAt': (capturedAt ?? DateTime.now()).toUtc().toIso8601String(),
+      },
+      idempotencyKey: uploadKey,
+    );
+    final attachment = (upload['data'] as Map<String, dynamic>)['attachment'] as Map<String, dynamic>;
+    final res = await _api.authPost(ApiConfig.subtaskProof(subtaskId), {'attachmentId': attachment['id']},
+        idempotencyKey: linkKey);
+    return WorkerJobModel.fromJson((res['data'] as Map<String, dynamic>)['subtask'] as Map<String, dynamic>);
   }
 
   /// The signed-in worker's own jobs: subtasks assigned to their login. Needs

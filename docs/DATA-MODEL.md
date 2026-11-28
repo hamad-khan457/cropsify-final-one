@@ -12,6 +12,8 @@ Source of truth: `backend/migrations/*.sql` (schema `public`) and
 `password_hash`, `role` ∈ `landowner|manager|worker|admin`, `is_verified`, `is_active`, `is_locked`,
 `failed_attempts`, `locked_until`, timestamps. Indexed on email, phone, role. Migration 036 adds
 `qualification varchar(120)` (free text, nullable) and `photo_id → attachments` (`ON DELETE SET NULL`).
+Migration 044 adds `lang varchar(2)` ∈ `en|ur`, nullable: `NULL` means never chosen, and the app applies
+the role default (Urdu for a worker, FR1.34).
 Migration 040 encrypts CNIC at rest (NFR-S3), here and in `pending_registrations`: `cnic text` holds
 AES-256-GCM ciphertext (`v1:` + base64, `src/utils/pii.utils.js`, key `PII_ENCRYPTION_KEY`) and
 `cnic_hash char(64)` — a keyed HMAC of the digits, **unique** — serves duplicate checks and exact admin
@@ -69,8 +71,22 @@ Feeds the recommender's rotation check as "previous crops".
 `confidence`, `status` ∈ `healthy|warning|danger`, `top5 jsonb`. The phone runs the model; this only
 records the outcome.
 
+**`scan_treatments`** (migration 049) — what was applied against a scan: `scan_id`, `parcel_id` (copied
+from the scan by the server), `applied_by`, `applied_at` (server `NOW()`), `method` ∈
+`cultural|biological|chemical`, `product` (required for chemical, by CHECK), `dose_text`, `notes`,
+`task_id` (the task raised from the scan, when applied through it).
+**`scan_followups`** — `treatment_id`, `follow_up_scan_id`, `effectiveness` 1–5 (CHECK), `photo_id`
+(an opt-in `treatment_photo` attachment), `notes`, `rated_by`, `rated_at`.
+Both are **append-only at the database**: a trigger refuses `UPDATE`/`DELETE` issued directly, while
+foreign-key cascades (an account, parcel or scan removed) still run — they execute at trigger depth > 1.
+**`scan_rescan_requests`** — `treatment_id` (PK), `task_id`, `requested_at`: the daily job's claim, so a
+treatment gets one re-scan task however often the job runs. Kept apart so the two tables above never update.
+`tasks.scan_id` links a task to the scan it was raised from; `attachments.kind` gains `treatment_photo`.
+
 **`crop_recommendations`** — `user_id`, `parcel_id`, `request jsonb`, `result jsonb`, `yield_model_id`,
-`accepted_crop_id`, `accepted_at`.
+`accepted_crop_id`, `accepted_at`, `trigger` (`landowner` / `season_end`, migration 055) and
+`source_plan_id` — the season whose end raised a suggestion, unique where set, so one season gets at most
+one suggestion.
 
 > `result` is a **snapshot**, never recomputed. Retraining a yield model or editing a market price must
 > not change a plan the landowner already saw. Do not add an endpoint that refreshes it in place.
@@ -106,6 +122,12 @@ never stored — computed from the rates and the assignment dates on every read,
 **`tasks`, `subtasks`, `task_attachments`, `task_events`, `task_templates`** — `task_events` is
 **append-only** (FR5.10). There is no update or delete path to it and there must never be one: it is the
 evidence that work was actually done.
+
+Migration 056 adds the worker's completion state to `subtasks`: `steps_done smallint` (≥ 0; the steps
+themselves are derived from `details` by the service, never stored, so the count cannot be supplied by a
+phone), `proof_attachment_id` (the worker's GPS photo, `ON DELETE SET NULL`) and `proof_within_parcel`
+(true / false / NULL = not checkable, like attendance's geofence). The photo is also a `task_attachments`
+row added by the worker.
 
 **`expenses`, `budgets`, `vendors`** — note what is *not* here: no `spent` column on `budgets`.
 Utilisation is summed from approved expenses on read. A stored running total drifts the first time an
@@ -235,10 +257,48 @@ the `trg_admin_audit_immutable` trigger refuses `UPDATE` and `DELETE`, even from
 No foreign key to `users` on purpose — removing an account neither deletes its trail nor is blocked by
 it. Knowledge-base edits keep their own trail in `agro_kb.kb_audit`.
 
+### Admin panel: moderation, settings, announcements, reports (migrations 045–048)
+
+Each widens `admin_audit_log`'s action CHECK in a guarded `DO` block (replaced only while it lacks the
+new actions, so a replay never narrows it).
+
+**`content_reports`** (045) — the moderation queue. `entity_type` ∈ `message|profile_photo|worker_rating|
+manager_rating|support_message`, `entity_id`, `content_owner_id` (the author — server-derived, warned and
+the only one who may appeal), `reporter_id` (NULL when `source = 'word_list'`), `reason`, `matched_terms[]`,
+`report_count`, `status` ∈ `open|dismissed|actioned|appealed|upheld|overturned`, `action` ∈
+`dismiss|warn|hide`, resolution and appeal fields. Partial unique index: one live (`open|appealed`) report per
+piece of content. **`content_report_reporters`** — who reported, so one person counts once.
+**`hidden_at`** on `messages`, `worker_ratings`, `manager_ratings`, `support_messages` and `attachments` —
+hiding sets it, nothing is deleted. `attachments_hidden_kind_check` allows it only on a `profile_photo`;
+evidence tables (`task_events`, `expenses`, `risk_log`, `tasks`) have no such column.
+
+**`system_settings`** (046) — `key` PK, `value JSONB`, `updated_by`, `updated_at`. Holds only an admin's
+change: the defaults and the list of keys live in `settings.service.js`, so the migration inserts nothing.
+**`system_settings_history`** — `old_value` (NULL = was the default), `new_value`, `changed_by(_email)`,
+`reason`; append-only by trigger. API keys are never stored here.
+
+**`announcements`** (047) — `title`, `body`, `body_ur`, `target_roles TEXT[]` ⊆ `landowner|manager|worker`,
+`starts_at`, `ends_at` (> `starts_at`), `pushed_at` (claimed once, by the publish or the job), `created_by`.
+Never deleted; ending early sets `ends_at`. **`announcement_dismissals`** — PK (`announcement_id`, `user_id`).
+
+**`report_schedules`** (048) — `dataset` ∈ `users|finance|tasks|kpis`, `format` ∈ `csv|pdf`, `frequency` ∈
+`weekly|monthly`, `recipients TEXT[1..10]`, `is_active`, `next_due_at` (moved forward by the job before
+sending, so overlapping runs cannot mail twice), `last_sent_at`, `last_error`. Switched off, never deleted.
+
+### AI assistant (migration 057)
+
+`assistant_sessions` — one conversation per row: `user_id`, `title` (the first question), `parcel_id`,
+`crop_id` (the subject follow-ups inherit), `state` (a guided diagnosis in progress, written only by the
+server), `last_message_at`, `archived_at` (deleting archives). `assistant_messages` — one turn: `role`
+(`user` / `assistant`), `content`, `lang` (`ur` / `roman_ur` / `en`), `intent`, `intent_confidence`,
+`route`, `citations` (snapshots: chunk id, document, title, page, so a rebuilt knowledge base cannot
+change what an old answer rested on), `warnings`, `scan_id`, `model`, `prompt_tokens`,
+`completion_tokens`, `latency_ms`, `status` (`complete` / `failed`). The daily question allowance is
+counted from these rows.
+
 ### Still not built
 
-No tables for disease knowledge or assistant chat sessions.
-See [SRS-COVERAGE.md](SRS-COVERAGE.md).
+No tables for disease knowledge. See [SRS-COVERAGE.md](SRS-COVERAGE.md).
 
 ## `agro_kb` — owned by the agro service
 
@@ -258,6 +318,8 @@ Defined in `cropsify-agro-service/app/tables.py` (SQLAlchemy Core, no ORM).
 | `yield_models` | trained model versions + fitted parameters; one is active |
 | `rotation_rules` | which crop should not follow which |
 | `kb_audit` | append-only admin write log: action, before, after, `admin_user_id` (from the verified JWT), timestamp |
+| `kb_documents` | the AI assistant's sources (M9 FE-4): title, publisher, `country` (search defaults to `PK`), language, edition, `doc_type`, crops, file `sha256`, pages read vs. `pages_missing` by reason, `skip_reason` for a source left out on purpose (migration 0008) |
+| `kb_chunks` | searchable passages: `id` `<slug>:<seq>`, page range, section, `lang`, crop ids, content, `content_hash`, `meta`; generated `tsv` (English stemmed, Urdu `simple`, heading weighted) with GIN indexes on `tsv` and `crops`. Derived data: `scripts/load_knowledge_base.py` replaces a document's passages when its build changes, with a `kb_audit` row |
 | `dataset_meta` | dataset version and provenance |
 
 **Known limitation:** district resolution uses **nearest headquarters point**, not polygon containment —

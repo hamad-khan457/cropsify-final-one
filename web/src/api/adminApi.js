@@ -44,4 +44,102 @@ export const adminApi = {
     const { data } = await api.get('/admin/audit', { params });
     return data.data; // { entries, pagination }
   },
+
+  // ── Content moderation (FE-2) ──────────────────────────────────────────────
+  moderationQueue: async (params = {}) => {
+    const { data } = await api.get('/admin/moderation/reports', { params });
+    return data.data; // { reports, summary, pagination }
+  },
+
+  /** action: dismiss | warn | hide. Hiding sets hidden_at; nothing is deleted. */
+  resolveReport: async (id, action, reason) => {
+    const { data } = await api.post(`/admin/moderation/reports/${id}/resolve`, { action, reason });
+    return data.data.report;
+  },
+
+  /** decision: uphold | overturn. Overturning a hide restores the content. */
+  decideAppeal: async (id, decision, reason) => {
+    const { data } = await api.post(`/admin/moderation/reports/${id}/appeal-decision`, { decision, reason });
+    return data.data.report;
+  },
+
+  /** A reported photo or recording, as an object URL (the file needs the admin's token). */
+  attachmentUrl: async (attachmentId) => {
+    const { data } = await api.get(`/attachments/${attachmentId}/file`, { responseType: 'blob' });
+    return URL.createObjectURL(data);
+  },
+
+  // ── System configuration (FE-3) ────────────────────────────────────────────
+  getSettings: async () => {
+    const { data } = await api.get('/admin/settings');
+    return data.data.settings;
+  },
+
+  updateSetting: async (key, value, reason) => {
+    const { data } = await api.put(`/admin/settings/${key}`, { value, reason });
+    return data.data.setting;
+  },
+
+  settingHistory: async (key) => {
+    const { data } = await api.get('/admin/settings/history', { params: { key } });
+    return data.data.history;
+  },
+
+  /** Configured or missing, and a live check. Never a key's value. */
+  integrations: async () => {
+    const { data } = await api.get('/admin/settings/integrations', { timeout: 30_000 });
+    return data.data.integrations;
+  },
+
+  // ── Announcements (FR10.14) ────────────────────────────────────────────────
+  announcements: async () => {
+    const { data } = await api.get('/admin/announcements');
+    return data.data.announcements;
+  },
+
+  publishAnnouncement: async (body) => {
+    const { data } = await api.post('/admin/announcements', body, { timeout: 60_000 });
+    return data; // { message, data: { announcement, notified } }
+  },
+
+  endAnnouncement: async (id, reason) => {
+    const { data } = await api.post(`/admin/announcements/${id}/end`, { reason });
+    return data.data.announcement;
+  },
+
+  // ── Export & scheduled reports (FE-9, FR10.5) ──────────────────────────────
+  /** Downloads the file and saves it under the name the server chose. */
+  exportData: async ({ dataset, from, to, format = 'csv' }) => {
+    const res = await api.get('/admin/export', {
+      params: { dataset, from: from || undefined, to: to || undefined, format },
+      responseType: 'blob',
+      timeout: 60_000,
+    });
+    const name = /filename="([^"]+)"/.exec(res.headers['content-disposition'] || '')?.[1]
+      || `cropsify-${dataset}.${format}`;
+    const url = URL.createObjectURL(res.data);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return { name, rows: Number(res.headers['x-row-count'] ?? 0) };
+  },
+
+  reportSchedules: async () => {
+    const { data } = await api.get('/admin/report-schedules');
+    return data.data.schedules;
+  },
+
+  createReportSchedule: async (body) => {
+    const { data } = await api.post('/admin/report-schedules', body);
+    return data.data.schedule;
+  },
+
+  disableReportSchedule: async (id, reason) => {
+    const { data } = await api.post(`/admin/report-schedules/${id}/disable`, { reason });
+    return data.data.schedule;
+  },
 };

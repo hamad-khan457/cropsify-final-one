@@ -68,10 +68,20 @@ const listValidator = [
     .withMessage(`status must be one of: ${STATUSES.join(', ')}`),
   query('category').optional().isIn(CATEGORIES),
   query('submittedBy').optional().isUUID(),
+  query('season').optional().trim().isLength({ min: 1, max: 40 }),
   query('from').optional().isISO8601(),
   query('to').optional().isISO8601(),
   query('limit').optional().isInt({ min: 1, max: 100 }),
   query('offset').optional().isInt({ min: 0 }),
+];
+
+/** FR7.5. Both built from the same rows, so they cannot disagree. */
+const EXPORT_FORMATS = ['csv', 'pdf'];
+
+const exportValidator = [
+  ...listValidator,
+  query('format').optional().isIn(EXPORT_FORMATS)
+    .withMessage(`format must be one of: ${EXPORT_FORMATS.join(', ')}`),
 ];
 
 const parcelQueryValidator = [
@@ -81,6 +91,6 @@ const parcelQueryValidator = [
 module.exports = {
   submitExpenseValidator, approveValidator, rejectValidator,
   budgetValidator, updateBudgetValidator, vendorValidator,
-  listValidator, parcelQueryValidator, idValidator,
+  listValidator, exportValidator, parcelQueryValidator, idValidator,
   CATEGORIES, STATUSES,
 };

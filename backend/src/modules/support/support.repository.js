@@ -131,7 +131,9 @@ async function findTicket(id) {
 
 async function messages(ticketId) {
   const { rows } = await query(
-    `SELECT m.id, m.from_staff, m.body, m.attachment_id, m.created_at,
+    `SELECT m.id, m.from_staff,
+            CASE WHEN m.hidden_at IS NULL THEN m.body ELSE '' END AS body,
+            m.attachment_id, m.hidden_at, m.created_at,
             CASE WHEN m.from_staff THEN 'Cropsify support' ELSE u.full_name END AS author_name
        FROM support_messages m
        LEFT JOIN users u ON u.id = m.author_id

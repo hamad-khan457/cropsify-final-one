@@ -14,16 +14,16 @@ Legend: **Done** — works end to end, API + client · **Partial** — some laye
 
 | Module | Backend | App | Overall |
 |---|---|---|---|
-| 1. User management & field ops | **Done** | **Partial** | Worker app wired 2026-10-02; no worker photo proof, no i18n/TTS |
+| 1. User management & field ops | **Done** | **Partial** | Worker app wired 2026-10-02; Urdu i18n + read-aloud 2026-10-23; worker steps + GPS photo proof 2026-10-23; no tutorials or voice input |
 | 2. Land portfolio & crop planning | **Done** | **Done** | ✅ calendar + plan generation landed |
 | 3. Satellite monitoring & alert agent | **Done** | **Done** | ✅ real Sentinel-2 via Earth Search (no account) or Earth Engine; U-Net replaced by stated statistical checks |
 | 4. Manager appointment & supervision | **Done** | **Done** | ✅ |
 | 5. Task management & delegation | **Done** | **Done** | ✅ full flow tested end to end 2026-10-18 (`task-flow.test.js`): subtasks given to workers, photo proof viewable by the landowner and replaceable before submission, edit/delete/cancel |
-| 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection wired on-device; treatment steps for all 57 disease classes (bundled table); no treatment history yet |
+| 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection, diagnosis, treatment steps, treatment record + follow-up, recurrence and prevention are in; dosage per acre is still unsourced (shown as "follow the label") |
 | 7. Financial overview & expense approval | **Done** | **Partial** | Budgets are set only while assigning/inviting a manager; no standalone budget editor, vendors or CSV export |
 | 8. Weather intelligence | **Done** | **Done** | ✅ crop-stage advisory (FAO-56 water balance), hourly spray windows, 2-year history vs yield, manager banner — 2026-10-14 |
-| 9. Agentic AI assistant | **Partial** | **Partial** | Briefing (FE-2) done; chat/NLP **[ML GAP]** |
-| 10. Web admin panel | **Partial** | — | Users, KB, task + finance oversight, system health done; moderation, config, tickets missing |
+| 9. Agentic AI assistant | **Done** | **Done** | Chat with a trained intent/language classifier (FE-1), briefing (FE-2), farm figures (FE-3, FE-7), hybrid cited knowledge base of 42 sources (FE-4), guided diagnosis for 7 crops (FE-5), risk agent (FE-6). Needs an `OPENROUTER_API_KEY` to answer |
+| 10. Web admin panel | **Done** | — | Users, KB, task + finance oversight, system health, support, moderation, system settings, announcements, export & scheduled reports |
 
 **Backend: 19 modules, 134 endpoints, 22 migrations, 390 tests.**
 **App: 10 repositories, 11 models, 93 endpoint constants, 49 tests.**
@@ -48,10 +48,10 @@ and task creation land first and the model arrives behind a stub.
 | 6 | Worker registration, attendance, GPS | **Done** | `workers` + `attendance`; check-in is geofenced with `ST_DWithin` against the parcel boundary. `is_within_geofence` is three-state — true / false / **null when it could not be checked**, which is not the same as a failed check. Managers also **hire workers who signed up themselves**: Today → Hire workers lists available workers whose profile area is in the manager's region (own area + parcel locations), search reaches everyone, and hiring links the login (`worker_profiles`, `GET /workers/directory`). Area is set in Edit profile; it is not asked at sign-up yet |
 | 7 | Worker performance & feedback | **Done** | `GET/POST /workers/:id/ratings`; attendance and task completion feed the manager's view |
 | 8 | Expense recording & budget | **Done** | See Module 7 |
-| 9 | Crop monitoring & irrigation planning | **Partial** | Disease scans and the seasonal calendar exist; **no irrigation planning** — weekly NDMI per parcel (M3) now exists to plan against |
+| 9 | Crop monitoring & irrigation planning | **Done** — 2026-10-23 | `GET /weather/parcels/:id/irrigation` (`weather.irrigation.js`): the FAO-56 water balance carried through the 7-day forecast to the day the root zone runs short, with the amount (net, gross by application efficiency for the parcel's water source, volume from the measured area). Holds for rain, says `short` on a rainfed parcel, stops 14 days before harvest, sets each calendar watering against the plan (keep / move / can wait / did it happen?), and cross-checks the latest satellite NDMI, flagging a disagreement. `POST …/irrigation/schedule` puts the watering on the season's calendar as the manager's task — moving the calendar's own nearby watering rather than adding a second. `irrigation_screen.dart` reads it (no sample data). Limits stated in the response: soil type and water source assumed when unset, canal turns (warabandi) not modelled, no soil-moisture sensor |
 | 10 | Weather alerts | **Done** | See Module 8; the manager's Today tab carries the most severe open alert as a banner (FR1.26) |
 | 11 | Wage & payment transparency | **Done** | `GET /workers/:id/wages` returns a day-by-day breakdown, not just a total — including days marked outside the geofence, so a disputed figure can be traced to a day |
-| 12 | Urdu worker interface + tutorials | **Partial** | Worker screens are written in Urdu, but there is **no i18n layer, no TTS, no voice guidance** (FR1.37, FR5.19). Strings are hardcoded |
+| 12 | Urdu worker interface + tutorials | **Partial** | Urdu i18n layer (`lib/l10n/*.arb`, gen-l10n): workers open in Urdu by default (FR1.34), the choice is kept on the account (`users.lang`), RTL from the locale, and the server answers worker paths in Urdu via `Accept-Language`. Read aloud via the phone's own voice (`flutter_tts`, FR1.37, FR5.19): a listen button on every worker tab and on each step of a job; a phone with no Urdu voice is told how to install one, never read to in English. Task status and type icons (NFR-U4). **No tutorials, no STT** |
 
 ## Module 2 — Land portfolio & crop planning
 
@@ -60,7 +60,7 @@ and task creation land first and the model arrives behind a stub.
 | 1 | GPS land registration + auto area | **Done** | `parcels` + PostGIS `boundary`; area is `ST_Area(::geography)` server-side; `ST_IsValid` rejects crossed boundaries with 422. Satisfies FR2.4–2.8 and ER6/ER7. The map's search is type-ahead over any Pakistani place (`GET /places/search`, Photon/OSM), with recents, pasted coordinates or Google Maps links, and "my location" named by reverse lookup; the picked place pre-fills `location`. **Corrections:** parcel → Details redraws the boundary (area re-measured) and edits name, location, soil, pH, NPK and irrigation (`PATCH /parcels/:id`) |
 | 2 | Cultivation history | **Done** | `crop_history`, `POST /parcels/:id/history` |
 | 3 | Autonomous crop selection & **seasonal planning agent** | **Done** | Selection: zone (Punjab sub-zone, else national) → season and feasibility → yield (wheat model for wheat with 5+ district harvests, else the 4-year district/province/national average of official MNFSR / CRS yields) → economics × parcel area → ranking, with reasons (`agro/services/`). Accepting on a parcel with no manager saves the plan `awaiting_manager` and asks for one; it starts, with the next fortnight's tasks assigned, when a manager joins. Accepting a plan now generates a dated season via `plan.generator.js` — Rabi windows crossing the new year are handled, a closed sowing window is flagged `missed` rather than silently rolled, and a `{min,max}` range with no typical value takes the midpoint instead of the wettest-year maximum. Until sowing or irrigation starts the landowner can change the crop (`POST /plans/:id/replan`, parcel → Details): the plan is withdrawn, its tasks cancelled, and a fresh recommendation is made from the parcel as it is now |
-| 4 | Autonomous crop rotation | **Partial** | `rotation_rules` + `rotation.py` used as a *filter* during ranking. No end-of-season trigger that recommends the next crop unprompted (FR2.14, ER13) |
+| 4 | Autonomous crop rotation | **Done** — 2026-10-23 | When a season ends — the landowner completes it, or the `close_finished_seasons` job finds the harvest marked done or 14 days past its date — the crop goes into `crop_history`, and the pipeline runs unasked (`crop_recommendations.trigger = 'season_end'`, migration 055) with that crop as the newest `previous_crops`, so `rotation_rules` (blocked / discouraged / beneficial) rank the next crop; profit uses the day's prices. A `crop_suggestion` push opens the suggestion as stored; parcel → Overview shows "Next crop suggested". Never accepted on its own (FR2.14). Failed suggestions retried for 30 days; one per season. "Soil recovery" is the rotation rules — NPK is deliberately not a pipeline input; "market trends" is the current price, not a forecast |
 | 5 | Crop calendar with weather adjustment | **Done** | `GET /plans/calendar` plus a scheduled job that reschedules activities around forecast rain and logs why in `risk_log` |
 | 6 | Cost & profit estimates | **Done** | `economics.py`; input-wise cost, yield in maunds, profit/acre |
 
@@ -92,7 +92,7 @@ model that actually drew it; an unreachable service marks the parcel `retry` ins
 | FR3.5 | Risk Log | **Done** | Satellite risks file through `risk.service`; a persisting patch joins its open entry rather than raising a second task |
 | ER10 | U-Net confirmation | **Divergence** | No labelled dataset to train one. Statistical checks instead (contrast with the rest of the parcel, or a ≥ 20% drop since the last pass), with the reason stored — see [ARCHITECTURE.md](ARCHITECTURE.md#deliberate-divergences-from-the-srs) |
 | NFR-P3 | Retry failed parcels within 24 h | **Done** | `satellite_parcel_status`; retried after 6 h. A failed run is shown to the user as a limitation |
-| FE-4 | Navigate to the zone | **Partial** | Coordinates + a Google Maps link in the task and on the map; the app copies the link (no `url_launcher`) |
+| FE-4 | Navigate to the zone | **Done** — 2026-10-23 | The zone and its task carry a Google Maps **directions** link (`/maps/dir/?api=1&destination=…`, turn-by-turn from the phone); the map, the manager's task and the landowner's review open it in the Maps app via `url_launcher`, copying it only when no app can. A worker handed a job from the task gets the link too (`navigate_url` on `/tasks/subtasks/mine`, server-derived) and a "Get directions" button |
 
 **Verified on live data:** a 4.2 ha field near Faisalabad (31.42 N, 73.08 E) — three real passes
 (26 Sep, 1 Oct, 6 Oct 2026), 425 clear pixels each, NDVI mean 0.07. A bare post-harvest field: one zone
@@ -156,6 +156,20 @@ due dates, recurrence, submit → review → approve/reject with a reason, and s
   notified); delete it while no work is recorded, otherwise cancel it (history kept).
 - A worker registered by phone before signing up is linked to their login at sign-up or sign-in.
 
+**2026-10-23 — the worker's side** (FR5.18, FR5.20, FR5.21, FR5.22; `backend/tests/worker-job-completion.test.js`,
+migration 056, `worker_task_detail_screen.dart`):
+- **Steps unlock in order.** The server splits a job's details into steps and serves them; step *n* is
+  refused (409 `STEP_LOCKED`) until *n−1* is ticked. The screen shows ticked, current (with its Done
+  button) and locked steps, each still with its listen button.
+- **The worker's GPS photo on the final step.** Camera opens only after the last step; the photo is
+  compressed on the phone, refused without a GPS fix, checked against the parcel boundary, and becomes the
+  task's proof — the landowner can open it, the manager cannot remove it.
+- **Complete only after both.** The worker's "Mark done" is disabled until then, and the server refuses it
+  anyway (422 on `steps` / `proof`). The manager is notified (`job_completed`) with the worker's name, the
+  time and the task; a photo taken off the parcel is called out.
+- **Offline.** Ticked steps and the photo queue on the phone with the time and place they happened, and
+  sync in order before the "done" that follows them.
+
 This was the critical-path blocker: every agentic loop in the SRS ends in "create a task and assign it to
 the responsible manager" — ER10 (satellite anomaly), ER27 (high-severity disease), ER33 (risk agent),
 FR5.5 (calendar suggestion). Those paths now have somewhere to terminate; M3 and M9 still lack the agent
@@ -166,11 +180,11 @@ that would walk them.
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
 | 1 | Image-based detection | **Done** | On-device TFLite (`lib/data/ml/disease_detection_service.dart`), 67 classes over 10 crops. `crop_scan_screen.dart` captures, classifies and records via `POST /scan/predict`. No photo leaves the phone |
-| 2 | Detailed diagnostics | **None** | No disease knowledge base. `agro_kb` covers crops/zones/calendar, not diseases or pests. The scan screen says so rather than inventing a diagnosis |
+| 2 | Detailed diagnostics | **Partial** | The bundled table now carries `affected_parts`, `spread` and `favourable_conditions` for all 57 classes, shown as the scan screen's Diagnosis section. No visual reference images: none were found under a licence that allows bundling, so they are left out |
 | 3 | Treatment recommendations | **Partial** | The scan screen shows step-by-step treatment (symptoms, threshold, cultural, biological, chemical) from `ml/knowledge/crop_pest_disease_control.csv`, built into `cropsify/assets/ml/treatments.json` by `ml/knowledge/build_treatments.py`. All 57 disease classes are mapped to a crop-specific entry: PD rows from the KP/Punjab portal data, GAP001–GAP023 written for the classes the portal did not cover. A class removed from the mapping shows no guidance rather than a guess. The task created from a scan carries the steps |
-| 4 | Safety & IPM | **Partial** | Steps run cultural → biological → chemical, and the chemical step carries the registered-products / label-dose / PHI warning. No PPE or re-entry guidance |
-| 5 | Detection & treatment history | **Partial** | `scans` table + `GET /scan/history` store every detection with its top-5 and crop. No treatment record, no before/after, no effectiveness rating |
-| 6 | Preventive recommendations | **None** | |
+| 4 | Safety & IPM | **Partial** | Steps run cultural → biological → chemical; the chemical step carries the registered-products warning, application method and timing, and a Safety card gives PPE, re-entry and PHI. **Dose per acre, re-entry hours and PHI days are empty**: `build_treatments.py` drops any such figure without a `dose_source_url`, and none could yet be checked against a Pakistani spray schedule, so every entry says "follow the label" (FR6.4 open) |
+| 5 | Detection & treatment history | **Done** | `scan_treatments` + `scan_followups` (migration 049, append-only at the DB). `POST /scan/:id/treatments`, `POST /scan/treatments/:id/follow-up` (1–5 rating, optional re-scan, opt-in photo), `GET /scan/history?parcelId=` returns the chain. A task raised from a scan is `source='disease'`; submitting it asks what was applied, and the daily `rescan_after_treatment` job raises a re-scan task 7–10 days on. `GET /scan/insights` gives "seen in 3 of the last 4 Rabi seasons" from stored scans. App: `scan_history_screen.dart`, parcel detail's Disease record |
+| 6 | Preventive recommendations | **Done** | `GET /scan/prevention`: the table's `prevention` steps for each disease seen on the parcel, plus the agro service's same-crop rotation rule when it recurs, each item with the history fact behind it. Empty history → nothing |
 | FR6.6, ER26 | Low-confidence handling | **Done** | Below 60% (`ScanResultModel.lowConfidenceBelow`) the result is labelled uncertain, treatment and the treatment task are withheld, and the screen offers a tap-to-call to the Punjab Agriculture helpline (0800-17000) |
 
 **Accuracy is stated, not hidden.** `label.json` reports 75.1% field accuracy across all 67 classes and
@@ -213,27 +227,57 @@ FAO ET0 and a free archive). It is the third-party weather API FR8.1 asks for.
 
 ## Module 9 — Agentic AI assistant
 
-**Partial.** The daily briefing (FE-2) and the risk agent are built: `daily_briefings` and `risk_log`
-tables, a scheduled job that composes a morning briefing per landowner, and `GET /dashboard/briefing`.
-**[ML GAP]** No NLP model, no retrieval layer and no chat persistence, so `ai_chat_screen.dart` and
-`advisor_tab.dart` are still sample data.
+**Done**, with the limits below. Backend `modules/assistant` (migration 057), agro service `/nlp/classify`
+and `/kb/search`, app `ai_chat_screen.dart` / `advisor_tab.dart` through `AssistantRepository`.
 
-The PARC-derived knowledge base the assistant is meant to retrieve from (FR9.6) partly exists in
-`agro_kb` — crops, calendars, zones — which is a usable starting corpus.
+| FE | Feature | Status | Where / what is missing |
+|---|---|---|---|
+| 1 | Chat, Urdu and English, custom-trained NLP, memory | **Done** | Classifier `cropsify-agro-service/app/services/nlp.py`: Urdu script by rule; Roman Urdu vs English and 7 intents by logistic regression (character + word n-grams + e5 sentence embedding), 446 hand-written messages; 5-fold CV accuracy 0.93, macro F1 0.93 (Roman Urdu 0.86), language 0.99. Answers stream (SSE); the last 8 turns and the conversation's crop carry follow-ups. Images: a scan id attached to a message is explained from the scan and the knowledge base (the app has no attach button yet) |
+| 2 | Daily briefing | **Done** | `daily_briefings`, `GET /dashboard/briefing` |
+| 3 | Personalised advice from farm data | **Done** | `assistant.context.js`: parcels, tasks, alerts, workers, pending expenses, through the services' own access rules |
+| 4 | Knowledge base, ranked | **Done** | 42 sources, 4,490 passages, every Urdu Punjab plan transcribed. Hybrid search (full text + multilingual-e5-small, Reciprocal Rank Fusion, crop boost, two passages per document) with the gateway's LLM rewrite. Recall@5 on 86 labelled questions: text 0.63, hybrid 0.77, hybrid with hand-written rewrites 0.89 (`scripts/eval_retrieval.py`, `artifacts/eval/`). Answers cite `[n]` and pass the search's warnings on |
+| 5 | Diagnosis decision tree, helpline referral | **Done** | `assistant.diagnosis.js` + `diagnosis/*.json` for wheat, rice, cotton, maize, potato, tomato, sugarcane: one question per turn, then the cause's treatment from the knowledge base, or a referral to a scan and 0800-17000 when no cause leads by a clear margin |
+| 6 | Risk agent | **Done** | `risk_log`, the risk jobs |
+| 7 | Financial and market guidance | **Done** | Rule-based figures from finance summary and AMIS prices; the model only phrases them, and an answer with a number not in them is replaced by the figures. Workers get neither |
+
+Safety enforced in code: doses from IN/ZZ passages are removed before the model sees them; answers
+about spraying end with the PPE line and the helpline; uncited knowledge answers are flagged. Limits:
+English questions are the weakest (most crop guidance is Urdu, and e5-small links the two languages
+weakly: hybrid recall 0.68 without the rewrite); the rewrite's quality is not yet measured against the
+real model; an LLM-judged answer-faithfulness evaluation is not built; conversation summaries beyond the
+last 8 turns, a session list screen and the image-attach button are not built.
+
+The knowledge base in detail (FE-4):
+
+**FE-4 knowledge base — Partial (retrieval built, sources partly readable).** 33 sources in
+`ml/agentic Ai/knowledge/` are listed in `ml/knowledge/kb_sources.json` and built by
+`ml/knowledge/build_kb_corpus.py` into `cropsify-agro-service/data/knowledge_base/` (934 passages, each
+with document, page and section), loaded into `agro_kb.kb_documents` / `kb_chunks` and searched by the
+agro service's `POST /api/v1/kb/search` (full-text, English stemmed; warnings for no match, foreign
+guidance, and unread sources on the topic). What is missing, per
+[COVERAGE.md](../cropsify-agro-service/data/knowledge_base/COVERAGE.md):
+- **Every Urdu production plan (21 sources, 474 pages) is unreadable without OCR** — scans, or InPage-style
+  fonts whose text layer is glyph codes. A transcript per page in `ml/knowledge/kb_ocr/<slug>/` is picked
+  up by the next build; none exist yet.
+- The two Punjab crop-estimate PDFs are excluded on purpose (tables too ambiguous as text; the same
+  official yields are already structured in `yield_observations`).
+- PAU Ludhiana's Kharif manual is Indian guidance: kept, tagged `IN`, never returned unless asked for.
+- An English question does not find Urdu text (no translation): the caller must search with both.
+- Not yet wired: no Node module calls the search, and no chat uses it.
 
 ## Module 10 — Web admin panel
 
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
 | 1 | User management | **Done** | `admin` module + `Users.jsx`; search, filter, pagination. Suspend/reactivate needs a reason, which is emailed to the user and kept in the audit log (FR10.7) |
-| 2 | Content moderation | **None** | |
-| 3 | System configuration | **None** | No API-key/feature-flag panel |
+| 2 | Content moderation | **Done** | `moderation` module + migration 045, `Moderation.jsx`. Users report a message, profile photo or rating comment (app: long-press a chat bubble, "Report photo" on a manager's profile, Menu → Feedback about me for a manager's rating notes); a Urdu/English word list flags messages, rating comments and support text on write, labelled "flagged by word list". Dismiss / warn / hide, each with a reason in the audit log; hiding sets `hidden_at`, never deletes. One appeal per decision (app: Menu → Moderation notices). Task proof, receipts, task history and the risk log cannot be hidden — enforced by a DB CHECK. Worker rating comments can be reported through the API, but the app has no screen where a worker reads them |
+| 3 | System configuration | **Done** | `settings` module + migration 046, `Settings.jsx`. Four feature flags (SMS, satellite job, weather polling, email digest) and four parameters (default budget alert %, escalation hours, auto-checkout hour, scan low-confidence %) with code defaults, a reason on every change, append-only history. API keys stay in `.env`: the panel shows configured/missing and a live check per integration (FCM, Open-Meteo, Earth Search, S3, SMTP), never a value |
 | 4 | Knowledge base management | **Done** | `agro-admin` proxy + `KnowledgeBase.jsx`, `TrainingData.jsx`, `MarketPrices.jsx`, `CropPipeline.jsx`. Versioning and `kb_audit` are in place (satisfies NFR-S5 for this surface) |
 | 5 | Platform analytics | **Done** | `admin.service.getStats()` + `Dashboard.jsx`, plus `SystemHealth.jsx` reading real `job_runs` rows (FR10.2) — a job whose last run is older than twice its interval is called stale, and one that never ran says so |
 | 6 | Task workflow insights | **Done** | `GET /admin/insights/tasks` + `TaskInsights.jsx`. Breaks work down by what raised it, so the agentic claim is falsifiable rather than asserted |
 | 7 | Financial oversight | **Done** | `GET /admin/insights/finance` + `FinancialOversight.jsx`. Read-only by design — approval stays with the landowner |
-| 8 | Support & help | **Done** (except announcements) | `support` module + migration 030. App: Menu → Help & support — role-specific searchable FAQs (Urdu for workers), requests as a conversation with automatic phone diagnostics and an optional photo, call / email via `url_launcher`, rating once resolved. Panel: `Support.jsx` — queue by priority, reply (push + email copy), resolve, FAQ editor. Priority comes from the chosen topic, raised by urgent words (FR10.11 asked for keywords only). Announcements (FR10.14) not built |
-| 9 | Data export & scheduled reports | **Partial** | Per-user export exists on the app side; no admin CSV/PDF export or scheduling |
+| 8 | Support & help | **Done** | `support` module + migration 030. App: Menu → Help & support — role-specific searchable FAQs (Urdu for workers), requests as a conversation with automatic phone diagnostics and an optional photo, call / email via `url_launcher`, rating once resolved. Panel: `Support.jsx` — queue by priority, reply (push + email copy), resolve, FAQ editor. Priority comes from the chosen topic, raised by urgent words (FR10.11 asked for keywords only). Announcements (FR10.14): migration 047, Announcements tab in `Support.jsx`, pushed through `notify()` when the window opens and shown as a banner on each role's home tab until dismissed; workers get the Urdu body |
+| 9 | Data export & scheduled reports | **Done** | `GET /admin/export` (users, finance, tasks, KPIs; CSV or PDF; range enforced in SQL; CNIC masked; every download audited) with export buttons on Dashboard, TaskInsights and FinancialOversight, and `ReportSchedules.jsx` + migration 048 for weekly/monthly email by the `send_scheduled_reports` job. The PDF uses `pdfkit` with Noto Naskh Arabic embedded (`backend/assets/fonts`, SIL OFL), so Urdu names print joined and right to left; cells mixing English and Urdu are split into one-script runs because pdfkit has no bidi. Naskh, not Nastaliq: fontkit crashes on Noto Nastaliq Urdu. Long cells are shortened in the PDF; the CSV has them in full |
 
 ## App wiring — corrected 2026-10-02
 
@@ -252,8 +296,7 @@ An audit found the manager and worker sides of the app far less wired than this 
 - Manager **Today** KPIs and the ledger's budget bar are computed from server data, not fixed text.
 - A failed load after sign-in now shows a banner instead of silently falling back to sample data.
 
-Still not wired: worker photo proof (needs an upload a worker may make without parcel access),
-budgets/vendors/export screens, and the AI chat. **Help & support is now real** (see Module 10 row 8). **Billing & plan is now real (beyond the SRS)**: Free /
+Still not wired: the AI chat (canned replies; Module 9). **Help & support is now real** (see Module 10 row 8). **Billing & plan is now real (beyond the SRS)**: Free /
 Pro with limits the server enforces (402 `PLAN_LIMIT`), Pro bought one prepaid month at a time through
 **Safepay's hosted checkout** (sandbox; card typed on Safepay's page), renewal reminders, admin grant
 from the web panel — see [BILLING-SETUP.md](BILLING-SETUP.md). **Security & devices is now real**: every phone
@@ -267,7 +310,7 @@ sign-out sheet.
 | Push notifications (FCM) | SI-6, CI-6, most ER rows | **Done.** `notify()` → FCM to every registered phone (`device_tokens`), urgent/general Android channels, taps open the matching screen. Firebase project configured ([PUSH-SETUP.md](PUSH-SETUP.md)): app (`google-services.json`) and backend key on the same project; verified 2026-10-18 — Google issues the key a token, FCM accepts a dry-run send, and the registered Android phone's token validates. iOS configured, unverified (needs a Mac, APNs key and `GoogleService-Info.plist`) |
 | Firebase Auth / Storage / Realtime DB | OE-7, SI-6 | **Deliberately not used** for auth — see [ARCHITECTURE.md](ARCHITECTURE.md#deliberate-divergences-from-the-srs). Storage still needed for photo proof and receipts |
 | File/photo upload | FR5.14, FR5.20, FR7.12, CI-4 | **Done.** `attachments` module stores task proof and expense receipts with GPS metadata, on a local volume by default or in an S3 bucket with `STORAGE_DRIVER=s3` ([STORAGE-SETUP.md](STORAGE-SETUP.md)) |
-| Urdu i18n + TTS/STT | CON-5, FR1.37, FR5.19, FR9.2 | **None.** Urdu strings are hardcoded, no localisation layer |
+| Urdu i18n + TTS/STT | CON-5, FR1.37, FR5.19, FR9.2 | **Partial.** Worker and shared screens localised (ARB, en/ur) with TTS read-aloud; landowner/manager screens still English-only literals; no STT (voice input) |
 | Live market prices (PASSCO) | FR2.10, ER13 | **Partial.** No public PASSCO API exists; AMIS.pk (Punjab mandis) is scraped every 6 h into `mandi_prices`, and each crop's Punjab price is the median FQP that day (18 of 21 crops). App screen `market_prices_screen.dart` shows the price, its status and every mandi's quote. Not covered: other provinces (national placeholder until an admin enters one), sugarcane/berseem/soybean, harvest-time price forecasting, input costs (still admin figures) |
 | AES-256 at-rest encryption | NFR-S3 | **Done for CNIC.** AES-256-GCM per value with a keyed lookup hash (migration 040, `pii.utils.js`); the API refuses to start without `PII_ENCRYPTION_KEY`. Admin CNIC search is exact-match only. Phone stays plaintext — it is the login identifier and the key for worker/invite matching. Passwords are bcrypt-hashed |
 | Offline caching for workers | OE-9, FR5.22 | **Done, and wider.** Every role's screens show the last-synced data offline (read cache in `ApiService.authGet`, per user, wiped on sign-out) with an "Offline · data from 2 h ago" banner. Field work queues on the phone (`data/offline/outbox.dart`) and syncs automatically: worker check-in/out (phone's time, bounded 48 h, marked `recorded_offline`), job ticks, proof photos, task submit, expenses with receipts, text and voice messages. Retries are safe (`Idempotency-Key`). Landowner approvals stay online-only |

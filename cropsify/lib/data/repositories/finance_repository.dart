@@ -149,18 +149,26 @@ class FinanceRepository {
     required String name,
     String? phone,
     String? paymentTerms,
+    String? notes,
   }) async {
     final res = await _api.authPost(ApiConfig.vendors, {
       'name': name.trim(),
       if (phone != null && phone.trim().isNotEmpty) 'phone': phone.trim(),
       if (paymentTerms != null && paymentTerms.trim().isNotEmpty)
         'paymentTerms': paymentTerms.trim(),
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
     });
     final data = res['data'] as Map<String, dynamic>;
     return VendorModel.fromJson(data['vendor'] as Map<String, dynamic>);
   }
 
   Future<void> removeVendor(String id) => _api.authDelete(ApiConfig.vendor(id));
+
+  /// Approved purchases from one vendor and their pricing per category (FR7.5).
+  Future<VendorHistory> vendorHistory(String id) async {
+    final res = await _api.authGet(ApiConfig.vendorExpenses(id));
+    return VendorHistory.fromJson(res['data'] as Map<String, dynamic>);
+  }
 
   // ── Reporting ─────────────────────────────────────────────────────────────
 
@@ -173,6 +181,24 @@ class FinanceRepository {
       params.isEmpty ? ApiConfig.financeSummary : '${ApiConfig.financeSummary}?${params.join('&')}',
     );
     return FinanceSummary.fromJson(res['data'] as Map<String, dynamic>);
+  }
+
+  /// Email the expense report to the landowner's own verified address (FR7.5).
+  /// The server builds it from the same rows as the summary, so its totals match
+  /// what the ledger shows for the same filters. A manager gets 403.
+  /// [format] is `csv` or `pdf`; both are built from the same rows.
+  Future<FinanceReportReceipt> emailReport(
+      {String? parcelId, String? season, String format = 'csv'}) async {
+    final params = <String>[
+      if (parcelId != null) 'parcelId=$parcelId',
+      if (season != null) 'season=${Uri.encodeComponent(season)}',
+      'format=$format',
+    ];
+    final res = await _api.authPost(
+      '${ApiConfig.financeExportEmail}?${params.join('&')}',
+      const {},
+    );
+    return FinanceReportReceipt.fromJson(res['data'] as Map<String, dynamic>);
   }
 
   ExpenseModel _expense(Map<String, dynamic> res) {

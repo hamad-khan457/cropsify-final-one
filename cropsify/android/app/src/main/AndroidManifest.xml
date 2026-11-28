@@ -78,5 +78,10 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
         </intent>
+        <!-- Read aloud (flutter_tts): the phone's text-to-speech engine is a
+             separate app, invisible on Android 11+ unless declared. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
     </queries>
 </manifest>

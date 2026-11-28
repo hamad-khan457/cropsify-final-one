@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
+import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -88,16 +89,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   bool get _changed => _detailsChanged || _areaChanged || _yearsChanged;
 
   /// English, or Urdu for a worker who chose it (see [AppState.workerUrdu]).
-  String _t(String en, String ur) => context.read<AppState>().workerUrdu ? ur : en;
+  AppLocalizations get l => AppLocalizations.of(context);
 
   Future<void> _save() async {
     final name = _name.text.trim();
     final errors = <String, String>{
-      if (name.length < 2) 'fullName': _t('Enter your name (at least 2 letters)', 'اپنا نام لکھیں (کم از کم 2 حروف)'),
-      if (_qualification.text.trim().length > 120) 'qualification': _t('Keep it under 120 characters', '120 حروف سے کم رکھیں'),
-      if (_area.text.trim().length > 200) 'location': _t('Keep it under 200 characters', '200 حروف سے کم رکھیں'),
+      if (name.length < 2) 'fullName': l.profileEnterNameAtLeast,
+      if (_qualification.text.trim().length > 120) 'qualification': l.profileKeepUnder120Characters,
+      if (_area.text.trim().length > 200) 'location': l.profileKeepUnder200Characters,
       if (_years.text.trim().isNotEmpty && (_typedYears == null || _typedYears! < 0 || _typedYears! > 80))
-        'yearsExperience': _t('Enter whole years, 0 to 80', 'پورے سال لکھیں، 0 سے 80 تک'),
+        'yearsExperience': l.profileEnterWholeYears0,
     };
     setState(() => _errors = errors);
     if (errors.isNotEmpty) return;
@@ -113,7 +114,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         );
       }
       if (!mounted) return;
-      showToast(context, _t('Profile saved', 'پروفائل محفوظ ہو گئی'));
+      showToast(context, l.profileProfileSaved);
       Navigator.of(context).pop();
     } on AppException catch (e) {
       if (!mounted) return;
@@ -122,7 +123,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           if (e.errorFor(f) != null) f: e.errorFor(f)!,
       };
       setState(() => _errors = fields);
-      if (fields.isEmpty) showToast(context, e.isNetwork ? _t('No connection — nothing was saved', 'سگنل نہیں — کچھ محفوظ نہیں ہوا') : e.message);
+      if (fields.isEmpty) showToast(context, e.isNetwork ? l.profileNoConnectionNothingWas : e.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -136,30 +137,27 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       context: context,
       backgroundColor: AppColors.paper,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(6))),
-      builder: (ctx) => Directionality(
-        textDirection: context.read<AppState>().workerUrdu ? TextDirection.rtl : TextDirection.ltr,
-        child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Kicker(_t('Profile picture', 'پروفائل تصویر'), size: 9, track: .2),
-              const SizedBox(height: 8),
-              _sheetRow(ctx, Icons.photo_camera_outlined, _t('Take a photo', 'تصویر کھینچیں'), 'camera'),
-              _sheetRow(ctx, Icons.photo_library_outlined, _t('Choose from gallery', 'گیلری سے چنیں'), 'gallery'),
-              if (hasPhoto)
-                _sheetRow(ctx, Icons.delete_outline, _t('Remove picture', 'تصویر ہٹائیں'), 'remove',
-                    color: AppColors.clay),
-            ],
-          ),
+      builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Kicker(l.profileProfilePicture, size: 9, track: .2),
+            const SizedBox(height: 8),
+            _sheetRow(ctx, Icons.photo_camera_outlined, l.profileTakePhoto, 'camera'),
+            _sheetRow(ctx, Icons.photo_library_outlined, l.profileChooseFromGallery, 'gallery'),
+            if (hasPhoto)
+              _sheetRow(ctx, Icons.delete_outline, l.profileRemovePicture, 'remove',
+                  color: AppColors.clay),
+          ],
         ),
       ),
-      ),
+    ),
     );
     if (choice == null || !mounted) return;
-    if (choice == 'remove') return _runPhoto(() => context.read<AppState>().removeProfilePhoto(), _t('Picture removed', 'تصویر ہٹا دی گئی'));
+    if (choice == 'remove') return _runPhoto(() => context.read<AppState>().removeProfilePhoto(), l.profilePictureRemoved);
 
     final source = choice == 'camera' ? ImageSource.camera : ImageSource.gallery;
     XFile? file;
@@ -170,14 +168,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         showToast(
             context,
             choice == 'camera'
-                ? _t('Could not open the camera', 'کیمرہ نہیں کھل سکا')
-                : _t('Could not open the gallery', 'گیلری نہیں کھل سکی'));
+                ? l.profileCouldNotOpenCamera
+                : l.profileCouldNotOpenGallery);
       }
       return;
     }
     if (file == null || !mounted) return;
     final path = file.path;
-    await _runPhoto(() => context.read<AppState>().setProfilePhoto(path), _t('Picture updated', 'تصویر بدل گئی'));
+    await _runPhoto(() => context.read<AppState>().setProfilePhoto(path), l.profilePictureUpdated);
   }
 
   Future<void> _runPhoto(Future<void> Function() action, String done) async {
@@ -187,7 +185,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       if (mounted) showToast(context, done);
     } on AppException catch (e) {
       if (mounted) {
-        showToast(context, e.isNetwork ? _t('No connection — the picture was not changed', 'سگنل نہیں — تصویر نہیں بدلی') : (e.errorFor('file') ?? e.message));
+        showToast(context, e.isNetwork ? l.profileNoConnectionPictureWas : (e.errorFor('file') ?? e.message));
       }
     } finally {
       if (mounted) setState(() => _photoBusy = false);
@@ -242,148 +240,143 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     TextStyle note() => ur
         ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
         : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5);
-    return Directionality(
-      textDirection: ur ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(title: _t('Edit profile', 'پروفائل میں تبدیلی'), onBack: () => Navigator.of(context).maybePop()),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 10, 22, 30),
-                children: [
-                  Center(
-                    child: GestureDetector(
-                      onTap: _photoBusy ? null : _choosePhoto,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          const ProfileAvatar(size: 96, initialsSize: 32),
-                          if (_photoBusy)
-                            Positioned.fill(
-                              child: Container(
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.paper.withOpacity(.7)),
-                                child: const Center(
-                                  child: SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-                                ),
-                              ),
-                            ),
-                          Positioned(
-                            right: -2,
-                            bottom: -2,
+    return Scaffold(
+    backgroundColor: AppColors.paper,
+    body: SafeArea(
+      child: Column(
+        children: [
+          SubScreenHeader(title: l.menuEditProfile, onBack: () => Navigator.of(context).maybePop()),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(22, 10, 22, 30),
+              children: [
+                Center(
+                  child: GestureDetector(
+                    onTap: _photoBusy ? null : _choosePhoto,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        const ProfileAvatar(size: 96, initialsSize: 32),
+                        if (_photoBusy)
+                          Positioned.fill(
                             child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.forest,
-                                border: Border.all(color: AppColors.paper, width: 2),
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.paper.withOpacity(.7)),
+                              child: const Center(
+                                child: SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
                               ),
-                              child: const Icon(Icons.photo_camera_outlined, size: 15, color: AppColors.cream),
                             ),
                           ),
-                        ],
-                      ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppColors.forest,
+                              border: Border.all(color: AppColors.paper, width: 2),
+                            ),
+                            child: const Icon(Icons.photo_camera_outlined, size: 15, color: AppColors.cream),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Center(
-                    child: TextButton(
-                      onPressed: _photoBusy ? null : _choosePhoto,
-                      child: Text(
-                          app.user?.photoId == null
-                              ? _t('Add a picture', 'تصویر لگائیں')
-                              : _t('Change picture', 'تصویر بدلیں'),
-                          style: ur
-                              ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.6)
-                              : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
-                    ),
+                ),
+                const SizedBox(height: 10),
+                Center(
+                  child: TextButton(
+                    onPressed: _photoBusy ? null : _choosePhoto,
+                    child: Text(
+                        app.user?.photoId == null
+                            ? l.profileAddPicture
+                            : l.profileChangePicture,
+                        style: ur
+                            ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.6)
+                            : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
                   ),
-                  const SizedBox(height: 18),
-                  UnderlineField(
-                    label: _t('Full name', 'پورا نام'),
-                    hint: _t('Your name', 'آپ کا نام'),
-                    controller: _name,
-                    error: _errors['fullName'],
-                    onChanged: (_) => setState(() => _errors = const {}),
-                  ),
+                ),
+                const SizedBox(height: 18),
+                UnderlineField(
+                  label: l.profileFullName,
+                  hint: l.profileYourName,
+                  controller: _name,
+                  error: _errors['fullName'],
+                  onChanged: (_) => setState(() => _errors = const {}),
+                ),
+                const SizedBox(height: 24),
+                UnderlineField(
+                  label: l.profileQualification,
+                  hint: l.profileEGBscHons,
+                  controller: _qualification,
+                  error: _errors['qualification'],
+                  onChanged: (_) => setState(() => _errors = const {}),
+                ),
+                const SizedBox(height: 7),
+                Text(l.profileEducationFarmingExperienceOptional,
+                    style: note()),
+                if (_hasArea) ...[
                   const SizedBox(height: 24),
                   UnderlineField(
-                    label: _t('Qualification', 'تعلیم یا مہارت'),
-                    hint: _t('e.g. BSc (Hons) Agriculture', 'مثلاً میٹرک، ٹریکٹر چلانا'),
-                    controller: _qualification,
-                    error: _errors['qualification'],
+                    label: l.profileArea,
+                    hint: l.profileEGShujabadMultan,
+                    controller: _area,
+                    error: _errors['location'],
                     onChanged: (_) => setState(() => _errors = const {}),
                   ),
                   const SizedBox(height: 7),
-                  Text(_t('Your education or farming experience. Optional.', 'آپ کی تعلیم یا کھیتی کا ہنر۔ اختیاری۔'),
+                  Text(
+                      app.role == 'worker'
+                          ? l.profileWhereLookWorkTown
+                          : 'Where you work — town and district. Landowners see it, and workers near it are suggested to you.',
                       style: note()),
-                  if (_hasArea) ...[
-                    const SizedBox(height: 24),
-                    UnderlineField(
-                      label: _t('Area', 'علاقہ'),
-                      hint: _t('e.g. Shujabad, Multan', 'مثلاً شجاع آباد، ملتان'),
-                      controller: _area,
-                      error: _errors['location'],
-                      onChanged: (_) => setState(() => _errors = const {}),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                        app.role == 'worker'
-                            ? _t('Where you look for work — town and district. Managers near you find you by it.',
-                                'جہاں آپ کام ڈھونڈتے ہیں — قصبہ اور ضلع۔ قریب کے مینیجر آپ کو اسی سے ڈھونڈتے ہیں۔')
-                            : 'Where you work — town and district. Landowners see it, and workers near it are suggested to you.',
-                        style: note()),
-                    const SizedBox(height: 24),
-                    UnderlineField(
-                      label: _t('Experience (years)', 'تجربہ (سال)'),
-                      hint: _t('e.g. 5', 'مثلاً 5'),
-                      controller: _years,
-                      keyboardType: TextInputType.number,
-                      error: _errors['yearsExperience'],
-                      onChanged: (_) => setState(() => _errors = const {}),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                        app.role == 'worker'
-                            ? _t('How many years you have worked on farms. Shown to managers hiring.',
-                                'آپ نے کتنے سال کھیتوں میں کام کیا۔ کام دینے والے مینیجر یہ دیکھتے ہیں۔')
-                            : 'How many years you have managed farms. Shown to landowners choosing a manager.',
-                        style: note()),
-                  ],
-                  const SizedBox(height: 26),
-                  PrimaryButton(
-                    label: _saving ? _t('Saving', 'محفوظ ہو رہا ہے') : _t('Save changes', 'محفوظ کریں'),
-                    loading: _saving,
-                    onTap: _saving || !_changed ? null : _save,
+                  const SizedBox(height: 24),
+                  UnderlineField(
+                    label: l.profileExperienceYears,
+                    hint: l.profileEG5,
+                    controller: _years,
+                    keyboardType: TextInputType.number,
+                    error: _errors['yearsExperience'],
+                    onChanged: (_) => setState(() => _errors = const {}),
                   ),
-                  const SizedBox(height: 34),
-                  Kicker(_t('Sign-in details', 'سائن ان کی تفصیل'), size: 9, track: .2),
-                  const SizedBox(height: 6),
-                  _accountRow(
-                    Icons.mail_outline,
-                    _t('Email', 'ای میل'),
-                    app.user?.email ?? '',
-                    () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateEmailScreen())),
-                  ),
-                  _accountRow(
-                    Icons.lock_outline,
-                    _t('Password', 'پاس ورڈ'),
-                    _t('Change', 'بدلیں'),
-                    () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                      app.role == 'worker'
+                          ? l.profileHowManyYearsHave
+                          : 'How many years you have managed farms. Shown to landowners choosing a manager.',
+                      style: note()),
                 ],
-              ),
+                const SizedBox(height: 26),
+                PrimaryButton(
+                  label: _saving ? l.profileSaving : l.profileSaveChanges,
+                  loading: _saving,
+                  onTap: _saving || !_changed ? null : _save,
+                ),
+                const SizedBox(height: 34),
+                Kicker(l.profileSignInDetails, size: 9, track: .2),
+                const SizedBox(height: 6),
+                _accountRow(
+                  Icons.mail_outline,
+                  l.profileEmail,
+                  app.user?.email ?? '',
+                  () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateEmailScreen())),
+                ),
+                _accountRow(
+                  Icons.lock_outline,
+                  l.profilePassword,
+                  l.profileChange,
+                  () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
-    );
+  );
   }
 }

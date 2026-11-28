@@ -226,8 +226,13 @@ const platformActivity = () => insights.platformActivity();
  */
 async function jobHealth() {
   const { JOBS } = require('../../jobs');
+  const settings = require('../settings/settings.service');
   const runs = await insights.jobHealth();
   const byName = Object.fromEntries(runs.map((r) => [r.job_name, r]));
+  const off = new Set();
+  for (const [name, job] of Object.entries(JOBS)) {
+    if (job.flag && !(await settings.get(job.flag))) off.add(name);
+  }
 
   return Object.entries(JOBS).map(([name, job]) => {
     const last = byName[name];
@@ -241,6 +246,8 @@ async function jobHealth() {
       status: last ? last.status : 'never run',
       detail: last ? last.detail : null,
       ageMinutes,
+      // An admin switched it off (system settings): it still runs, says so, and skips.
+      switchedOff: off.has(name),
       // Twice the interval, so one slow run is not reported as a fault.
       stale: ageMinutes === null || ageMinutes > job.everyMinutes * 2,
     };

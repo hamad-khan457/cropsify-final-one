@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../l10n/app_localizations.dart';
+import '../widgets/assistant_bubble.dart';
 import '../widgets/common.dart';
 
 class AiChatScreen extends StatefulWidget {
@@ -41,6 +43,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
     final app = context.watch<AppState>();
     final l = app.langPack;
     final rtl = app.lang == 'ur';
+    // Follow the answer down while it is being written.
+    if (app.chat.isNotEmpty && app.chat.last.pending) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (scroll.hasClients) scroll.jumpTo(scroll.position.maxScrollExtent);
+      });
+    }
 
     return Directionality(
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
@@ -66,6 +74,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
                         ],
                       ),
                     ),
+                    IconButton(
+                      tooltip: AppLocalizations.of(context).assistantNewChat,
+                      onPressed: app.aiTyping ? null : app.newChat,
+                      icon: const Icon(Icons.add_comment_outlined, size: 18, color: AppColors.forest),
+                    ),
+                    const SizedBox(width: 4),
                     OutlinedButton(
                       onPressed: app.toggleLang,
                       style: OutlinedButton.styleFrom(
@@ -97,27 +111,14 @@ class _AiChatScreenState extends State<AiChatScreen> {
                           return const Padding(padding: EdgeInsets.only(bottom: 16, left: 2), child: _TypingDots());
                         }
                         final m = app.chat[i];
+                        if (m.pending && m.text.isEmpty) return const SizedBox.shrink();
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 16),
-                          child: Align(
-                            alignment: m.me ? Alignment.centerRight : Alignment.centerLeft,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                                decoration: BoxDecoration(
-                                  color: m.me ? AppColors.forest : AppColors.card,
-                                  border: Border.all(color: m.me ? AppColors.forest : AppColors.line),
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                                child: Text(
-                                  m.text,
-                                  style: rtl
-                                      ? AppText.urdu(size: 15, color: m.me ? AppColors.cream : AppColors.ink)
-                                      : AppText.sans(size: 13.5, color: m.me ? AppColors.cream : AppColors.ink, weight: FontWeight.w400, height: 1.55),
-                                ),
-                              ),
-                            ),
+                          child: AssistantBubble(
+                            message: m,
+                            maxWidth: MediaQuery.of(context).size.width * .72,
+                            // Only the latest question's choices can still be answered.
+                            onOption: i == app.chat.length - 1 && !app.aiTyping ? _send : null,
                           ),
                         );
                       },

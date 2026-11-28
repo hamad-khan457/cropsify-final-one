@@ -230,15 +230,22 @@ class MyPay {
 
 /// One month's star rating from the landowner (`GET /managers/:id/ratings`).
 class ManagerReview {
+  /// The rating's id — what a report about its note names.
+  final String? id;
   final DateTime? month;
   final int stars;
   final String? note;
 
-  const ManagerReview({required this.stars, this.month, this.note});
+  /// A moderator hid the note (FE-2): [note] is null, the stars still count.
+  final bool noteHidden;
+
+  const ManagerReview({required this.stars, this.id, this.month, this.note, this.noteHidden = false});
 
   factory ManagerReview.fromJson(Map<String, dynamic> j) => ManagerReview(
+        id: j['id'] == null ? null : '${j['id']}',
         month: _date(j['month']),
         stars: _i(j['stars']),
         note: j['note'] as String?,
+        noteHidden: j['hidden_at'] != null,
       );
 }

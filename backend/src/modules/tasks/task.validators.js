@@ -25,6 +25,8 @@ const createTaskValidator = [
     .withMessage('blockedBy must be a valid task id'),
   body('recurrence').optional().isIn(RECURRENCES)
     .withMessage(`recurrence must be one of: ${RECURRENCES.join(', ')}`),
+  body('scanId').optional({ nullable: true }).isUUID()
+    .withMessage('scanId must be a valid scan id'),
 ];
 
 const updateTaskValidator = [
@@ -79,6 +81,17 @@ const updateSubtaskValidator = [
   body('isDone').optional().isBoolean().withMessage('isDone must be true or false'),
 ];
 
+// The worker's own job: the next step, and the photo on the final one.
+const jobStepValidator = [
+  ...subtaskIdValidator,
+  body('step').isInt({ min: 1, max: 100 }).withMessage('Say which step is done').toInt(),
+];
+
+const jobProofValidator = [
+  ...subtaskIdValidator,
+  body('attachmentId').isUUID().withMessage('Take the photo first'),
+];
+
 const attachProofValidator = [
   ...taskIdValidator,
   body('attachmentId').isUUID().withMessage('A valid attachmentId is required'),
@@ -116,5 +129,6 @@ module.exports = {
   taskIdValidator, createTaskValidator, updateTaskValidator, statusValidator,
   submitValidator, rejectValidator, subtaskValidator, subtaskIdValidator,
   updateSubtaskValidator, attachProofValidator, listTasksValidator, reportValidator,
+  jobStepValidator, jobProofValidator,
   templateValidator, PRIORITIES, STATUSES, RECURRENCES,
 };

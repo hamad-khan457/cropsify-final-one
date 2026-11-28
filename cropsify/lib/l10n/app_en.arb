@@ -1,0 +1,580 @@
+{
+  "@@locale": "en",
+  "jobStepDone": "Done",
+  "jobStepLocked": "Finish the step above first",
+  "jobTakePhoto": "Take a photo of the finished work",
+  "jobPhotoAfterSteps": "Finish every step, then take the photo",
+  "jobPhotoSent": "Photo sent with its location",
+  "jobPhotoQueued": "Photo saved — it will be sent when there is signal",
+  "jobPhotoOutside": "This photo was taken outside the farm — your manager will see that",
+  "jobRetakePhoto": "Take again",
+  "jobNeedsGps": "Turn on location (GPS) and take the photo again",
+  "jobCameraFailed": "Could not open the camera",
+  "jobCompleteHint": "Do every step and take the photo to finish the job",
+  "jobStepsProgress": "{done} of {total} steps done",
+  "@jobStepsProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "reportAction": "Report",
+  "reportMessageTitle": "Report this message",
+  "reportPhotoTitle": "Report this photo",
+  "reportCommentTitle": "Report this comment",
+  "reportHint": "A moderator will look at it. The other person is not told who reported it.",
+  "reportReasonAbuse": "Abusive or insulting",
+  "reportReasonThreat": "Threatening",
+  "reportReasonSpam": "Spam or a scam",
+  "reportReasonOther": "Something else",
+  "reportDetailsHint": "Add details (optional)",
+  "reportSend": "Send report",
+  "reportSent": "Thanks — a moderator will look at it",
+  "reportAlready": "You have already reported this",
+  "moderationHiddenMessage": "Removed by a moderator",
+  "moderationNoticesTitle": "Moderation notices",
+  "moderationNoticesEmpty": "Nothing here. A notice appears if a moderator warns you or hides something you wrote.",
+  "moderationWarned": "Warning",
+  "moderationHidden": "Hidden",
+  "moderationAppeal": "Appeal",
+  "moderationAppealHint": "Say why the decision is wrong. You can appeal only once.",
+  "moderationAppealSend": "Send appeal",
+  "moderationAppealSent": "Appeal sent — a moderator will review it",
+  "moderationAppealWaiting": "Appeal under review",
+  "moderationAppealUpheld": "Appeal not accepted",
+  "moderationAppealOverturned": "Appeal accepted",
+  "moderationTooShort": "Write at least 5 characters",
+  "announcementDismiss": "Dismiss",
+  "feedbackAboutMeTitle": "Feedback about me",
+  "feedbackEmpty": "No written feedback yet.",
+  "workerToday": "Today",
+  "workerTasks": "Tasks",
+  "workerAttend": "Attend",
+  "workerWallet": "Wallet",
+  "workerMessages": "Messages",
+  "workerKicker": "Worker",
+  "todayNoConnection": "No connection",
+  "todayNoManagerHasAdded": "No manager has added you to a farm yet. Ask your manager to register you with this phone number — or add your area in Edit profile so managers near you can find and hire you.",
+  "todayCheckedIn": "Checked in",
+  "todayYouAreCheckedOut": "You are checked out",
+  "todaySince": "Since",
+  "todayInOut": "Today: in {workerSince}, out {checkedOutAt}",
+  "@todayInOut": {
+    "placeholders": {
+      "workerSince": {},
+      "checkedOutAt": {}
+    }
+  },
+  "todayCheckOut": "Check out",
+  "todayCheckIn": "Check in",
+  "todayTodaysTasks": "Today's tasks",
+  "todayViewAll": "VIEW ALL",
+  "todayNoJobsGivenYet": "No jobs given to you yet. When your manager assigns one, it appears here.",
+  "todayEarnedMonth": "EARNED THIS MONTH",
+  "todayDaysWorked": "days worked",
+  "todayNotCheckedIn": "Not checked in",
+  "todayOnSiteSample": "On-site · Chak 12 North",
+  "todaySavedPhoneSentWhen": "Saved on the phone — sent when there is signal",
+  "todayOnSite": "On-site",
+  "todayOutsideFarmBoundaryManager": "Outside the farm boundary — your manager can see it",
+  "todayLocationNotVerified": "Location not verified",
+  "todayCheckedInVerified": "Checked in — location verified",
+  "todayCheckedInOutside": "Checked in, but outside the farm boundary — your manager has been told",
+  "todayCheckedInNoGps": "Checked in — GPS was unavailable, so the location is unconfirmed",
+  "todayQueuedIn": "No signal — check-in saved on the phone with this time, it will be sent when you are back online",
+  "todayQueuedOut": "No signal — check-out saved with this time, it will be sent when you are back online",
+  "todayCheckedOutToast": "Checked out",
+  "todayNotRegistered": "You are not on a farm’s roster yet — ask your manager to register you with this phone number",
+  "tasksMyTasks": "My Tasks",
+  "tasksNoJobsGivenYet": "No jobs given to you yet. When your manager assigns one, it appears here.",
+  "attendanceAttendance": "Attendance",
+  "attendanceMarkedAutomaticallyGpsCheck": "Marked automatically by GPS check-in on the Today screen.",
+  "attendanceNoAttendanceRecordedMonth": "No attendance recorded this month yet.",
+  "attendancePresent": "PRESENT",
+  "attendanceLeave": "LEAVE",
+  "walletDailyWage": "DAILY WAGE",
+  "walletDaysWorked": "DAYS WORKED",
+  "walletHowWasWorkedOut": "How this was worked out",
+  "walletOutsideDays": "{wageLocationMismatches} day(s) this month were recorded outside the farm boundary.",
+  "@walletOutsideDays": {
+    "placeholders": {
+      "wageLocationMismatches": {}
+    }
+  },
+  "walletRecentPayments": "Recent payments",
+  "walletNoPaymentsYet": "No payments yet.",
+  "jobInstructions": "Instructions",
+  "jobGetDirections": "Get directions",
+  "jobAddPhoto": "Add photo",
+  "jobGpsTimeStampedAutomatically": "GPS & TIME STAMPED AUTOMATICALLY",
+  "jobProofSubmittedWaitingReview": "Proof submitted — waiting for review",
+  "jobMarkedDoneManagerCheck": "Marked done — your manager will check it",
+  "jobApprovedLandowner": "Approved by landowner",
+  "jobManagerFeedback": "MANAGER FEEDBACK",
+  "jobStartTask": "Start task",
+  "jobSubmitPhotoProof": "Submit photo proof",
+  "jobCouldNotSaveTry": "Could not save. Try again.",
+  "jobNotDoneYet": "Not done yet",
+  "jobMarkDone": "Mark done",
+  "menuOn": "On",
+  "menuOff": "Off",
+  "menuOffline": "Offline",
+  "menuWaiting": "{outboxCount} waiting",
+  "@menuWaiting": {
+    "placeholders": {
+      "outboxCount": {}
+    }
+  },
+  "menuUpToDate": "Up to date",
+  "menuSignInToEditProfile": "Sign in to edit your profile",
+  "menuEditProfile": "Edit profile",
+  "menuSignOut": "Sign out",
+  "profileEnterNameAtLeast": "Enter your name (at least 2 letters)",
+  "profileKeepUnder120Characters": "Keep it under 120 characters",
+  "profileKeepUnder200Characters": "Keep it under 200 characters",
+  "profileEnterWholeYears0": "Enter whole years, 0 to 80",
+  "profileProfileSaved": "Profile saved",
+  "profileNoConnectionNothingWas": "No connection — nothing was saved",
+  "profileProfilePicture": "Profile picture",
+  "profileTakePhoto": "Take a photo",
+  "profileChooseFromGallery": "Choose from gallery",
+  "profileRemovePicture": "Remove picture",
+  "profilePictureRemoved": "Picture removed",
+  "profileCouldNotOpenCamera": "Could not open the camera",
+  "profileCouldNotOpenGallery": "Could not open the gallery",
+  "profilePictureUpdated": "Picture updated",
+  "profileNoConnectionPictureWas": "No connection — the picture was not changed",
+  "profileAddPicture": "Add a picture",
+  "profileChangePicture": "Change picture",
+  "profileFullName": "Full name",
+  "profileYourName": "Your name",
+  "profileQualification": "Qualification",
+  "profileEGBscHons": "e.g. BSc (Hons) Agriculture",
+  "profileEducationFarmingExperienceOptional": "Your education or farming experience. Optional.",
+  "profileArea": "Area",
+  "profileEGShujabadMultan": "e.g. Shujabad, Multan",
+  "profileWhereLookWorkTown": "Where you look for work — town and district. Managers near you find you by it.",
+  "profileExperienceYears": "Experience (years)",
+  "profileEG5": "e.g. 5",
+  "profileHowManyYearsHave": "How many years you have worked on farms. Shown to managers hiring.",
+  "profileSaving": "Saving",
+  "profileSaveChanges": "Save changes",
+  "profileSignInDetails": "Sign-in details",
+  "profileEmail": "Email",
+  "profilePassword": "Password",
+  "profileChange": "Change",
+  "settingsCouldNotLoadSaved": "Could not load your saved preferences",
+  "settingsCouldNotSaveCheck": "Could not save — check your connection",
+  "settingsSyncing": "Syncing…",
+  "settingsWaiting": "{itemsCount} waiting",
+  "@settingsWaiting": {
+    "placeholders": {
+      "itemsCount": {}
+    }
+  },
+  "settingsStatus": "Status — {status}",
+  "@settingsStatus": {
+    "placeholders": {
+      "status": {}
+    }
+  },
+  "settingsNotSyncedYet": "Not synced yet",
+  "settingsLastSynced": "Last synced {value}",
+  "@settingsLastSynced": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsWaitingOnPhone": "Waiting on this phone · {itemsCount}",
+  "@settingsWaitingOnPhone": {
+    "placeholders": {
+      "itemsCount": {}
+    }
+  },
+  "settingsSavedWillSend": "Saved {value} · will send automatically",
+  "@settingsSavedWillSend": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsRetry": "Retry",
+  "settingsDiscard": "Discard",
+  "settingsSyncNow": "Sync now",
+  "settingsSignInToLoad": "Sign in to load your farm’s data",
+  "settingsAlreadySyncing": "Already syncing",
+  "settingsStillOfflineEverythingStays": "Still offline — everything stays saved on the phone",
+  "settingsUpToDateReloaded": "Up to date — reloaded from the server",
+  "settingsDiscardThis": "Discard this?",
+  "settingsDiscardWarning": "“{label}” will not be sent and cannot be recovered.",
+  "@settingsDiscardWarning": {
+    "placeholders": {
+      "label": {}
+    }
+  },
+  "settingsKeep": "Keep",
+  "settingsTodayClock": "today, {clock}",
+  "@settingsTodayClock": {
+    "placeholders": {
+      "clock": {}
+    }
+  },
+  "settingsYesterdayClock": "yesterday, {clock}",
+  "@settingsYesterdayClock": {
+    "placeholders": {
+      "clock": {}
+    }
+  },
+  "settingsConnectInternetSeeDevices": "Connect to the internet to see the devices logged in to your account.",
+  "settingsWhereLoggedIn": "Where you’re logged in",
+  "settingsTryAgain": "Try again",
+  "settingsPhoneStaysLoggedOthers": "This phone stays logged in. The others are sent to their login screen straight away.",
+  "settingsOnlyPhoneLoggedAccount": "Only this phone is logged in to your account.",
+  "settingsLogOutDevice": "Log out of this device",
+  "settingsLocationUnknown": "Location unknown",
+  "settingsThisDevice": "This device",
+  "settingsLoggedInAt": "Logged in {value}",
+  "@settingsLoggedInAt": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsLastActive": "Last active {value}",
+  "@settingsLastActive": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "settingsNotLogOutChange": "Not you? Log it out and change your password.",
+  "settingsLogOut": "Log out",
+  "settingsDeviceLoggedOut": "{model} has been logged out",
+  "@settingsDeviceLoggedOut": {
+    "placeholders": {
+      "model": {}
+    }
+  },
+  "settingsNoConnectionTryAgain": "No connection — try again when online",
+  "settingsEveryDeviceExceptPhone": "Every device except this phone will be logged out straight away.",
+  "settingsCancel": "Cancel",
+  "settingsActivityUnknown": "activity unknown",
+  "settingsActiveNow": "Active now",
+  "settingsMinutesAgo": "{inMinutes} min ago",
+  "@settingsMinutesAgo": {
+    "placeholders": {
+      "inMinutes": {}
+    }
+  },
+  "settingsHoursAgo": "{inHours} h ago",
+  "@settingsHoursAgo": {
+    "placeholders": {
+      "inHours": {}
+    }
+  },
+  "settingsYesterday": "yesterday",
+  "settingsDaysAgo": "{inDays} days ago",
+  "@settingsDaysAgo": {
+    "placeholders": {
+      "inDays": {}
+    }
+  },
+  "passwordEnterCurrentPassword": "Enter your current password.",
+  "passwordChoosePasswordDifferentFrom": "Choose a password different from your current one.",
+  "passwordPasswordChanged": "Password changed",
+  "passwordNoConnectionPasswordWas": "No connection — the password was not changed",
+  "passwordChangePassword": "Change password",
+  "passwordOnceHaveChosenNew": "Once you have chosen a new password from the email link, enter it below as your current password.",
+  "passwordCurrentPassword": "Current password",
+  "passwordForgotPassword": "Forgot password?",
+  "passwordNewPassword": "New password",
+  "passwordAtLeast8Characters": "At least 8 characters",
+  "passwordConfirmNewPassword": "Confirm new password",
+  "passwordTypeAgain": "Type it again",
+  "passwordUse8MoreCharacters": "Use 8 or more characters with at least one capital letter and one number.",
+  "emailThatAlreadyEmail": "That is already your email.",
+  "emailEnterPassword": "Enter your password.",
+  "emailCodeSent": "Code sent to {sentTo}",
+  "@emailCodeSent": {
+    "placeholders": {
+      "sentTo": {}
+    }
+  },
+  "emailEnter6DigitCode": "Enter the 6-digit code.",
+  "emailUpdated": "Email updated — sign in with {sentTo} from now on",
+  "@emailUpdated": {
+    "placeholders": {
+      "sentTo": {}
+    }
+  },
+  "emailNoConnectionTryAgain": "No connection — try again when you have signal",
+  "emailChangeEmail": "Change email",
+  "emailNewEmail": "New email",
+  "emailYourCurrentPassword": "Your current password",
+  "emailCode": "Code",
+  "emailSendNewCode": "Send a new code",
+  "emailUseDifferentEmail": "Use a different email",
+  "emailSending": "Sending",
+  "emailChecking": "Checking",
+  "emailSendCode": "Send code",
+  "emailConfirmNewEmail": "Confirm new email",
+  "helpNoConnectionAnswersLoad": "No connection — the answers will load when you are back online. You can still call or email us.",
+  "helpNoPhoneAppFound": "No phone app found — call {phone}",
+  "@helpNoPhoneAppFound": {
+    "placeholders": {
+      "phone": {}
+    }
+  },
+  "helpNoEmailAppFound": "No email app found — write to {email}",
+  "@helpNoEmailAppFound": {
+    "placeholders": {
+      "email": {}
+    }
+  },
+  "helpSignInToSend": "Sign in to send us a request — or call or email us",
+  "helpNoConnectionCallEmail": "No connection — call or email us instead",
+  "helpMessageSupport": "Message support",
+  "helpNeedsConnectionCallEmail": "Needs a connection — call or email instead",
+  "helpWeReplyHereApp": "We reply here in the app",
+  "helpCallUs": "Call us",
+  "helpEmailUs": "Email us",
+  "helpRequests": "Your requests",
+  "helpQuestionsHaveSentUs": "Questions you have sent us, and our replies",
+  "helpOpenRequests": "{supportActive} open — tap to see replies",
+  "@helpOpenRequests": {
+    "placeholders": {
+      "supportActive": {}
+    }
+  },
+  "helpStillNeedHelp": "Still need help?",
+  "helpReportProblem": "Report a problem",
+  "helpSomethingNotWorkingPhones": "Something not working? Your phone’s details are sent with it",
+  "helpSearchHelpEG": "Search help — e.g. password, attendance",
+  "helpNoAnswersQueryYet": "No answers for “{query}” yet. Ask us below — we usually reply within a working day.",
+  "@helpNoAnswersQueryYet": {
+    "placeholders": {
+      "query": {}
+    }
+  },
+  "ticketChooseWhatAbout": "Choose what this is about",
+  "ticketGiveShortTitle": "Give it a short title",
+  "ticketTellUsLittleMore": "Tell us a little more (at least 10 characters)",
+  "ticketRequestRefSentWe": "Request #{ref} sent — we will reply here",
+  "@ticketRequestRefSentWe": {
+    "placeholders": {
+      "ref": {}
+    }
+  },
+  "ticketNoConnectionNothingWas": "No connection — nothing was sent. Try again, or call or email us.",
+  "ticketWeUsuallyReplyWithin": "We usually reply within a working day",
+  "ticketWhatAbout": "What is it about?",
+  "ticketTitle": "Title",
+  "ticketEGAppCloses": "e.g. App closes when I open the map",
+  "ticketEGCannotAdd": "e.g. Cannot add a worker",
+  "ticketTheseMightAnswer": "These might answer it",
+  "ticketTellUsMore": "Tell us more",
+  "ticketWhatWereDoingWhat": "What were you doing, and what happened? Did it happen more than once?",
+  "ticketWhatDoNeedHelp": "What do you need help with?",
+  "ticketPhotoScreenshotOptional": "Photo or screenshot (optional)",
+  "ticketCamera": "Camera",
+  "ticketGallery": "Gallery",
+  "ticketSending": "Sending…",
+  "ticketSendCropsify": "Send to Cropsify",
+  "ticketNoConnectionShowingWhat": "No connection — showing what was last loaded.",
+  "ticketNoConnectionMessageWas": "No connection — your message was not sent",
+  "ticketThankThatHelpsUs": "Thank you — that helps us improve",
+  "ticketRequest": "Request",
+  "ticketRequestRef": "Request #{ref}",
+  "@ticketRequestRef": {
+    "placeholders": {
+      "ref": {}
+    }
+  },
+  "ticketWeHaveRepliedAnswer": "We have replied — answer below if you need more help.",
+  "ticketCropsifyTeamGetNotification": "With the Cropsify team. You will get a notification when we reply.",
+  "ticketCropsifySupport": "Cropsify support",
+  "ticketRating": "Your rating",
+  "ticketHowDidWeDo": "How did we do?",
+  "ticketAnythingWeCouldDo": "Anything we could do better? (optional)",
+  "ticketSendRating": "Send rating",
+  "ticketPhotoAttached": "Photo attached",
+  "ticketWriteAgainReopen": "Write again to reopen…",
+  "ticketWriteReply": "Write a reply…",
+  "ticketsConnectInternetSeeRequests": "Connect to the internet to see your requests.",
+  "ticketsHelpSupport": "Help & support",
+  "ticketsNoRequestsYet": "No requests yet",
+  "ticketsWhenMessageUsConversation": "When you message us, the conversation appears here.",
+  "ticketsNewRequest": "New request",
+  "ticketsSupport": "Support: ",
+  "ticketsYou": "You: ",
+  "ticketsYesterday": "Yesterday",
+  "workerSwitchLanguage": "اردو",
+  "statusAssigned": "Assigned",
+  "statusPendingReview": "Pending review",
+  "statusInProgress": "In progress",
+  "statusSubmitted": "Submitted",
+  "statusDone": "Done",
+  "statusApproved": "Approved",
+  "statusRejected": "Rejected",
+  "todayGreeting": "Assalam-o-alaikum, {name}",
+  "@todayGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "todayGreetingPlain": "Assalam-o-alaikum",
+  "todayGpsAttendance": "GPS ATTENDANCE",
+  "listenTooltip": "Listen",
+  "listenNoVoice": "This phone has no voice for this language",
+  "listenFailed": "Could not read aloud on this phone",
+  "listenNoUrduTitle": "This phone has no Urdu voice",
+  "listenNoUrduBody": "To read aloud in Urdu, the phone needs an Urdu voice. Install Google Speech Services, then open Text-to-speech in the phone's settings and download the Urdu voice. Until then this button reads nothing.",
+  "listenNotNow": "Not now",
+  "listenInstallVoice": "Install voice",
+  "speakTodayJobs": "{count, plural, =0{No jobs today} =1{One job today} other{{count} jobs today}}",
+  "@speakTodayJobs": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "speakTasks": "{count, plural, =0{You have no jobs yet} =1{You have one job} other{You have {count} jobs}}",
+  "@speakTasks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "speakDaysPresent": "{count, plural, =0{No days recorded this month} =1{One day present this month} other{{count} days present this month}}",
+  "@speakDaysPresent": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "speakEarned": "Earned this month: {amount} rupees",
+  "@speakEarned": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "speakDailyWage": "Daily wage: {amount} rupees",
+  "@speakDailyWage": {
+    "placeholders": {
+      "amount": {
+        "type": "int"
+      }
+    }
+  },
+  "speakDaysWorked": "Days worked: {count}",
+  "@speakDaysWorked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "passwordRule": "At least 8 characters, with one capital letter and one number.",
+  "passwordMismatch": "The two passwords do not match.",
+  "emailInvalid": "Enter a valid email.",
+  "settingsNotAccepted": "Not accepted: {reason}",
+  "@settingsNotAccepted": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsRefusedByServer": "refused by the server",
+  "settingsSentItems": "{count, plural, =1{Sent 1 saved item and reloaded} other{Sent {count} saved items and reloaded}}",
+  "@settingsSentItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "helpAnswerCount": "{count, plural, =1{1 answer} other{{count} answers}}",
+  "@helpAnswerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ticketResolved": "Resolved {date}. Write again below if it is not fixed.",
+  "@ticketResolved": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "menuDevices": "{count, plural, =1{1 device} other{{count} devices}}",
+  "@menuDevices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "menuOpenRequests": "{count, plural, =1{1 open request} other{{count} open requests}}",
+  "@menuOpenRequests": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logoutPhone": "This phone",
+  "logoutLoggedValue": "logged in {value}",
+  "@logoutLoggedValue": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "logoutSession": "Session",
+  "logoutLogOut": "Log out?",
+  "logoutSending": "Sending…",
+  "logoutSendNow": "Send now",
+  "logoutLogOutDevice": "Log out of this device",
+  "logoutLoggedOut": "Logged out",
+  "logoutLogOutAllDevices": "Log out of all devices",
+  "logoutLoggedOutAllDevices": "Logged out of all devices",
+  "logoutCancel": "Cancel",
+  "logoutUnsentWarning": "{count, plural, =1{1 item saved offline has not been sent yet and will be lost if you log out now.} other{{count} items saved offline have not been sent yet and will be lost if you log out now.}}",
+  "@logoutUnsentWarning": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "logoutOtherDevices": "{count, plural, =1{One other device is also logged in to your account. You can log it out as well.} other{{count} other devices are also logged in to your account. You can log them out as well.}}",
+  "@logoutOtherDevices": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "attendanceHours": "{hours}h",
+  "@attendanceHours": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      }
+    }
+  },
+  "attendanceInSince": "In since {time}",
+  "@attendanceInSince": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantSources": "Sources",
+  "assistantNewChat": "New conversation",
+  "assistantFailed": "The assistant could not answer. Please try again.",
+  "assistantOffline": "No connection. The assistant needs the internet."
+}

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
 import 'managers_screen.dart';
 import 'messages_screen.dart';
+import 'moderation_notices_screen.dart';
 import 'support/support_ticket_screen.dart';
 import 'support/support_tickets_screen.dart';
 import 'thread_screen.dart';
@@ -20,7 +22,7 @@ class TabTarget extends NotificationTarget {
   const TabTarget(this.index);
 }
 
-enum ScreenKind { messages, weather, healthMap, managers, support }
+enum ScreenKind { messages, weather, healthMap, managers, support, moderation }
 
 class ScreenTarget extends NotificationTarget {
   final ScreenKind screen;
@@ -47,7 +49,8 @@ NotificationTarget targetFor(String? type, String role) {
   final manager = role == 'manager';
   final worker = role == 'worker';
 
-  if (t.startsWith('task_')) return TabTarget(worker || manager ? 1 : 2);
+  // A worker finishing a job (FR5.21) is news about the manager's task.
+  if (t.startsWith('task_') || t == 'job_completed') return TabTarget(worker || manager ? 1 : 2);
   if (t.startsWith('expense_') || t == 'budget_threshold') {
     return worker ? const NoTarget() : const TabTarget(3);
   }
@@ -63,8 +66,15 @@ NotificationTarget targetFor(String? type, String role) {
     'calendar_activity_due' || 'calendar_rescheduled' || 'plan_started' => TabTarget(manager ? 4 : 0),
     // A season waiting for its manager: the landowner's next step is to pick one.
     'plan_awaiting_manager' => const ScreenTarget(ScreenKind.managers),
+    // A next-crop suggestion without its id: the Land tab, where the parcel is.
+    'crop_suggestion' => worker ? const NoTarget() : const TabTarget(1),
     'daily_briefing' => const TabTarget(0),
     'support_reply' || 'support_resolved' => const ScreenTarget(ScreenKind.support),
+    // A moderator's decision about the user's own content, where they can appeal.
+    'moderation_warning' || 'moderation_hidden' || 'moderation_appeal_decided' =>
+      const ScreenTarget(ScreenKind.moderation),
+    // The banner on the home tab carries the announcement itself.
+    'announcement' => const TabTarget(0),
     _ => const NoTarget(),
   };
 }
@@ -90,6 +100,12 @@ void openNotification(
       navigator.push(MaterialPageRoute(builder: (_) => ThreadScreen(thread: thread)));
       return;
     }
+  }
+
+  // A next-crop suggestion (FR2.14) opens that suggestion, as it was made.
+  if (type == 'crop_suggestion' && entityId != null && entityId.isNotEmpty && app.role == 'landowner') {
+    navigator.push(MaterialPageRoute(builder: (_) => CropPlanScreen(recommendationId: entityId)));
+    return;
   }
 
   // A reply from support opens that request; without an id, the list.
@@ -118,6 +134,7 @@ void openNotification(
           ScreenKind.healthMap => const HealthMapScreen(),
           ScreenKind.managers => const ManagersScreen(),
           ScreenKind.support => const SupportTicketsScreen(),
+          ScreenKind.moderation => const ModerationNoticesScreen(),
         },
       ));
     case NoTarget():

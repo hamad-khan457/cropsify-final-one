@@ -456,7 +456,9 @@ async function rateWorker({ workerId, managerId, stars, feedback }) {
 
 async function listWorkerRatings(workerId) {
   const { rows } = await query(
-    `SELECT id, worker_id, manager_id, stars, feedback, created_at
+    // The stars stand; a comment a moderator hid is withheld (FE-2).
+    `SELECT id, worker_id, manager_id, stars,
+            CASE WHEN hidden_at IS NULL THEN feedback END AS feedback, hidden_at, created_at
      FROM worker_ratings WHERE worker_id = $1 ORDER BY created_at DESC`,
     [workerId],
   );
