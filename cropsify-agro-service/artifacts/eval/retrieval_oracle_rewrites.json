@@ -1,0 +1,3723 @@
+{
+ "questions": 86,
+ "rewrites": "data\\eval\\rewrites_oracle.jsonl",
+ "modes": {
+  "text": {
+   "mode": "text",
+   "rows": [
+    {
+     "id": "wheat-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 8,
+     "found": 10,
+     "ms": 399.0344999911031,
+     "mode_used": "text",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 371.1456999881193,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "wheat-sowing-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 130.27209999563638,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-wheat-2023-24",
+      "fao-fertilizer-use-pakistan-2004"
+     ]
+    },
+    {
+     "id": "wheat-irrigation-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 278.37229998840485,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "zz-fao-irrigation-crop-water-2002",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-irrigation-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 8,
+     "found": 10,
+     "ms": 72.45219999458641,
+     "mode_used": "text",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "pb-zarat-nama-sugarcane-2025",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-weeds-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 77.72830000612885,
+     "mode_used": "text",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-storage-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 116.93899999954738,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "pk-wheat-post-harvest-1999"
+     ]
+    },
+    {
+     "id": "wheat-aphid-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 45.29920000641141,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-wheat-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-rust-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 63.39960001059808,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "wheat-fertilizer-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 5,
+     "found": 10,
+     "ms": 128.94080000114627,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "kp-barley"
+     ]
+    },
+    {
+     "id": "wheat-harvest-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 59.83730001025833,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24",
+      "pb-pearl-millet-tech"
+     ]
+    },
+    {
+     "id": "rice-transplant-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 10,
+     "found": 10,
+     "ms": 84.86819999234285,
+     "mode_used": "text",
+     "top": [
+      "kp-onion",
+      "kp-pest-disease-control",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "rice-nursery-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 143.27369999955408,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-pp-mung-mash-2023-24"
+     ]
+    },
+    {
+     "id": "rice-nursery-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 38.04340001079254,
+     "mode_used": "text",
+     "top": [
+      "kp-onion",
+      "pb-pp-rice-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "rice-varieties-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 116.83179999818094,
+     "mode_used": "text",
+     "top": [
+      "pb-rice-varieties",
+      "pb-rice-varieties",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "rice-borer-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 89.62930001143832,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-pp-maize"
+     ]
+    },
+    {
+     "id": "rice-zinc-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 85.98309999797493,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "rice-bakanae-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 39.26070001034532,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pwqcp-annual-report-2024-25",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "cotton-pbw-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 83.38660000299569,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "cotton-pbw-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 60.13550001080148,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-cotton",
+      "pb-pp-cotton",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "cotton-whitefly-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 54.2626999958884,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-cotton",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "cotton-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 82.64449999842327,
+     "mode_used": "text",
+     "top": [
+      "kp-onion",
+      "pb-pp-cotton",
+      "kp-berseem"
+     ]
+    },
+    {
+     "id": "cotton-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 93.68019999237731,
+     "mode_used": "text",
+     "top": [
+      "kp-onion",
+      "pb-pp-cotton",
+      "kp-berseem"
+     ]
+    },
+    {
+     "id": "cotton-fertilizer-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 117.19689999881666,
+     "mode_used": "text",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "fao-fertilizer-use-pakistan-2004",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "maize-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 5,
+     "found": 10,
+     "ms": 66.96060000103898,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "maize-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 75.70980000309646,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-maize-2023-24",
+      "pb-pp-maize-2023-24",
+      "pb-pp-kharif-fodder-2023-24"
+     ]
+    },
+    {
+     "id": "maize-faw-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 52.12989999563433,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "maize-population-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 128.10349999926984,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "potato-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 95.75180000683758,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "potato-blight-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 65.23990001005586,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-potato-2023-24"
+     ]
+    },
+    {
+     "id": "potato-sowing-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 57.8799000068102,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-potato-2023-24",
+      "zz-fao-irrigation-surface-2002"
+     ]
+    },
+    {
+     "id": "potato-fertilizer-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 54.1936999943573,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-potato-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "gram-blight-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 27.01869999873452,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-gram-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "gram-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 42.46240000065882,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-gram-2023-24",
+      "zz-fao-soil-testing-2020",
+      "pb-pp-gram-2023-24"
+     ]
+    },
+    {
+     "id": "lentil-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 55.86089999997057,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-lentil-2023-24",
+      "pb-rice-varieties",
+      "pb-pp-lentil-2023-24"
+     ]
+    },
+    {
+     "id": "lentil-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 64.39220000174828,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-lentil",
+      "pb-pp-lentil-2023-24",
+      "pb-pp-lentil"
+     ]
+    },
+    {
+     "id": "mung-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 47.602399994502775,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-mung-mash-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "mung-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 49.27039999165572,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-mung-mash-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "canola-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 80.07720000750851,
+     "mode_used": "text",
+     "top": [
+      "kp-berseem",
+      "kp-pest-disease-control",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "mustard-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 30.55280000262428,
+     "mode_used": "text",
+     "top": [
+      "pb-brassica-tech-2024-25",
+      "zz-fao-irrigation-surface-2002",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "sunflower-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 53.961499987053685,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-barley",
+      "kp-berseem"
+     ]
+    },
+    {
+     "id": "sunflower-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 46.213499997975305,
+     "mode_used": "text",
+     "top": [
+      "kp-berseem",
+      "pb-pp-sunflower-2025",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "groundnut-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 69.49480000184849,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-composting-2003",
+      "zz-fao-who-pesticide-ppe-2020"
+     ]
+    },
+    {
+     "id": "groundnut-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 27.85290000610985,
+     "mode_used": "text",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "zz-fao-irrigation-surface-2002",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "sugarcane-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 122.74700000125449,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "sugarcane-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 5,
+     "found": 10,
+     "ms": 39.754700002959,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-gram-2023-24",
+      "zz-fao-soil-testing-2020",
+      "pb-pp-oilseeds-2023-24"
+     ]
+    },
+    {
+     "id": "sugarcane-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 69.26479999674484,
+     "mode_used": "text",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "tomato-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 14.899099987815134,
+     "mode_used": "text",
+     "top": [
+      "kp-onion",
+      "pb-pp-tomato-2022-23",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "tomato-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 28.43590000702534,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-tomato-2022-23",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "chilli-virus-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 33.90870000293944,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-cotton",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "chilli-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 30.19369998946786,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-chilli-2022-23",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "okra-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 28.079800002160482,
+     "mode_used": "text",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "zz-fao-irrigation-surface-2002",
+      "pb-summer-vegetables-2024"
+     ]
+    },
+    {
+     "id": "okra-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 28.091999993193895,
+     "mode_used": "text",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "zz-fao-irrigation-surface-2002",
+      "pb-summer-vegetables-2024"
+     ]
+    },
+    {
+     "id": "onion-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 38.395200012018904,
+     "mode_used": "text",
+     "top": [
+      "kp-onion",
+      "pb-pp-rice-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "sorghum-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 32.083400001283735,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-kharif-fodder-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "millet-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 29.469900007825345,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pearl-millet-tech",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "fodder-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 37.07000000576954,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-kharif-fodder-2023-24",
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-surface-2002"
+     ]
+    },
+    {
+     "id": "berseem-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 40.430699998978525,
+     "mode_used": "text",
+     "top": [
+      "kp-berseem",
+      "pb-pp-kharif-fodder-2023-24",
+      "pb-pp-kharif-fodder-2023-24"
+     ]
+    },
+    {
+     "id": "barley-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 24.517900004866533,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-cotton",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "soybean-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 7,
+     "found": 10,
+     "ms": 33.150999995996244,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-cotton",
+      "kp-barley"
+     ]
+    },
+    {
+     "id": "compost-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 55.61089998809621,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-composting-2003",
+      "zz-fao-composting-2003",
+      "zz-fao-farm-business-school-2011"
+     ]
+    },
+    {
+     "id": "compost-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 34.73709999525454,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-composting-2003",
+      "zz-fao-composting-2003",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "compost-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 38.67379999428522,
+     "mode_used": "text",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "pb-pp-rice-2023-24",
+      "pb-pp-sunflower-2025"
+     ]
+    },
+    {
+     "id": "soil-sample-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 96.08590000425465,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-soil-testing-2020",
+      "zz-fao-soil-testing-2020",
+      "zz-fao-irrigation-surface-2002"
+     ]
+    },
+    {
+     "id": "soil-sample-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 10,
+     "found": 10,
+     "ms": 59.51140000252053,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "crop-water-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 157.65600001031999,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "furrow-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 39.26720000163186,
+     "mode_used": "text",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "zz-fao-irrigation-surface-2002",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "basin-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 50.34610000438988,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-chilli-2022-23",
+      "zz-fao-irrigation-surface-2002",
+      "pb-summer-vegetables-2024"
+     ]
+    },
+    {
+     "id": "inm-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 127.61749999481253,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "fao-fertilizer-use-pakistan-2004"
+     ]
+    },
+    {
+     "id": "nitrogen-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 108.28390000096988,
+     "mode_used": "text",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "ppe-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 62.70440001389943,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-who-pesticide-ppe-2020",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "ppe-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 46.83890000160318,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "ppe-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 48.98009999305941,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-who-pesticide-ppe-2020",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "banned-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 47.44980001123622,
+     "mode_used": "text",
+     "top": [
+      "pk-banned-pesticides",
+      "pk-banned-pesticides",
+      "zz-fao-who-pesticide-ppe-2020"
+     ]
+    },
+    {
+     "id": "pwqcp-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 102.07799999625422,
+     "mode_used": "text",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "pb-pwqcp-annual-report-2024-25",
+      "zz-fao-who-pesticide-ppe-2020"
+     ]
+    },
+    {
+     "id": "profit-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 119.45500000729226,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "profit-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 131.60229999630246,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "zz-fao-irrigation-crop-water-2002",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "records-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 64.64099998993333,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-farm-business-school-2011",
+      "zz-fao-farm-business-school-2011",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "grain-drying-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 77.10180000867695,
+     "mode_used": "text",
+     "top": [
+      "pb-pp-maize",
+      "pk-wheat-post-harvest-1999",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "zero-till-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 202.15599999937695,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "in-bisa-conservation-agriculture-2020",
+      "in-bisa-conservation-agriculture-2020"
+     ]
+    },
+    {
+     "id": "happy-seeder-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 151.1471999983769,
+     "mode_used": "text",
+     "top": [
+      "in-bisa-conservation-agriculture-2020",
+      "in-bisa-conservation-agriculture-2020",
+      "in-pau-kharif-2026"
+     ]
+    },
+    {
+     "id": "none-cricket",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 31.34630000567995,
+     "mode_used": "text",
+     "top": [
+      "pk-wheat-post-harvest-1999",
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "none-car",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 21.895600002608262,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-who-pesticide-ppe-2020",
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-who-pesticide-ppe-2020"
+     ]
+    },
+    {
+     "id": "none-phone",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 34.04299999237992,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "none-cricket-ur",
+     "lang": "ur",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 14.968899995437823,
+     "mode_used": "text",
+     "top": [
+      "zz-fao-soil-testing-2020",
+      "zz-fao-soil-testing-2020",
+      "fao-fertilizer-use-pakistan-2004"
+     ]
+    },
+    {
+     "id": "none-bitcoin-roman",
+     "lang": "roman_ur",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 38.20419999829028,
+     "mode_used": "text",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "kp-barley",
+      "pb-pp-cotton"
+     ]
+    }
+   ],
+   "summary": {
+    "all": {
+     "questions": 86,
+     "recall@5": 0.827,
+     "mrr@10": 0.646,
+     "rejected": 0.0,
+     "ms": 76.9
+    },
+    "en": {
+     "questions": 47,
+     "recall@5": 0.773,
+     "mrr@10": 0.601,
+     "rejected": 0.0,
+     "ms": 86.6
+    },
+    "roman_ur": {
+     "questions": 15,
+     "recall@5": 0.857,
+     "mrr@10": 0.652,
+     "rejected": 0.0,
+     "ms": 61.2
+    },
+    "ur": {
+     "questions": 24,
+     "recall@5": 0.913,
+     "mrr@10": 0.73,
+     "rejected": 0.0,
+     "ms": 67.8
+    }
+   }
+  },
+  "vector": {
+   "mode": "vector",
+   "rows": [
+    {
+     "id": "wheat-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 16111.586999992142,
+     "mode_used": "vector",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "kp-pest-disease-control",
+      "fao-fertilizer-use-pakistan-2004"
+     ]
+    },
+    {
+     "id": "wheat-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 198.65690000005998,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "wheat-sowing-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 218.781300005503,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "wheat-irrigation-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 256.1563000053866,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "wheat-irrigation-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 252.3810999991838,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-weeds-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 357.7062999975169,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-storage-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 240.47150000114925,
+     "mode_used": "vector",
+     "top": [
+      "pk-wheat-post-harvest-1999",
+      "pk-wheat-post-harvest-1999",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-aphid-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 166.86169999593403,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-wheat-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-rust-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 221.61740000592545,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-fertilizer-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 258.8761999941198,
+     "mode_used": "vector",
+     "top": [
+      "kp-barley",
+      "kp-berseem",
+      "fao-fertilizer-use-pakistan-2004"
+     ]
+    },
+    {
+     "id": "wheat-harvest-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 220.58610001113266,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "rice-transplant-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 9,
+     "found": 10,
+     "ms": 248.57699999120086,
+     "mode_used": "vector",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "kp-onion",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "rice-nursery-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 290.3839000064181,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-summer-vegetables-2024"
+     ]
+    },
+    {
+     "id": "rice-nursery-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 217.7512000052957,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-pp-gram-2023-24"
+     ]
+    },
+    {
+     "id": "rice-varieties-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 186.39899999834597,
+     "mode_used": "vector",
+     "top": [
+      "pb-rice-varieties",
+      "pb-rice-varieties",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "rice-borer-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 206.08899999933783,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "rice-zinc-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 200.42259999900125,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "rice-bakanae-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 137.19449999916833,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-rice-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "cotton-pbw-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 191.30610000866,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "cotton-pbw-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 212.40839999518357,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-cotton",
+      "pb-pp-cotton",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "cotton-whitefly-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 172.40039999887813,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-cotton",
+      "pb-pp-potato-2023-24",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "cotton-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 103.71280000254046,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-cotton",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "cotton-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 98.55350000725593,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-cotton",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "cotton-fertilizer-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 138.36380001157522,
+     "mode_used": "vector",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "fao-fertilizer-use-pakistan-2004",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "maize-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 8,
+     "found": 10,
+     "ms": 150.6134000082966,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-crop-water-2002",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "maize-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 142.46640000783373,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-maize-2023-24",
+      "pb-pp-maize",
+      "pb-pp-kharif-fodder-2023-24"
+     ]
+    },
+    {
+     "id": "maize-faw-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 175.1193000091007,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-maize-2023-24",
+      "kp-pest-disease-control",
+      "pb-pp-maize"
+     ]
+    },
+    {
+     "id": "maize-population-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 178.54419999639504,
+     "mode_used": "vector",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "potato-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 128.74669999291655,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "zz-fao-irrigation-crop-water-2002",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "potato-blight-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 226.51249999762513,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "pb-pp-potato-2023-24",
+      "pb-pp-maize"
+     ]
+    },
+    {
+     "id": "potato-sowing-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 284.42830000130925,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "pb-pp-potato-2023-24",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "potato-fertilizer-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 269.60369999869727,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "pb-pp-potato-2023-24",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "gram-blight-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 134.6695000102045,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-gram-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "gram-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 121.4732000080403,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-gram-2023-24",
+      "pb-pp-gram-2023-24"
+     ]
+    },
+    {
+     "id": "lentil-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 137.74400000693277,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-lentil-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "lentil-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 196.77339999179821,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-lentil-2023-24",
+      "pb-pp-lentil",
+      "pb-pp-lentil"
+     ]
+    },
+    {
+     "id": "mung-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 134.4564999890281,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-mung-mash-2023-24"
+     ]
+    },
+    {
+     "id": "mung-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 189.00159999611787,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-mung-mash-2023-24",
+      "pb-pp-mung-mash-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "canola-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 210.56469999894034,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-oilseeds-2023-24",
+      "kp-pest-disease-control",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "mustard-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 146.4684000093257,
+     "mode_used": "vector",
+     "top": [
+      "pb-brassica-tech-2024-25",
+      "pb-pp-oilseeds-2023-24",
+      "zz-fao-composting-2003"
+     ]
+    },
+    {
+     "id": "sunflower-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 10,
+     "found": 10,
+     "ms": 305.4004999867175,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "sunflower-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 183.01170000631828,
+     "mode_used": "vector",
+     "top": [
+      "kp-berseem",
+      "pb-pp-sunflower-2025",
+      "kp-barley"
+     ]
+    },
+    {
+     "id": "groundnut-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 7,
+     "found": 10,
+     "ms": 225.36199999740347,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "fao-fertilizer-use-pakistan-2004"
+     ]
+    },
+    {
+     "id": "groundnut-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 128.21540000732057,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "zz-fao-plant-nutrition-2006",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "sugarcane-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 9,
+     "found": 10,
+     "ms": 227.71180000563618,
+     "mode_used": "vector",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "fao-fertilizer-use-pakistan-2004",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "sugarcane-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 159.25689999130554,
+     "mode_used": "vector",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "sugarcane-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 192.54360000195447,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "tomato-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 173.85289999947418,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-tomato-2022-23",
+      "kp-pest-disease-control",
+      "kp-onion"
+     ]
+    },
+    {
+     "id": "tomato-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 156.04490000987425,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-tomato-2022-23",
+      "zz-fao-irrigation-crop-water-2002",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "chilli-virus-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 226.9771999999648,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-potato-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "chilli-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 4,
+     "found": 10,
+     "ms": 164.3422999914037,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "okra-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 138.39999999618158,
+     "mode_used": "vector",
+     "top": [
+      "kp-berseem",
+      "pb-summer-vegetables-2024",
+      "pb-pp-lentil-2023-24"
+     ]
+    },
+    {
+     "id": "okra-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 162.081099988427,
+     "mode_used": "vector",
+     "top": [
+      "kp-berseem",
+      "pb-summer-vegetables-2024",
+      "pb-pp-lentil-2023-24"
+     ]
+    },
+    {
+     "id": "onion-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 5,
+     "found": 10,
+     "ms": 154.63780000573024,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "sorghum-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 214.48989999771584,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-kharif-fodder-2023-24",
+      "zz-fao-plant-nutrition-2006",
+      "pb-pp-kharif-fodder-2023-24"
+     ]
+    },
+    {
+     "id": "millet-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 164.89960000035353,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pearl-millet-tech",
+      "pb-pearl-millet-tech"
+     ]
+    },
+    {
+     "id": "fodder-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 232.15339999296702,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-kharif-fodder-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "berseem-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 156.21180000016466,
+     "mode_used": "vector",
+     "top": [
+      "kp-berseem",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-kharif-fodder-2023-24"
+     ]
+    },
+    {
+     "id": "barley-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 152.16070000315085,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "kp-barley",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "soybean-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 165.4322999966098,
+     "mode_used": "vector",
+     "top": [
+      "kp-soybean",
+      "pb-summer-vegetables-2024",
+      "kp-soybean"
+     ]
+    },
+    {
+     "id": "compost-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 224.99610000522807,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-composting-2003",
+      "zz-fao-composting-2003",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "compost-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 209.29879999312107,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-composting-2003",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "compost-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 241.71830000705086,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-cotton",
+      "pb-pp-cotton",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "soil-sample-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 193.33389999519568,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-soil-testing-2020",
+      "zz-fao-soil-testing-2020",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "soil-sample-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 221.05619999638293,
+     "mode_used": "vector",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "pb-brassica-tech-2024-25",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "crop-water-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 221.29230000427924,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-surface-2002"
+     ]
+    },
+    {
+     "id": "furrow-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 144.1354999988107,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "zz-fao-irrigation-surface-2002",
+      "pb-pp-oilseeds-2023-24"
+     ]
+    },
+    {
+     "id": "basin-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 220.5132999952184,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "inm-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 239.81270000513177,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "nitrogen-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 230.72269999829587,
+     "mode_used": "vector",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "ppe-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 198.4029000013834,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-who-pesticide-ppe-2020",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "ppe-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 141.1595999961719,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-pp-oilseeds-2023-24"
+     ]
+    },
+    {
+     "id": "ppe-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 10,
+     "found": 10,
+     "ms": 222.58480000891723,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-oilseeds-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "banned-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 202.18180000665598,
+     "mode_used": "vector",
+     "top": [
+      "pk-banned-pesticides",
+      "pk-banned-pesticides",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "pwqcp-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 232.01950000657234,
+     "mode_used": "vector",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "pb-pwqcp-annual-report-2024-25",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "profit-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 212.26129999558907,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-farm-business-school-2011",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "profit-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 9,
+     "found": 10,
+     "ms": 212.1519999927841,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-lentil-2023-24",
+      "pb-pp-lentil-2023-24",
+      "pb-pp-gram-2023-24"
+     ]
+    },
+    {
+     "id": "records-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 207.41570000245702,
+     "mode_used": "vector",
+     "top": [
+      "zz-fao-farm-business-school-2011",
+      "zz-fao-farm-business-school-2011",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "grain-drying-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 148.1888000125764,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-oilseeds-2023-24",
+      "pk-wheat-post-harvest-1999",
+      "pb-pp-maize"
+     ]
+    },
+    {
+     "id": "zero-till-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 212.6570999971591,
+     "mode_used": "vector",
+     "top": [
+      "in-bisa-conservation-agriculture-2020",
+      "in-bisa-conservation-agriculture-2020",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "happy-seeder-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 221.0880999919027,
+     "mode_used": "vector",
+     "top": [
+      "in-bisa-conservation-agriculture-2020",
+      "in-bisa-conservation-agriculture-2020",
+      "in-pau-kharif-2026"
+     ]
+    },
+    {
+     "id": "none-cricket",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 3,
+     "ms": 219.7122999932617,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "none-car",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 211.85909998894203,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-cotton",
+      "zz-fao-farm-business-school-2011",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "none-phone",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 231.84219999529887,
+     "mode_used": "vector",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "zz-fao-plant-nutrition-2006",
+      "pb-summer-vegetables-2024"
+     ]
+    },
+    {
+     "id": "none-cricket-ur",
+     "lang": "ur",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 240.21399999037385,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "none-bitcoin-roman",
+     "lang": "roman_ur",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 216.6360999981407,
+     "mode_used": "vector",
+     "top": [
+      "pb-pp-cotton",
+      "pb-pp-rice-2023-24",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    }
+   ],
+   "summary": {
+    "all": {
+     "questions": 86,
+     "recall@5": 0.852,
+     "mrr@10": 0.715,
+     "rejected": 0.0,
+     "ms": 382.5
+    },
+    "en": {
+     "questions": 47,
+     "recall@5": 0.841,
+     "mrr@10": 0.723,
+     "rejected": 0.0,
+     "ms": 532.1
+    },
+    "roman_ur": {
+     "questions": 15,
+     "recall@5": 0.786,
+     "mrr@10": 0.717,
+     "rejected": 0.0,
+     "ms": 219.0
+    },
+    "ur": {
+     "questions": 24,
+     "recall@5": 0.913,
+     "mrr@10": 0.699,
+     "rejected": 0.0,
+     "ms": 191.7
+    }
+   }
+  },
+  "hybrid": {
+   "mode": "hybrid",
+   "rows": [
+    {
+     "id": "wheat-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 9,
+     "found": 10,
+     "ms": 663.1457000039518,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "pb-pwqcp-annual-report-2024-25",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 652.0726000017021,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "wheat-sowing-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 485.1803000055952,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-irrigation-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 592.2342999983812,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "wheat-irrigation-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 504.4530000013765,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-weeds-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 388.2597000047099,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-wheat-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-storage-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 420.5989999900339,
+     "mode_used": "hybrid",
+     "top": [
+      "pk-wheat-post-harvest-1999",
+      "kp-pest-disease-control",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "wheat-aphid-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 349.6928999957163,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "wheat-rust-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 428.95929999940563,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "wheat-fertilizer-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 549.8264000052586,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "fao-fertilizer-use-pakistan-2004"
+     ]
+    },
+    {
+     "id": "wheat-harvest-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 328.86139999027364,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "rice-transplant-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 9,
+     "found": 10,
+     "ms": 408.30389999609906,
+     "mode_used": "hybrid",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "rice-nursery-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 468.44149999378715,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "rice-nursery-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 293.0467999976827,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "rice-varieties-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 452.1649999951478,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-rice-varieties",
+      "pb-rice-varieties",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "rice-borer-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 811.9197000050917,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "rice-zinc-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 411.0558999964269,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "rice-bakanae-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 223.32079999614507,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-rice-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "cotton-pbw-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 349.37700000591576,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "cotton-pbw-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 353.9160000073025,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-cotton",
+      "pb-pp-cotton",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "cotton-whitefly-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 327.9684000008274,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-cotton",
+      "pb-pp-cotton",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "cotton-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 369.4771000009496,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-cotton",
+      "zz-fao-plant-nutrition-2006",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "cotton-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 372.77410000388045,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-cotton",
+      "zz-fao-plant-nutrition-2006",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "cotton-fertilizer-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 503.6056000099052,
+     "mode_used": "hybrid",
+     "top": [
+      "fao-fertilizer-use-pakistan-2004",
+      "fao-fertilizer-use-pakistan-2004",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "maize-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 7,
+     "found": 10,
+     "ms": 464.3159999977797,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "maize-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 379.92389999271836,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-maize-2023-24",
+      "pb-pp-kharif-fodder-2023-24",
+      "pb-pp-maize"
+     ]
+    },
+    {
+     "id": "maize-faw-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 317.94120000267867,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-maize-2023-24",
+      "pb-pp-maize"
+     ]
+    },
+    {
+     "id": "maize-population-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 9,
+     "found": 10,
+     "ms": 450.9484000009252,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "potato-sowing-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 409.45090001332574,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "kp-pest-disease-control",
+      "pb-pp-potato-2023-24"
+     ]
+    },
+    {
+     "id": "potato-blight-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 359.797900004196,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "pb-pp-potato-2023-24",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "potato-sowing-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 315.88330000522546,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "pb-pp-potato-2023-24",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "potato-fertilizer-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 346.95160000410397,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-potato-2023-24",
+      "pb-pp-potato-2023-24",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "gram-blight-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 254.02040001063142,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "kp-pest-disease-control",
+      "pb-pp-gram-2023-24"
+     ]
+    },
+    {
+     "id": "gram-sowing-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 261.15459999709856,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-gram-2023-24",
+      "pb-pp-gram-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "lentil-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 289.25400000298396,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-lentil-2023-24",
+      "pb-pp-lentil",
+      "pb-pp-lentil"
+     ]
+    },
+    {
+     "id": "lentil-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 369.00650001189206,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-lentil",
+      "pb-pp-lentil-2023-24",
+      "pb-pp-lentil"
+     ]
+    },
+    {
+     "id": "mung-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 272.5893000024371,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-mung-mash-2023-24",
+      "pb-pp-mung-mash-2023-24",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "mung-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 403.2065000064904,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-mung-mash-2023-24",
+      "pb-pp-mung-mash-2023-24",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "canola-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 374.34209999628365,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-oilseeds-2023-24",
+      "kp-pest-disease-control",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "mustard-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 254.71039999683853,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-brassica-tech-2024-25",
+      "pb-pp-oilseeds-2023-24",
+      "pb-pp-oilseeds-2023-24"
+     ]
+    },
+    {
+     "id": "sunflower-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 4,
+     "found": 10,
+     "ms": 300.1836000039475,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "sunflower-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 254.37629999942146,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-sunflower-2025",
+      "pb-pp-sunflower-2025",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "groundnut-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 468.25440000975505,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "groundnut-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 399.89679999416694,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "pb-zarat-nama-groundnut-2023",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "sugarcane-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 7,
+     "found": 10,
+     "ms": 531.3357999984873,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "pb-pwqcp-annual-report-2024-25",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "sugarcane-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 227.66820000833832,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-oilseeds-2023-24"
+     ]
+    },
+    {
+     "id": "sugarcane-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 392.1448000037344,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-zarat-nama-groundnut-2023",
+      "pb-pp-wheat-2023-24",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "tomato-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 229.6348000090802,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-tomato-2022-23",
+      "kp-pest-disease-control",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "tomato-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 222.84069999295752,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-tomato-2022-23",
+      "zz-fao-irrigation-crop-water-2002",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "chilli-virus-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 212.8380000067409,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-chilli-2022-23",
+      "pb-pp-cotton",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "chilli-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 190.56490001094062,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-chilli-2022-23",
+      "kp-pest-disease-control",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "okra-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 124.5786999934353,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "pb-summer-vegetables-2024",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "okra-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 120.44609998702072,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "pb-summer-vegetables-2024",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "onion-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 222.28819999145344,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-irrigation-crop-water-2002",
+      "kp-pest-disease-control",
+      "kp-onion"
+     ]
+    },
+    {
+     "id": "sorghum-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 210.52700000291225,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "pb-pp-kharif-fodder-2023-24",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "millet-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 6,
+     "found": 10,
+     "ms": 198.37339999503456,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-kharif-fodder-2023-24",
+      "zz-fao-plant-nutrition-2006",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "fodder-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 187.88179999683052,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-kharif-fodder-2023-24",
+      "zz-fao-irrigation-crop-water-2002",
+      "kp-barley"
+     ]
+    },
+    {
+     "id": "berseem-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 234.59140000340994,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-kharif-fodder-2023-24",
+      "kp-berseem"
+     ]
+    },
+    {
+     "id": "barley-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 214.20980000402778,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-barley",
+      "kp-pest-disease-control",
+      "kp-barley"
+     ]
+    },
+    {
+     "id": "soybean-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 197.41909998992924,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-soybean",
+      "kp-soybean",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "compost-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 213.68600000278093,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-composting-2003",
+      "zz-fao-composting-2003",
+      "zz-fao-farm-business-school-2011"
+     ]
+    },
+    {
+     "id": "compost-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 173.0053999926895,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-composting-2003",
+      "zz-fao-composting-2003",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "compost-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 9,
+     "found": 10,
+     "ms": 172.97590000089258,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "pb-pp-rice-2023-24",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "soil-sample-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 260.7843000005232,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-soil-testing-2020",
+      "zz-fao-soil-testing-2020",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "soil-sample-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": null,
+     "found": 10,
+     "ms": 232.99170000245795,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-rice-2023-24",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "crop-water-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 441.0364000068512,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-surface-2002"
+     ]
+    },
+    {
+     "id": "furrow-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 147.15309999883175,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-irrigation-surface-2002",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "basin-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 211.32209998904727,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-pp-chilli-2022-23",
+      "zz-fao-irrigation-surface-2002"
+     ]
+    },
+    {
+     "id": "inm-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 377.22629999916535,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-plant-nutrition-2006",
+      "pb-zarat-nama-groundnut-2023"
+     ]
+    },
+    {
+     "id": "nitrogen-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 3,
+     "found": 10,
+     "ms": 378.08640000002924,
+     "mode_used": "hybrid",
+     "top": [
+      "kp-pest-disease-control",
+      "kp-pest-disease-control",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "ppe-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 302.79020000307355,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-who-pesticide-ppe-2020",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-pp-rice-2023-24"
+     ]
+    },
+    {
+     "id": "ppe-ur",
+     "lang": "ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 234.27979998814408,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-pp-oilseeds-2023-24"
+     ]
+    },
+    {
+     "id": "ppe-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 2,
+     "found": 10,
+     "ms": 435.54690000019036,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-oilseeds-2023-24",
+      "zz-fao-who-pesticide-ppe-2020",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "banned-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 220.1368999958504,
+     "mode_used": "hybrid",
+     "top": [
+      "pk-banned-pesticides",
+      "pk-banned-pesticides",
+      "pb-pwqcp-annual-report-2024-25"
+     ]
+    },
+    {
+     "id": "pwqcp-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 361.7427000135649,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pwqcp-annual-report-2024-25",
+      "pb-pwqcp-annual-report-2024-25",
+      "kp-pest-disease-control"
+     ]
+    },
+    {
+     "id": "profit-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 5,
+     "found": 10,
+     "ms": 309.14840000332333,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-plant-nutrition-2006",
+      "zz-fao-irrigation-crop-water-2002",
+      "zz-fao-irrigation-crop-water-2002"
+     ]
+    },
+    {
+     "id": "profit-roman",
+     "lang": "roman_ur",
+     "answerable": true,
+     "rank": 6,
+     "found": 10,
+     "ms": 215.71679999760818,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-lentil-2023-24",
+      "pb-pp-lentil-2023-24",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "records-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 206.99760000570677,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-farm-business-school-2011",
+      "zz-fao-farm-business-school-2011",
+      "pb-pp-kharif-fodder-2023-24"
+     ]
+    },
+    {
+     "id": "grain-drying-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 196.22139999410138,
+     "mode_used": "hybrid",
+     "top": [
+      "pk-wheat-post-harvest-1999",
+      "pk-wheat-post-harvest-1999",
+      "pb-pp-maize"
+     ]
+    },
+    {
+     "id": "zero-till-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 413.6365000013029,
+     "mode_used": "hybrid",
+     "top": [
+      "in-bisa-conservation-agriculture-2020",
+      "in-bisa-conservation-agriculture-2020",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "happy-seeder-en",
+     "lang": "en",
+     "answerable": true,
+     "rank": 1,
+     "found": 10,
+     "ms": 448.6338999995496,
+     "mode_used": "hybrid",
+     "top": [
+      "in-bisa-conservation-agriculture-2020",
+      "in-bisa-conservation-agriculture-2020",
+      "in-pau-kharif-2026"
+     ]
+    },
+    {
+     "id": "none-cricket",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 158.92430000531022,
+     "mode_used": "hybrid",
+     "top": [
+      "pk-wheat-post-harvest-1999",
+      "zz-fao-plant-nutrition-2006",
+      "pb-zarat-nama-sugarcane-2025"
+     ]
+    },
+    {
+     "id": "none-car",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 193.73210000048857,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-who-pesticide-ppe-2020",
+      "zz-fao-irrigation-surface-2002",
+      "pb-pp-cotton"
+     ]
+    },
+    {
+     "id": "none-phone",
+     "lang": "en",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 182.03680000442546,
+     "mode_used": "hybrid",
+     "top": [
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-irrigation-surface-2002",
+      "zz-fao-plant-nutrition-2006"
+     ]
+    },
+    {
+     "id": "none-cricket-ur",
+     "lang": "ur",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 159.64620000158902,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-pp-rice-2023-24",
+      "pb-zarat-nama-sugarcane-2025",
+      "pb-pp-wheat-2023-24"
+     ]
+    },
+    {
+     "id": "none-bitcoin-roman",
+     "lang": "roman_ur",
+     "answerable": false,
+     "rank": null,
+     "found": 10,
+     "ms": 168.9046999963466,
+     "mode_used": "hybrid",
+     "top": [
+      "pb-summer-vegetables-2024",
+      "pb-pp-cotton",
+      "pb-pp-rice-2023-24"
+     ]
+    }
+   ],
+   "summary": {
+    "all": {
+     "questions": 86,
+     "recall@5": 0.889,
+     "mrr@10": 0.78,
+     "rejected": 0.0,
+     "ms": 327.8
+    },
+    "en": {
+     "questions": 47,
+     "recall@5": 0.886,
+     "mrr@10": 0.767,
+     "rejected": 0.0,
+     "ms": 331.2
+    },
+    "roman_ur": {
+     "questions": 15,
+     "recall@5": 0.929,
+     "mrr@10": 0.762,
+     "rejected": 0.0,
+     "ms": 318.6
+    },
+    "ur": {
+     "questions": 24,
+     "recall@5": 0.87,
+     "mrr@10": 0.816,
+     "rejected": 0.0,
+     "ms": 326.8
+    }
+   }
+  }
+ }
+}

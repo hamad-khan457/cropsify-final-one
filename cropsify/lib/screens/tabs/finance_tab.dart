@@ -1,13 +1,36 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../data/sample_data.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../data/api/app_exception.dart';
+import '../budget_editor_screen.dart';
 import '../expense_screen.dart';
 import '../parcel_budget_screen.dart';
+import '../profit_loss_screen.dart';
+import '../vendors_screen.dart';
+
+/// The ledger (FR7.1-FR7.5).
+///
+/// The headline figures here were literal constants — `money(1632000)` committed
+/// of "PKR 2.4M" at 68% — printed under a signed-in landowner's own account. They
+/// now come from `GET /finance/summary`, where allocation and utilisation are
+/// derived from approved expenses on the server rather than from any running
+/// total a client could drift from.
+/// Same palette the admin panel's financial oversight uses, so a category is the
+/// same colour wherever it is charted.
+Color _categoryColor(String category) => switch (category) {
+      'fertiliser' => AppColors.moss,
+      'pesticide' => AppColors.clay,
+      'seed' => AppColors.brass,
+      'labour' => AppColors.slate,
+      'irrigation' => const Color(0xFF3E7C8A),
+      'machinery' => const Color(0xFF6B5B8A),
+      'transport' => AppColors.amber,
+      _ => AppColors.faint,
+    };
 
 class FinanceTab extends StatelessWidget {
   const FinanceTab({super.key});
@@ -15,6 +38,25 @@ class FinanceTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final pending = app.expenses.where((x) => x.status == 'Pending').toList();
+
+    final summary = app.financeSummary;
+    final allocated = summary?.allocatedPkr ?? 0;
+    final committed = (summary?.approvedPkr ?? 0) + (summary?.pendingPkr ?? 0);
+    // A budget of zero is not 0% used, it is "no budget set" — dividing would
+    // print 0% and read as plenty of room.
+    final utilisation = allocated > 0 ? (committed / allocated).clamp(0.0, 1.0) : null;
+
+    // The server computes each share so every client draws the same donut.
+    final slices = (summary?.byCategory ?? const [])
+        .where((c) => c.pct > 0)
+        .map((c) => DonutSlice(
+              label: c.category,
+              pct: c.pct,
+              color: _categoryColor(c.category),
+            ))
+        .toList();
+
+    final budgetLines = app.budgets.map((b) => b.toBudgetLine()).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
@@ -29,19 +71,36 @@ class FinanceTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('COMMITTED OF PKR 2.4M', style: AppText.kicker(size: 8.5, letterSpacing: .18)),
+              Text(
+                  allocated > 0
+                      ? 'COMMITTED OF ${money(allocated.round())}'
+                      : 'COMMITTED',
+                  style: AppText.kicker(size: 8.5, letterSpacing: .18)),
               const SizedBox(height: 10),
-              Text(money(1632000), style: AppText.serif(size: 42, color: AppColors.forest, height: 1)),
+              Text(money(committed.round()),
+                  style: AppText.serif(size: 42, color: AppColors.forest, height: 1)),
               const SizedBox(height: 18),
               Row(
                 children: [
-                  const Expanded(child: ProgressLine(pct: .68, color: AppColors.brass, track: Color(0xFFE7E1D3), thickness: 2)),
+                  Expanded(
+                      child: ProgressLine(
+                          pct: utilisation ?? 0,
+                          color: AppColors.brass,
+                          track: const Color(0xFFE7E1D3),
+                          thickness: 2)),
                   const SizedBox(width: 14),
-                  Text('68%', style: AppText.serif(size: 17, color: AppColors.brass)),
+                  Text(utilisation == null ? '—' : '${(utilisation * 100).round()}%',
+                      style: AppText.serif(size: 17, color: AppColors.brass)),
                 ],
               ),
               const SizedBox(height: 12),
-              Text('${money(768000)} remains for the season', style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
+              Text(
+                  allocated > 0
+                      ? '${money((summary?.remainingPkr ?? 0).round())} remains for the season'
+                      : 'No season budget set yet, so there is nothing to measure '
+                          'spending against.',
+                  style: AppText.sans(
+                      size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
             ],
           ),
         ),
@@ -57,12 +116,12 @@ class FinanceTab extends StatelessWidget {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    CustomPaint(size: const Size(118, 118), painter: _DonutPainter(SampleData.donut)),
+                    CustomPaint(size: const Size(118, 118), painter: _DonutPainter(slices)),
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('INPUTS', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8, letterSpacing: .16)),
-                        Text('5', style: AppText.serif(size: 22, height: 1.1)),
+                        Text('${slices.length}', style: AppText.serif(size: 22, height: 1.1)),
                       ],
                     ),
                   ],
@@ -71,7 +130,9 @@ class FinanceTab extends StatelessWidget {
               const SizedBox(width: 22),
               Expanded(
                 child: Column(
-                  children: SampleData.donut
+                  children: (slices.isEmpty
+                          ? const <DonutSlice>[]
+                          : slices)
                       .map((d) => Container(
                             padding: const EdgeInsets.symmetric(vertical: 7),
                             decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDE8DD)))),
@@ -90,9 +151,70 @@ class FinanceTab extends StatelessWidget {
             ],
           ),
         ),
+        if (slices.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text('Nothing approved yet, so there is no breakdown to show.',
+                style: AppText.sans(
+                    size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+          ),
+        const SizedBox(height: 18),
+        // M7 FE-4: what each crop cycle cost and earned.
+        OutlineActionButton(
+          label: 'Profit & loss',
+          icon: Icons.query_stats,
+          height: 44,
+          fontSize: 9.5,
+          color: AppColors.forest,
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const ProfitLossScreen())),
+        ),
+        const SizedBox(height: 10),
+        OutlineActionButton(
+          label: 'Vendors',
+          icon: Icons.storefront_outlined,
+          height: 44,
+          fontSize: 9.5,
+          color: AppColors.forest,
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const VendorsScreen())),
+        ),
+        const SizedBox(height: 10),
+        OutlineActionButton(
+          label: 'Email me this report',
+          icon: Icons.mail_outline,
+          height: 44,
+          fontSize: 9.5,
+          color: AppColors.forest,
+          onTap: () => showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: AppColors.paper,
+            builder: (_) => const _EmailReportSheet(),
+          ),
+        ),
         const SizedBox(height: 26),
-        const SectionHeaderRow(title: 'By parcel'),
-        ...SampleData.budgets.map((b) => InkWell(
+        SectionHeaderRow(
+          title: 'By parcel',
+          trailing: TextButton.icon(
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const BudgetEditorScreen())),
+            icon: const Icon(Icons.add, size: 14, color: AppColors.brass),
+            label: Text('BUDGET',
+                style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .16)),
+          ),
+        ),
+        if (budgetLines.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 22),
+            child: Text(
+                'No budgets allocated yet. Set one per parcel and season to see '
+                'spending measured against it.',
+                style: AppText.sans(
+                    size: 12.5, color: AppColors.muted,
+                    weight: FontWeight.w400, height: 1.55)),
+          ),
+        ...budgetLines.map((b) => InkWell(
             onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParcelBudgetScreen(budget: b))),
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
@@ -180,6 +302,130 @@ class _ExpenseCard extends StatelessWidget {
             Text(expense.amountStr, style: AppText.serif(size: 19)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Pick the parcel and season, then the server mails the CSV to the
+/// landowner's verified address (FR7.5). Its totals are the same rows the
+/// summary is built from, so they match what this tab shows.
+class _EmailReportSheet extends StatefulWidget {
+  const _EmailReportSheet();
+
+  @override
+  State<_EmailReportSheet> createState() => _EmailReportSheetState();
+}
+
+class _EmailReportSheetState extends State<_EmailReportSheet> {
+  String? parcelId;
+  String? season;
+  String format = 'csv';
+  bool _sending = false;
+  String? _error;
+
+  Future<void> _send() async {
+    setState(() { _sending = true; _error = null; });
+    try {
+      final sent = await context
+          .read<AppState>()
+          .emailFinanceReport(parcelId: parcelId, season: season, format: format);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showToast(context,
+          'Report with ${sent.count} expense${sent.count == 1 ? '' : 's'} sent to ${sent.sentTo}');
+    } on AppException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final seasons = {for (final b in app.budgets) b.season}.toList()..sort();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Email me this report', style: AppText.serif(size: 22)),
+            const SizedBox(height: 6),
+            Text('Every expense, with links to the receipts, sent to your verified '
+                'email. CSV opens in Excel; PDF is for printing.',
+                style: AppText.sans(size: 11.5, color: AppColors.muted,
+                    weight: FontWeight.w400, height: 1.5)),
+            const SizedBox(height: 18),
+            const FieldLabel('Parcel'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _chip('All parcels', parcelId == null, () => setState(() => parcelId = null)),
+                ...app.parcelChoices.map((c) =>
+                    _chip(c.name, parcelId == c.id, () => setState(() => parcelId = c.id))),
+              ],
+            ),
+            if (seasons.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              const FieldLabel('Season'),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _chip('All seasons', season == null, () => setState(() => season = null)),
+                  ...seasons.map((s) => _chip(s, season == s, () => setState(() => season = s))),
+                ],
+              ),
+            ],
+            const SizedBox(height: 18),
+            const FieldLabel('Format'),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              children: [
+                _chip('CSV', format == 'csv', () => setState(() => format = 'csv')),
+                _chip('PDF', format == 'pdf', () => setState(() => format = 'pdf')),
+              ],
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 16),
+              Text(_error!,
+                  style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
+            ],
+            const SizedBox(height: 24),
+            PrimaryButton(
+              label: 'Send report',
+              loading: _sending,
+              onTap: _sending ? null : _send,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String label, bool on, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: on ? AppColors.brassWash : Colors.transparent,
+          border: Border.all(color: on ? AppColors.brass : AppColors.line2),
+          borderRadius: BorderRadius.circular(3),
+        ),
+        child: Text(label,
+            style: AppText.sans(
+                size: 12,
+                color: on ? AppColors.brassDeep : AppColors.muted,
+                weight: FontWeight.w600)),
       ),
     );
   }

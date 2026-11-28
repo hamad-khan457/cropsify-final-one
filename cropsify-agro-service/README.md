@@ -11,9 +11,9 @@ It is the **Cropsify crop recommendation microservice**. `POST /api/v1/recommend
 
 | Stage | What happens | Where |
 |---|---|---|
-| 1. Feasibility screen | zone + parcel soil, pH, salinity, water, sowing calendar → scored shortlist with reasons | `app/services/filters.py` (`/filter` on its own) |
-| 2. Yield model | expected kg/acre from the **active trained model**, cut by the FAO-33 water-stress response | `app/services/yield_model.py` |
-| 3. Economics | yield × market price per 40 kg − input cost per acre (+ whole-parcel totals) | `app/services/economics.py` |
+| 1. Feasibility screen | zone (the Punjab sub-zone where there is one, else the national zone) + season and sowing window + parcel soil, pH, salinity, water, rotation → scored shortlist with reasons | `app/services/filters.py` (`/filter` on its own) |
+| 2. Yield | expected kg/acre for the crop's **next harvest year**: the **wheat model** (trend × ratio, P10–P90) for wheat in a district with 5+ harvests, otherwise the **4-year average** of official yields — district, then province, then national. The trained model is only a fallback for a crop with no yields. Cut by the FAO-33 water-stress response | `app/services/district_yield.py`, `app/services/wheat_model.py` |
+| 3. Economics | yield × market price per 40 kg − input cost per acre, × the parcel's area (production in 40 kg units, revenue range from P10/P90) | `app/services/recommend.py`, `app/services/economics.py` |
 | 4. Ranking | `w × suitability + (1 − w) × profit / best profit` → the top crops | `app/services/recommend.py` |
 
 Only the Node gateway calls it. The gateway lets **landowners only** ask for recommendations, and **admins only** reach the `/admin` API that edits the knowledge base, the yield **training data** and market prices, and trains / activates yield models.
@@ -23,6 +23,7 @@ Only the Node gateway calls it. The gateway lets **landowners only** ask for rec
 ## Quick start
 
 ```bash
+pip install --index-url https://download.pytorch.org/whl/cpu torch   # CPU-only; the default wheel bundles CUDA
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 # interactive docs: http://localhost:8000/docs
@@ -40,6 +41,7 @@ Tests:
 ```bash
 pip install -r requirements-dev.txt
 pytest -q          # test_api.py: 45 read tests against DATABASE_SCHEMA
+                   # test_kb.py / test_nlp.py: the assistant's search and classifier (real model if installed)
                    # test_admin.py: the admin write path, against its own schema
                    # test_pipeline.py: /recommend and the training-data admin API, same test schema
                    # test_yield_model.py: the yield model and FAO-33 factor, no database
@@ -51,7 +53,7 @@ A fresh database needs, in order: `alembic upgrade head`, `python scripts/seed_f
 
 ### Reaching the database on the Cropsify development machine
 
-The knowledge base lives in schema `agro_kb` of the platform's `cropsify_db` container, through its own `agro_kb` role (credentials in the gitignored `.env`; see `.env.example`).
+The knowledge base lives in schema `agro_kb` of the platform's `cropsify_db` container, through its own `agro_kb` role (credentials in the gitignored `.env`).
 
 On this machine a **native Windows PostgreSQL 18 service owns IPv4 `localhost:5432`**. Anything on the host pointed at port 5432 — `psql`, a GUI client, this service, Alembic, the seed script — reaches that Windows instance, **not** `cropsify_db`, and fails with a misleading "password authentication failed". The root `docker-compose.yml` therefore also publishes `cropsify_db` on **host port 5433**; use it from the host:
 
@@ -150,15 +152,63 @@ Takes every `/filter` field plus `area_acres`, `limit` (default 3), `shortlist_s
 - **NPK is deliberately not a feasibility input.** A nutrient deficit is a reason to budget fertiliser, not to reject a crop; the parcel's N, P and K are kept for the costing stage.
 - **Zone crop lists are load-bearing.** A crop missing from a zone's list is never considered there. `GET /admin/zones/coverage` lists, per zone, the active crops it leaves out.
 
-### The yield model
+### Stage 2: where the yield comes from
 
-`yield_observations` is the training data: reported yields (kg/acre) per crop and year, nationally, for a province or for a district. The model is **partial pooling over national → province → district plus a per-crop linear trend**: a district with many observations is trusted near its own average, one with a single observation is pulled back towards its province, and a province towards the nation (weight `n / (n + k)`). Training picks `k` by cross-validation (leave-one-out up to 300 rows, 10-fold above) and stores the fitted parameters with MAE, RMSE, MAPE, R² and the improvement over a crop-mean baseline in `yield_models`. A trained model is a JSONB row, so replicas share it with no model files. Exactly one model is active; switching back to an older one is a rollback.
+`yield_observations` holds the official **district crop yields** — MNFSR *Crops Area & Production
+(District Wise)* 2021-22 to 2024-25 for every province, plus the Punjab Crop Reporting Service's wheat
+estimates back to 2016-17 — loaded by `scripts/import_district_yields.py` from
+`data/district_yields/` (see the README there for sources and quality checks). The importer stores the
+**harvest year** (2016-17 → 2017), converts t/ha to kg/acre on the product basis AMIS prices are quoted
+on (milled rice → paddy ×1.5, lint → seed cotton ×3; `data/district_yields/crop_map.json`), and writes
+province and national rows as **total production / total area**, including districts the knowledge base
+lacks. It only ever adds, so the container runs it on every start; its first run marks the placeholder
+seed rows inactive. Rows are read on every request, so an admin's correction is live at once.
+
+For each shortlisted crop, `district_yield.estimate` picks:
+
+- **Wheat with ≥ 5 district harvests** (every Punjab district) → **the wheat model**
+  (`app/services/wheat_model.py`, artifacts in `artifacts/wheat/`). *Trend* = a straight line through
+  the district's last ≤ 10 harvests, projected to the harvest year and held to 0.8 × min … 1.2 × max.
+  *Ratio* = a LightGBM regressor (CY-Bench, 27 countries, 2001–2024) predicting yield ÷ trend from the
+  60 days of weather before sowing, soil, latitude and — run once per past season — the in-season
+  weather. **`artifacts/wheat/pk_weather_decision.json` keeps it in `trend_only`**: a backtest with
+  AgERA5 weather on 111 Punjab district-years found the weather model no better than the trend, so
+  the file says `"enable_model": false` and the ratio is 1.0. The same backtest found the trend
+  reading low every year, so its `trend_calibration` sets P10/P50/P90 = trend × `p10_factor` /
+  `p50_factor` / `p90_factor` (read from the file, never from code — it is regenerated every year).
+  The response carries the calibration's `years_used`, `forward_only_error` and
+  `forward_only_coverage`. The correction was tested one year ahead; a note says so when the harvest
+  is further than that past the last official one. Faisalabad, 2027 harvest (data to 2025): trend
+  39.5, P10/P50/P90 37.7 / 42.4 / 48.5 × 40 kg/acre. Without the file (logged as a warning at
+  start-up) the old behaviour returns: P50 = trend, P10/P90 = trend × (1 + the model's 10th/90th
+  residual percentile). `GET /health` reports the model version, `enable_model` and whether the
+  calibration loaded.
+- **Anything else** → the average of the latest 4 harvests at the finest level that has them: the
+  district (≥ 2 harvests), then the province, then Pakistan. The range is the lowest and highest of
+  those harvests.
+- **No official district data at all** (berseem: the source only publishes "Fodder") → a
+  **default estimate**, `method: default_estimate`, read from the trained fallback model's parameters,
+  which for such a crop hold only the starter data's indicative figure. It is never labelled as model
+  output, and the response warns.
+
+In `trend_only` mode the wheat figure is labelled *district trend, bias-corrected (weather model
+tested: trend more accurate for Pakistan)* — or plain *district trend* without the decision file —
+not model output, because the LightGBM ratio is not applied. Money fields carry `labels`: `gross_revenue_*` is **revenue before
+costs**, `profit_*` is revenue before costs − input cost, and the ranking uses profit (blended with
+suitability by `suitability_weight`). `input_cost_is_placeholder` is true while the input cost is still
+the starter data's figure — today, for every crop — and the response warns.
+
+Every estimate says which (`method`, `basis`, `years_used`, `sources`, `notes`).
+
+### The trained fallback model
+
+`yield_observations` is also its training data: reported yields (kg/acre) per crop and year, nationally, for a province or for a district. The model is **partial pooling over national → province → district plus a per-crop linear trend**: a district with many observations is trusted near its own average, one with a single observation is pulled back towards its province, and a province towards the nation (weight `n / (n + k)`). Training picks `k` by cross-validation (leave-one-out up to 300 rows, 10-fold above) and stores the fitted parameters with MAE, RMSE, MAPE, R² and the improvement over a crop-mean baseline in `yield_models`. A trained model is a JSONB row, so replicas share it with no model files. Exactly one model is active; switching back to an older one is a rollback.
 
 Then the parcel's water: when `available_water_mm` is below the crop's minimum need, yield is scaled by FAO-33, `Ya/Ym = 1 − Ky (1 − ETa/ETm)`, using each crop's `yield_response_factor_ky`.
 
 ### The starter data is a placeholder
 
-`data/yield_observations.json` and `data/market_prices.json` hold **one indicative national figure per crop** so the pipeline runs end to end on a fresh install. They are **not verified statistics** — every row says so in its `source`. Replace them in the admin panel with district and province yields (Crop Reporting Service Punjab, Pakistan Bureau of Statistics) and current prices and costs (AMIS, market committees), then train. With one row per crop the model cannot cross-validate and every estimate carries a low-evidence note.
+`data/yield_observations.json` and `data/market_prices.json` hold **one indicative national figure per crop** so the pipeline runs end to end on a fresh install; the district-yield import retires the yield rows on its first run. They are **not verified statistics** — every row says so in its `source`. Replace them in the admin panel with district and province yields (Crop Reporting Service Punjab, Pakistan Bureau of Statistics) and current prices and costs (AMIS, market committees), then train. With one row per crop the model cannot cross-validate and every estimate carries a low-evidence note.
 
 ### Admin API for the pipeline
 
@@ -172,6 +222,7 @@ All under `/api/v1/admin/training`, same `X-Service-Token` and `admin_user_id` c
 | `PUT` / `DELETE` | `/yields/{id}` | Edit (`active: false` keeps a row out of training) / delete |
 | `GET` / `POST` | `/prices` | List / add a price (`province` null = national; latest `effective_from` ≤ today wins, a provincial price beats the national one) |
 | `PUT` / `DELETE` | `/prices/{id}` | Edit / delete a price |
+| `POST` | `/prices/import-amis` | Fetch today's Punjab mandi quotes from AMIS.pk into `mandi_prices` and derive a Punjab `market_prices` row per crop (median FQP, Rs/40 kg). Never overwrites an admin's price for the same day; one `kb_audit` `import` row. 502 if AMIS could not be read at all |
 | `GET` | `/models`, `/models/{id}` | Model versions with metrics; one with its parameters |
 | `POST` | `/models` | Train on the active observations (`activate`, default true) |
 | `POST` | `/models/{id}/activate` | Serve recommendations with that model |
@@ -199,6 +250,64 @@ Also `GET /api/v1/admin/calendar` (current calendar rows, flat, with ids), `GET 
 | `GET`  | `/api/v1/calendar` | Calendar entries; `?province=`, `?crop_id=`, `?season=` |
 | `GET`  | `/api/v1/calendar/month/{month}` | What to sow (or harvest) this month; `?province=`, `?phase=` |
 | `POST` | `/api/v1/recommend` | **The pipeline.** Parcel in, ranked and costed crops out (`RECOMMEND_SERVICE_TOKEN`) |
+| `GET`  | `/api/v1/prices` | The price in force per crop with `status` (live / stale / manual / placeholder / missing), source and latest mandi summary; `?province=` |
+| `GET`  | `/api/v1/prices/{crop_id}/history` | Daily AMIS mandi median / low / high, and price changes; `?province=`, `?days=` |
+| `GET`  | `/api/v1/prices/{crop_id}/markets` | Each Punjab mandi's quote on one day; `?on=` (default the latest) |
+| `POST` | `/api/v1/kb/search` | The assistant's knowledge base: `{query, rewrites?, crops?, lang?, doc_types?, countries=["PK","ZZ"], mode="hybrid", limit=6}` (ZZ = international FAO/WHO guides) → passages with citation (document, page, section), `match` (how each was found), `crops_named`, the `mode` actually used, and `warnings` (no match, foreign guidance, international-guide note, unread sources on the topic) |
+| `GET`  | `/api/v1/kb/documents` | Every source with pages read, `pages_missing` by reason and `skip_reason` |
+| `GET`  | `/api/v1/kb/chunks/{id}` | One passage, for a citation |
+| `POST` | `/api/v1/nlp/classify` | `{text}` → `intent` (kb_question, farm_status, finance, market_price, diagnosis, greeting, out_of_scope), `confidence`, `low_confidence` (< 0.5), `lang` (ur / roman_ur / en), `features`, `alternatives` |
+
+---
+
+## The assistant's search and classifier (SRS M9 FE-1, FE-4)
+
+**Search** (`app/services/kb_search.py`, `kb_embed.py`, `kb_crops.py`) has three modes.
+`text` is PostgreSQL full text (English stemmed, Urdu as written). `vector` compares the question's
+`intfloat/multilingual-e5-small` embedding with every passage's: 384 floats in `kb_chunks.embedding`
+(`real[]`; the database image has no pgvector, and at ~4,500 passages the service holds them in memory
+and compares them by brute force). `hybrid`, the default, fuses the rankings by **Reciprocal Rank
+Fusion** (k = 60), plus a ranking within the crops the question names in English, Urdu or Roman Urdu.
+That ranking is a boost, not a filter. At most two passages come from one document while others remain.
+The gateway sends its LLM's English and Urdu rewrite of the question as `rewrites`, and each phrasing's
+rankings join the fusion. If the model is missing, search runs as `text` and says so in `mode`.
+
+The vectors ship with the build (`data/knowledge_base/embeddings.npz`, float16). The loader takes a
+passage's vector from that file when its content hash matches and embeds only the rest, so a container
+start does not spend a quarter of an hour on a CPU. After rebuilding the corpus, run
+`python scripts/load_knowledge_base.py --export-embeddings`; `test_kb.py` fails until you do.
+
+Measured by `scripts/eval_retrieval.py` on `data/eval/questions.jsonl`: 86 questions (47 English,
+24 Urdu, 15 Roman Urdu, 5 off-topic), each labelled with the documents that answer it. Recall@5 is the
+share of answerable questions with such a passage in the top 5:
+
+| | text | vector | hybrid |
+|---|---|---|---|
+| question only | 0.63 | 0.74 | **0.77** (MRR@10 0.68) |
+| plus English + Urdu rewrite | 0.83 | 0.85 | **0.89** (MRR@10 0.78) |
+
+The rewrites in that second row are hand-written (`data/eval/rewrites_oracle.jsonl`), so the row is an
+upper bound on the gateway's LLM rewriting, not a measurement of it. By language, hybrid without
+rewrites: Urdu 0.87, Roman Urdu 0.86 (text alone: 0.21), English 0.68. English is weakest because most
+Pakistani crop guidance here is in Urdu, and e5-small links English to Urdu only weakly. Rejecting
+off-topic questions is the classifier's job: full text matches some word of almost any question.
+Full results: `artifacts/eval/`.
+
+**Classifier** (`app/services/nlp.py`). Urdu script is detected by rule (share of Arabic-script letters).
+Roman Urdu vs English, and the intent, are logistic regressions trained on `data/nlp/intents.csv`:
+446 hand-written messages, 7 intents × 3 languages. The intent model uses character n-grams, word
+n-grams and the e5 sentence embedding ×4. `python scripts/train_intent.py` retrains it and writes
+`artifacts/nlp/intent.joblib` and `metrics.json`. Stratified 5-fold cross-validation:
+
+| | accuracy | macro F1 |
+|---|---|---|
+| intent, n-grams + embedding (served) | 0.93 | 0.93 (en 0.98, ur 0.93, roman_ur 0.86) |
+| intent, n-grams only (fallback without the model) | 0.78 | 0.76 |
+| language (ur / roman_ur / en) | 0.99 | |
+
+The weakest class is `out_of_scope` (F1 0.85). It fails safe: a misread off-topic question goes to
+knowledge-base search, which answers "not covered". If the installed scikit-learn differs from the
+one that saved the artifact, the model is retrained from the CSV in memory at first use.
 
 ---
 

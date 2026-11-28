@@ -1,0 +1,983 @@
+{
+ "generated_from": "ml/knowledge/crop_pest_disease_control.csv",
+ "diseases": {
+  "chili__curl_virus": {
+   "record_id": "GAP013",
+   "standard_name": "Chilli leaf curl virus",
+   "source_crop": "Chili",
+   "crop_specific": true,
+   "prevention": [
+    "Raise seedlings under insect-proof net.",
+    "Uproot and destroy infected plants early.",
+    "Keep weeds down around the field.",
+    "Check 10 plants a week for whitefly on the leaf undersides.",
+    "Do not plant next to an infected tomato, chilli or cotton crop."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/chilli_diseases_5.html",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "chili__leaf_spot": {
+   "record_id": "GAP014",
+   "standard_name": "Chilli leaf spot (Cercospora frog-eye / bacterial leaf spot)",
+   "source_crop": "Chili",
+   "crop_specific": true,
+   "prevention": [
+    "Use clean seed.",
+    "Remove crop debris after harvest.",
+    "Avoid overhead irrigation.",
+    "Space plants for airflow.",
+    "Inspect lower leaves weekly in humid weather."
+   ],
+   "sources": [
+    "https://plantix.net/en/library/plant-diseases/100085/chilli-cercospora-leaf-spot/",
+    "https://agritech.tnau.ac.in/crop_protection/chilli_diseases_5.html"
+   ]
+  },
+  "citrus__canker": {
+   "record_id": "GAP015",
+   "standard_name": "Citrus canker",
+   "source_crop": "Citrus",
+   "crop_specific": true,
+   "prevention": [
+    "Plant canker-free nursery stock.",
+    "Prune and burn infected twigs in dry weather.",
+    "Control leaf miner on new flush.",
+    "Plant windbreaks.",
+    "Inspect new flush after every rainy spell."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/citrus_diseases_3.html",
+    "https://asj.mnsuam.edu.pk/index.php/asj/article/download/94/73"
+   ]
+  },
+  "citrus__greening": {
+   "record_id": "GAP001",
+   "standard_name": "Citrus greening (Huanglongbing, HLB)",
+   "source_crop": "Citrus",
+   "crop_specific": true,
+   "prevention": [
+    "Plant only certified disease-free nursery plants.",
+    "Remove and destroy confirmed infected trees.",
+    "Inspect new flush for psyllids weekly during flush periods.",
+    "Control psyllids together with neighbouring orchards."
+   ],
+   "sources": [
+    "https://swfrec.ifas.ufl.edu/hlb/database/pdf/5_Azhar_13.pdf",
+    "https://biocontrolfornature.ucr.edu/blog/2010/10/28/tracking-down-asian-citrus-psyllid-pakistan",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "citrus__leaf_spot": {
+   "record_id": "GAP016",
+   "standard_name": "Citrus leaf spot (Alternaria brown spot / greasy spot)",
+   "source_crop": "Citrus",
+   "crop_specific": true,
+   "prevention": [
+    "Rake up and destroy fallen leaves.",
+    "Prune for airflow.",
+    "Avoid overhead irrigation.",
+    "Inspect new flush weekly during wet weather."
+   ],
+   "sources": [
+    "https://citrusindustry.net/2026/09/04/strategic-management-alternaria-brown-spot-citrus-scab/",
+    "https://sfyl.ifas.ufl.edu/media/sfylifasufledu/osceola/documents/4-h/Citrus-Diseases-Pests-Deficiencies-Presentation.pdf"
+   ]
+  },
+  "cotton__bacterial_blight": {
+   "record_id": "PD0288",
+   "standard_name": "Bacterial blight / leaf spot",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "prevention": [
+    "Sow delinted, treated seed.",
+    "Destroy crop residue.",
+    "Avoid overhead irrigation.",
+    "Inspect the crop after storms."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__curl_virus": {
+   "record_id": "PD0287",
+   "standard_name": "Cotton leaf curl virus (CLCuV)",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "prevention": [
+    "Grow leaf-curl-tolerant varieties approved for your district.",
+    "Sow in the recommended window.",
+    "Remove weed hosts along field borders.",
+    "Check whitefly on 30 leaves per acre weekly."
+   ],
+   "sources": [
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__fusarium_wilt": {
+   "record_id": "PD0285",
+   "standard_name": "Fusarium wilt",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "prevention": [
+    "Grow wilt-tolerant varieties.",
+    "Rotate with cereals for several seasons.",
+    "Pull out and destroy wilted plants.",
+    "Note where wilt patches appear each season."
+   ],
+   "sources": [
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_1-chickpea-diseases-and-their-management.html",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__herbicide_damage": {
+   "record_id": "GAP002",
+   "standard_name": "Herbicide injury / drift",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "prevention": [
+    "Keep a separate sprayer for herbicides or triple-rinse it before using it on cotton.",
+    "Do not spray hormone herbicides on windy or hot days near cotton.",
+    "Agree spray timing with neighbours."
+   ],
+   "sources": [
+    "https://utia.tennessee.edu/publications/wp-content/uploads/sites/269/2023/10/W291-B.pdf",
+    "https://www.dtnpf.com/agriculture/web/ag/crops/article/2018/06/06/guide-dealing-damage-dicamba-2-4-d"
+   ]
+  },
+  "cotton__leaf_hopper": {
+   "record_id": "PD0280",
+   "standard_name": "Jassid / leafhopper",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "prevention": [
+    "Grow jassid-tolerant varieties.",
+    "Avoid excess nitrogen.",
+    "Spare natural enemies by not spraying early in the season.",
+    "Check leaf undersides on 30 leaves per acre weekly."
+   ],
+   "sources": [
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "cotton__leaf_variegation": {
+   "record_id": "GAP003",
+   "standard_name": "Leaf variegation / mottling",
+   "source_crop": "Cotton",
+   "crop_specific": true,
+   "prevention": [
+    "Test the soil and correct magnesium and zinc before sowing.",
+    "Check whitefly weekly on leaf undersides.",
+    "Remove weed hosts around the field."
+   ],
+   "sources": [
+    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ]
+  },
+  "maize__leaf_blight": {
+   "record_id": "PD0338",
+   "standard_name": "Leaf spot / leaf blight",
+   "source_crop": "Maize",
+   "crop_specific": true,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Maize%20Observation.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "maize__leaf_spot": {
+   "record_id": "PD0338",
+   "standard_name": "Leaf spot / leaf blight",
+   "source_crop": "Maize",
+   "crop_specific": true,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Maize%20Observation.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "maize__rust": {
+   "record_id": "GAP017",
+   "standard_name": "Maize rust (common rust / southern rust)",
+   "source_crop": "Maize",
+   "crop_specific": true,
+   "prevention": [
+    "Grow a rust-tolerant hybrid recommended for your area.",
+    "Avoid very late sowing.",
+    "Check the upper leaves weekly from knee height."
+   ],
+   "sources": [
+    "https://extensionpubs.unl.edu/publication/g1680/na/html/view"
+   ]
+  },
+  "mango__anthracnose": {
+   "record_id": "PD0559",
+   "standard_name": "Anthracnose / dieback",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "prevention": [
+    "Prune and burn dead twigs after harvest, cutting a few centimetres into healthy wood.",
+    "Remove fallen leaves and mummified fruit.",
+    "Inspect panicles weekly at flowering."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Mango-Revised-Sept2011.pdf",
+    "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Mango-diseases-and-their-management.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "mango__canker": {
+   "record_id": "GAP018",
+   "standard_name": "Mango bacterial canker / black spot",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "prevention": [
+    "Plant disease-free nursery stock.",
+    "Prune and burn infected twigs.",
+    "Plant windbreaks.",
+    "Inspect leaves and fruit after storms."
+   ],
+   "sources": [
+    "https://apps.lucidcentral.org/pppw_v10/pdf/web_full/mango_bacterial_black_spot_213.pdf",
+    "https://edis.ifas.ufl.edu/publication/HS1369/pdf"
+   ]
+  },
+  "mango__cutting_weevil": {
+   "record_id": "GAP019",
+   "standard_name": "Mango leaf-cutting weevil",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "prevention": [
+    "Collect and destroy fallen cut leaves daily during flush, since they carry the eggs.",
+    "Inspect new flush twice a week."
+   ],
+   "sources": [
+    "https://databases.nbair.res.in/insectpests/Deporaus-marginatus.php"
+   ]
+  },
+  "mango__dieback": {
+   "record_id": "PD0559",
+   "standard_name": "Anthracnose / dieback",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "prevention": [
+    "Prune and burn dead twigs after harvest, cutting a few centimetres into healthy wood.",
+    "Remove fallen leaves and mummified fruit.",
+    "Inspect panicles weekly at flowering."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Mango-Revised-Sept2011.pdf",
+    "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Mango-diseases-and-their-management.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "mango__gall_midge": {
+   "record_id": "GAP004",
+   "standard_name": "Mango gall midge",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "prevention": [
+    "Rake and turn the soil under the canopy after harvest to expose pupae.",
+    "Prune and destroy galled shoots.",
+    "Inspect new flush weekly while trees are flushing."
+   ],
+   "sources": [
+    "https://scholarworks.montana.edu/handle/1/13500",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "mango__powdery_mildew": {
+   "record_id": "PD0558",
+   "standard_name": "Powdery mildew",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "prevention": [
+    "Prune for airflow.",
+    "Remove infected panicles.",
+    "Inspect panicles twice a week at flowering."
+   ],
+   "sources": [
+    "https://ipm.ucanr.edu/agriculture/apple/powdery-mildew/",
+    "https://ipm.ucanr.edu/PMG/PESTNOTES",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Mango-Revised-Sept2011.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "mango__sooty_mould": {
+   "record_id": "GAP005",
+   "standard_name": "Sooty mould",
+   "source_crop": "Mango",
+   "crop_specific": true,
+   "prevention": [
+    "Control mango hoppers, scales and mealybugs before honeydew builds up.",
+    "Prune for an open canopy.",
+    "Inspect leaf undersides for sucking insects every two weeks."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/mango_7.html",
+    "https://apps.lucidcentral.org/pppw_v10/pdf/web_full/sooty_moulds_051.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "potato__early_blight": {
+   "record_id": "PD0195",
+   "standard_name": "Early blight",
+   "source_crop": "Potato (White)",
+   "crop_specific": true,
+   "prevention": [
+    "Rotate with crops outside the potato and tomato family.",
+    "Destroy crop debris after harvest.",
+    "Keep plants well fed.",
+    "Inspect lower leaves weekly."
+   ],
+   "sources": [
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "potato__late_blight": {
+   "record_id": "PD0197",
+   "standard_name": "Late blight",
+   "source_crop": "Potato (White)",
+   "crop_specific": true,
+   "prevention": [
+    "Plant certified seed tubers or healthy seedlings.",
+    "Destroy cull piles and volunteer plants.",
+    "Hill up potatoes to protect tubers.",
+    "Inspect the crop twice a week in cool, foggy weather."
+   ],
+   "sources": [
+    "https://pau.edu/potato/lb_mang.php",
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__bacterial_blight": {
+   "record_id": "PD0417",
+   "standard_name": "Bacterial blight / leaf spot",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "prevention": [
+    "Grow resistant varieties recommended for your area.",
+    "Balance nitrogen.",
+    "Drain the field when the disease appears.",
+    "Destroy infected stubble.",
+    "Inspect leaf tips after storms."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__blast": {
+   "record_id": "PD0419",
+   "standard_name": "Rice blast",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "prevention": [
+    "Grow blast-tolerant varieties.",
+    "Split nitrogen into several doses and avoid excess.",
+    "Destroy infected straw.",
+    "Inspect leaves weekly and necks at heading."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__leaf_spot": {
+   "record_id": "PD0418",
+   "standard_name": "Leaf spot / leaf blight",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__rot": {
+   "record_id": "PD0420",
+   "standard_name": "Root rot / collar rot / damping off / stem rot",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "prevention": [
+    "Use treated seed.",
+    "Raise nurseries on well-drained beds.",
+    "Do not seed nurseries too densely.",
+    "Remove affected plants."
+   ],
+   "sources": [
+    "https://zarat.kp.gov.pk/crops",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html"
+   ]
+  },
+  "rice__smut": {
+   "record_id": "PD0415",
+   "standard_name": "Smut (loose / flag / head / whip)",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "prevention": [
+    "Sow certified or treated seed and setts.",
+    "Never keep seed from an infected field.",
+    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
+    "Check heads at flowering."
+   ],
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "rice__tungro": {
+   "record_id": "PD0406",
+   "standard_name": "Plant hoppers / leafhoppers (rice)",
+   "source_crop": "Rice",
+   "crop_specific": true,
+   "prevention": [
+    "Uproot and bury tungro-infected hills early.",
+    "Avoid excess nitrogen.",
+    "Transplant in the recommended window together with neighbours.",
+    "Tap plants over water weekly to count hoppers."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__banded_chlorosis": {
+   "record_id": "GAP006",
+   "standard_name": "Banded chlorosis",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Irrigate lightly before forecast frost nights.",
+    "Plant varieties suited to your area's winter.",
+    "Watch the forecast for frost from December to February."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ]
+  },
+  "sugarcane__brown_rust": {
+   "record_id": "PD0481",
+   "standard_name": "Rust",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Grow rust-tolerant varieties.",
+    "Avoid excess nitrogen.",
+    "Check leaf undersides monthly."
+   ],
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__dried": {
+   "record_id": "GAP007",
+   "standard_name": "Drying / dried cane",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Plant setts from healthy fields only.",
+    "Keep irrigation regular in dry spells.",
+    "Remove and burn dried stools.",
+    "Inspect for borer dead hearts and termites every two weeks."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://zarat.kp.gov.pk",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "sugarcane__grassy_shoot": {
+   "record_id": "GAP008",
+   "standard_name": "Grassy shoot disease (GSD)",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Plant heat-treated or certified healthy setts.",
+    "Uproot and destroy affected stools early.",
+    "Do not ratoon an infected field.",
+    "Check young cane monthly for grassy clumps."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_d8.html",
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ]
+  },
+  "sugarcane__leaf_spot": {
+   "record_id": "PD0482",
+   "standard_name": "Leaf spot / leaf blight",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__pokkah_boeng": {
+   "record_id": "GAP009",
+   "standard_name": "Pokkah boeng",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Plant varieties recommended as tolerant for your district.",
+    "Avoid excess nitrogen.",
+    "Cut out badly affected tops.",
+    "Inspect the crop weekly in the monsoon."
+   ],
+   "sources": [
+    "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_pokkah_boeng.html",
+    "https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11677414/"
+   ]
+  },
+  "sugarcane__red_rot": {
+   "record_id": "PD0479",
+   "standard_name": "Red rot (sugarcane)",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Plant red-rot-resistant varieties approved for your area.",
+    "Take setts from healthy fields only.",
+    "Uproot and burn affected stools.",
+    "Do not ratoon an infected field.",
+    "Do not run irrigation water from an infected field into a healthy one."
+   ],
+   "sources": [
+    "https://opentextbooks.colvee.org/integrateddiseasemanagement/assets/pdf/Sugarcane-diseases-and-their-management.pdf",
+    "https://zarat.kp.gov.pk/crops",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182"
+   ]
+  },
+  "sugarcane__rust": {
+   "record_id": "PD0481",
+   "standard_name": "Rust",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Grow rust-tolerant varieties.",
+    "Avoid excess nitrogen.",
+    "Check leaf undersides monthly."
+   ],
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__sett_rot": {
+   "record_id": "GAP010",
+   "standard_name": "Sett rot / pineapple disease",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Plant in well-drained fields.",
+    "Use healthy setts with 2–3 buds.",
+    "Plant when the soil is warm enough for quick germination.",
+    "Check germination 3–4 weeks after planting."
+   ],
+   "sources": [
+    "https://celkau.in/crops/cashcrops/Sugarcane/setrot.php",
+    "https://agritech.tnau.ac.in/crop_protection/sugarcane_diseases/sugarcane_d7.html",
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop diseases_cash crops_sugarcane.html"
+   ]
+  },
+  "sugarcane__smut": {
+   "record_id": "PD0483",
+   "standard_name": "Smut (loose / flag / head / whip)",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Sow certified or treated seed and setts.",
+    "Never keep seed from an infected field.",
+    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
+    "Check heads at flowering."
+   ],
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "sugarcane__yellow_disease": {
+   "record_id": "GAP020",
+   "standard_name": "Sugarcane yellow leaf disease",
+   "source_crop": "Sugarcane",
+   "crop_specific": true,
+   "prevention": [
+    "Plant healthy or tissue-culture seed cane.",
+    "Do not ratoon a badly affected field.",
+    "Check aphids on leaf undersides monthly."
+   ],
+   "sources": [
+    "https://sugarcane.icar.gov.in/wp-content/uploads/2022/08/YLD.pdf"
+   ]
+  },
+  "tomato__curl_virus": {
+   "record_id": "GAP021",
+   "standard_name": "Tomato leaf curl virus (ToLCV)",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "prevention": [
+    "Raise seedlings under insect-proof net.",
+    "Uproot and destroy infected plants early.",
+    "Keep weeds down around the field.",
+    "Check 10 plants a week for whitefly on the leaf undersides.",
+    "Do not plant next to an infected tomato, chilli or cotton crop."
+   ],
+   "sources": [
+    "https://ipm.ifas.ufl.edu/pdfs/TYLCV.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ]
+  },
+  "tomato__early_blight": {
+   "record_id": "PD0221",
+   "standard_name": "Early blight",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "prevention": [
+    "Rotate with crops outside the potato and tomato family.",
+    "Destroy crop debris after harvest.",
+    "Keep plants well fed.",
+    "Inspect lower leaves weekly."
+   ],
+   "sources": [
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "tomato__late_blight": {
+   "record_id": "PD0224",
+   "standard_name": "Late blight",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "prevention": [
+    "Plant certified seed tubers or healthy seedlings.",
+    "Destroy cull piles and volunteer plants.",
+    "Hill up potatoes to protect tubers.",
+    "Inspect the crop twice a week in cool, foggy weather."
+   ],
+   "sources": [
+    "https://pau.edu/potato/lb_mang.php",
+    "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "tomato__leaf_spot": {
+   "record_id": "PD0225",
+   "standard_name": "Leaf spot / leaf blight",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "tomato__mosaic_virus": {
+   "record_id": "GAP022",
+   "standard_name": "Tomato mosaic virus (ToMV)",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "prevention": [
+    "Use certified or treated seed.",
+    "Wash hands with soap before handling plants and do not smoke near them.",
+    "Disinfect tools.",
+    "Remove infected plants and debris."
+   ],
+   "sources": [
+    "https://ipm.ucanr.edu/legacy_assets/PDF/PMG/TomBrochure03.pdf",
+    "https://agritech.tnau.ac.in/crop_protection/tabacco_diseases/tobacco_d7.html"
+   ]
+  },
+  "tomato__yellow_disease": {
+   "record_id": "GAP011",
+   "standard_name": "Tomato yellow leaf curl virus (TYLCV)",
+   "source_crop": "Tomato",
+   "crop_specific": true,
+   "prevention": [
+    "Raise seedlings under insect-proof net.",
+    "Uproot and destroy infected plants early.",
+    "Keep weeds down around the field.",
+    "Check 10 plants a week for whitefly on the leaf undersides.",
+    "Do not plant next to an infected tomato, chilli or cotton crop."
+   ],
+   "sources": [
+    "https://ipm.ifas.ufl.edu/pdfs/TYLCV.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/Weekly%20Mgmt%20of%20Cotton%20Pests%20on%20other%20hosts_251.pdf"
+   ]
+  },
+  "wheat__aphid": {
+   "record_id": "PD0531",
+   "standard_name": "Aphids",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Avoid excess nitrogen.",
+    "Spare ladybirds and other predators.",
+    "Count aphids on tillers weekly from February."
+   ],
+   "sources": [
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://ipm.ucanr.edu/PMG/PESTNOTES",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__black_rust": {
+   "record_id": "PD0542",
+   "standard_name": "Wheat rusts (yellow/stripe, brown/leaf)",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Sow rust-resistant varieties approved for your area and replace old ones.",
+    "Sow within the recommended window.",
+    "Avoid excess nitrogen.",
+    "Inspect the field weekly from January, starting with sheltered and early-sown patches."
+   ],
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__blast": {
+   "record_id": "PD0547",
+   "standard_name": "Wheat blast",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Use certified seed from blast-free areas.",
+    "Avoid late sowing into warm weather.",
+    "Inspect ears at heading."
+   ],
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__brown_rust": {
+   "record_id": "PD0542",
+   "standard_name": "Wheat rusts (yellow/stripe, brown/leaf)",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Sow rust-resistant varieties approved for your area and replace old ones.",
+    "Sow within the recommended window.",
+    "Avoid excess nitrogen.",
+    "Inspect the field weekly from January, starting with sheltered and early-sown patches."
+   ],
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__leaf_spot": {
+   "record_id": "PD0545",
+   "standard_name": "Leaf spot / leaf blight",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Remove infected lower leaves and crop debris after harvest.",
+    "Rotate with an unrelated crop.",
+    "Avoid overhead irrigation.",
+    "Inspect lower leaves weekly in humid weather."
+   ],
+   "sources": [
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
+    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__mite": {
+   "record_id": "GAP023",
+   "standard_name": "Wheat mites (brown wheat mite / wheat curl mite)",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Destroy volunteer wheat and grass weeds before sowing.",
+    "Avoid moisture stress.",
+    "Check leaves weekly in dry spells."
+   ],
+   "sources": [
+    "https://extension.okstate.edu/fact-sheets/mites-in-small-grains.html",
+    "https://ipm.ucanr.edu/agriculture/small-grains/mites"
+   ]
+  },
+  "wheat__powdery_mildew": {
+   "record_id": "PD0543",
+   "standard_name": "Powdery mildew",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Do not sow too densely or over-apply nitrogen.",
+    "Grow tolerant varieties.",
+    "Check lower leaves weekly."
+   ],
+   "sources": [
+    "https://ipm.ucanr.edu/agriculture/apple/powdery-mildew/",
+    "https://ipm.ucanr.edu/PMG/PESTNOTES",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__rot": {
+   "record_id": "PD0544",
+   "standard_name": "Fusarium head blight / root & crown rot (wheat)",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Rotate away from maize and wheat.",
+    "Bury or remove crop residue.",
+    "Use treated seed.",
+    "Inspect ears at flowering after wet spells."
+   ],
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__smut": {
+   "record_id": "PD0541",
+   "standard_name": "Smut (loose / flag / head / whip)",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Sow certified or treated seed and setts.",
+    "Never keep seed from an infected field.",
+    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
+    "Check heads at flowering."
+   ],
+   "sources": [
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  },
+  "wheat__stem_fly": {
+   "record_id": "GAP012",
+   "standard_name": "Wheat shoot fly / stem fly",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Sow within the recommended window.",
+    "Use treated seed where shoot fly has been seen before.",
+    "Count dead hearts along a few metres of row weekly in the first month."
+   ],
+   "sources": [
+    "https://epubs.icar.org.in/index.php/IJPP/article/view/105056",
+    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop_insectpest%20_cereals_maize.html"
+   ]
+  },
+  "wheat__yellow_rust": {
+   "record_id": "PD0542",
+   "standard_name": "Wheat rusts (yellow/stripe, brown/leaf)",
+   "source_crop": "Wheat",
+   "crop_specific": true,
+   "prevention": [
+    "Sow rust-resistant varieties approved for your area and replace old ones.",
+    "Sow within the recommended window.",
+    "Avoid excess nitrogen.",
+    "Inspect the field weekly from January, starting with sheltered and early-sown patches."
+   ],
+   "sources": [
+    "https://ppqs.gov.in/sites/default/files/advisroy_yellow_rust.pdf",
+    "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
+    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
+    "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://zarat.kp.gov.pk/crops"
+   ]
+  }
+ }
+}

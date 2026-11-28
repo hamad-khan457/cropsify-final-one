@@ -5,19 +5,28 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../add_expense_screen.dart';
+import '../my_pay_screen.dart';
 
 class ManagerLedgerTab extends StatelessWidget {
   const ManagerLedgerTab({super.key});
 
-  // Budget envelope this manager is spending against.
-  static const _spent = 783000;
-  static const _cap = 1260000;
+  // The sample envelope, shown only before sign-in.
+  static const _sampleSpent = 783000;
+  static const _sampleCap = 1260000;
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final expenses = app.mgrExpenses;
-    const pct = _spent * 100 ~/ _cap;
+
+    // Signed in, the envelope is the server's: what the budgets on this
+    // manager's parcels allow, and what is left after approved spending.
+    final summary = app.financeSummary;
+    final cap = summary?.allocatedPkr.round() ?? (app.isAuthenticated ? 0 : _sampleCap);
+    final spent = summary == null
+        ? (app.isAuthenticated ? 0 : _sampleSpent)
+        : (summary.allocatedPkr - summary.remainingPkr).round();
+    final pct = cap <= 0 ? 0 : spent * 100 ~/ cap;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
@@ -26,6 +35,26 @@ class ManagerLedgerTab extends StatelessWidget {
         const SizedBox(height: 9),
         Text('Ledger', style: AppText.serif(size: 31, height: 1.16)),
         const SizedBox(height: 18),
+        // The manager's own salary sits above the parcel's money: it is theirs.
+        if (app.isAuthenticated) ...[
+          InkWell(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyPayScreen())),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              color: AppColors.forest,
+              child: Row(children: [
+                const Icon(Icons.account_balance_wallet_outlined, color: AppColors.brass, size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('MY PAY — SALARY, PAYMENTS, WHAT IS OWED',
+                      style: AppText.kicker(color: AppColors.cream, size: 8.5, letterSpacing: .14)),
+                ),
+                const Icon(Icons.chevron_right, color: AppColors.brass),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
         Container(
           padding: const EdgeInsets.symmetric(vertical: 22),
           decoration: const BoxDecoration(
@@ -34,16 +63,19 @@ class ManagerLedgerTab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('SPENT — ${money(_spent)} OF ${money(_cap)}'.toUpperCase(),
+              Text(
+                  cap <= 0
+                      ? 'NO BUDGET SET FOR YOUR PARCELS'
+                      : 'SPENT — ${money(spent)} OF ${money(cap)}'.toUpperCase(),
                   style: AppText.kicker(size: 8.5, letterSpacing: .18)),
               const SizedBox(height: 16),
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: ProgressLine(
-                      pct: .62,
+                      pct: (pct / 100).clamp(0.0, 1.0),
                       color: AppColors.brass,
-                      track: Color(0xFFE7E1D3),
+                      track: const Color(0xFFE7E1D3),
                       thickness: 2,
                     ),
                   ),
@@ -120,6 +152,15 @@ class _ExpenseRow extends StatelessWidget {
                     style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16)),
               ],
             )
+          // A real claim is evidence: the server has no edit or delete for it.
+          // A wrong one is rejected by the landowner with a reason and filed
+          // again, which keeps the trail — so these are for sample claims only.
+          else if (context.read<AppState>().mgrExpensesLive)
+            Text(
+                expense.status == 'Pending'
+                    ? 'Awaiting the landowner’s decision'
+                    : expense.status,
+                style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16))
           else
             Row(
               children: [

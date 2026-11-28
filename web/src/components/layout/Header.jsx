@@ -6,6 +6,7 @@ const TITLES = {
   '/crop-pipeline':  'Crop Recommendation Pipeline',
   '/training-data':  'Yield Training Data',
   '/market-prices':  'Market Prices',
+  '/manager-salary-scale': 'Manager Salary Scale',
   '/knowledge-base': 'Agro Knowledge Base',
   '/profile': 'My Profile',
 };

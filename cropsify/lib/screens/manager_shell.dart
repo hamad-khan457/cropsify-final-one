@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/profile_avatar.dart';
 import 'ai_chat_screen.dart';
 import 'messages_screen.dart';
 import 'notifications_screen.dart';
@@ -36,12 +37,7 @@ class ManagerShell extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
               child: Row(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                    child: Center(child: Text(app.initials, style: AppText.serif(size: 15))),
-                  ),
+                  const ProfileAvatar(size: 40, initialsSize: 15),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
@@ -59,9 +55,9 @@ class ManagerShell extends StatelessWidget {
                   // Mock order: advisor, messages, notifications, menu — all 14px apart.
                   _iconBtn(Icons.auto_awesome_outlined, iconColor: AppColors.brass, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.mail_outline, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+                  _iconBtn(Icons.mail_outline, badge: app.unreadMessages > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.notifications_none, badge: true, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+                  _iconBtn(Icons.notifications_none, badge: app.unreadNotifCount > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
                   const SizedBox(width: 14),
                   _iconBtn(Icons.menu, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
                 ],

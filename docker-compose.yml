@@ -2,7 +2,7 @@ services:
 
   # ── PostgreSQL database ──────────────────────────────────────────────────────
   postgres:
-    image: postgres:16-alpine
+    image: postgis/postgis:16-3.4-alpine
     container_name: cropsify_db
     restart: unless-stopped
     environment:
@@ -53,19 +53,78 @@ services:
       JWT_ACCESS_EXPIRES_IN:  ${JWT_ACCESS_EXPIRES_IN:-15m}
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
 
+      # First admin, created by seed-admin.js only when it does not exist yet.
+      # Empty falls back to the dev default in seed-admin.js.
+      ADMIN_EMAIL:    ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
       # OTP & security -- names must match what src/ reads via process.env
-      OTP_EXPIRES_MINUTES:            ${OTP_EXPIRES_MINUTES:-2}
+      OTP_EXPIRES_MINUTES:            ${OTP_EXPIRES_MINUTES:-3}
       # Resends AFTER the automatic one at registration -> 3 codes total.
       OTP_MAX_RESEND_ATTEMPTS:        ${OTP_MAX_RESEND_ATTEMPTS:-2}
       OTP_RESEND_COOLDOWN_MINUTES:    ${OTP_RESEND_COOLDOWN_MINUTES:-30}
       OTP_MAX_ATTEMPTS:               ${OTP_MAX_ATTEMPTS:-3}
       AUTH_RATE_LIMIT_MAX:            ${AUTH_RATE_LIMIT_MAX:-300}
+      API_RATE_LIMIT_MAX:             ${API_RATE_LIMIT_MAX:-5000}
       MAX_FAILED_LOGIN_ATTEMPTS:      ${MAX_FAILED_LOGIN_ATTEMPTS:-5}
       ACCOUNT_LOCK_DURATION_MINUTES:  ${ACCOUNT_LOCK_DURATION_MINUTES:-15}
-      PASSWORD_RESET_EXPIRES_MINUTES: ${PASSWORD_RESET_EXPIRES_MINUTES:-30}
+      PASSWORD_RESET_EXPIRES_MINUTES: ${PASSWORD_RESET_EXPIRES_MINUTES:-15}
+      # CNIC encryption at rest (NFR-S3); the API refuses to start without it.
+      PII_ENCRYPTION_KEY:             ${PII_ENCRYPTION_KEY:-}
+
+      # Push notifications (Firebase Cloud Messaging — the transport only; sign-in
+      # stays our own). The service-account key's JSON, base64-encoded, from .env.
+      # Empty = push off; the in-app feed works either way. See docs/PUSH-SETUP.md.
+      FIREBASE_SERVICE_ACCOUNT: ${FIREBASE_SERVICE_ACCOUNT:-}
+
+      # SMS for critical alerts (Twilio). The code is complete but SMS is OFF:
+      # every text is billed, so no gateway account is configured in this build.
+      # Fill all three in .env to switch it on — no code change needed.
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN:  ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM:        ${TWILIO_FROM:-}
+
+      # Help & support — the contact shown in the app (defaults in support.service).
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-support@cropsify.pk}
+      SUPPORT_PHONE: ${SUPPORT_PHONE:-+923001234567}
+      SUPPORT_HOURS: ${SUPPORT_HOURS:-Mon–Sat, 9 AM – 6 PM}
+
+      # Billing & plan — Safepay sandbox keys (docs/BILLING-SETUP.md). Empty:
+      # plans and limits still work, "Upgrade to Pro" says payments are not
+      # set up. Checkout returns to ${PUBLIC_URL}/api/v1/billing/safepay/...
+      SAFEPAY_API_KEY:        ${SAFEPAY_API_KEY:-}
+      SAFEPAY_SECRET_KEY:     ${SAFEPAY_SECRET_KEY:-}
+      SAFEPAY_WEBHOOK_SECRET: ${SAFEPAY_WEBHOOK_SECRET:-}
+      SAFEPAY_ENV:            ${SAFEPAY_ENV:-sandbox}
+      BILLING_DEFAULT_PLAN:   ${BILLING_DEFAULT_PLAN:-free}
+
+      # Weather comes from Open-Meteo, which needs no key. Set WEATHER_API_BASE
+      # only to point at a self-hosted instance.
+      WEATHER_API_BASE: ${WEATHER_API_BASE:-https://api.open-meteo.com/v1/forecast}
+
+      # Uploaded files (profile pictures, task proof, receipts, voice notes).
+      # STORAGE_DRIVER=local keeps them in backend/uploads (mounted below) so
+      # they survive a container rebuild. STORAGE_DRIVER=s3 puts them in a bucket
+      # instead: set the S3_* values and AWS keys in .env and copy backend/uploads
+      # to the bucket as it is.
+      # Nothing in the database changes. See docs/STORAGE-SETUP.md.
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      UPLOADS_DIR: /app/uploads
+      S3_BUCKET:   ${S3_BUCKET:-}
+      S3_REGION:   ${S3_REGION:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_PREFIX:   ${S3_PREFIX:-}
+      AWS_ACCESS_KEY_ID:     ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
 
       # Base URL used to build the password-reset link in emails
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+
+      # This API's address as a phone can reach it. Manager invitation emails link
+      # to ${PUBLIC_URL}/invite/<token>, a page the API serves. Testing on a phone
+      # over USB (adb reverse tcp:5000 tcp:5000): http://127.0.0.1:5000.
+      # Over Wi-Fi: http://<this PC's LAN IP>:5000. In production: the real domain.
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5000}
 
       # Email — set SMTP_USER / SMTP_PASS in .env (never commit them)
       SMTP_HOST:  ${SMTP_HOST:-smtp.gmail.com}
@@ -79,10 +138,33 @@ services:
       AGRO_RECOMMEND_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
       AGRO_ADMIN_TOKEN:     ${AGRO_ADMIN_TOKEN:-dev_agro_admin_token_change_in_prod}
 
+      # AI assistant's language model (OpenRouter). Without a key the assistant answers
+      # 503 ASSISTANT_NOT_CONFIGURED; ASSISTANT_LLM=fake gives canned answers for a demo.
+      OPENROUTER_API_KEY:       ${OPENROUTER_API_KEY:-}
+      ASSISTANT_MODEL:          ${ASSISTANT_MODEL:-openrouter/auto}
+      ASSISTANT_FALLBACK_MODEL: ${ASSISTANT_FALLBACK_MODEL:-}
+      ASSISTANT_REWRITE_MODEL:  ${ASSISTANT_REWRITE_MODEL:-}
+      ASSISTANT_DAILY_LIMIT:    ${ASSISTANT_DAILY_LIMIT:-100}
+      ASSISTANT_LLM:            ${ASSISTANT_LLM:-}
+
+      # Satellite ML microservice (ml/satellite-service). The token must match
+      # SATELLITE_SERVICE_TOKEN on satellite-service below.
+      SATELLITE_SERVICE_URL:   http://satellite-service:8001
+      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:-dev_satellite_token_change_in_prod}
+
+
+    volumes:
+      # A folder in the project, not a hidden Docker volume, so uploaded files
+      # can be seen in backend/uploads (gitignored). With STORAGE_DRIVER=s3 it
+      # is simply left unused.
+      - ./backend/uploads:/app/uploads
+
     depends_on:
       postgres:
         condition: service_healthy
       agro-service:
+        condition: service_healthy
+      satellite-service:
         condition: service_healthy
 
   # ── Crop recommendation microservice (FastAPI) ───────────────────────────────
@@ -105,6 +187,40 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # ── Satellite ML microservice (FastAPI) ──────────────────────────────────────
+  # ml/satellite-service: strategy steps 3-6 — fetches Sentinel-2, NDVI/NDMI,
+  # DBSCAN stressed zones, comparison. Stateless — no database; the only mount
+  # is the read-only Earth Engine key. The backend stores what it returns.
+  # Published on loopback only, never the LAN, so `npm test` and
+  # `npm run satellite:run` on the host can reach it.
+  satellite-service:
+    build:
+      context: ./ml/satellite-service
+      dockerfile: Dockerfile
+    container_name: cropsify_satellite_service
+    restart: unless-stopped
+    expose:
+      - "8001"
+    ports:
+      - "127.0.0.1:8001:8001"
+    environment:
+      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:-dev_satellite_token_change_in_prod}
+
+      # Imagery: gee | earth-search | off. earth-search (Element 84's public
+      # Sentinel-2 catalogue) needs no account. For Earth Engine set, in .env,
+      # SATELLITE_PROVIDER=gee, GEE_PROJECT and
+      # GEE_SERVICE_ACCOUNT_KEY_FILE=/srv/secrets/gee-service-account.json — the
+      # mount below, as seen from inside this container. An AIzaSy... API key
+      # will not authenticate Earth Engine. Both GEE vars default to empty so an
+      # unset key can never make the service pick Earth Engine and then fail.
+      SATELLITE_PROVIDER:           ${SATELLITE_PROVIDER:-earth-search}
+      GEE_PROJECT:                  ${GEE_PROJECT:-}
+      GEE_SERVICE_ACCOUNT_KEY_FILE: ${GEE_SERVICE_ACCOUNT_KEY_FILE:-}
+    volumes:
+      # Earth Engine service-account key, read-only. backend/secrets/ is
+      # gitignored; empty is fine — the service then uses Earth Search.
+      - ./backend/secrets:/srv/secrets:ro
 
   # ── React admin panel (nginx) ────────────────────────────────────────────────
   web:

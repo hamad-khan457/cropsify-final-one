@@ -1,4 +1,5 @@
 const { query } = require('../../config/database');
+const { cnicHash, withPlainCnic } = require('../../utils/pii.utils');
 
 async function listUsers({ search = '', role = '', status = '', limit = 20, offset = 0 }) {
   const conditions = ['1=1'];
@@ -6,7 +7,11 @@ async function listUsers({ search = '', role = '', status = '', limit = 20, offs
 
   if (search) {
     params.push(`%${search}%`);
-    conditions.push(`(u.full_name ILIKE $${params.length} OR u.email ILIKE $${params.length} OR u.cnic ILIKE $${params.length})`);
+    const like = params.length;
+    // CNIC is encrypted (NFR-S3), so it matches whole, through its lookup hash:
+    // all 13 digits, with or without dashes. Name and email still match in part.
+    params.push(cnicHash(search));
+    conditions.push(`(u.full_name ILIKE $${like} OR u.email ILIKE $${like} OR u.cnic_hash = $${params.length})`);
   }
   if (role) {
     params.push(role);
@@ -24,14 +29,20 @@ async function listUsers({ search = '', role = '', status = '', limit = 20, offs
   params.push(limit, offset);
   const { rows } = await query(
     `SELECT u.id, u.full_name, u.email, u.phone, u.cnic, u.role,
-            u.is_verified, u.is_active, u.failed_attempts, u.locked_until, u.created_at
+            u.is_verified, u.is_active, u.failed_attempts, u.locked_until, u.created_at,
+            -- Billing & plan (billing/plans.js): only landowners have one.
+            CASE WHEN u.role <> 'landowner' THEN NULL
+                 WHEN s.granted_by_admin OR s.paid_until > NOW() THEN 'pro'
+                 ELSE 'free' END AS plan,
+            COALESCE(s.granted_by_admin, FALSE) AS pro_granted
      FROM users u
+     LEFT JOIN subscriptions s ON s.user_id = u.id
      WHERE ${where}
      ORDER BY u.created_at DESC
      LIMIT $${params.length - 1} OFFSET $${params.length}`,
     params,
   );
-  return { users: rows, total };
+  return { users: rows.map(withPlainCnic), total };
 }
 
 async function getUserById(id) {
@@ -39,20 +50,26 @@ async function getUserById(id) {
     `SELECT u.id, u.full_name, u.email, u.phone, u.cnic, u.role,
             u.is_verified, u.is_active, u.failed_attempts, u.locked_until, u.created_at,
             np.push_alerts, np.email_digest, np.sms_alerts,
-            np.quiet_hours_start, np.quiet_hours_end
+            np.quiet_hours_start, np.quiet_hours_end,
+            CASE WHEN u.role <> 'landowner' THEN NULL
+                 WHEN s.granted_by_admin OR s.paid_until > NOW() THEN 'pro'
+                 ELSE 'free' END AS plan,
+            COALESCE(s.granted_by_admin, FALSE) AS pro_granted
      FROM users u
+     LEFT JOIN subscriptions s ON s.user_id = u.id
      LEFT JOIN notification_preferences np ON np.user_id = u.id
      WHERE u.id = $1`,
     [id],
   );
-  return rows[0] || null;
+  return withPlainCnic(rows[0]) || null;
 }
 
-async function setUserStatus(id, isActive) {
-  const { rows } = await query(
+async function setUserStatus(id, isActive, client = null) {
+  const run = client ? client.query.bind(client) : query;
+  const { rows } = await run(
     `UPDATE users SET is_active = $2, updated_at = NOW()
      WHERE id = $1
-     RETURNING id, full_name, email, role, is_active, is_verified`,
+     RETURNING id, full_name, email, role, is_active, is_verified, created_at`,
     [id, isActive],
   );
   return rows[0] || null;

@@ -128,6 +128,23 @@ def project_cycle(crop: dict, sowing_date: date) -> dict:
     }
 
 
+def harvest_year_for(entry: dict | None, today: date, sowing_month: int | None = None) -> int:
+    """The year the next crop sown from this calendar row is harvested.
+
+    Sowing is the planned month if given, else now when the window is open, else
+    the window's next opening. A harvest month before the sowing month falls in the
+    following year: wheat sown in November 2026 is the 2027 harvest.
+    """
+    if entry is None:
+        return today.year
+    window = entry["sowing"]
+    if sowing_month is None and window_contains_month(window, today.month):
+        sowing_month = today.month
+    month = sowing_month or window["start"]["month"]
+    sown = today.year if month >= today.month else today.year + 1
+    return sown + (1 if entry["harvest"]["start"]["month"] < month else 0)
+
+
 def best_calendar_entry(store: Store, crop_id: str, province: str | None,
                         season: str | None = None) -> dict | None:
     """Pick the calendar row that best matches a province/season, if any."""

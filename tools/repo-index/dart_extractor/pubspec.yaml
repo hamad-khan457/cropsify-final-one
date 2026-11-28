@@ -1,0 +1,10 @@
+name: dart_extractor
+description: Emits a language-neutral facts JSON for the repo graph, using package:analyzer.
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: ^3.5.3
+
+dependencies:
+  analyzer: ^6.7.0

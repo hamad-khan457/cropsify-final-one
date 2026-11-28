@@ -393,7 +393,7 @@
     },
     {
       "name": "Tharparkar",
-      "province": "Punjab",
+      "province": "Sindh",
       "national_zones": [
         "AEZ-III"
       ],
@@ -405,7 +405,7 @@
     },
     {
       "name": "Umerkot",
-      "province": "Punjab",
+      "province": "Sindh",
       "national_zones": [
         "AEZ-III"
       ],
@@ -417,7 +417,7 @@
     },
     {
       "name": "Mirpur Khas",
-      "province": "Punjab",
+      "province": "Sindh",
       "national_zones": [
         "AEZ-III"
       ],
@@ -1566,7 +1566,7 @@
     },
     {
       "name": "Barkhan",
-      "province": "Punjab",
+      "province": "Balochistan",
       "national_zones": [
         "AEZ-X"
       ],
@@ -1578,7 +1578,7 @@
     },
     {
       "name": "Musakhel",
-      "province": "Punjab",
+      "province": "Balochistan",
       "national_zones": [
         "AEZ-X"
       ],
@@ -1590,7 +1590,7 @@
     },
     {
       "name": "Kohlu",
-      "province": "Punjab",
+      "province": "Balochistan",
       "national_zones": [
         "AEZ-X"
       ],

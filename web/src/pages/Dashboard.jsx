@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminApi } from '../api/adminApi';
 import { PageLoader } from '../components/ui/Spinner';
+import SystemHealth from '../components/SystemHealth';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import ExportButton from '../components/ExportButton';
 
 const ROLE_COLORS = { landowners: '#15803d', managers: '#2563eb', workers: '#d97706', admins: '#7c3aed' };
 
@@ -28,6 +30,10 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap justify-end gap-2">
+        <ExportButton dataset="kpis" label="Export KPIs" />
+        <ExportButton dataset="users" label="Export users" />
+      </div>
       {/* KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
@@ -55,6 +61,9 @@ export default function Dashboard() {
           color="text-blue-700 bg-blue-50"
         />
       </div>
+
+      {/* FR10.2 — what the scheduler actually did, beside the user counts. */}
+      <SystemHealth />
 
       <div className="grid lg:grid-cols-2 gap-6">
         {/* Role distribution pie */}

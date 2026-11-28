@@ -83,9 +83,9 @@ class SampleData {
   ];
 
   static const cropPlan = [
-    CropPlanOption(num: 'I', crop: 'Sugarcane', price: 'PKR 400 / 40kg', cost: 198000, yld: '720 mnd/ac', profit: 520000, match: 94),
-    CropPlanOption(num: 'II', crop: 'Wheat', price: 'PKR 3,900 / 40kg', cost: 128000, yld: '52 mnd/ac', profit: 410000, match: 88),
-    CropPlanOption(num: 'III', crop: 'Cotton', price: 'PKR 8,500 / 40kg', cost: 156000, yld: '28 mnd/ac', profit: 365000, match: 82),
+    CropPlanOption(num: 'I', crop: 'Sugarcane', price: 'PKR 400 / 40kg', yld: '720 mnd/ac', profit: 288000, match: 94),
+    CropPlanOption(num: 'II', crop: 'Wheat', price: 'PKR 3,900 / 40kg', yld: '52 mnd/ac', profit: 202800, match: 88),
+    CropPlanOption(num: 'III', crop: 'Cotton', price: 'PKR 8,500 / 40kg', yld: '28 mnd/ac', profit: 238000, match: 82),
   ];
 
   static const anomalies = [

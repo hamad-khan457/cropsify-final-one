@@ -24,6 +24,10 @@ class ParcelModel {
   final double? ndviScore;
   final DateTime? createdAt;
 
+  /// Past seasons on this land. Only `GET /parcels/:id` returns it — a list row
+  /// leaves it empty, so a screen showing history has to fetch the detail.
+  final List<CropSeason> cropHistory;
+
   const ParcelModel({
     required this.id,
     required this.name,
@@ -39,6 +43,7 @@ class ParcelModel {
     this.activeCrop,
     this.ndviScore,
     this.createdAt,
+    this.cropHistory = const [],
   });
 
   factory ParcelModel.fromJson(Map<String, dynamic> j) {
@@ -66,10 +71,19 @@ class ParcelModel {
       activeCrop: j['active_crop'] as String?,
       ndviScore: _d(j['ndvi_score']),
       createdAt: DateTime.tryParse('${j['created_at']}'),
+      cropHistory: (j['crop_history'] as List? ?? const [])
+          .whereType<Map>()
+          .map((h) => CropSeason.fromJson(h.cast<String, dynamic>()))
+          .toList(),
     );
   }
 
   static double? _d(dynamic v) => v == null ? null : double.tryParse(v.toString());
+
+  /// True when this came from a list row, where `crop_history` is not selected.
+  /// Distinct from "this land has no history": the screen must not print
+  /// "first season" for a parcel it simply has not fetched in full.
+  bool get historyLoaded => cropHistory.isNotEmpty;
 
   /// The view model the existing portfolio / detail screens render.
   Parcel toParcel() {
@@ -113,6 +127,10 @@ class ParcelModel {
 
   static String soilLabel(String? code) =>
       soilCodes.entries.where((e) => e.value == code).map((e) => e.key).firstOrNull ?? '—';
+
+  static String irrigationLabel(String? code) =>
+      irrigationCodes.entries.where((e) => e.value == code).map((e) => e.key).firstOrNull ??
+      (code == 'other' ? 'Other' : '—');
 }
 
 /// Parses "120-60-60", "120/60/60" or "120 60 60" into N, P, K (kg/acre).
@@ -148,4 +166,43 @@ double polygonAcres(List<LatLng> ring) {
     twiceArea += (a.longitude * kx) * (b.latitude * ky) - (b.longitude * kx) * (a.latitude * ky);
   }
   return twiceArea.abs() / 2 / sqMetresPerAcre;
+}
+
+/// One recorded season on a parcel (`crop_history`).
+class CropSeason {
+  final String id;
+  final String cropName;
+  final String? season;
+  final int? year;
+  final double? yieldMds;
+  final String? notes;
+
+  const CropSeason({
+    required this.id,
+    required this.cropName,
+    this.season,
+    this.year,
+    this.yieldMds,
+    this.notes,
+  });
+
+  factory CropSeason.fromJson(Map<String, dynamic> j) => CropSeason(
+        id: '${j['id']}',
+        cropName: j['crop_name'] as String? ?? '',
+        season: j['season'] as String?,
+        year: j['year'] is int ? j['year'] as int : int.tryParse('${j['year']}'),
+        // DECIMAL arrives as a String through the pg driver.
+        yieldMds: j['yield_mds'] == null ? null : double.tryParse('${j['yield_mds']}'),
+        notes: j['notes'] as String?,
+      );
+
+  /// "Rabi 2025" / "2025" / "Season not recorded" — never a fabricated date.
+  String get label {
+    if (season != null && year != null) return '$season $year';
+    if (year != null) return '$year';
+    return season ?? 'Season not recorded';
+  }
+
+  String get yieldLabel =>
+      yieldMds == null ? 'Yield not recorded' : '${yieldMds!.toStringAsFixed(0)} maunds';
 }

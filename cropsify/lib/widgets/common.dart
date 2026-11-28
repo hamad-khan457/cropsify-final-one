@@ -1,7 +1,27 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../models.dart';
 import '../theme.dart';
+
+/// Text in Urdu script. The worker app runs in Urdu, and Urdu must not be
+/// set in the Latin faces or tracked: letter-spacing pulls Nastaliq's joined
+/// letters apart, and upper-casing means nothing to it. The shared widgets
+/// below check their text with this and switch to [AppText.urdu].
+bool hasUrdu(String text) => RegExp(r'[؀-ۿ]').hasMatch(text);
+
+/// [latin] for English; for Urdu the Nastaliq face at the same colour and
+/// weight, never smaller than [minUrdu] (Nastaliq reads small at Latin sizes).
+TextStyle styleFor(String text, TextStyle latin, {double minUrdu = 11, double height = 1.9}) {
+  if (!hasUrdu(text)) return latin;
+  final size = latin.fontSize ?? 14;
+  return AppText.urdu(
+    size: size < minUrdu ? minUrdu : size,
+    color: latin.color ?? AppColors.ink,
+    weight: latin.fontWeight ?? FontWeight.w400,
+    height: height,
+  );
+}
 
 /// The small uppercase tracked label used constantly throughout the mock
 /// ("ESTATE OVERVIEW", "STEP 1 OF 2", etc).
@@ -15,6 +35,7 @@ class Kicker extends StatelessWidget {
   const Kicker(this.text, {super.key, this.color = AppColors.faint, this.size = 9, this.track = .22});
   @override
   Widget build(BuildContext context) {
+    if (hasUrdu(text)) return Text(text, style: styleFor(text, AppText.kicker(color: color, size: size)));
     return Text(text.toUpperCase(), style: AppText.kicker(color: color, size: size, letterSpacing: track));
   }
 }
@@ -74,10 +95,14 @@ class PrimaryButton extends StatelessWidget {
                   Icon(icon, size: 14, color: foreground),
                   const SizedBox(width: 11),
                 ],
-                Text(
-                  label.toUpperCase(),
-                  style: AppText.sans(size: fontSize, color: foreground, weight: FontWeight.w600, letterSpacing: fontSize * track),
-                ),
+                hasUrdu(label)
+                    ? Text(label,
+                        style: styleFor(label, AppText.sans(size: fontSize, color: foreground, weight: FontWeight.w600),
+                            minUrdu: 13, height: 1.5))
+                    : Text(
+                        label.toUpperCase(),
+                        style: AppText.sans(size: fontSize, color: foreground, weight: FontWeight.w600, letterSpacing: fontSize * track),
+                      ),
               ],
             ),
           ),
@@ -127,7 +152,12 @@ class OutlineActionButton extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 11)],
-            Text(label.toUpperCase(), style: AppText.sans(size: fontSize, color: color, weight: FontWeight.w600, letterSpacing: fontSize * track)),
+            if (hasUrdu(label))
+              Text(label,
+                  style: styleFor(label, AppText.sans(size: fontSize, color: color, weight: FontWeight.w600),
+                      minUrdu: 13, height: 1.5))
+            else
+              Text(label.toUpperCase(), style: AppText.sans(size: fontSize, color: color, weight: FontWeight.w600, letterSpacing: fontSize * track)),
           ],
         ),
       ),
@@ -177,7 +207,7 @@ class SubScreenHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title, style: AppText.serif(size: 22)),
+                Text(title, style: styleFor(title, AppText.serif(size: 22), height: 1.8)),
                 if (subtitle != null) ...[
                   const SizedBox(height: 3),
                   Kicker(subtitle!, size: 9, track: .16),
@@ -195,7 +225,11 @@ class SubScreenHeader extends StatelessWidget {
 void showToast(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Center(child: Text(message))));
+    ..showSnackBar(SnackBar(
+        content: Center(
+            child: Text(message,
+                textAlign: TextAlign.center,
+                style: hasUrdu(message) ? AppText.urdu(size: 13, color: Colors.white, height: 1.8) : null))));
 }
 
 class ThinDivider extends StatelessWidget {
@@ -240,7 +274,7 @@ class SectionHeaderRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title, style: AppText.serif(size: titleSize)),
+          Flexible(child: Text(title, style: styleFor(title, AppText.serif(size: titleSize), height: 1.8))),
           if (trailing != null) trailing!,
         ],
       ),
@@ -252,11 +286,13 @@ class FieldLabel extends StatelessWidget {
   final String text;
   const FieldLabel(this.text, {super.key});
   @override
-  Widget build(BuildContext context) => Text(
-        text.toUpperCase(),
-        // Field labels in the mock run at 9.5px/600 with .2em tracking.
-        style: AppText.kicker(color: AppColors.label, size: 9.5, letterSpacing: .2),
-      );
+  Widget build(BuildContext context) => hasUrdu(text)
+      ? Text(text, style: styleFor(text, AppText.kicker(color: AppColors.label, size: 9.5), minUrdu: 12))
+      : Text(
+          text.toUpperCase(),
+          // Field labels in the mock run at 9.5px/600 with .2em tracking.
+          style: AppText.kicker(color: AppColors.label, size: 9.5, letterSpacing: .2),
+        );
 }
 
 class UnderlineField extends StatelessWidget {
@@ -302,7 +338,9 @@ class UnderlineField extends StatelessWidget {
         ),
         if (error != null) ...[
           const SizedBox(height: 7),
-          Text(error!, style: AppText.sans(size: 11.5, color: AppColors.clay, weight: FontWeight.w500)),
+          Text(error!,
+              style: styleFor(error!, AppText.sans(size: 11.5, color: AppColors.clay, weight: FontWeight.w500),
+                  minUrdu: 12)),
         ],
       ],
     );
@@ -368,4 +406,45 @@ class _DashedBorderPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashedBorderPainter old) => old.color != color || old.radius != radius;
+}
+
+
+// ── Icons beside every task label (NFR-U4) ───────────────────────────────────
+//
+// A worker who reads little recognises a job by its picture, so every task
+// type and every status carries its own icon next to the words.
+
+/// One icon per status; no two statuses share one.
+IconData taskStatusIcon(TaskStatus s) => switch (s) {
+      TaskStatus.assigned => Icons.assignment_outlined,
+      TaskStatus.inProgress => Icons.timelapse,
+      TaskStatus.submitted => Icons.upload_outlined,
+      TaskStatus.pendingReview => Icons.hourglass_top,
+      TaskStatus.done => Icons.check_circle_outline,
+      TaskStatus.approved => Icons.verified_outlined,
+      TaskStatus.rejected => Icons.replay,
+    };
+
+/// The kind of field work a job is, from words in its title (English or
+/// Urdu). Jobs have no type field — a manager writes the title freely — so
+/// this reads the title the way the worker would, and falls back to a plain
+/// task icon rather than guessing.
+const taskTypeIcons = <(List<String>, IconData)>[
+  (['irrigat', 'water', 'channel', 'canal', 'پانی', 'آبپاشی', 'نالی'], Icons.water_drop_outlined),
+  (['spray', 'pesticide', 'insect', 'اسپرے', 'سپرے', 'کیڑ'], Icons.sanitizer_outlined),
+  (['fertili', 'urea', 'dap', 'potash', 'potassium', 'nitrogen', 'کھاد', 'یوریا'], Icons.science_outlined),
+  (['harvest', 'pick', 'cut', 'کٹائی', 'چنائی'], Icons.agriculture_outlined),
+  (['weed', 'جڑی', 'گوڈی'], Icons.grass_outlined),
+  (['sow', 'plant', 'seed', 'بوائی', 'بیج'], Icons.spa_outlined),
+  (['repair', 'fix', 'pump', 'tube', 'engine', 'مرمت', 'پمپ', 'ٹیوب'], Icons.build_outlined),
+  (['inspect', 'check', 'scout', 'survey', 'investigat', 'معائن', 'جانچ'], Icons.search),
+  (['buy', 'bring', 'carry', 'load', 'deliver', 'خرید', 'لائیں'], Icons.local_shipping_outlined),
+];
+
+IconData taskTypeIcon(String title) {
+  final t = title.toLowerCase();
+  for (final (words, icon) in taskTypeIcons) {
+    if (words.any(t.contains)) return icon;
+  }
+  return Icons.task_alt_outlined;
 }

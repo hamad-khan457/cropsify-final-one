@@ -32,6 +32,9 @@ class AppException implements Exception {
   bool get isLocked        => code == 'ACCOUNT_LOCKED';
   bool get isDeactivated   => code == 'ACCOUNT_DEACTIVATED';
 
+  /// 402 — the Free plan is full (parcels, managers) or the feature is Pro-only.
+  bool get isPlanLimit     => code == 'PLAN_LIMIT';
+
   /// True when the account exists but has never completed OTP verification —
   /// either a stalled sign-up or an unverified user row. The caller should send
   /// the person to the OTP screen using [email].

@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/models/farm_models.dart';
 import '../../data/sample_data.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/announcement_banner.dart';
 import '../../widgets/common.dart';
 import '../add_parcel_screen.dart';
 import '../health_map_screen.dart';
 import '../managers_screen.dart';
-import '../plan_picker_screen.dart';
+import '../market_prices_screen.dart';
 import '../weather_screen.dart';
 
 class EstateTab extends StatelessWidget {
@@ -17,12 +19,49 @@ class EstateTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    return ListView(
+    final d = app.dashboard;
+
+    // Before the first load the sample figures stand in, exactly as the parcel
+    // and task lists do — the screen never shows a row of zeroes that reads as
+    // "you have no farm".
+    final stats = d == null
+        ? SampleData.estateStats
+        : [
+            ('${d.parcelCount}', 'Parcels'),
+            (d.totalAcres.round().toString(), 'Acres'),
+            ('${d.weatherAlerts + d.openRisks}', 'Alerts'),
+          ];
+
+    // The Risk Log is what the system spotted and what it already did about it
+    // (FR3.5). Before sign-in there is none, and the design's sample alerts stand
+    // in; after sign-in an empty list means nothing is wrong, which is worth
+    // saying rather than padding with invented warnings.
+    final signedIn = app.isAuthenticated;
+    final alerts = signedIn
+        ? app.risks.where((r) => r.status == 'open' || r.status == 'assigned')
+            .take(4)
+            .map(_alertFromRisk)
+            .toList()
+        : SampleData.alerts;
+
+    final headline = d == null
+        ? 'Four parcels across the southern Punjab.'
+        : d.parcelCount == 0
+            ? 'No parcels registered yet.'
+            : '${d.parcelCount} parcel${d.parcelCount == 1 ? '' : 's'}, '
+                '${d.totalAcres.round()} acres under management.';
+
+    return RefreshIndicator(
+      onRefresh: app.refreshAll,
+      color: AppColors.forest,
+      child: ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [
+        const AnnouncementBanner(),
         const Kicker('Overview', track: .24),
         const SizedBox(height: 9),
-        Text('Four parcels across the southern Punjab.', style: AppText.serif(size: 31, height: 1.16)),
+        Text(headline, style: AppText.serif(size: 31, height: 1.16)),
         const SizedBox(height: 20),
         Container(
           decoration: const BoxDecoration(
@@ -34,7 +73,7 @@ class EstateTab extends StatelessWidget {
           child: IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: SampleData.estateStats.map((e) {
+              children: stats.map((e) {
                 return Expanded(
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(14, 16, 0, 15),
@@ -55,10 +94,15 @@ class EstateTab extends StatelessWidget {
         ),
         if (app.showBriefing) ...[
           const SizedBox(height: 24),
-          _MorningBriefing(onReview: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HealthMapScreen()))),
+          _MorningBriefing(
+            briefing: app.briefing,
+            onReview: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const HealthMapScreen())),
+          ),
         ],
         const SizedBox(height: 24),
-        _KpiGrid(reviewCount: app.reviewCount, alertCount: SampleData.alerts.length),
+        _KpiGrid(dashboard: d, reviewCount: app.reviewCount,
+                 alertCount: alerts.length),
         const SizedBox(height: 30),
         SectionHeaderRow(
           title: 'Alerts',
@@ -67,7 +111,14 @@ class EstateTab extends StatelessWidget {
             child: Text('VIEW ALL', style: AppText.kicker(color: AppColors.brass, size: 9.5, letterSpacing: .18)),
           ),
         ),
-        ...SampleData.alerts.map((a) => _AlertCard(
+        if (alerts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text('Nothing needs your attention right now.',
+                style: AppText.sans(
+                    size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+          ),
+        ...alerts.map((a) => _AlertCard(
               alert: a,
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HealthMapScreen())),
             )),
@@ -76,23 +127,81 @@ class EstateTab extends StatelessWidget {
         const SizedBox(height: 14),
         _Shortcuts(
           onAdd: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddParcelScreen())),
-          onPlan: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PlanPickerScreen())),
           onWeather: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeatherScreen())),
+          onPrices: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MarketPricesScreen())),
         ),
         _TeamRow(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagersScreen())),
         ),
         const SizedBox(height: 30),
         const SectionHeaderRow(title: 'Field log'),
-        ...SampleData.activity.map((f) => _FieldLogRow(entry: f)),
+        // What actually happened, from the notification feed. The old list was
+        // four fixed sentences that never changed however the farm was running.
+        if (signedIn && app.notifs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text('No activity recorded yet.',
+                style: AppText.sans(
+                    size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+          ),
+        ...(signedIn
+                ? app.notifs.take(6).map(_activityFromNotif)
+                : SampleData.activity)
+            .map((f) => _FieldLogRow(entry: f)),
       ],
+      ),
     );
   }
 }
 
+/// A Risk Log row in the shape the alert card renders.
+///
+/// Severity drives the tone, and `actionTaken` is preferred over `detail` for the
+/// body: what the system already did is more use to a landowner than a restated
+/// description of the problem.
+({String type, String sev, String title, String desc, IconData icon, Color tone})
+    _alertFromRisk(RiskEntry r) {
+  final tone = switch (r.severity) {
+    'critical' => AppColors.clay,
+    'high' => AppColors.clay,
+    'medium' => AppColors.amber,
+    _ => AppColors.slate,
+  };
+  final icon = switch (r.source) {
+    'weather' => Icons.cloud_outlined,
+    'disease' => Icons.coronavirus_outlined,
+    'satellite' => Icons.satellite_alt_outlined,
+    _ => Icons.warning_amber_outlined,
+  };
+  return (
+    type: r.source,
+    sev: r.severity,
+    title: r.headline,
+    desc: [
+      if (r.parcelName != null) r.parcelName!,
+      r.actionTaken ?? r.detail ?? 'No action taken yet.',
+    ].join(' — '),
+    icon: icon,
+    tone: tone,
+  );
+}
+
+/// A notification in the shape the field-log row renders.
+ActivityEntry _activityFromNotif(NotifItem n) => ActivityEntry(
+      who: n.title,
+      act: n.body,
+      t: n.time,
+      i: n.title.isEmpty ? '?' : n.title.characters.first.toUpperCase(),
+    );
+
 class _MorningBriefing extends StatelessWidget {
   final VoidCallback onReview;
-  const _MorningBriefing({required this.onReview});
+
+  /// Null before the first load, or when the request failed. The sample
+  /// sentence stands in rather than an empty card.
+  final Briefing? briefing;
+
+  const _MorningBriefing({required this.onReview, this.briefing});
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -120,9 +229,54 @@ class _MorningBriefing extends StatelessWidget {
           ),
           const SizedBox(height: 15),
           Text(
-            'Green Acres is showing water stress — vegetation down eighteen percent. Rain reaches Muzaffargarh within two days, so hold the spraying on Riverside.',
-            style: AppText.serif(size: 20, height: 1.44, color: AppColors.cream, style: FontStyle.italic),
+            briefing?.headline ??
+                'Green Acres is showing water stress — vegetation down eighteen percent. '
+                    'Rain reaches Muzaffargarh within two days, so hold the spraying on Riverside.',
+            style: AppText.serif(
+                size: 20, height: 1.44, color: AppColors.cream, style: FontStyle.italic),
           ),
+
+          // Each line states a figure the landowner could go and verify. Urgent
+          // ones are marked, because "2 tasks are overdue" and "6 of 8 workers
+          // checked in" should not read with the same weight.
+          if (briefing != null && briefing!.lines.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            ...briefing!.lines.take(4).map((line) => Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 6, right: 9),
+                        width: 5,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: line.tone == 'urgent'
+                              ? AppColors.clay
+                              : line.tone == 'action'
+                                  ? AppColors.brass
+                                  : AppColors.brass.withOpacity(.45),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          line.text,
+                          style: AppText.sans(
+                            size: 12.5,
+                            height: 1.42,
+                            color: AppColors.cream.withOpacity(
+                                line.tone == 'neutral' ? .72 : .92),
+                            weight: line.tone == 'urgent'
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
           const SizedBox(height: 20),
           InkWell(
             onTap: onReview,
@@ -148,15 +302,39 @@ class _MorningBriefing extends StatelessWidget {
 class _KpiGrid extends StatelessWidget {
   final int reviewCount;
   final int alertCount;
-  const _KpiGrid({required this.reviewCount, required this.alertCount});
+  final DashboardData? dashboard;
+  const _KpiGrid({required this.reviewCount, required this.alertCount, this.dashboard});
+
   @override
   Widget build(BuildContext context) {
-    final kpis = [
-      ('Pending tasks', '7', '2 awaiting review', Icons.fact_check_outlined),
-      ('Active alerts', '$alertCount', '2 marked high', Icons.warning_amber_outlined),
-      ('Managers', '3', 'across 4 parcels', Icons.groups_outlined),
-      ('Budget used', '68%', 'of PKR 2.4M', Icons.payments_outlined),
-    ];
+    final d = dashboard;
+    final kpis = d == null
+        ? [
+            ('Pending tasks', '7', '2 awaiting review', Icons.fact_check_outlined),
+            ('Active alerts', '$alertCount', '2 marked high', Icons.warning_amber_outlined),
+            ('Managers', '3', 'across 4 parcels', Icons.groups_outlined),
+            ('Budget used', '68%', 'of PKR 2.4M', Icons.payments_outlined),
+          ]
+        : [
+            ('Pending tasks', '${d.tasksPending}',
+                d.tasksOverdue > 0
+                    ? '${d.tasksOverdue} overdue'
+                    : '${d.tasksAwaitingReview} awaiting review',
+                Icons.fact_check_outlined),
+            ('Active alerts', '${d.weatherAlerts + d.openRisks}',
+                d.criticalRisks > 0 ? '${d.criticalRisks} high severity' : 'none critical',
+                Icons.warning_amber_outlined),
+            ('Workers today', '${d.workersPresentToday}',
+                'of ${d.workersRegistered} registered', Icons.groups_outlined),
+            // Null is "no budget set", which is a different answer from 0%.
+            // Showing a percentage there would invent a denominator.
+            ('Budget used',
+                d.utilisationPct == null ? '—' : '${d.utilisationPct}%',
+                d.utilisationPct == null
+                    ? 'no budget set'
+                    : 'of PKR ${_thousands(d.allocatedPkr)}',
+                Icons.payments_outlined),
+          ];
     // `grid-template-columns:1fr 1fr;gap:1px;background:line;border:1px solid
     // line` — the 1px padding draws the outer rule, the gaps the inner ones.
     // Rows are intrinsically sized so each pair hugs its content, as CSS grid
@@ -260,15 +438,15 @@ class _AlertCard extends StatelessWidget {
 
 class _Shortcuts extends StatelessWidget {
   final VoidCallback onAdd;
-  final VoidCallback onPlan;
   final VoidCallback onWeather;
-  const _Shortcuts({required this.onAdd, required this.onPlan, required this.onWeather});
+  final VoidCallback onPrices;
+  const _Shortcuts({required this.onAdd, required this.onWeather, required this.onPrices});
   @override
   Widget build(BuildContext context) {
     final items = [
       ('Register parcel', Icons.add, onAdd),
-      ('Crop plan', Icons.eco_outlined, onPlan),
       ('Weather', Icons.wb_sunny_outlined, onWeather),
+      ('Mandi prices', Icons.storefront_outlined, onPrices),
     ];
     return Container(
       decoration: BoxDecoration(
@@ -398,4 +576,11 @@ class _FieldLogRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// '2.4M', '340K', '8,400' — the compact money form the KPI captions use.
+String _thousands(double v) {
+  if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(1)}M';
+  if (v >= 1000) return '${(v / 1000).round()}K';
+  return v.round().toString();
 }

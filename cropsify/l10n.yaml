@@ -1,0 +1,10 @@
+# flutter gen-l10n — runs on every `flutter pub get` / build because pubspec has
+# `generate: true`. Written into lib/l10n (not the synthetic flutter_gen package)
+# so the generated class is ordinary source the analyzer and repo graph can see.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+output-dir: lib/l10n
+synthetic-package: false
+nullable-getter: false

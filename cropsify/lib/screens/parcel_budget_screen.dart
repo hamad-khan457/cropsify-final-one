@@ -1,20 +1,46 @@
 import 'package:flutter/material.dart';
-import '../data/sample_data.dart';
+import 'package:provider/provider.dart';
+
 import '../models.dart';
+import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'budget_editor_screen.dart';
 
 /// Budget detail for one parcel: its physical facts, how much of the cap is
 /// committed, and every expense booked against it this season.
+///
+/// The parcel and the expense list used to be looked up in `SampleData` by
+/// parcel *name*, so this screen showed invented spending under a real budget's
+/// heading. Both now come from [AppState], joined on `parcelId` — two parcels can
+/// share a name, and a name match would file one owner's money against the wrong
+/// field.
 class ParcelBudgetScreen extends StatelessWidget {
   final BudgetLine budget;
   const ParcelBudgetScreen({super.key, required this.budget});
 
   @override
   Widget build(BuildContext context) {
-    final matches = SampleData.parcels.where((p) => p.name == budget.name);
+    final app = context.watch<AppState>();
+    // The live row when there is one, so an edit made from here shows on return.
+    final budget = (this.budget.budgetId.isEmpty
+            ? null
+            : app.budgetById(this.budget.budgetId)?.toBudgetLine()) ??
+        this.budget;
+
+    final matches = app.parcels.where((p) =>
+        budget.parcelId.isNotEmpty ? p.id == budget.parcelId : p.name == budget.name);
     final parcel = matches.isEmpty ? null : matches.first;
-    final expenses = SampleData.parcelExpenses(budget.name);
+
+    // Expenses carry a parcel name, not an id, so this matches on the parcel the
+    // budget resolved to rather than on the budget's own label.
+    final parcelName = parcel?.name ?? budget.name;
+    final expenses = app.expenses.where((e) => e.parcel == parcelName).toList();
+
+    // Only the landowner allocates money; the server would refuse anyone else.
+    final editable = app.role == 'landowner' && budget.budgetId.isNotEmpty
+        ? app.budgetById(budget.budgetId)
+        : null;
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
@@ -23,6 +49,14 @@ class ParcelBudgetScreen extends StatelessWidget {
             SubScreenHeader(
               title: budget.name,
               subtitle: parcel == null ? null : '${parcel.loc} — ${parcel.crop}',
+              trailing: editable == null
+                  ? null
+                  : IconButton(
+                      tooltip: 'Edit budget',
+                      icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.forest),
+                      onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => BudgetEditorScreen(budget: editable))),
+                    ),
             ),
             Expanded(
               child: ListView(

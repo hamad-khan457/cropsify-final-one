@@ -1,0 +1,39 @@
+{
+  "meta": {
+    "dataset": "district_yield_crop_map",
+    "description": "Maps the crop names in district_crop_yields_by_year.csv to knowledge-base crop ids, and converts each yield onto the product basis its mandi price is quoted on (app/services/amis.py CROP_COMMODITIES). yield_kg_per_acre = yield_t_ha x 404.6856 x basis_factor.",
+    "unmapped": "Crops not listed here (fruits, aggregates, spices, fodder, pulses with no crop id) are skipped by scripts/import_district_yields.py and reported in its output. Berseem has no row: the source only publishes 'Fodder', an aggregate of every green fodder."
+  },
+  "crops": {
+    "Wheat":              {"crop_ids": ["wheat"]},
+    "Rice":               {"crop_ids": ["rice_basmati", "rice_coarse"],
+                           "basis_factor": 1.5,
+                           "basis_note": "published as clean (milled) rice; converted to paddy, which AMIS quotes, at the FAO paddy-to-milled extraction rate for Pakistan of 0.667 (1 / 0.667 = 1.5). The source does not split basmati from coarse, so both share the district figure"},
+    "Cotton (lint)":      {"crop_ids": ["cotton"],
+                           "basis_factor": 3.0,
+                           "basis_note": "published as lint; converted to seed cotton (phutti), which AMIS quotes, at lint = one third of seed cotton by weight (dataset README)"},
+    "Maize":              {"crop_ids": ["maize"]},
+    "Sugarcane":          {"crop_ids": ["sugarcane"]},
+    "Gram (chickpea)":    {"crop_ids": ["chickpea"]},
+    "Masoor (lentil)":    {"crop_ids": ["lentil"]},
+    "Mung":               {"crop_ids": ["mungbean"]},
+    "Rapeseed & mustard": {"crop_ids": ["mustard_rapeseed"]},
+    "Sunflower":          {"crop_ids": ["sunflower"]},
+    "Groundnut":          {"crop_ids": ["groundnut"]},
+    "Potato":             {"crop_ids": ["potato"]},
+    "Onion":              {"crop_ids": ["onion"]},
+    "Tomato":             {"crop_ids": ["tomato"]},
+    "Chillies":           {"crop_ids": ["chilli"]},
+    "Jowar (sorghum)":    {"crop_ids": ["sorghum"]},
+    "Bajra (millet)":     {"crop_ids": ["pearl_millet"]},
+    "Barley":             {"crop_ids": ["barley"]},
+    "Soybean":            {"crop_ids": ["soybean"]}
+  },
+  "district_aliases": {
+    "_note": "CSV district name -> knowledge-base district name, where the spelling differs. Districts with no knowledge-base counterpart (Kot Addu, Wazirabad, Tando Allahyar, Kachhi, the KP sub-divisions, ...) are not stored as district rows, but still count towards the province and national figures.",
+    "Dir Lower": "Lower Dir",
+    "Dir Upper": "Upper Dir",
+    "Mirpurkhas": "Mirpur Khas",
+    "Umarkot": "Umerkot"
+  }
+}

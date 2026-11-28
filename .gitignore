@@ -9,10 +9,16 @@ tools/repo-index/dart_extractor/.dart_tool/
 .DS_Store
 *.iml
 
-# Secrets — never commit. Copy .env.example to .env and fill it in.
+# Secrets — never commit.
 .env
 .env.*
-!.env.example
+# Firebase service-account keys (push). They go in .env as FIREBASE_SERVICE_ACCOUNT.
+*firebase-adminsdk*.json
+# Earth Engine service-account keys (satellite). The path goes in .env as
+# GEE_SERVICE_ACCOUNT_KEY_FILE; the key itself lives in backend/secrets/.
+*gee-service-account*.json
+*earthengine*.json
+secrets/
 
 # Node (backend / web)
 node_modules/
@@ -26,3 +32,23 @@ replay_pid*.log
 
 # Old prototype (contains nested git repos; already ported into backend/ web/ ml/)
 old cropsify app/
+
+# Database dumps taken before a migration. Real user emails and password hashes
+# live in here -- keep them on disk, never in the repo.
+backups/
+*.dump
+
+# The disease model ships inside the Flutter bundle, but the weights already
+# live once in ml/model/ -- a second 21 MB blob in history buys nothing. Copy it
+# before the first `flutter run`:
+#   cp ml/model/cropsify_disease_b3_fp16.tflite cropsify/assets/ml/
+# label.json IS committed there, so the asset directory always exists.
+cropsify/assets/ml/*.tflite
+# Firebase Android client config (carries an API key) — keep local.
+cropsify/android/app/google-services.json
+
+# Kept on the developer's machine only: reports and drafts, and the source PDFs the
+# assistant's knowledge base was built from (the built passages are committed in
+# cropsify-agro-service/data/knowledge_base/). Third-party documents, not ours to publish.
+documents/
+ml/agentic Ai/

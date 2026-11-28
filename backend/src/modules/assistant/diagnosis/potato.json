@@ -1,0 +1,46 @@
+{
+  "crop": "potato",
+  "name": { "en": "potato", "ur": "آلو", "roman_ur": "aloo" },
+  "causes": [
+    { "id": "late_blight",
+      "name": { "en": "late blight", "ur": "پچھیتا جھلساؤ", "roman_ur": "pichheta jhulsao" },
+      "signs": ["late blight", "fog", "black", "spread", "kohra", "کہر", "کالے", "پھیل"],
+      "search": { "en": "potato late blight control", "ur": "آلو کا پچھیتا جھلساؤ" } },
+    { "id": "early_blight",
+      "name": { "en": "early blight", "ur": "اگیتا جھلساؤ", "roman_ur": "agheta jhulsao" },
+      "signs": ["ring", "target", "early blight", "دائر", "چھلے"],
+      "search": { "en": "potato early blight control", "ur": "آلو کا اگیتا جھلساؤ" } },
+    { "id": "virus",
+      "name": { "en": "virus (leaf roll or mosaic)", "ur": "وائرس (پتا لپیٹ یا موزیک)",
+                "roman_ur": "virus (patta lapet ya mosaic)" },
+      "signs": ["virus", "roll", "mosaic", "mottle", "وائرس", "لپیٹ"],
+      "search": { "en": "potato virus leaf roll seed", "ur": "آلو کا وائرس" } },
+    { "id": "aphid",
+      "name": { "en": "aphids", "ur": "سست تیلا", "roman_ur": "sust tela" },
+      "signs": ["aphid", "insect", "tela", "تیلا", "کیڑ"],
+      "search": { "en": "potato aphid control", "ur": "آلو میں سست تیلے کا انسداد" } }
+  ],
+  "questions": [
+    { "id": "what_seen",
+      "for": ["late_blight", "early_blight", "virus", "aphid"],
+      "text": { "en": "What do you see on the plants?", "ur": "پودوں پر آپ کو کیا نظر آتا ہے؟",
+                "roman_ur": "Paudon par aap ko kya nazar aata hai?" },
+      "options": [
+        { "label": { "en": "Dark wet-looking patches that spread fast, white fuzz under the leaf in cool, foggy weather",
+                     "ur": "گہرے گیلے سے دھبے جو تیزی سے پھیلتے ہیں، ٹھنڈے دھند والے موسم میں پتے کے نیچے سفید پھپھوندی",
+                     "roman_ur": "Gehre geele se dhabbe jo tezi se phailte hain, thande dhund wale mausam mein patte ke neeche safed phaphoondi" },
+          "adds": { "late_blight": 5 } },
+        { "label": { "en": "Brown spots with rings, like a target, on the older leaves",
+                     "ur": "پرانے پتوں پر بھورے دھبے جن میں نشانے کی طرح دائرے ہوں",
+                     "roman_ur": "Purane patton par bhoore dhabbe jin mein nishane ki tarah daire hon" },
+          "adds": { "early_blight": 5 } },
+        { "label": { "en": "Leaves rolled up and stiff, or mottled light and dark green; plants short",
+                     "ur": "پتے اوپر کو لپٹے اور سخت، یا ہلکے گہرے سبز دھبے دار؛ پودے چھوٹے",
+                     "roman_ur": "Patte upar ko lipte aur sakht, ya halke gehre sabz dhabbedar; paude chhote" },
+          "adds": { "virus": 5 } },
+        { "label": { "en": "Small insects under the leaves", "ur": "پتوں کے نیچے چھوٹے کیڑے",
+                     "roman_ur": "Patton ke neeche chhote keere" },
+          "adds": { "aphid": 5 } }
+      ] }
+  ]
+}

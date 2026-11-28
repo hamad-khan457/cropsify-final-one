@@ -7,9 +7,36 @@ const authRoutes    = require('./modules/auth/auth.routes');
 const usersRoutes   = require('./modules/users/users.routes');
 const adminRoutes   = require('./modules/admin/admin.routes');
 const parcelRoutes  = require('./modules/parcels/parcel.routes');
+const notificationRoutes   = require('./modules/notifications/notification.routes');
+const attachmentRoutes     = require('./modules/attachments/attachment.routes');
+const managerRoutes        = require('./modules/managers/manager.routes');
+const taskRoutes           = require('./modules/tasks/task.routes');
+const financeRoutes        = require('./modules/finance/finance.routes');
+const workerRoutes         = require('./modules/workers/worker.routes');
+const messageRoutes        = require('./modules/messages/message.routes');
+const weatherRoutes        = require('./modules/weather/weather.routes');
+const priceRoutes          = require('./modules/prices/price.routes');
+const satelliteRoutes      = require('./modules/satellite/satellite.routes');
+const invitePageRoutes     = require('./modules/managers/manager.public.routes');
+const planRoutes           = require('./modules/plans/plan.routes');
+const riskRoutes           = require('./modules/risks/risk.routes');
+const dashboardRoutes      = require('./modules/dashboard/dashboard.routes');
 const scanRoutes    = require('./modules/scan/scan.routes');
 const recommendationRoutes = require('./modules/recommendations/recommendation.routes');
 const agroAdminRoutes      = require('./modules/agro-admin/agro-admin.routes');
+const placesRoutes         = require('./modules/places/places.routes');
+const billingRoutes        = require('./modules/billing/billing.routes');
+const billingPublicRoutes  = require('./modules/billing/billing.public.routes');
+const supportRoutes        = require('./modules/support/support.routes');
+const supportAdminRoutes   = require('./modules/support/support.admin.routes');
+const moderationRoutes      = require('./modules/moderation/moderation.routes');
+const moderationAdminRoutes = require('./modules/moderation/moderation.admin.routes');
+const settingsRoutes        = require('./modules/settings/settings.routes');
+const settingsAdminRoutes   = require('./modules/settings/settings.admin.routes');
+const announcementRoutes      = require('./modules/announcements/announcement.routes');
+const announcementAdminRoutes = require('./modules/announcements/announcement.admin.routes');
+const reportAdminRoutes     = require('./modules/reports/report.admin.routes');
+const assistantRoutes       = require('./modules/assistant/assistant.routes');
 const { errorHandler, notFoundHandler } = require('./middleware/error.middleware');
 const { apiLimiter } = require('./middleware/rateLimiter.middleware');
 
@@ -40,6 +67,11 @@ app.use(cors({
   ],
   credentials: true,
 }));
+// Safepay's side — the browser coming back from checkout, and webhooks — before
+// the JSON parser (the webhook signature is over the exact bytes Safepay sent)
+// and before the logged-in /billing routes. No login: nothing there is trusted,
+// it only prompts the server to ask Safepay.
+app.use('/api/v1/billing/safepay', billingPublicRoutes);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -50,6 +82,10 @@ if (process.env.NODE_ENV !== 'test') {
 // Health check
 app.get('/health', (req, res) => res.json({ status: 'ok', service: 'cropsify-api' }));
 
+// The page a manager invitation email links to — HTML for a phone's browser,
+// so outside /api/v1 and its JSON envelope.
+app.use('/invite', invitePageRoutes);
+
 // Module 1 routes
 // Baseline limiter for the whole API. Auth routes layer a stricter one on top.
 app.use('/api/v1', apiLimiter);
@@ -58,16 +94,45 @@ app.use('/api/v1/auth',    authRoutes);
 app.use('/api/v1/users',   usersRoutes);
 // Admin access to the crop recommendation microservice (training data, models, knowledge base)
 app.use('/api/v1/admin/agro', agroAdminRoutes);
+// The support queue and help-centre editor (admin's side of /api/v1/support)
+app.use('/api/v1/admin/support', supportAdminRoutes);
+// Moderation, system settings, announcements and exports (M10 FE-2/3/8/9)
+app.use('/api/v1/admin/moderation', moderationAdminRoutes);
+app.use('/api/v1/admin/settings', settingsAdminRoutes);
+app.use('/api/v1/admin/announcements', announcementAdminRoutes);
+app.use('/api/v1/admin', reportAdminRoutes);
 app.use('/api/v1/admin',   adminRoutes);
 
 // Module 2 routes
 app.use('/api/v1/parcels', parcelRoutes);
+app.use('/api/v1/places', placesRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/attachments', attachmentRoutes);
+app.use('/api/v1/managers', managerRoutes);
+app.use('/api/v1/tasks', taskRoutes);
+app.use('/api/v1/finance', financeRoutes);
+app.use('/api/v1/workers', workerRoutes);
+app.use('/api/v1/messages', messageRoutes);
+app.use('/api/v1/weather', weatherRoutes);
+app.use('/api/v1/prices', priceRoutes);
+app.use('/api/v1/satellite', satelliteRoutes);
+app.use('/api/v1/plans', planRoutes);
+app.use('/api/v1/risks', riskRoutes);
+app.use('/api/v1/dashboard', dashboardRoutes);
+app.use('/api/v1/billing', billingRoutes);
+app.use('/api/v1/support', supportRoutes);
+app.use('/api/v1/moderation', moderationRoutes);
+app.use('/api/v1/settings', settingsRoutes);
+app.use('/api/v1/announcements', announcementRoutes);
 
 // ML scan
 app.use('/api/v1/scan', scanRoutes);
 
 // Crop recommendation pipeline (landowners only) — proxied to cropsify-agro-service
 app.use('/api/v1/recommendations', recommendationRoutes);
+
+// AI assistant (SRS M9): knowledge base, farm figures, diagnosis; answers stream as SSE
+app.use('/api/v1/assistant', assistantRoutes);
 
 // Error handling
 app.use(notFoundHandler);

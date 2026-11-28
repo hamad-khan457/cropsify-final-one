@@ -5,7 +5,8 @@ X-Service-Token, after checking the user is an admin; every write is one
 transaction that appends a kb_audit row with the before and after records.
 
   yield_observations   the yield model's training data
-  market_prices        price per 40 kg and input cost per acre, from a date
+  market_prices        price per 40 kg and input cost per acre, from a date; also
+                       derived daily from AMIS.pk mandi quotes by prices/import-amis
   yield_models         trained model versions; /recommend uses the active one
 
 Nothing here is cached: /recommend reads the active model and the current prices
@@ -23,9 +24,10 @@ from app import tables as t
 from app.db import get_engine
 from app.models_pipeline import (MarketPriceWrite, TrainRequest, YieldObservationImport,
                                  YieldObservationWrite)
+from app.models_prices import AmisImportResult
 from app.models_write import AdminRequest, AdminWriteResult
 from app.routers.admin import _audit, _record, _result, _transaction, require_service_token
-from app.services import yield_model
+from app.services import amis, prices, yield_model
 
 router = APIRouter(prefix="/admin/training", tags=["admin: recommendation pipeline"],
                    dependencies=[Depends(require_service_token)])
@@ -241,6 +243,18 @@ def create_market_price(body: MarketPriceWrite):
         after = _record(conn.execute(insert(MP).values(**values).returning(*MP.c)).one())
         audit_id = _audit(conn, body, "create", "market_prices", after["id"], None, after)
     return _result("create", "market_prices", after["id"], audit_id, after)
+
+
+@router.post("/prices/import-amis", response_model=AmisImportResult,
+             summary="Fetch today's Punjab mandi prices from AMIS.pk and derive market prices")
+def import_amis_prices(body: AdminRequest):
+    # Fetched before the transaction opens: AMIS can take a minute, and no lock is held meanwhile.
+    pages, failures = amis.fetch_commodities(amis.all_commodity_ids())
+    if not pages:
+        raise HTTPException(502, "AMIS.pk could not be read: "
+                                 + "; ".join(list(failures.values())[:3]))
+    with _transaction() as conn:
+        return prices.import_pages(conn, pages, failures, body.admin_user_id)
 
 
 @router.put("/prices/{price_id}", response_model=AdminWriteResult, summary="Edit a market price")

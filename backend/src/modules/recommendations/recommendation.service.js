@@ -1,6 +1,7 @@
 const parcelRepo = require('../parcels/parcel.repository');
 const repo = require('./recommendation.repository');
 const { agroRequest, recommendToken } = require('../../utils/agro.client');
+const notifications = require('../notifications/notification.service');
 
 // parcel.validators.js soil codes -> the USDA texture names the agro service scores.
 const SOIL_TEXTURE = {
@@ -101,6 +102,8 @@ function present(row) {
     yieldModelId: row.yield_model_id,
     acceptedCropId: row.accepted_crop_id,
     acceptedAt: row.accepted_at,
+    trigger: row.trigger,
+    sourcePlanId: row.source_plan_id,
     request: row.request,
     ...row.result,
   };
@@ -124,19 +127,22 @@ async function recommendForParcel(userId, options) {
     );
   }
 
-  // With a boundary the service itself falls back to it, so one call does;
-  // without one, try each part of the location as the district name.
-  const attempts = hasBoundary ? [districts[0]] : districts;
+  // Try each part of the location as the district name ("Pir Sohawa, Islamabad"
+  // is placed by "Islamabad"). With a boundary the service does not reject an
+  // unknown name - it places the parcel by its coordinates - so that placement
+  // is kept only when no part of the location names a district.
+  const attempts = districts.length ? districts : [undefined];
   let sent;
   let result;
+  let byCoordinates;
   for (const [i, district] of attempts.entries()) {
+    const last = i === attempts.length - 1;
     sent = district ? { ...request, district } : request;
     try {
       ({ data: result } = await agroRequest('POST', '/recommend', { token: recommendToken(), body: sent }));
-      break;
     } catch (err) {
       const unknownDistrict = err.statusCode === 404 && /unknown district/i.test(err.message);
-      if (unknownDistrict && i < attempts.length - 1) continue;
+      if (unknownDistrict && !last) continue;
       if (err.statusCode === 404) {
         throw unprocessable(
           `Could not place this parcel in an agro-ecological zone (${err.message}). `
@@ -145,6 +151,9 @@ async function recommendForParcel(userId, options) {
       }
       throw err;
     }
+    if (!district || result.resolution?.method === 'district name') break;
+    byCoordinates = byCoordinates || { sent, result };
+    if (last) ({ sent, result } = byCoordinates);
   }
 
   const saved = await repo.create({
@@ -153,8 +162,57 @@ async function recommendForParcel(userId, options) {
     request: sent,
     result,
     yieldModelId: result.pipeline?.yield_model?.id ?? null,
+    trigger: options.trigger,
+    sourcePlanId: options.sourcePlanId,
   });
-  return present(saved);
+  // Only a season-end suggestion can collide (one per season); it already exists.
+  return saved ? present(saved) : null;
+}
+
+/** "Wheat, Chickpea or Mustard" — the suggestion's crops, for the notification. */
+function cropList(names) {
+  if (names.length <= 1) return names[0] || '';
+  return `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`;
+}
+
+/**
+ * FR2.14 / M2 FE-4: the season on `plan` has ended — recommend what to grow next,
+ * unasked, and tell the landowner.
+ *
+ * It is the same pipeline the landowner runs, so the suggestion carries the same
+ * reasons: the crop just harvested is now the parcel's latest history entry, and
+ * the agro service's rotation rules (rotation_rules — blocked, discouraged,
+ * beneficial, e.g. a legume after a cereal) shape the ranking from it; the
+ * profit figures use the day's market prices. Soil nutrients are deliberately
+ * not an input there (agro service filters.py), so "soil recovery" means the
+ * rotation rules, not an NPK model.
+ *
+ * Nothing is accepted: the landowner reviews it and accepts or ignores it
+ * (FR2.14: "does not overwrite without user confirmation").
+ *
+ * @returns the stored suggestion, or null when this season already has one
+ */
+async function suggestNextCrop(plan) {
+  const parcel = await parcelRepo.findOwnerOf(plan.parcel_id);
+  if (!parcel || !parcel.is_active) return null;
+
+  const suggestion = await recommendForParcel(parcel.owner_id, {
+    parcelId: plan.parcel_id, trigger: 'season_end', sourcePlanId: plan.id,
+  });
+  if (!suggestion) return null;
+
+  const crops = (suggestion.recommendations || []).slice(0, 3).map((r) => r.crop_name);
+  await notifications.notify(parcel.owner_id, 'crop_suggestion', {
+    title: `What to grow next on ${parcel.name}`,
+    body: crops.length
+      ? `${plan.crop_name} is done. Suggested next: ${cropList(crops)} — chosen with the `
+        + 'rotation rules and today’s prices. Open it to review; nothing changes until you accept.'
+      : `${plan.crop_name} is done, but no crop fits this parcel's next sowing window. `
+        + 'Open it to see why.',
+    entityType: 'crop_recommendation',
+    entityId: suggestion.id,
+  });
+  return suggestion;
 }
 
 function listForUser(userId, parcelId) {
@@ -176,7 +234,29 @@ async function acceptCrop(id, userId, cropId) {
   const updated = await repo.accept({
     id, userId, parcelId: row.parcel_id, cropId, cropName: choice.crop_name,
   });
-  return present(updated);
+
+  // FR2.12 / ER12: accepting lays out the season. Required lazily to keep the
+  // recommendation module loadable on its own, and best effort by design — the
+  // acceptance is already saved, and a plan that failed to generate can be
+  // regenerated, while a lost acceptance cannot.
+  const parcel = await parcelRepo.findByIdAndOwner(row.parcel_id, userId);
+  const planResult = parcel
+    ? await require('../plans/plan.service').createFromRecommendation({
+        recommendation: row, cropId, userId, parcel,
+      })
+    : null;
+
+  return {
+    ...present(updated),
+    plan: planResult?.plan || null,
+    planActivities: planResult?.activities || [],
+    planConflict: planResult?.conflict || null,
+    // 'active' or 'awaiting_manager'. A waiting plan starts by itself when a
+    // manager joins the parcel; the app says so rather than opening an empty season.
+    planStatus: planResult?.plan?.status || null,
+    needsManager: Boolean(planResult?.needsManager),
+    tasksCreated: planResult?.tasksCreated || 0,
+  };
 }
 
-module.exports = { recommendForParcel, listForUser, getForUser, acceptCrop };
+module.exports = { recommendForParcel, suggestNextCrop, listForUser, getForUser, acceptCrop };

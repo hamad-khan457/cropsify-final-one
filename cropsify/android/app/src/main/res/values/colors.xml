@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tint of the push-notification icon: AppColors.forest. -->
+    <color name="notification_tint">#16281E</color>
+</resources>

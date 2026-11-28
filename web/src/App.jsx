@@ -8,10 +8,18 @@ import ResetPassword from './pages/ResetPassword';
 import Dashboard from './pages/Dashboard';
 import Users from './pages/Users';
 import Profile from './pages/Profile';
+import TaskInsights from './pages/TaskInsights';
+import FinancialOversight from './pages/FinancialOversight';
+import ManagerSalaryScale from './pages/ManagerSalaryScale';
 import CropPipeline from './pages/CropPipeline';
 import TrainingData from './pages/TrainingData';
 import MarketPrices from './pages/MarketPrices';
 import KnowledgeBase from './pages/KnowledgeBase';
+import Support from './pages/Support';
+import AuditLog from './pages/AuditLog';
+import Moderation from './pages/Moderation';
+import Settings from './pages/Settings';
+import ReportSchedules from './pages/ReportSchedules';
 
 export default function App() {
   return (
@@ -27,6 +35,14 @@ export default function App() {
               <Route index element={<Dashboard />} />
               <Route path="users"   element={<Users />} />
               {/* Crop recommendation microservice */}
+              <Route path="task-insights"  element={<TaskInsights />} />
+              <Route path="financial-oversight" element={<FinancialOversight />} />
+              <Route path="manager-salary-scale" element={<ManagerSalaryScale />} />
+              <Route path="support" element={<Support />} />
+              <Route path="audit-log" element={<AuditLog />} />
+              <Route path="moderation" element={<Moderation />} />
+              <Route path="reports" element={<ReportSchedules />} />
+              <Route path="settings" element={<Settings />} />
               <Route path="crop-pipeline"  element={<CropPipeline />} />
               <Route path="training-data"  element={<TrainingData />} />
               <Route path="market-prices"  element={<MarketPrices />} />

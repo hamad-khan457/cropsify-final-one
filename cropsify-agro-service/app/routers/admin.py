@@ -148,6 +148,92 @@ def list_audit(table_name: str | None = None, record_id: str | None = None,
 
 
 # --------------------------------------------------------------------------- #
+# Restore (SRS M10 FE-4): bring back the version an audit entry replaced
+# --------------------------------------------------------------------------- #
+
+# The tables whose earlier versions can be put back, and the columns that are the
+# record's identity or bookkeeping rather than its content.
+RESTORABLE = {
+    "crops": {"id"},
+    "crop_calendar": {"id", "valid_from", "valid_to", "lineage_id"},
+    "rotation_rules": {"id", "created_at", "updated_at"},
+}
+
+
+def _content(table: Table, record: dict, skip: set[str]) -> dict:
+    return {k: v for k, v in record.items() if k in table.c and k not in skip}
+
+
+@router.post("/audit/{audit_id}/restore", response_model=AdminWriteResult,
+             summary="Restore the version an audit entry replaced (a new version, audited)")
+def restore_from_audit(audit_id: int, body: AdminRequest):
+    """Re-apply the record an update or delete replaced, as the current version.
+
+    Nothing is rolled back or deleted: a crop is edited back (the crops_history
+    trigger keeps the version it replaces), a calendar entry gets a new version in
+    its lineage, a rotation rule is edited or re-added for its pair of crops. The
+    restore is itself an audit entry (action 'restore'), so it can be undone the
+    same way.
+    """
+    audit = t.kb_audit
+    with _transaction() as conn:
+        entry = conn.execute(select(audit).where(audit.c.id == audit_id)).one_or_none()
+        if entry is None:
+            raise HTTPException(404, f"unknown audit entry {audit_id}")
+        table_name = entry.table_name
+        if table_name not in RESTORABLE:
+            raise HTTPException(422, f"{table_name} versions cannot be restored here; edit the record instead")
+        if not entry.before:
+            raise HTTPException(422, "this entry created the record, so there is no earlier version to restore")
+        old = dict(entry.before)
+        skip = RESTORABLE[table_name]
+
+        if table_name == "crops":
+            crops = t.crops
+            current = conn.execute(select(crops).where(crops.c.id == old["id"]).with_for_update()).one_or_none()
+            values = _content(crops, old, skip)
+            if current is not None:
+                after = _record(conn.execute(update(crops).where(crops.c.id == old["id"])
+                                             .values(**values).returning(*crops.c)).one())
+            else:
+                after = _record(conn.execute(insert(crops).values(id=old["id"], **values)
+                                             .returning(*crops.c)).one())
+            record_id = old["id"]
+
+        elif table_name == "crop_calendar":
+            cal = t.crop_calendar
+            lineage = old["lineage_id"]
+            _require_crop(conn, old["crop_id"])
+            current = conn.execute(select(cal).where(cal.c.lineage_id == lineage, cal.c.valid_to.is_(None))
+                                   .with_for_update()).one_or_none()
+            changed_at = _changed_at(conn)   # one instant closes the current and opens the restored
+            if current is not None:
+                conn.execute(update(cal).where(cal.c.id == current.id).values(valid_to=changed_at))
+            after = _record(conn.execute(insert(cal).values(**_content(cal, old, skip), lineage_id=lineage,
+                                                            valid_from=changed_at)
+                                         .returning(*cal.c)).one())
+            record_id = lineage
+
+        else:   # rotation_rules: ids are generated, so the rule is found by its pair of crops
+            rr = t.rotation_rules
+            _require_crop(conn, old["previous_crop_id"])
+            _require_crop(conn, old["next_crop_id"])
+            current = conn.execute(select(rr).where(rr.c.previous_crop_id == old["previous_crop_id"],
+                                                    rr.c.next_crop_id == old["next_crop_id"])
+                                   .with_for_update()).one_or_none()
+            values = _content(rr, old, skip)
+            if current is not None:
+                after = _record(conn.execute(update(rr).where(rr.c.id == current.id)
+                                             .values(**values, updated_at=func.now()).returning(*rr.c)).one())
+            else:
+                after = _record(conn.execute(insert(rr).values(**values).returning(*rr.c)).one())
+            record_id = after["id"]
+
+        new_audit = _audit(conn, body, "restore", table_name, record_id, _record(current), after)
+    return _result("restore", table_name, record_id, new_audit, after)
+
+
+# --------------------------------------------------------------------------- #
 # Crops
 # --------------------------------------------------------------------------- #
 

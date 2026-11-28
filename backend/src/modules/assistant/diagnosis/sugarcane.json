@@ -1,0 +1,62 @@
+{
+  "crop": "sugarcane",
+  "name": { "en": "sugarcane", "ur": "کماد", "roman_ur": "kamad" },
+  "causes": [
+    { "id": "top_borer",
+      "name": { "en": "top borer", "ur": "چوٹی کا گڑوواں (ٹاپ بورر)", "roman_ur": "top borer" },
+      "signs": ["borer", "dead heart", "bunchy", "top", "گڑو", "چوٹی"],
+      "search": { "en": "sugarcane top borer control", "ur": "کماد کی چوٹی کا گڑوواں" } },
+    { "id": "red_rot",
+      "name": { "en": "red rot", "ur": "رتا روگ (ریڈ راٹ)", "roman_ur": "rata rog (red rot)" },
+      "signs": ["red", "rot", "sour", "rata", "سرخ", "رتا", "بو"],
+      "search": { "en": "sugarcane red rot", "ur": "کماد کا رتا روگ" } },
+    { "id": "pyrilla",
+      "name": { "en": "pyrilla (sugarcane leafhopper)", "ur": "پائریلا", "roman_ur": "pyrilla" },
+      "signs": ["pyrilla", "sticky", "sooty", "hopper", "پائریلا", "چپچپ", "کالے"],
+      "search": { "en": "sugarcane pyrilla control", "ur": "کماد میں پائریلا کا انسداد" } },
+    { "id": "smut",
+      "name": { "en": "smut", "ur": "کانگیاری", "roman_ur": "kangiyari" },
+      "signs": ["smut", "whip", "black", "کانگیاری", "چابک"],
+      "search": { "en": "sugarcane smut", "ur": "کماد کی کانگیاری" } },
+    { "id": "termite",
+      "name": { "en": "termites", "ur": "دیمک", "roman_ur": "deemak" },
+      "signs": ["termite", "deemak", "دیمک", "جڑ"],
+      "search": { "en": "sugarcane termite control", "ur": "کماد میں دیمک کا انسداد" } }
+  ],
+  "questions": [
+    { "id": "what_seen",
+      "for": ["top_borer", "red_rot", "pyrilla", "smut", "termite"],
+      "text": { "en": "What do you see in the cane?", "ur": "کماد میں آپ کو کیا نظر آتا ہے؟",
+                "roman_ur": "Kamad mein aap ko kya nazar aata hai?" },
+      "options": [
+        { "label": { "en": "The central leaf has died and pulls out easily",
+                     "ur": "درمیانی پتا سوکھ گیا ہے اور آسانی سے نکل آتا ہے",
+                     "roman_ur": "Darmiyani patta sookh gaya hai aur asani se nikal aata hai" },
+          "adds": { "top_borer": 3 } },
+        { "label": { "en": "The cane dries from the top; split open it is red inside with white patches, and smells sour",
+                     "ur": "گنا اوپر سے سوکھ رہا ہے؛ چیرنے پر اندر سے سرخ، سفید دھبوں کے ساتھ، اور کھٹی بو",
+                     "roman_ur": "Ganna upar se sookh raha hai; cheerne par andar se surkh, safed dhabbon ke sath, aur khatti boo" },
+          "adds": { "red_rot": 5 } },
+        { "label": { "en": "Sticky black leaves, with insects that jump",
+                     "ur": "چپچپے کالے پتے، اور اچھلنے والے کیڑے",
+                     "roman_ur": "Chipchipe kale patte, aur uchhalne wale keere" },
+          "adds": { "pyrilla": 5 } },
+        { "label": { "en": "A long black whip growing from the top", "ur": "چوٹی سے نکلتا لمبا کالا چابک",
+                     "roman_ur": "Choti se nikalta lamba kala chabuk" },
+          "adds": { "smut": 5 } },
+        { "label": { "en": "Whole clumps drying, the setts or roots eaten",
+                     "ur": "پورے مڈھ سوکھ رہے ہیں، سمے یا جڑیں کھائی ہوئی",
+                     "roman_ur": "Poore mudh sookh rahe hain, same ya jaren khayi hui" },
+          "adds": { "termite": 5 } }
+      ] },
+    { "id": "borer_check",
+      "for": ["top_borer"],
+      "text": { "en": "Are there small holes in a row on the young leaves, or a bunchy top?",
+                "ur": "کیا نئے پتوں پر قطار میں چھوٹے سوراخ ہیں، یا چوٹی گچھا بن گئی ہے؟",
+                "roman_ur": "Kya naye patton par qatar mein chhote surakh hain, ya choti guchha ban gayi hai?" },
+      "options": [
+        { "label": { "en": "Yes", "ur": "ہاں", "roman_ur": "Haan" }, "adds": { "top_borer": 3 } },
+        { "label": { "en": "No", "ur": "نہیں", "roman_ur": "Nahi" }, "adds": {} }
+      ] }
+  ]
+}

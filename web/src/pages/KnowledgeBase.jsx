@@ -390,18 +390,38 @@ const ACTION_BADGE = {
 };
 const TABLES = ['', 'yield_observations', 'market_prices', 'yield_models', 'crops', 'crop_calendar', 'zone_crops', 'districts'];
 
+// Tables whose earlier versions the agro service can put back (admin.py RESTORABLE).
+const RESTORABLE = ['crops', 'crop_calendar', 'rotation_rules'];
+
 function AuditTab() {
   const [data, setData] = useState(null);
   const [table, setTable] = useState('');
   const [offset, setOffset] = useState(0);
   const [open, setOpen] = useState(null);
+  const [restoring, setRestoring] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const restore = async (entry) => {
+    if (!window.confirm(`Restore the version from before audit #${entry.id}? It becomes the current ${entry.table_name} record, and the restore is itself audited.`)) return;
+    setRestoring(true);
+    try {
+      const res = await agroApi.restoreAudit(entry.id);
+      toast.success(`Restored ${res.table} ${res.record_id} (audit #${res.audit_id})`);
+      setOpen(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setRestoring(false);
+    }
+  };
 
   useEffect(() => {
     setData(null);
     agroApi.listAudit({ limit: AUDIT_PAGE, offset, ...(table ? { table_name: table } : {}) })
       .then(setData)
       .catch((err) => { toast.error(err.message); setData({ rows: [], total: 0 }); });
-  }, [table, offset]);
+  }, [table, offset, reloadKey]);
 
   return (
     <div className="space-y-4">
@@ -455,6 +475,13 @@ function AuditTab() {
                 </pre>
               </div>
             ))}
+            {open.before && RESTORABLE.includes(open.table_name) && (
+              <div className="md:col-span-2 flex justify-end">
+                <button className="btn-primary" disabled={restoring} onClick={() => restore(open)}>
+                  {restoring ? 'Restoring…' : 'Restore this version'}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </Modal>

@@ -9,6 +9,8 @@ const {
   forgotPasswordValidator,
   resetPasswordValidator,
   resetPasswordOtpValidator,
+  sessionIdValidator,
+  sessionLocationValidator,
 } = require('./auth.validators');
 const { validate } = require('../../middleware/validate.middleware');
 const { authenticate } = require('../../middleware/auth.middleware');
@@ -30,5 +32,13 @@ router.post('/reset-password-otp', authLimiter, resetPasswordOtpValidator, valid
 
 // Protected
 router.post('/logout', authenticate, controller.logout);
+// "Forgot password?" while signed in: the same reset link, but this phone stays signed in after the reset.
+router.post('/forgot-password/me', authenticate, authLimiter, controller.forgotPasswordSignedIn);
+
+// Security & devices: the phones signed in to this account, and logging them out.
+router.get('/sessions',                     authenticate,                                    controller.listSessions);
+router.post('/sessions/logout-others',      authenticate,                                    controller.logoutOtherSessions);
+router.put('/sessions/current/location',    authenticate, sessionLocationValidator, validate, controller.reportSessionLocation);
+router.delete('/sessions/:id',              authenticate, sessionIdValidator,       validate, controller.logoutSession);
 
 module.exports = router;

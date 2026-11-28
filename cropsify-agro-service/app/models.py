@@ -330,3 +330,4 @@ class HealthResponse(BaseModel):
     service: str
     version: str
     datasets: dict[str, int]
+    wheat_model: dict | None = None

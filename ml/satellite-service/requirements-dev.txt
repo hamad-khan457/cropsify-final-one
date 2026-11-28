@@ -1,0 +1,6 @@
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27
+# Only for the parity tests that compare against PostGIS; the service itself
+# never connects to a database.
+psycopg[binary]>=3.1,<4.0

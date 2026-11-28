@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
+import '../../widgets/assistant_bubble.dart';
 
 class AdvisorTab extends StatefulWidget {
   const AdvisorTab({super.key});
@@ -98,28 +99,14 @@ class _AdvisorTabState extends State<AdvisorTab> {
                     );
                   }
                   final m = app.chat[i];
+                  if (m.pending && m.text.isEmpty) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 16),
-                    child: Align(
-                      alignment: m.me ? Alignment.centerRight : Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        // max-width:85% of the 22px-inset column
-                        constraints: BoxConstraints(maxWidth: (MediaQuery.of(context).size.width - 44) * .85),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                          decoration: BoxDecoration(
-                            color: m.me ? AppColors.forest : AppColors.card,
-                            border: Border.all(color: m.me ? AppColors.forest : AppColors.line),
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                          child: Text(
-                            m.text,
-                            style: rtl
-                                ? AppText.urdu(size: 15, color: m.me ? AppColors.cream : AppColors.ink)
-                                : AppText.sans(size: 13.5, color: m.me ? AppColors.cream : AppColors.ink, weight: FontWeight.w400, height: 1.55),
-                          ),
-                        ),
-                      ),
+                    child: AssistantBubble(
+                      message: m,
+                      // max-width:85% of the 22px-inset column
+                      maxWidth: (MediaQuery.of(context).size.width - 44) * .85,
+                      onOption: i == app.chat.length - 1 && !app.aiTyping ? _send : null,
                     ),
                   );
                 },

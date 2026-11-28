@@ -2,6 +2,8 @@ import '../api/api_config.dart';
 import '../api/api_service.dart';
 import '../api/token_storage.dart';
 import '../models/auth_user.dart';
+import '../device/device_label.dart';
+import '../models/device_session.dart';
 
 /// Wraps the /auth endpoints and owns token persistence.
 ///
@@ -49,6 +51,8 @@ class AuthRepository {
       'email': email.trim(),
       'otp': otp.trim(),
       'otpType': _otpTypeRegistration,
+      // Signing up signs this phone in: Security & devices lists it by name.
+      'deviceName': await DeviceLabel.get(),
     });
     final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
     await _persist(session);
@@ -70,6 +74,8 @@ class AuthRepository {
     final res = await _api.post(ApiConfig.login, {
       'identifier': id.contains('@') ? id.toLowerCase() : normalizePhone(id),
       'password': password,
+      // "Samsung Galaxy A51 · Android 13" — how Security & devices names it.
+      'deviceName': await DeviceLabel.get(),
     });
     final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
     await _persist(session);
@@ -81,6 +87,14 @@ class AuthRepository {
   Future<void> forgotPassword(String email) =>
       _api.post(ApiConfig.forgotPassword, {'email': email.trim()});
 
+  /// The same reset link, asked for while signed in: it goes to the account's
+  /// own address, and this phone stays signed in once the reset is used.
+  /// Returns the address it went to.
+  Future<String> forgotPasswordSignedIn() async {
+    final res = await _api.authPost(ApiConfig.forgotPasswordMe, const {});
+    return ((res['data'] as Map<String, dynamic>)['email'] ?? '').toString();
+  }
+
   Future<void> resetPasswordWithOtp({
     required String email,
     required String otp,
@@ -91,6 +105,28 @@ class AuthRepository {
         'otp': otp.trim(),
         'newPassword': newPassword,
       });
+
+  // ── Security & devices ─────────────────────────────────────────────────────
+
+  /// Every phone signed in to this account, this one first.
+  Future<List<DeviceSession>> sessions() async {
+    final res = await _api.authGet(ApiConfig.sessions);
+    final list = (res['data'] as Map<String, dynamic>)['sessions'] as List? ?? const [];
+    return list.map((s) => DeviceSession.fromJson(s as Map<String, dynamic>)).toList();
+  }
+
+  /// Log one other phone out. It is refused on its very next request.
+  Future<void> logoutSession(String id) => _api.authDelete(ApiConfig.session(id));
+
+  /// Log out every phone except this one. Returns how many were logged out.
+  Future<int> logoutOtherSessions() async {
+    final res = await _api.authPost(ApiConfig.sessionsLogoutOthers, {});
+    return int.tryParse('${(res['data'] as Map<String, dynamic>)['count']}') ?? 0;
+  }
+
+  /// This phone's city, named from its GPS ("Islamabad, Pakistan").
+  Future<void> reportLocation(String location) =>
+      _api.authPut(ApiConfig.sessionLocation, {'location': location});
 
   /// Revokes the refresh token server-side, then clears local storage.
   /// Local state is cleared even if the network call fails — the user asked to
@@ -113,6 +149,83 @@ class AuthRepository {
 
   /// Restores a session from the keystore on cold start. Returns null when
   /// there is nothing stored or the refresh token is no longer accepted.
+  /// The stored notification preferences (FR1.9), as the server's snake_case
+  /// row. Null when none were ever saved — the table's defaults then apply.
+  /// The saved switches (`preferences`, null before the first save) and which
+  /// channels the server can deliver on right now (`channels`: push, email,
+  /// sms, phone) — so the screen can say why a switch that is on does nothing.
+  Future<({Map<String, dynamic>? preferences, Map<String, dynamic> channels})>
+      notificationPrefs() async {
+    final res = await _api.authGet(ApiConfig.notifications);
+    final data = res['data'] as Map<String, dynamic>;
+    return (
+      preferences: data['preferences'] as Map<String, dynamic>?,
+      channels: (data['channels'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{},
+    );
+  }
+
+  /// Change some preferences. Send only the fields being changed; the server
+  /// keeps the rest.
+  Future<Map<String, dynamic>?> updateNotificationPrefs(Map<String, dynamic> changes) async {
+    final res = await _api.authPut(ApiConfig.notifications, changes);
+    return (res['data'] as Map<String, dynamic>)['preferences'] as Map<String, dynamic>?;
+  }
+
+  // ── The user's own profile ──────────────────────────────────────────────────
+
+  AuthUser _userFrom(Map<String, dynamic> res) =>
+      AuthUser.fromJson((res['data'] as Map<String, dynamic>)['user'] as Map<String, dynamic>);
+
+  /// Name and qualification. An empty qualification clears it.
+  Future<AuthUser> updateProfile({required String fullName, required String qualification}) async {
+    final user = _userFrom(await _api.authPatch(ApiConfig.me, {
+      'fullName': fullName.trim(),
+      'qualification': qualification.trim(),
+    }));
+    await TokenStorage.saveUserMeta(id: user.id, role: user.role, name: user.fullName);
+    return user;
+  }
+
+  /// The language the app is shown in, kept on the account so it follows the
+  /// user to another phone.
+  Future<AuthUser> updateLang(String lang) async =>
+      _userFrom(await _api.authPatch(ApiConfig.me, {'lang': lang}));
+
+  Future<void> changePassword({required String currentPassword, required String newPassword}) =>
+      _api.authPut(ApiConfig.changePassword, {
+        'currentPassword': currentPassword,
+        'newPassword': newPassword,
+      });
+
+  /// Upload the picture, then make it the profile photo. The server deletes
+  /// the one it replaces.
+  Future<AuthUser> setProfilePhoto(String filePath) async {
+    final res = await _api.authPostFile(
+      ApiConfig.attachments,
+      filePath,
+      fieldName: 'file',
+      fields: {'kind': 'profile_photo'},
+    );
+    final id = ((res['data'] as Map<String, dynamic>)['attachment'] as Map<String, dynamic>)['id'].toString();
+    return _userFrom(await _api.authPut(ApiConfig.mePhoto, {'attachmentId': id}));
+  }
+
+  Future<AuthUser> removeProfilePhoto() async => _userFrom(await _api.authDelete(ApiConfig.mePhoto));
+
+  Future<List<int>> profilePhotoBytes(String attachmentId) =>
+      _api.authGetBytes(ApiConfig.attachmentFile(attachmentId));
+
+  /// Step one of an email change: a code goes to [newEmail]. Returns the
+  /// address as the server normalised it — the one the code was sent to.
+  Future<String> requestEmailChange({required String newEmail, required String password}) async {
+    final res = await _api.authPost(ApiConfig.meEmail, {'newEmail': newEmail.trim(), 'password': password});
+    return ((res['data'] as Map<String, dynamic>)['newEmail'] ?? newEmail.trim()).toString();
+  }
+
+  /// Step two: the code from the new inbox. The account moves on success.
+  Future<AuthUser> confirmEmailChange(String otp) async =>
+      _userFrom(await _api.authPost(ApiConfig.meEmailVerify, {'otp': otp.trim()}));
+
   Future<AuthUser?> restoreSession() async {
     if (!await TokenStorage.hasSession) return null;
     try {

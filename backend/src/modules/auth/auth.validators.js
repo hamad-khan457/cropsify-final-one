@@ -1,4 +1,10 @@
-const { body } = require('express-validator');
+const { body, param } = require('express-validator');
+
+// The phone's own name for itself ("Samsung Galaxy A51 · Android 14"), shown in
+// Security & devices. Optional: older app builds do not send it.
+const deviceNameField = body('deviceName').optional({ nullable: true }).isString().trim()
+  .isLength({ max: 120 }).withMessage('deviceName is too long');
+
 
 const VALID_ROLES  = ['landowner', 'manager', 'worker'];
 const CNIC_REGEX   = /^\d{5}-\d{7}-\d{1}$/;
@@ -54,6 +60,7 @@ const registerValidator = [
 
 // Flutter sends { email, otp, otpType? }
 const verifyOtpValidator = [
+  deviceNameField,
   body('email').trim().notEmpty().withMessage('Email is required')
     .isEmail().withMessage('Invalid email format').normalizeEmail(),
 
@@ -76,6 +83,7 @@ const resendOtpValidator = [
 
 // Flutter sends { email, password } — also accept { identifier, password }
 const loginValidator = [
+  deviceNameField,
   body('identifier').optional().trim().customSanitizer(normalizeIdentifier),
   body('email').optional().trim().customSanitizer(normalizeIdentifier),
 
@@ -117,7 +125,18 @@ const resetPasswordOtpValidator = [
     .matches(/[0-9]/).withMessage('Must contain at least one number'),
 ];
 
+const sessionIdValidator = [
+  param('id').isUUID().withMessage('A valid device id is required'),
+];
+
+const sessionLocationValidator = [
+  body('location').isString().trim().isLength({ min: 2, max: 160 })
+    .withMessage('location must be a place name'),
+];
+
 module.exports = {
+  sessionIdValidator,
+  sessionLocationValidator,
   registerValidator,
   verifyOtpValidator,
   resendOtpValidator,

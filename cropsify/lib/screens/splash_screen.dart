@@ -50,7 +50,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.forest,
+      // expand: without it the Stack shrinks to its widest child (the tagline) and
+      // the Scaffold pins that narrow box to the left edge of the screen.
       body: Stack(
+        fit: StackFit.expand,
         alignment: Alignment.center,
         children: [
           const RulePattern(),

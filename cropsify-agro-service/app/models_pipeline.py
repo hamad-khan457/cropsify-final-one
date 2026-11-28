@@ -25,7 +25,7 @@ class RecommendRequest(FilterRequest):
     suitability_weight: float = Field(0.5, ge=0.0, le=1.0,
                                       description="Ranking blend: this share suitability, the rest profit.")
     target_year: int | None = Field(None, ge=2000, le=2100,
-                                    description="Year the yield trend is projected to; default this year.")
+                                    description="Harvest year the yield is projected to; default each crop's next harvest after today.")
 
 
 class ObservationCounts(BaseModel):
@@ -34,26 +34,71 @@ class ObservationCounts(BaseModel):
     district: int
 
 
+class WheatCalibration(BaseModel):
+    """The trend's bias correction, from the Pakistani backtest (pk_weather_decision.json)."""
+    method: str
+    years_used: list[int] = Field(description="Harvest years the correction was tested on.")
+    forward_only_error: dict[str, str | float] = Field(
+        description="Error predicting each year from the ones before it: 'trend' uncorrected, "
+                    "'corrected' with the factors.")
+    forward_only_coverage: str | float = Field(description="How often P10..P90 held the real yield.")
+    factors: dict[str, float] = Field(description="p10, p50, p90 multipliers on the trend.")
+    horizon_years: int = Field(description="How far ahead of the last harvest it was tested.")
+
+
+class WheatModelRun(BaseModel):
+    version: str
+    mode: str = Field(description="trend_only (ratio 1.0, weather model off) or weather_scenarios.")
+    trend_kg_per_acre: float
+    ratio: float
+    scenarios: int
+    calibration: WheatCalibration | None = Field(
+        None, description="Set when the trend was bias-corrected; None for the uncorrected fallback.")
+
+
 class YieldEstimate(BaseModel):
-    kg_per_acre: float = Field(description="Expected yield after the water-stress factor.")
-    maunds_per_acre: float
-    base_kg_per_acre: float = Field(description="The model's estimate before water stress.")
+    kg_per_acre: float = Field(description="Expected (P50) yield after the water-stress factor.")
+    maunds_per_acre: float = Field(description="kg_per_acre in 40 kg units, the unit mandi rates use.")
+    base_kg_per_acre: float = Field(description="The estimate before water stress.")
     water_stress_factor: float
+    p10_kg_per_acre: float | None = Field(None, description="A bad year (after water stress).")
+    p90_kg_per_acre: float | None = Field(None, description="A good year (after water stress).")
+    range_basis: str | None = Field(None, description="What the P10..P90 range is made of.")
+    method: str = Field("default_estimate", description="wheat_model, district_avg_4yr, province_avg_4yr, "
+                                                        "national_avg_4yr or default_estimate (no official "
+                                                        "district data).")
+    method_label: str | None = None
     basis: str = Field(description="Finest level the estimate drew on: national, province or district.")
+    harvest_year: int | None = None
+    years_used: list[int] = []
+    sources: list[str] = []
     observations: ObservationCounts
-    trend_kg_per_acre_per_year: float
-    reference_year: int
+    trend_kg_per_acre_per_year: float | None = None
+    reference_year: int | None = None
+    wheat_model: WheatModelRun | None = None
     notes: list[str] = []
+
+
+class LowHigh(BaseModel):
+    p10: float
+    p90: float
 
 
 class ParcelEconomics(BaseModel):
     area_acres: float
+    production_40kg: float | None = Field(None, description="Expected harvest, in 40 kg units.")
+    production_40kg_range: LowHigh | None = None
     input_cost_pkr: int
     gross_revenue_pkr: int
+    gross_revenue_range_pkr: LowHigh | None = None
     profit_pkr: int
 
 
 class Economics(BaseModel):
+    labels: dict[str, str] = Field({}, description="What each money field means: gross revenue is "
+                                                   "revenue before costs; profit is revenue minus input cost.")
+    input_cost_is_placeholder: bool = Field(False, description="The input cost is the starter data's "
+                                                               "indicative figure, so profit is too.")
     price_pkr_per_40kg: float
     input_cost_pkr_per_acre: float
     gross_revenue_pkr_per_acre: int
@@ -61,6 +106,9 @@ class Economics(BaseModel):
     price_effective_from: date
     price_province: str | None = None
     price_source: str
+    price_status: str = Field("manual", description="live / stale (from AMIS), manual (an admin's "
+                                                    "figure) or placeholder - how far to trust the price.")
+    revenue_range_pkr_per_acre: LowHigh | None = None
     parcel: ParcelEconomics | None = None
 
 
@@ -103,7 +151,9 @@ class ModelInfo(BaseModel):
 
 class PipelineInfo(BaseModel):
     stages: list[str]
-    yield_model: ModelInfo | None
+    yield_model: ModelInfo | None = Field(description="The trained fallback model, used only for a "
+                                                      "crop with no official yields.")
+    wheat_model: dict[str, Any] | None = None
     prices_as_of: date
     target_year: int
     suitability_weight: float

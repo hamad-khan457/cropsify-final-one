@@ -40,3 +40,20 @@ def recommend(req: RecommendRequest, store: Store = Depends(get_store)):
             return pipeline.run(store, conn, req)
     except LookupError as exc:
         raise HTTPException(404, str(exc)) from exc
+
+
+@router.get("/rotation-rules", summary="Rotation rules, read-only, for the gateway's disease prevention advice")
+def rotation_rules(previous_crop_id: str | None = None, next_crop_id: str | None = None,
+                   store: Store = Depends(get_store)):
+    """The loaded rules, under the recommend token rather than the admin one.
+
+    The gateway asks this when a disease recurs on a parcel ("wheat after wheat
+    carries rust over"). Read from the store, so it serves exactly the rules the
+    recommendation pipeline is using.
+    """
+    return [
+        {k: r[k] for k in ("previous_crop_id", "next_crop_id", "verdict", "reason", "source")}
+        for r in store.rotation_rules
+        if (not previous_crop_id or r["previous_crop_id"] == previous_crop_id)
+        and (not next_crop_id or r["next_crop_id"] == next_crop_id)
+    ]

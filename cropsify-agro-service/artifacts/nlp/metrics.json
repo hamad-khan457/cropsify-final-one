@@ -1,0 +1,365 @@
+{
+ "folds": 5,
+ "intent": {
+  "features": "text+embedding",
+  "accuracy": 0.926,
+  "macro_f1": 0.926,
+  "per_class": {
+   "kb_question": {
+    "precision": 0.875,
+    "recall": 0.933,
+    "f1-score": 0.903,
+    "support": 90.0
+   },
+   "farm_status": {
+    "precision": 0.918,
+    "recall": 0.903,
+    "f1-score": 0.911,
+    "support": 62.0
+   },
+   "finance": {
+    "precision": 1.0,
+    "recall": 0.917,
+    "f1-score": 0.957,
+    "support": 60.0
+   },
+   "market_price": {
+    "precision": 0.889,
+    "recall": 0.933,
+    "f1-score": 0.911,
+    "support": 60.0
+   },
+   "diagnosis": {
+    "precision": 0.985,
+    "recall": 1.0,
+    "f1-score": 0.992,
+    "support": 66.0
+   },
+   "greeting": {
+    "precision": 0.963,
+    "recall": 0.963,
+    "f1-score": 0.963,
+    "support": 54.0
+   },
+   "out_of_scope": {
+    "precision": 0.88,
+    "recall": 0.815,
+    "f1-score": 0.846,
+    "support": 54.0
+   }
+  },
+  "by_language": {
+   "ur": {
+    "rows": 148,
+    "accuracy": 0.932,
+    "macro_f1": 0.933
+   },
+   "roman_ur": {
+    "rows": 148,
+    "accuracy": 0.865,
+    "macro_f1": 0.862
+   },
+   "en": {
+    "rows": 150,
+    "accuracy": 0.98,
+    "macro_f1": 0.981
+   }
+  },
+  "confusion": {
+   "labels": [
+    "kb_question",
+    "farm_status",
+    "finance",
+    "market_price",
+    "diagnosis",
+    "greeting",
+    "out_of_scope"
+   ],
+   "matrix": [
+    [
+     84,
+     1,
+     0,
+     3,
+     0,
+     0,
+     2
+    ],
+    [
+     3,
+     56,
+     0,
+     0,
+     1,
+     0,
+     2
+    ],
+    [
+     1,
+     3,
+     55,
+     0,
+     0,
+     0,
+     1
+    ],
+    [
+     4,
+     0,
+     0,
+     56,
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     0,
+     0,
+     66,
+     0,
+     0
+    ],
+    [
+     0,
+     1,
+     0,
+     0,
+     0,
+     52,
+     1
+    ],
+    [
+     4,
+     0,
+     0,
+     4,
+     0,
+     2,
+     44
+    ]
+   ]
+  },
+  "errors": [
+   {
+    "text": "کینولا کی کون سی قسم بہتر ہے",
+    "true": "kb_question",
+    "predicted": "out_of_scope"
+   },
+   {
+    "text": "gandum ke liye DAP kitni dalein",
+    "true": "kb_question",
+    "predicted": "market_price"
+   },
+   {
+    "text": "dhaan kitne din mein pakta hai",
+    "true": "kb_question",
+    "predicted": "market_price"
+   },
+   {
+    "text": "aaj ki report sunao",
+    "true": "farm_status",
+    "predicted": "out_of_scope"
+   },
+   {
+    "text": "kya aap meri madad kar sakte hain",
+    "true": "greeting",
+    "predicted": "farm_status"
+   },
+   {
+    "text": "bukhar ke liye kaun si dawai lun",
+    "true": "out_of_scope",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "mohabbat par shayari likho",
+    "true": "out_of_scope",
+    "predicted": "greeting"
+   },
+   {
+    "text": "آج کی رپورٹ سنائیں",
+    "true": "farm_status",
+    "predicted": "out_of_scope"
+   },
+   {
+    "text": "kaun se kaam late ho gaye hain",
+    "true": "farm_status",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "gandum ki fasal ke akhrajat dikhao",
+    "true": "finance",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "kya mera farm munafe mein hai",
+    "true": "finance",
+    "predicted": "farm_status"
+   },
+   {
+    "text": "hisab kitab ka khulasa dikhao",
+    "true": "finance",
+    "predicted": "out_of_scope"
+   },
+   {
+    "text": "phir milenge",
+    "true": "greeting",
+    "predicted": "out_of_scope"
+   },
+   {
+    "text": "بٹ کوائن کی قیمت کیا ہے",
+    "true": "out_of_scope",
+    "predicted": "market_price"
+   },
+   {
+    "text": "wazan kaise kam karen",
+    "true": "out_of_scope",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "election kab honge",
+    "true": "out_of_scope",
+    "predicted": "greeting"
+   },
+   {
+    "text": "what crop is planted on parcel 2",
+    "true": "farm_status",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "دوسرے کھیت میں کون سی فصل لگی ہے",
+    "true": "farm_status",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "kya mazdoor ne spray ka kaam khatam kar liya",
+    "true": "farm_status",
+    "predicted": "diagnosis"
+   },
+   {
+    "text": "mere sab se bare akhrajat kaun se hain",
+    "true": "finance",
+    "predicted": "farm_status"
+   },
+   {
+    "text": "مکئی کتنے میں بک رہی ہے",
+    "true": "market_price",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "دھان کا ایک من کتنے کا ہے",
+    "true": "market_price",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "dhaan ka aik mann kitne ka hai",
+    "true": "market_price",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "what is the dollar rate today",
+    "true": "out_of_scope",
+    "predicted": "market_price"
+   },
+   {
+    "text": "آج ڈالر کا ریٹ کیا ہے",
+    "true": "out_of_scope",
+    "predicted": "market_price"
+   },
+   {
+    "text": "aaj dollar ka rate kya hai",
+    "true": "out_of_scope",
+    "predicted": "market_price"
+   },
+   {
+    "text": "What is the seed rate for cotton per acre?",
+    "true": "kb_question",
+    "predicted": "market_price"
+   },
+   {
+    "text": "زیرو ٹلیج کیا ہے",
+    "true": "kb_question",
+    "predicted": "out_of_scope"
+   },
+   {
+    "text": "tamatar ko kaun si khad den",
+    "true": "kb_question",
+    "predicted": "farm_status"
+   },
+   {
+    "text": "کیا میرا فارم منافع میں ہے",
+    "true": "finance",
+    "predicted": "farm_status"
+   },
+   {
+    "text": "makai kitne mein bik rahi hai",
+    "true": "market_price",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "گاڑی کا انجن کیسے ٹھیک کریں",
+    "true": "out_of_scope",
+    "predicted": "kb_question"
+   },
+   {
+    "text": "shadi ke kapre kahan se lun",
+    "true": "out_of_scope",
+    "predicted": "kb_question"
+   }
+  ]
+ },
+ "language": {
+  "accuracy": 0.991,
+  "confusion": {
+   "labels": [
+    "ur",
+    "roman_ur",
+    "en"
+   ],
+   "matrix": [
+    [
+     148,
+     0,
+     0
+    ],
+    [
+     0,
+     145,
+     3
+    ],
+    [
+     0,
+     1,
+     149
+    ]
+   ]
+  }
+ },
+ "intent_text_only": {
+  "features": "text",
+  "accuracy": 0.78,
+  "macro_f1": 0.763,
+  "f1": {
+   "kb_question": 0.794,
+   "farm_status": 0.75,
+   "finance": 0.817,
+   "market_price": 0.816,
+   "diagnosis": 0.91,
+   "greeting": 0.837,
+   "out_of_scope": 0.414
+  }
+ },
+ "rows": 446,
+ "sklearn": "1.9.1",
+ "trained_at": "2026-11-28T14:58:08+00:00",
+ "counts": {
+  "kb_question": 90,
+  "farm_status": 62,
+  "finance": 60,
+  "market_price": 60,
+  "diagnosis": 66,
+  "greeting": 54,
+  "out_of_scope": 54
+ }
+}

@@ -22,19 +22,23 @@ def active_model(conn: Connection) -> dict | None:
 
 
 def current_prices(conn: Connection, crop_ids: Sequence[str], province: str | None,
-                   on: date) -> dict[str, dict]:
+                   on: date, exclude_source: str | None = None) -> dict[str, dict]:
     """crop_id -> the price row in force on `on`.
 
     A price for the parcel's province beats the national price (province NULL);
-    within either, the latest effective_from on or before `on` wins.
+    within either, the latest effective_from on or before `on` wins. Rows whose
+    source is `exclude_source` are ignored - the AMIS importer reads the input cost
+    an admin entered, not the copy of it the importer itself wrote.
     """
     if not crop_ids:
         return {}
     mp = t.market_prices
     scope = (or_(mp.c.province.is_(None), mp.c.province == province) if province
              else mp.c.province.is_(None))
-    rows = conn.execute(select(mp).where(mp.c.crop_id.in_(list(crop_ids)), mp.c.effective_from <= on,
-                                         scope)
+    conditions = [mp.c.crop_id.in_(list(crop_ids)), mp.c.effective_from <= on, scope]
+    if exclude_source is not None:
+        conditions.append(mp.c.source != exclude_source)
+    rows = conn.execute(select(mp).where(*conditions)
                         .order_by(mp.c.effective_from.desc(), mp.c.id.desc())).mappings().all()
     best: dict[str, dict] = {}
     for r in rows:   # newest first
