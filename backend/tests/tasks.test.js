@@ -469,6 +469,18 @@ describe('listing and reports', () => {
     expect(res.body.data.approved).toBe(1);
     expect(res.body.data.completionRate).toBe(50);
     expect(res.body.data.avgHoursToApprove).not.toBeNull();
+    // Who raised the work (FE-9), and no "delayed type" from titles that never recur.
+    expect(res.body.data.bySource).toEqual([expect.objectContaining({ source: 'landowner', total: 2 })]);
+    expect(res.body.data.mostDelayed).toEqual([]);
+  });
+
+  it('lists a recurring task title that keeps running late as a delayed type', async () => {
+    for (let i = 0; i < 2; i += 1) {
+      const t = await newTask({ title: 'Weekly irrigation', dueAt: '2020-01-01T00:00:00.000Z' });
+      await pool.query('UPDATE tasks SET escalated_at = NOW() WHERE id = $1', [t.body.data.task.id]);
+    }
+    const res = await as(owner).get(`/api/v1/tasks/reports?parcelId=${parcelId}`);
+    expect(res.body.data.mostDelayed[0]).toMatchObject({ title: 'weekly irrigation', total: 2, escalated: 2 });
   });
 });
 
@@ -525,5 +537,47 @@ describe('scheduled jobs', () => {
   it('does not spawn from a task that is still open', async () => {
     await newTask({ title: 'Ongoing', recurrence: 'daily' });
     expect((await taskJobs.spawnRecurringTasks()).created).toBe(0);
+  });
+});
+
+describe('comments on a task (M5 FE-3)', () => {
+  it('the landowner and the manager talk about a task, and the other is told', async () => {
+    const t = (await newTask({ title: 'Irrigate block B' })).body.data.task;
+    const posted = await as(owner).post(`/api/v1/tasks/${t.id}/comments`, { body: 'Please start from the east side' });
+    expect(posted.status).toBe(201);
+    expect(posted.body.data.comment).toMatchObject({ body: 'Please start from the east side', author_id: owner.id });
+
+    const reply = await as(manager).post(`/api/v1/tasks/${t.id}/comments`, { body: 'Done the east side, west tomorrow' });
+    expect(reply.status).toBe(201);
+
+    const list = await as(manager).get(`/api/v1/tasks/${t.id}/comments`);
+    expect(list.body.data.comments.map((c) => c.body)).toEqual(
+      ['Please start from the east side', 'Done the east side, west tomorrow']);
+
+    const { rows } = await pool.query(
+      "SELECT user_id FROM notifications WHERE type = 'task_comment' AND entity_id = $1", [t.id]);
+    expect(rows.map((r) => r.user_id).sort()).toEqual([owner.id, manager.id].sort());
+  });
+
+  it('is 404 for someone who cannot see the task, and refuses an empty comment', async () => {
+    const t = (await newTask()).body.data.task;
+    expect((await as(stranger).get(`/api/v1/tasks/${t.id}/comments`)).status).toBe(404);
+    expect((await as(stranger).post(`/api/v1/tasks/${t.id}/comments`, { body: 'hello there' })).status).toBe(404);
+    const empty = await as(owner).post(`/api/v1/tasks/${t.id}/comments`, { body: '   ' });
+    expect(empty.status).toBe(422);
+    expect(empty.body.errors[0].field).toBe('body');
+  });
+
+  it('is screened by the word list, and a hidden comment keeps its place without its text', async () => {
+    const t = (await newTask()).body.data.task;
+    const c = (await as(manager).post(`/api/v1/tasks/${t.id}/comments`, { body: 'tum harami ho' })).body.data.comment;
+    const { rows } = await pool.query(
+      "SELECT source FROM content_reports WHERE entity_type = 'task_comment' AND entity_id = $1", [c.id]);
+    expect(rows).toEqual([{ source: 'word_list' }]);
+
+    await pool.query('UPDATE task_comments SET hidden_at = NOW() WHERE id = $1', [c.id]);
+    const list = await as(owner).get(`/api/v1/tasks/${t.id}/comments`);
+    expect(list.body.data.comments[0]).toMatchObject({ id: c.id, body: null });
+    expect(list.body.data.comments[0].hidden_at).not.toBeNull();
   });
 });

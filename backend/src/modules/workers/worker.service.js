@@ -406,13 +406,16 @@ async function wagesFor(userId, workerId, month) {
 // Ratings
 // ---------------------------------------------------------------------------
 
-async function rateWorker(userId, workerId, { stars, feedback }) {
+async function rateWorker(userId, workerId, { stars, feedback, trainingTopics, trainingNote }) {
   await loadWorker(userId, workerId, 'write');
   // FR1.33 sets the floor at 10 characters: "good" is not feedback.
   if (!feedback || feedback.trim().length < 10) {
     throw invalid('Write at least 10 characters of feedback', 'feedback');
   }
-  const rating = await repo.rateWorker({ workerId, managerId: userId, stars, feedback: feedback.trim() });
+  const rating = await repo.rateWorker({
+    workerId, managerId: userId, stars, feedback: feedback.trim(),
+    trainingTopics: [...new Set(trainingTopics || [])], trainingNote: trainingNote?.trim() || null,
+  });
   await require('../moderation/moderation.service').screen({
     entityType: 'worker_rating', entityId: rating.id, ownerId: userId, text: rating.feedback,
   });
@@ -422,6 +425,36 @@ async function rateWorker(userId, workerId, { stars, feedback }) {
 async function listRatings(userId, workerId) {
   await loadWorker(userId, workerId, 'read');
   return repo.listWorkerRatings(workerId);
+}
+
+/**
+ * How a worker is doing over time (M1 FE-7): one row per month for the last
+ * `months`, and the training most recently recommended. Read by anyone who may
+ * read the worker; every figure comes from stored ratings, attendance and jobs.
+ */
+async function performance(userId, workerId, { months = 6 } = {}) {
+  await loadWorker(userId, workerId, 'read');
+  const [rows, ratings] = await Promise.all([
+    repo.monthlyPerformance(workerId, months),
+    repo.listWorkerRatings(workerId),
+  ]);
+  const latestTraining = ratings.find((r) => (r.training_topics || []).length || r.training_note);
+  return {
+    months: rows.map((r) => ({
+      month: r.month,
+      avg_stars: r.avg_stars === null ? null : Number(r.avg_stars),
+      ratings: r.ratings,
+      days_present: r.days_present,
+      days_late: r.days_late,
+      days_absent: r.days_absent,
+      jobs_done: r.jobs_done,
+    })),
+    latest_training: latestTraining ? {
+      topics: latestTraining.training_topics || [],
+      note: latestTraining.training_note,
+      rated_at: latestTraining.created_at,
+    } : null,
+  };
 }
 
 /**
@@ -448,6 +481,6 @@ module.exports = {
   directory, getMyProfile, updateMyProfile, regionTerms,
   checkIn, checkOut, overrideAttendance, recordAttendance,
   attendanceForDate, attendanceForMonth, wagesFor,
-  rateWorker, listRatings, arrivalStatus,
+  rateWorker, listRatings, performance, arrivalStatus,
   GEOFENCE_TOLERANCE_METRES, WAGE_RULES,
 };

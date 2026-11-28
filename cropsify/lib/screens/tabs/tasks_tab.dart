@@ -5,6 +5,7 @@ import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
 import '../new_task_screen.dart';
+import '../task_report_screen.dart';
 import '../task_review_screen.dart';
 
 class TasksTab extends StatefulWidget {
@@ -59,14 +60,29 @@ class _TasksTabState extends State<TasksTab> {
                 Text('Tasks', style: AppText.serif(size: 31, height: 1.16)),
               ],
             ),
-            OutlinedButton(
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen())),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFFCFC7B6)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              ),
-              child: Text('NEW', style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TaskReportScreen())),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFCFC7B6)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  ),
+                  child: Text('REPORT', style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen())),
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFFCFC7B6)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  ),
+                  child: Text('NEW', style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
+                ),
+              ],
             ),
           ],
         ),

@@ -17,7 +17,7 @@ const { transaction } = require('../../config/database');
 const notifications = require('../notifications/notification.service');
 
 /** What a user may report from the app. Support messages reach the queue through the word list. */
-const USER_REPORTABLE = ['message', 'profile_photo', 'worker_rating', 'manager_rating'];
+const USER_REPORTABLE = ['message', 'profile_photo', 'worker_rating', 'manager_rating', 'task_comment'];
 
 const LABELS = {
   message: 'message',
@@ -25,6 +25,7 @@ const LABELS = {
   worker_rating: 'rating comment',
   manager_rating: 'rating comment',
   support_message: 'support message',
+  task_comment: 'task comment',
 };
 
 function httpError(statusCode, message, errors) {
@@ -47,6 +48,8 @@ async function canReport(userId, entityType, content) {
     case 'worker_rating':
     case 'manager_rating':
       return content.subject_id === userId;
+    case 'task_comment':
+      return require('../tasks/task.service').canSeeTask(userId, content.task_id);
     default:
       return false;
   }

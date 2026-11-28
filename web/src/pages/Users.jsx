@@ -16,6 +16,9 @@ export default function Users() {
   const [filters, setFilters] = useState({ search: '', role: '', status: '', page: 1 });
   const [selected, setSelected] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  // M10 FE-1: accounts ticked for a bulk action, and the dialog for it.
+  const [checked, setChecked] = useState(() => new Set());
+  const [bulk, setBulk] = useState(null); // { isActive } while the reason dialog is open
 
   const fetchUsers = useCallback(async (f) => {
     setLoading(true);
@@ -30,6 +33,16 @@ export default function Users() {
   }, []);
 
   useEffect(() => { fetchUsers(filters); }, [filters, fetchUsers]);
+  useEffect(() => { setChecked(new Set()); }, [filters]);
+
+  const toggleChecked = (id) => setChecked((prev) => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+  const pageIds = data.users.map((u) => u.id);
+  const allOnPage = pageIds.length > 0 && pageIds.every((id) => checked.has(id));
+  const toggleAll = () => setChecked(allOnPage ? new Set() : new Set(pageIds));
 
   const setFilter = (key, value) => setFilters((f) => ({ ...f, [key]: value, page: 1 }));
 
@@ -123,12 +136,31 @@ export default function Users() {
         )}
       </div>
 
+      {/* Bulk actions (M10 FE-1) */}
+      {checked.size > 0 && (
+        <div className="card px-4 py-3 flex flex-wrap items-center gap-3">
+          <span className="text-sm font-medium text-gray-700">{checked.size} selected</span>
+          <button className="btn-danger text-xs py-1.5 px-3" onClick={() => setBulk({ isActive: false })}>
+            Deactivate selected
+          </button>
+          <button className="btn-primary text-xs py-1.5 px-3" onClick={() => setBulk({ isActive: true })}>
+            Activate selected
+          </button>
+          <button className="btn-secondary text-xs py-1.5 px-3" onClick={() => setChecked(new Set())}>
+            Clear
+          </button>
+        </div>
+      )}
+
       {/* Table */}
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-gray-50 border-b border-gray-200">
+                <th className="pl-4 py-3 w-8">
+                  <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={toggleAll} />
+                </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Role</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
@@ -138,10 +170,10 @@ export default function Users() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading ? (
-                <tr><td colSpan={5} className="py-16 text-center"><PageLoader /></td></tr>
+                <tr><td colSpan={6} className="py-16 text-center"><PageLoader /></td></tr>
               ) : data.users.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-16 text-center text-gray-400">
+                  <td colSpan={6} className="py-16 text-center text-gray-400">
                     <EmptyIcon className="w-10 h-10 mx-auto mb-2 text-gray-300" />
                     No users found
                   </td>
@@ -149,6 +181,10 @@ export default function Users() {
               ) : (
                 data.users.map((user) => (
                   <tr key={user.id} className="hover:bg-gray-50 transition-colors">
+                    <td className="pl-4 py-3">
+                      <input type="checkbox" aria-label={`Select ${user.full_name}`}
+                        checked={checked.has(user.id)} onChange={() => toggleChecked(user.id)} />
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-semibold text-sm shrink-0">
@@ -204,6 +240,13 @@ export default function Users() {
           </div>
         )}
       </div>
+
+      <BulkStatusModal
+        bulk={bulk}
+        userIds={[...checked]}
+        onClose={() => setBulk(null)}
+        onDone={() => { setBulk(null); setChecked(new Set()); fetchUsers(filters); }}
+      />
 
       {/* User detail modal */}
       <Modal
@@ -311,9 +354,117 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
         </div>
       )}
 
+      {/* Account recovery (M10 FE-1) */}
+      <RecoveryAction key={`r-${user.id}`} user={user} />
+
       {/* Actions */}
       <StatusAction key={user.id} user={user} onToggleStatus={onToggleStatus} loading={loading} />
     </div>
+  );
+}
+
+/** Send a reset link or code to the account's own email; the reason goes to the audit log. */
+function RecoveryAction({ user }) {
+  const [method, setMethod] = useState(null);
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const valid = reason.trim().length >= MIN_REASON;
+
+  if (!user.is_active || !user.email) return null;
+  if (!method) {
+    return (
+      <div className="pt-2 border-t border-gray-200 flex gap-2">
+        <button className="btn-secondary flex-1 text-xs" onClick={() => setMethod('reset_link')}>Send reset link</button>
+        <button className="btn-secondary flex-1 text-xs" onClick={() => setMethod('reset_code')}>Send reset code</button>
+      </div>
+    );
+  }
+  const send = async () => {
+    setBusy(true);
+    try {
+      const res = await adminApi.sendRecovery(user.id, method, reason.trim());
+      toast.success(res.message);
+      setMethod(null);
+      setReason('');
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="pt-3 border-t border-gray-200 space-y-2">
+      <label className="text-xs font-semibold text-gray-500 uppercase" htmlFor="recovery-reason">
+        Why (kept in the audit log)
+      </label>
+      <textarea id="recovery-reason" className="input min-h-16" maxLength={500} autoFocus
+        placeholder="e.g. User called support and could not sign in"
+        value={reason} onChange={(e) => setReason(e.target.value)} />
+      <p className="text-xs text-gray-400">
+        A {method === 'reset_code' ? '6-digit reset code' : 'password-reset link'} goes to {user.email} only.
+      </p>
+      <div className="flex gap-2">
+        <button className="btn-secondary flex-1" onClick={() => { setMethod(null); setReason(''); }} disabled={busy}>Cancel</button>
+        <button className="btn-primary flex-1" onClick={send} disabled={busy || !valid}>{busy ? 'Sending…' : 'Send'}</button>
+      </div>
+    </div>
+  );
+}
+
+/** One reason for several accounts; each is still audited and emailed on its own. */
+function BulkStatusModal({ bulk, userIds, onClose, onDone }) {
+  const [reason, setReason] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState(null);
+  useEffect(() => { if (!bulk) { setReason(''); setResults(null); } }, [bulk]);
+  if (!bulk) return null;
+  const verb = bulk.isActive ? 'Activate' : 'Deactivate';
+  const valid = reason.trim().length >= MIN_REASON;
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const res = await adminApi.bulkSetUserStatus(userIds, bulk.isActive, reason.trim());
+      setResults(res);
+      if (!res.failed) { toast.success(`${res.changed} account(s) updated`); onDone(); }
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal open onClose={results ? onDone : onClose} title={`${verb} ${userIds.length} account(s)`} size="md">
+      {results ? (
+        <div className="space-y-2">
+          <p className="text-sm text-gray-700">{results.changed} updated, {results.failed} not changed:</p>
+          <ul className="text-xs text-gray-600 space-y-1 max-h-60 overflow-y-auto">
+            {results.results.filter((r) => !r.ok).map((r) => (
+              <li key={r.id}><span className="font-mono">{r.id.slice(0, 8)}</span> — {r.error}</li>
+            ))}
+          </ul>
+          <button className="btn-primary w-full" onClick={onDone}>Done</button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <label className="text-xs font-semibold text-gray-500 uppercase" htmlFor="bulk-reason">Reason (required)</label>
+          <textarea id="bulk-reason" className="input min-h-20" maxLength={500} autoFocus
+            value={reason} onChange={(e) => setReason(e.target.value)} />
+          <p className="text-xs text-gray-400">
+            Each user is emailed this reason, and each change is a separate audit-log entry.
+            {!bulk.isActive && ' They will be signed out of every device.'}
+          </p>
+          <div className="flex gap-2">
+            <button className="btn-secondary flex-1" onClick={onClose} disabled={busy}>Cancel</button>
+            <button className={`btn flex-1 ${bulk.isActive ? 'btn-primary' : 'btn-danger'}`} onClick={submit}
+              disabled={busy || !valid}>
+              {busy ? 'Processing…' : `${verb} & email users`}
+            </button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }
 

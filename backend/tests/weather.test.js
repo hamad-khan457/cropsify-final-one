@@ -943,3 +943,51 @@ describe('the history backfill job (FR8.6)', () => {
     expect(res.errors[0].message).toBe('archive down');
   });
 });
+
+describe('the risk agent turns a serious alert into a manager task (M9 FE-6)', () => {
+  const now = new Date('2026-11-29T05:00:00Z');                        // 10:00 PKT
+  const alert = (severity, forecastDate = '2026-12-01') => ({
+    eventType: 'frost', severity, forecastDate, headline: 'Frost on 1 Dec, -1°C',
+    detail: 'Forecast: clear sky.', recommendations: ['Irrigate lightly the evening before.'],
+  });
+
+  it('builds the task from the alert, due on the morning of the event', () => {
+    const t = service.protectionTask(alert('severe'), { parcelName: 'North field', now });
+    expect(t.taskTitle).toBe('Protect the crop: Frost on 1 Dec, -1°C (North field)');
+    expect(t.taskInstructions).toContain('- Irrigate lightly the evening before.');
+    expect(t.priority).toBe('high');
+    expect(t.dueAt.toISOString()).toBe('2026-12-01T01:00:00.000Z');    // 06:00 PKT
+    expect(service.protectionTask(alert('warning'), { now }).priority).toBe('medium');
+  });
+
+  it('sends nobody out for a mild alert, and never sets a due time already past', () => {
+    expect(service.protectionTask(alert('watch'), { now })).toBeNull();
+    const today = service.protectionTask(alert('severe', '2026-11-29'), { now });
+    expect(today.dueAt.getTime()).toBe(now.getTime() + 3 * 3600 * 1000);
+  });
+
+  it('a storm on the parcel creates one task for its manager, logged in the Risk Log', async () => {
+    await pool.query("DELETE FROM risk_log WHERE parcel_id = $1 AND source = 'weather'", [parcelId]);
+    await pool.query("DELETE FROM tasks WHERE parcel_id = $1 AND source = 'weather'", [parcelId]);
+    const provider = stubProvider([day({ rainMm: 60, windKmh: 50 })]);
+
+    await weatherJobs.pollWeather({ ...ours(), provider });
+    const { rows: tasks } = await pool.query(
+      "SELECT id, title, assigned_to, priority FROM tasks WHERE parcel_id = $1 AND source = 'weather'", [parcelId]);
+    expect(tasks.length).toBeGreaterThan(0);
+    expect(tasks.every((t) => t.assigned_to === manager.id && t.title.startsWith('Protect the crop:'))).toBe(true);
+
+    const { rows: risks } = await pool.query(
+      "SELECT task_id, action_taken FROM risk_log WHERE parcel_id = $1 AND source = 'weather' AND task_id IS NOT NULL",
+      [parcelId]);
+    expect(risks).toHaveLength(tasks.length);
+    expect(risks[0].action_taken).toMatch(/protection task assigned to the manager/);
+
+    // The next half-hourly poll raises no second task for the same storm.
+    await pool.query('DELETE FROM weather_alerts WHERE parcel_id = $1', [parcelId]);
+    await weatherJobs.pollWeather({ ...ours(), provider });
+    const { rows: again } = await pool.query(
+      "SELECT COUNT(*)::int c FROM tasks WHERE parcel_id = $1 AND source = 'weather'", [parcelId]);
+    expect(again[0].c).toBe(tasks.length);
+  });
+});

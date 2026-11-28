@@ -123,6 +123,13 @@ async function rate(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function performance(req, res, next) {
+  try {
+    const data = await service.performance(req.user.sub, req.params.id, { months: req.query.months });
+    return success(res, data, 'Performance fetched');
+  } catch (err) { next(err); }
+}
+
 async function listRatings(req, res, next) {
   try {
     return success(res, { ratings: await service.listRatings(req.user.sub, req.params.id) });
@@ -130,6 +137,7 @@ async function listRatings(req, res, next) {
 }
 
 module.exports = {
+  performance,
   register, list, update, remove, directory, myProfile, updateMyProfile,
   checkIn, checkOut, attendanceForDate, attendanceForMonth,
   overrideAttendance, recordAttendance, wages, rate, listRatings,

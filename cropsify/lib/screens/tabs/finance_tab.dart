@@ -9,6 +9,7 @@ import '../../data/api/app_exception.dart';
 import '../budget_editor_screen.dart';
 import '../expense_screen.dart';
 import '../parcel_budget_screen.dart';
+import '../profit_loss_screen.dart';
 import '../vendors_screen.dart';
 
 /// The ledger (FR7.1-FR7.5).
@@ -158,6 +159,17 @@ class FinanceTab extends StatelessWidget {
                     size: 12, color: AppColors.muted, weight: FontWeight.w400)),
           ),
         const SizedBox(height: 18),
+        // M7 FE-4: what each crop cycle cost and earned.
+        OutlineActionButton(
+          label: 'Profit & loss',
+          icon: Icons.query_stats,
+          height: 44,
+          fontSize: 9.5,
+          color: AppColors.forest,
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const ProfitLossScreen())),
+        ),
+        const SizedBox(height: 10),
         OutlineActionButton(
           label: 'Vendors',
           icon: Icons.storefront_outlined,

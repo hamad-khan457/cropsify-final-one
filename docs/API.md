@@ -321,7 +321,8 @@ number.
 | GET | `/tasks/subtasks/mine` | The caller's own jobs (subtasks assigned to their login) with `task_title`, `task_status`, `priority`, `due_at`, `parcel_name`, `navigate_url` (the parent task's Google Maps link, else null), and the completion state: `steps[]` (the job's details split into lines/sentences by the server, or the title alone), `step_count`, `steps_done`, `has_proof`, `proof_within_parcel` (true/false/null), `ready_to_complete`. Needs no parcel access — how a worker sees their work |
 | POST | `/tasks/subtasks/:id/steps` | FR5.18. `{ step }` (1-based). The assigned worker only (else 404). Only the next step: out of order is **409** `{ code: 'STEP_LOCKED', nextStep }`; a step already ticked is answered 200 (safe to retry); past the last step is 422 `step`. 409 once the job is done or the task is with the landowner. Logged as `subtask_step_done`. Returns the job as in `/mine`. Idempotency-Key supported |
 | POST | `/tasks/subtasks/:id/proof` | FR5.20. `{ attachmentId }` — a `task_proof` upload by this worker **with GPS** (`lat`/`lng` on the upload), else 422 `attachmentId`. Only after every step (409 `STEPS_NOT_DONE`). Checked against the parcel boundary with the attendance tolerance (100 m) → `proof_within_parcel`. Linked to the task as proof (the landowner and manager can open it; the manager cannot remove it) and logged as `proof_added`, in one transaction. A retake replaces the job's photo; the earlier one stays on the task |
-| GET | `/tasks/reports` | Completion rate, turnaround, overdue |
+| GET/POST | `/tasks/:id/comments` | M5 FE-3: the task's comment thread, oldest first; `{body}` 1–1000 chars. Anyone who can read the task; the other party is notified (`task_comment`); word-list screened and reportable like a message (`entityType: task_comment`); a hidden comment returns `body: null` |
+| GET | `/tasks/reports` | Completion rate, turnaround, overdue, escalated; `mostDelayed` (recurring titles that run late, as in the admin insights) and `bySource` (who raised the work); `?parcelId=&from=&to=` |
 
 The lifecycle is enforced server-side: `pending ⇄ in_progress ⇄ done → pending_review → approved`,
 or `→ needs_redo → in_progress`. An illegal transition is 422. A manager cannot approve their own work.
@@ -335,7 +336,9 @@ or `→ needs_redo → in_progress`. An illegal transition is 422. A manager can
 | POST | `/finance/expenses/:id/approve` · `/reject` | Landowner only; reject needs a `reason` |
 | GET/POST | `/finance/budgets` · PATCH `/:id` | Allocation is the landowner's |
 | GET/POST/DELETE | `/finance/vendors` | |
-| GET | `/finance/vendors/:id/expenses` | FR7.5 pricing history: approved `purchases` on parcels the caller can reach, plus `byCategory` (`count`, `totalPkr`, `avgPkr`, `minPkr`, `maxPkr`). Another landowner's vendor is 404 |
+| GET | `/finance/vendors/:id/expenses` | FR7.5 pricing history: approved `purchases` on parcels the caller can reach, plus `byCategory` (`count`, `totalPkr`, `avgPkr`, `minPkr`, `maxPkr`, `spreadRatio`), and M7 FE-5 `performance` (`expenses`, `deliveryAnswered`, `onTimePct`, `rejectedPct`, `duplicatePct`). `POST /finance/expenses` takes an optional `deliveredOnTime`, kept only with a vendor. Another landowner's vendor is 404 |
+| GET | `/finance/crop-cycles` | M7 FE-4: per seasonal plan, `cost_pkr` (approved expenses from 30 days before sowing to 15 after harvest, `cost_window`, `cost_by_category`), `revenue` `{basis: actual \| projected \| none, amountPkr}` (recorded sales, else the plan's snapshot projection), `profit_pkr`, `profit_per_acre_pkr`, `sales`; plus `comparison` (cost per acre per parcel, last 12 months). `?parcelId=` |
+| POST / DELETE | `/finance/crop-cycles/:id/sales` · `/finance/sales/:id` | `{quantity40kg, pricePkrPer40kg, soldOn, buyer?}`; the amount is computed by the server; a future date is 422; needs write access to the parcel |
 | GET | `/finance/summary` · `/finance/export` | Summary is camelCase; rows are snake_case. Both take `parcelId`, `season`, `from`, `to` and filter identically. Export takes `format=csv` (default) or `pdf`; both are built from the same rows |
 | POST | `/finance/export/email` | FR7.5. Same query filters and `format`; mails the CSV or PDF plus signed receipt links to the caller's **verified** email. Owner-only: a manager gets 403, an unverified address 422, a mail failure 502 |
 | GET | `/finance/receipts/:token` | **No Bearer token** — the signed link from that email (30 days). Re-checks attachment access on open; anything else is 404 |
@@ -359,7 +362,8 @@ fraud.
 | GET/PATCH | `/workers/attendance` · `/attendance/:id` | Override needs a `reason` |
 | GET/POST | `/workers/:id/attendance` | Month calendar (a worker may read their own) · record a day by hand |
 | GET | `/workers/:id/wages` | Computed from attendance, with the breakdown |
-| GET/POST | `/workers/:id/ratings` | Feedback ≥10 characters |
+| GET/POST | `/workers/:id/ratings` | Feedback ≥10 characters; optional `trainingTopics` (pesticide_safety, irrigation, harvesting, machinery, crop_care, record_keeping) and `trainingNote` (≤300) |
+| GET | `/workers/:id/performance` | M1 FE-7: `?months=1–12` (default 6), one row per month oldest first (`avg_stars`, `ratings`, `days_present`, `days_late`, `days_absent`, `jobs_done`), empty months included, plus `latest_training` |
 
 `lat`/`lng` are **optional** on check-in and there is no timestamp field — the server stamps it (FR1.39).
 Outside the geofence the check-in is **recorded and flagged**, never refused (ER20): a rejected check-in
@@ -551,8 +555,10 @@ permanent. Do not add either.
 
 `GET /dashboard` · `/dashboard/briefing` · `/dashboard/briefings`.
 `finance.utilisationPct` is **null when no budget is set** — "no budget" and "nothing spent" are
-different answers and a progress bar cannot show both. The briefing claims nothing about crop health,
-because nothing measures it yet.
+different answers and a progress bar cannot show both. The briefing opens with satellite health from
+each parcel's latest NDVI badge (healthy ≥ 0.6, moderate 0.4–0.59, stressed < 0.4): the weakest parcel by
+name, and the reading's age when it is over a week old; with nothing measured it says nothing about crop
+health. `/dashboard/briefing` also returns that summary as `satellite`.
 
 ## AI assistant — `/assistant` (landowner, manager, worker)
 
@@ -655,6 +661,8 @@ Support photos (`/attachments/:id/file`) are readable by the sender and by admin
 | GET | `/admin/insights/activity` | FR10.5 — what exists on the platform |
 | GET | `/admin/insights/jobs` | FR10.2 — the scheduler's real last run per job |
 | GET | `/admin/users`, `/admin/users/:id` | Search, filter, paginate |
+| POST | `/admin/users/bulk-status` | M10 FE-1: `{userIds: 1–100, isActive, reason}`; each account goes through the single-user change (own audit row, email, sessions revoked); `results` per id, `changed`, `failed` |
+| POST | `/admin/users/:id/recovery` | M10 FE-1: `{method: reset_link \| reset_code, reason}` sends the reset to the account's own email; audit action `user.recovery`; 409 for a suspended account |
 | PATCH | `/admin/users/:id/status` | FR10.7. `{ isActive: boolean, reason }`; `reason` is required both ways (5–500 chars, else 422). The change and its audit entry commit together; deactivating revokes every session. The user is emailed the reason afterwards, and a mail failure never undoes the change. 400 on the admin's own account. `/admin/users/:id` returns `status_reason`, `status_changed_at`, `status_changed_by` |
 | PUT | `/admin/users/:id/plan` | `{ pro: boolean }` — Pro without payment (landowners only, else 422). Audited as `plan.grant` / `plan.revoke`; a refused grant leaves no entry. The user list and detail carry `plan` and `pro_granted` |
 | GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish`, `moderation.dismiss\|warn\|hide\|uphold\|overturn`, `setting.update`, `announcement.publish\|end`, `export.download`, `report_schedule.create\|disable` |
@@ -733,7 +741,7 @@ A thin authenticated gateway to the private agro service. The service trusts onl
 | Pattern | Goes to |
 |---|---|
 | `GET /admin/agro/kb/<path>` | agro `/api/v1/<path>` — read-only, roots limited to `crops`, `zones`, `calendar`, `sources`, `health` |
-| `ANY /admin/agro/<path>` | agro `/api/v1/admin/<path>` — crops, calendar, zones/:id/crops, districts/:name, rotation-rules, training/{yields,prices,models,summary}, `training/prices/import-amis` (POST, runs the AMIS import now; up to 10 min), reload, audit |
+| `ANY /admin/agro/<path>` | agro `/api/v1/admin/<path>` — crops, calendar, zones/:id/crops, districts/:name, rotation-rules, training/{yields,prices,models,summary}, `training/prices/import-amis` (POST, runs the AMIS import now; up to 10 min), reload, audit, `audit/:id/restore` (M10 FE-4: puts back the crop, calendar entry or rotation rule an update or delete replaced, as a new audited version) |
 
 Path segments are re-encoded and dot segments rejected, so a path cannot climb out of the prefix.
 

@@ -89,7 +89,14 @@ async function raiseAlertsFor(parcel, forecast, now, { cropLoader = weatherServi
     // The Risk Log is the ledger of what the system spotted and what it did
     // about it (FR3.5). Weather is its first producer; satellite and disease
     // write to the same table through the same service.
-    await riskService.record({
+    //
+    // M9 FE-6, the risk agent: a warning or severe alert also becomes a
+    // protection task for the parcel's manager - detect, decide, assign, log,
+    // with no landowner in the loop. A milder one is logged and notified only.
+    const task = weatherService.protectionTask({ ...candidate, headline: alert.headline },
+      { parcelName: parcel.name, now });
+    const notified = managers.length ? 'both landowner and manager notified' : 'the landowner notified';
+    const risk = {
       parcelId: parcel.id,
       source: 'weather',
       riskType: candidate.eventType,
@@ -99,10 +106,14 @@ async function raiseAlertsFor(parcel, forecast, now, { cropLoader = weatherServi
       detail: candidate.detail,
       details: { forecastDate: candidate.forecastDate,
                  recommendations: candidate.recommendations },
-      actionTaken: 'Alert raised and both landowner and manager notified.',
+      // Say what actually happened: with no manager the task exists but nobody was sent.
+      actionTaken: !task ? `Alert raised and ${notified}.`
+        : managers.length ? `Alert raised, ${notified}, and a protection task assigned to the manager.`
+          : `Alert raised and ${notified}; protection task created, but no manager is assigned yet.`,
       // Same key the alert is unique on, so re-polling cannot log it twice.
       dedupeKey: `weather:${candidate.eventType}:${candidate.forecastDate}`,
-    });
+    };
+    await (task ? riskService.recordAndAssign(risk, task) : riskService.record(risk));
 
     await notifications.notifyMany(audience, 'weather_alert', {
       title: `${parcel.name}: ${alert.headline}`,

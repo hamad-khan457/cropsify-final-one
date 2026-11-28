@@ -425,6 +425,41 @@ describe('ratings', () => {
     const list = await as(owner).get(`/api/v1/workers/${id}/ratings`);
     expect(list.body.data.ratings).toHaveLength(1);
   });
+
+  it('records recommended training from the fixed list, with a note (M1 FE-7)', async () => {
+    const id = (await registerWorker()).body.data.worker.id;
+    const bad = await as(manager).post(`/api/v1/workers/${id}/ratings`,
+      { stars: 3, feedback: 'Needs work on mixing the spray', trainingTopics: ['juggling'] });
+    expect(bad.status).toBe(422);
+
+    const ok = await as(manager).post(`/api/v1/workers/${id}/ratings`, {
+      stars: 3, feedback: 'Needs work on mixing the spray',
+      trainingTopics: ['pesticide_safety', 'pesticide_safety', 'machinery'], trainingNote: 'Sprayer calibration',
+    });
+    expect(ok.status).toBe(201);
+    expect(ok.body.data.rating.training_topics).toEqual(['pesticide_safety', 'machinery']);
+
+    const list = await as(owner).get(`/api/v1/workers/${id}/ratings`);
+    expect(list.body.data.ratings[0]).toMatchObject({
+      training_topics: ['pesticide_safety', 'machinery'], training_note: 'Sprayer calibration' });
+  });
+
+  it('shows the trend month by month, gaps included, with the latest training', async () => {
+    const id = (await registerWorker()).body.data.worker.id;
+    await as(manager).post(`/api/v1/workers/${id}/ratings`,
+      { stars: 5, feedback: 'Excellent work at harvest time', trainingTopics: ['harvesting'] });
+
+    const res = await as(owner).get(`/api/v1/workers/${id}/performance?months=3`);
+    expect(res.status).toBe(200);
+    const { months, latest_training: latest } = res.body.data;
+    expect(months).toHaveLength(3);
+    expect(months.map((m) => m.month)).toEqual([...months.map((m) => m.month)].sort());
+    expect(months[2]).toMatchObject({ ratings: 1, avg_stars: 5 });
+    expect(months[0]).toMatchObject({ ratings: 0, avg_stars: null });
+    expect(latest.topics).toEqual(['harvesting']);
+
+    expect((await as(stranger).get(`/api/v1/workers/${id}/performance`)).status).toBe(404);
+  });
 });
 
 describe('auto checkout', () => {

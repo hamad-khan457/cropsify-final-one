@@ -618,3 +618,92 @@ describe('emailed export (FR7.5)', () => {
     expect(text).toContain('Season Rabi 2026-27');
   });
 });
+
+describe('profit and loss per crop cycle (M7 FE-4)', () => {
+  let planId; let recId;
+  const day = (offset) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + offset); return d.toISOString().slice(0, 10); };
+
+  beforeAll(async () => {
+    const rec = await pool.query(
+      `INSERT INTO crop_recommendations (user_id, parcel_id, request, result)
+       VALUES ($1, $2, '{}'::jsonb, $3::jsonb) RETURNING id`,
+      [owner.id, parcelId, JSON.stringify({ recommendations: [{ crop_id: 'wheat',
+        economics: { parcel: { area_acres: 1.1, input_cost_pkr: 300000, gross_revenue_pkr: 526775, profit_pkr: 226775 } } }] })]);
+    recId = rec.rows[0].id;
+    const plan = await pool.query(
+      `INSERT INTO seasonal_plans (parcel_id, recommendation_id, crop_id, crop_name, season, sowing_date,
+                                   harvest_date, area_acres, status)
+       VALUES ($1, $2, 'wheat', 'Wheat', 'rabi', $3, $4, 1.1, 'completed') RETURNING id`,
+      [parcelId, recId, day(-60), day(-5)]);
+    planId = plan.rows[0].id;
+  });
+  afterAll(async () => {
+    await pool.query('DELETE FROM seasonal_plans WHERE id = $1', [planId]);
+    await pool.query('DELETE FROM crop_recommendations WHERE id = $1', [recId]);
+  });
+
+  const cycle = async (u = owner) => {
+    const res = await as(u).get(`/api/v1/finance/crop-cycles?parcelId=${parcelId}`);
+    expect(res.status).toBe(200);
+    return { body: res.body.data, c: res.body.data.cycles.find((x) => x.plan_id === planId) };
+  };
+
+  it('shows the projection until a sale is recorded, with costs from the cycle window', async () => {
+    const e = await submit({ amountPkr: 1234, category: 'seed' });
+    await as(owner).post(`/api/v1/finance/expenses/${e.body.data.expense.id}/approve`, { confirm: true });
+
+    const { body, c } = await cycle();
+    expect(c.revenue).toEqual({ basis: 'projected', amountPkr: 526775 });
+    expect(c.cost_by_category).toEqual(expect.arrayContaining([expect.objectContaining({ category: 'seed' })]));
+    expect(c.profit_pkr).toBe(526775 - c.cost_pkr);
+    expect(c.cost_window).toEqual({ from: day(-90), to: day(10) });
+    expect(body.comparison.find((p) => p.parcel_id === parcelId).cost_per_acre_pkr).not.toBeNull();
+  });
+
+  it('a recorded sale replaces the projection with what was actually earned', async () => {
+    const sale = await as(manager).post(`/api/v1/finance/crop-cycles/${planId}/sales`,
+      { quantity40kg: 100, pricePkrPer40kg: 4000, buyer: 'Okara mandi', soldOn: day(-1), amountPkr: 1 });
+    expect(sale.status).toBe(201);
+    expect(Number(sale.body.data.sale.amount_pkr)).toBe(400000);      // computed; the client's 1 ignored
+
+    const { c } = await cycle();
+    expect(c.revenue).toEqual({ basis: 'actual', amountPkr: 400000 });
+    expect(c.sales).toHaveLength(1);
+    expect(c.profit_per_acre_pkr).toBe(Math.round((400000 - c.cost_pkr) / 1.1));
+
+    const del = (u) => request(app).delete(`/api/v1/finance/sales/${c.sales[0].id}`).set('Authorization', `Bearer ${u.token}`);
+    expect((await del(stranger)).status).toBe(404);
+    expect((await del(owner)).status).toBe(200);
+    expect((await cycle()).c.revenue.basis).toBe('projected');
+  });
+
+  it('refuses a future sale, and a stranger cannot record or see one', async () => {
+    const future = await as(owner).post(`/api/v1/finance/crop-cycles/${planId}/sales`,
+      { quantity40kg: 1, pricePkrPer40kg: 1, soldOn: day(3) });
+    expect(future.status).toBe(422);
+    expect(future.body.errors[0].field).toBe('soldOn');
+    expect((await as(stranger).post(`/api/v1/finance/crop-cycles/${planId}/sales`,
+      { quantity40kg: 1, pricePkrPer40kg: 1, soldOn: day(-1) })).status).toBe(404);
+    const theirs = await as(stranger).get('/api/v1/finance/crop-cycles');
+    expect(theirs.body.data.cycles.some((x) => x.plan_id === planId)).toBe(false);
+  });
+});
+
+describe('vendor performance (M7 FE-5)', () => {
+  it('rates delivery from the managers\' answers and reports rejected bills', async () => {
+    const v = await as(owner).post('/api/v1/finance/vendors', { name: `Perf vendor ${Date.now()}` });
+    const vendorId = v.body.data.vendor.id;
+    await submit({ vendorId, deliveredOnTime: true, amountPkr: 1001 });
+    await submit({ vendorId, deliveredOnTime: false, amountPkr: 2002 });
+    const third = await submit({ vendorId, amountPkr: 3003 });             // not answered
+    await as(owner).post(`/api/v1/finance/expenses/${third.body.data.expense.id}/reject`,
+      { reason: 'Wrong bill attached here' });
+    // An answer without a vendor is not kept.
+    const loose = await submit({ deliveredOnTime: true, amountPkr: 4004 });
+    expect(loose.body.data.expense.delivered_on_time).toBeNull();
+
+    const res = await as(owner).get(`/api/v1/finance/vendors/${vendorId}/expenses`);
+    expect(res.body.data.performance).toMatchObject({
+      expenses: 3, deliveryAnswered: 2, onTimePct: 50, rejectedPct: 33 });
+  });
+});

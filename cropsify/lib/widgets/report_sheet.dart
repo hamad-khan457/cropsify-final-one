@@ -15,7 +15,8 @@ import 'common.dart';
 enum ReportTarget {
   message('message'),
   profilePhoto('profile_photo'),
-  managerRating('manager_rating');
+  managerRating('manager_rating'),
+  taskComment('task_comment');
 
   final String apiType;
   const ReportTarget(this.apiType);
@@ -84,6 +85,7 @@ class _ReportSheetState extends State<_ReportSheet> {
       ReportTarget.message => l.reportMessageTitle,
       ReportTarget.profilePhoto => l.reportPhotoTitle,
       ReportTarget.managerRating => l.reportCommentTitle,
+      ReportTarget.taskComment => l.reportCommentTitle,
     };
     final reasons = [l.reportReasonAbuse, l.reportReasonThreat, l.reportReasonSpam, l.reportReasonOther];
     TextStyle body(double size) => ur

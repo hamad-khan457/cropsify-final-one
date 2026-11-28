@@ -21,6 +21,31 @@ router.get('/insights/activity', controller.platformActivity);
 router.get('/insights/jobs',     controller.jobHealth);
 router.get('/users',          controller.listUsers);
 router.get('/users/:id',      controller.getUserById);
+// M10 FE-1: several accounts at once, with one reason (each still audited and emailed).
+router.post(
+  '/users/bulk-status',
+  [
+    body('userIds').isArray({ min: 1, max: 100 }).withMessage('Choose 1 to 100 accounts'),
+    body('userIds.*').isUUID().withMessage('Each id must be a UUID'),
+    body('isActive').isBoolean().withMessage('isActive must be boolean').toBoolean(),
+    body('reason').trim().isLength({ min: 5, max: 500 })
+      .withMessage('Say why, in at least 5 characters — each user will see this'),
+  ],
+  validate,
+  controller.bulkSetUserStatus,
+);
+// M10 FE-1: account recovery — a reset link or code, to the account's own email.
+router.post(
+  '/users/:id/recovery',
+  [
+    param('id').isUUID().withMessage('id must be a UUID'),
+    body('method').isIn(['reset_link', 'reset_code']).withMessage('method is reset_link or reset_code'),
+    body('reason').trim().isLength({ min: 5, max: 500 })
+      .withMessage('Say why, in at least 5 characters (kept in the audit log)'),
+  ],
+  validate,
+  controller.sendRecovery,
+);
 router.patch(
   '/users/:id/status',
   [

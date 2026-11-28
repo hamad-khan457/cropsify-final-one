@@ -31,6 +31,7 @@ const TYPES = {
   worker_rating: 'Worker rating comment',
   manager_rating: 'Manager rating comment',
   support_message: 'Support message',
+  task_comment: 'Task comment',
 };
 
 const STATUS = {
@@ -49,6 +50,7 @@ const CONTEXT = {
   worker_rating: 'Rating of worker',
   manager_rating: 'Rating on parcel',
   support: 'Support request',
+  task: 'Comment on a task',
 };
 
 export default function Moderation() {

@@ -22,6 +22,8 @@ const submitExpenseValidator = [
   body('receiptAttachmentId').isUUID()
     .withMessage('A receipt photo is required'),
   body('vendorId').optional({ nullable: true }).isUUID(),
+  // M7 FE-5: was the vendor's delivery on time? Optional; kept only with a vendor.
+  body('deliveredOnTime').optional({ nullable: true }).isBoolean().withMessage('deliveredOnTime is yes or no'),
   body('season').optional().trim().isLength({ max: 40 }),
   // No `submittedAt` here on purpose: the server stamps it (FR7.14). A client
   // that sends one is ignored rather than trusted.
@@ -88,7 +90,23 @@ const parcelQueryValidator = [
   query('parcelId').optional().isUUID().withMessage('A valid parcelId is required'),
 ];
 
+const cropCyclesValidator = [
+  query('parcelId').optional().isUUID().withMessage('parcelId must be a parcel id'),
+];
+
+const saleValidator = [
+  param('id').isUUID().withMessage('A valid plan id is required'),
+  body('quantity40kg').isFloat({ gt: 0, max: 10000000 })
+    .withMessage('How many 40 kg units were sold (more than 0)'),
+  body('pricePkrPer40kg').isFloat({ gt: 0, max: 1000000 })
+    .withMessage('The price per 40 kg, in rupees (more than 0)'),
+  body('buyer').optional({ values: 'null' }).isString().trim().isLength({ max: 150 }),
+  body('soldOn').isISO8601({ strict: true }).withMessage('The sale date (YYYY-MM-DD)').bail()
+    .customSanitizer((v) => String(v).slice(0, 10)),
+];
+
 module.exports = {
+  cropCyclesValidator, saleValidator,
   submitExpenseValidator, approveValidator, rejectValidator,
   budgetValidator, updateBudgetValidator, vendorValidator,
   listValidator, exportValidator, parcelQueryValidator, idValidator,

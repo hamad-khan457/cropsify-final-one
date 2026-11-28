@@ -682,3 +682,61 @@ def test_audit_and_history_tables_are_append_only(kb, table, statement):
                 conn.execute(text("UPDATE crops SET notes = coalesce(notes, '') || ' ' "
                                   "WHERE id = 'wheat'"))
             conn.execute(text(statement.format(table=table)))
+
+
+# --------------------------------------------------------------------------- #
+# Restore (M10 FE-4)
+# --------------------------------------------------------------------------- #
+
+def _restore(client, audit_id):
+    return client.post(f"{API}/admin/audit/{audit_id}/restore", headers=AUTH, json={"admin_user_id": ADMIN})
+
+
+def test_a_crop_edit_can_be_restored_as_a_new_audited_version(client, kb):
+    original = client.get(f"{API}/crops/wheat").json()["notes"]
+    edited = client.put(f"{API}/admin/crops/wheat", headers=AUTH, json=crop_body(client, notes="Temporary note"))
+    assert edited.status_code == 200, edited.text
+    r = _restore(client, edited.json()["audit_id"])
+    assert r.status_code == 200, r.text
+    assert r.json()["action"] == "restore" and r.json()["record"]["notes"] == original
+    rows = audit_rows_since(kb, edited.json()["audit_id"])
+    assert [(x.action, x.table_name, x.record_id) for x in rows] == [("restore", "crops", "wheat")]
+    assert rows[0].before["notes"] == "Temporary note" and rows[0].after["notes"] == original
+
+
+def test_a_calendar_edit_is_restored_as_a_new_version_in_its_lineage(client, kb):
+    row = current_calendar_row(kb, "wheat", "Punjab")
+    edited = client.put(f"{API}/admin/calendar/{row.id}", headers=AUTH,
+                        json=calendar_body(row, sowing_label="Edited label"))
+    assert edited.status_code == 200, edited.text
+    r = _restore(client, edited.json()["audit_id"])
+    assert r.status_code == 200, r.text
+    now = current_calendar_row(kb, "wheat", "Punjab")
+    assert now.lineage_id == row.lineage_id and now.sowing_label == row.sowing_label
+    assert now.id not in (row.id, edited.json()["record"]["id"])      # a new version, nothing rewritten
+
+
+def test_a_deleted_rotation_rule_comes_back_for_its_pair_of_crops(client, kb):
+    rule = {"previous_crop_id": "soybean", "next_crop_id": "berseem", "verdict": "beneficial",
+            "reason": "Legume after legume test rule", "source": "test"}
+    made = client.post(f"{API}/admin/rotation-rules", headers=AUTH, json={"admin_user_id": ADMIN, "rule": rule})
+    assert made.status_code == 201, made.text
+    gone = client.request("DELETE", f"{API}/admin/rotation-rules/{made.json()['record_id']}", headers=AUTH,
+                          json={"admin_user_id": ADMIN})
+    assert gone.status_code == 200, gone.text
+    r = _restore(client, gone.json()["audit_id"])
+    assert r.status_code == 200, r.text
+    assert {k: r.json()["record"][k] for k in rule} == rule
+    client.request("DELETE", f"{API}/admin/rotation-rules/{r.json()['record_id']}", headers=AUTH,
+                   json={"admin_user_id": ADMIN})
+
+
+def test_restore_refuses_what_it_cannot_put_back(client, kb):
+    assert _restore(client, 10**9).status_code == 404
+    rule = {"previous_crop_id": "soybean", "next_crop_id": "berseem", "verdict": "beneficial",
+            "reason": "Created only, nothing before it", "source": "test"}
+    made = client.post(f"{API}/admin/rotation-rules", headers=AUTH, json={"admin_user_id": ADMIN, "rule": rule})
+    r = _restore(client, made.json()["audit_id"])
+    assert r.status_code == 422 and "no earlier version" in r.text
+    client.request("DELETE", f"{API}/admin/rotation-rules/{made.json()['record_id']}", headers=AUTH,
+                   json={"admin_user_id": ADMIN})

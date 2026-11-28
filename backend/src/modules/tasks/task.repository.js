@@ -437,7 +437,39 @@ async function report(parcelIds, { parcelId, from, to } = {}) {
        AND ($4::timestamptz IS NULL OR created_at <= $4)`,
     [parcelIds, parcelId ?? null, from ?? null, to ?? null],
   );
-  return rows[0];
+  const scope = `parcel_id = ANY($1::uuid[])
+       AND ($2::uuid IS NULL OR parcel_id = $2)
+       AND ($3::timestamptz IS NULL OR created_at >= $3)
+       AND ($4::timestamptz IS NULL OR created_at <= $4)`;
+  const params = [parcelIds, parcelId ?? null, from ?? null, to ?? null];
+
+  // FE-9's "frequently delayed task types": tasks have no type column, so the
+  // title is the honest grouping, as in the admin's insights (FR10.3) - and only
+  // where the same wording recurs, with its count, so one late task is not a pattern.
+  const { rows: delayed } = await query(
+    `SELECT lower(trim(title)) AS title,
+            COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE escalated_at IS NOT NULL)::int AS escalated,
+            ROUND(AVG(EXTRACT(EPOCH FROM (approved_at - created_at)) / 3600.0)
+                  FILTER (WHERE approved_at IS NOT NULL)::numeric, 1) AS avg_hours
+     FROM tasks
+     WHERE ${scope}
+     GROUP BY lower(trim(title))
+     HAVING COUNT(*) > 1
+     ORDER BY COUNT(*) FILTER (WHERE escalated_at IS NOT NULL) DESC,
+              AVG(EXTRACT(EPOCH FROM (approved_at - created_at))) DESC NULLS LAST
+     LIMIT 5`,
+    params,
+  );
+  // Who raised the work: the landowner, the manager, or one of the system's agents.
+  const { rows: bySource } = await query(
+    `SELECT source, COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'approved')::int AS approved
+     FROM tasks WHERE ${scope}
+     GROUP BY source ORDER BY COUNT(*) DESC`,
+    params,
+  );
+  return { ...rows[0], mostDelayed: delayed, bySource };
 }
 
 /** What a manager's score needs from this module (Phase 1 left these unmeasured). */
@@ -524,7 +556,39 @@ async function deleteTemplate(id, ownerId) {
   return rows[0] || null;
 }
 
+// ---------------------------------------------------------------------------
+// Comments (M5 FE-3)
+// ---------------------------------------------------------------------------
+
+const COMMENT_COLUMNS = `c.id, c.task_id, c.author_id, u.full_name AS author_name, u.role AS author_role,
+  CASE WHEN c.hidden_at IS NULL THEN c.body END AS body, c.hidden_at, c.created_at`;
+
+async function listComments(taskId) {
+  const { rows } = await query(
+    `SELECT ${COMMENT_COLUMNS}
+       FROM task_comments c LEFT JOIN users u ON u.id = c.author_id
+      WHERE c.task_id = $1 ORDER BY c.created_at, c.id`,
+    [taskId],
+  );
+  return rows;
+}
+
+async function addComment(taskId, authorId, body) {
+  const { rows } = await query(
+    `WITH c AS (
+       INSERT INTO task_comments (task_id, author_id, body) VALUES ($1, $2, $3)
+       RETURNING id, task_id, author_id, body, hidden_at, created_at
+     )
+     SELECT c.id, c.task_id, c.author_id, u.full_name AS author_name, u.role AS author_role,
+            c.body, c.hidden_at, c.created_at
+       FROM c LEFT JOIN users u ON u.id = c.author_id`,
+    [taskId, authorId, body],
+  );
+  return rows[0];
+}
+
 module.exports = {
+  listComments, addComment,
   create, findById, findByIdDetailed, findForParcels, applyStatus, updateFields, addEvent,
   addSubtask, findSubtaskById, findSubtasksForWorker, updateSubtask, deleteSubtask,
   advanceSubtaskStep, proofLocation, recordJobProof, jobCompletionContext,

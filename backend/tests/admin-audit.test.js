@@ -222,3 +222,69 @@ describe('tamper-proofing', () => {
     expect(await rowsFor(owner.id)).toHaveLength(2);
   });
 });
+
+describe('bulk actions and account recovery (M10 FE-1)', () => {
+  const mailer = require('../src/utils/email.utils');
+  const auth = require('../src/modules/auth/auth.service');
+  let others;
+  beforeAll(async () => { others = [await makeUser('landowner'), await makeUser('manager')]; });
+  beforeEach(() => {
+    jest.spyOn(mailer, 'sendAccountStatusEmail').mockResolvedValue();
+    jest.spyOn(auth, 'forgotPassword').mockResolvedValue({});
+    jest.spyOn(auth, 'forgotPasswordOtp').mockResolvedValue({});
+  });
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(async () => {
+    for (const u of others) await pool.query('DELETE FROM users WHERE id = $1', [u.id]);
+  });
+
+  it('suspends several accounts with one reason, one audit row each, and reports what it could not do', async () => {
+    const ids = [...others.map((u) => u.id), admin.id, '00000000-0000-4000-8000-000000000000'];
+    const res = await as(admin).post('/api/v1/admin/users/bulk-status',
+      { userIds: ids, isActive: false, reason: 'Spam accounts found in review' });
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ changed: 2, failed: 2 });
+    const failed = res.body.data.results.filter((r) => !r.ok).map((r) => r.id);
+    expect(failed).toEqual([admin.id, '00000000-0000-4000-8000-000000000000']);
+    for (const u of others) {
+      const rows = await rowsFor(u.id);
+      expect(rows[rows.length - 1]).toMatchObject({ action: 'user.deactivate', reason: 'Spam accounts found in review' });
+    }
+    // Reactivate them for the next test.
+    await as(admin).post('/api/v1/admin/users/bulk-status',
+      { userIds: others.map((u) => u.id), isActive: true, reason: 'Review finished, restored' });
+  });
+
+  it('refuses a bulk call that is empty, too big or has no reason', async () => {
+    expect((await as(admin).post('/api/v1/admin/users/bulk-status',
+      { userIds: [], isActive: false, reason: 'Some reason here' })).status).toBe(422);
+    expect((await as(admin).post('/api/v1/admin/users/bulk-status',
+      { userIds: [others[0].id], isActive: false, reason: '' })).status).toBe(422);
+    expect((await as(owner).post('/api/v1/admin/users/bulk-status',
+      { userIds: [others[0].id], isActive: false, reason: 'Some reason here' })).status).toBe(403);
+  });
+
+  it('sends a reset link or code to the account\'s own email, and logs it', async () => {
+    const link = await as(admin).post(`/api/v1/admin/users/${others[0].id}/recovery`,
+      { method: 'reset_link', reason: 'User called the helpline' });
+    expect(link.status).toBe(200);
+    expect(auth.forgotPassword).toHaveBeenCalledWith(others[0].email);
+
+    const code = await as(admin).post(`/api/v1/admin/users/${others[0].id}/recovery`,
+      { method: 'reset_code', reason: 'User asked for a code instead' });
+    expect(code.status).toBe(200);
+    expect(auth.forgotPasswordOtp).toHaveBeenCalledWith(others[0].email);
+
+    const rows = (await rowsFor(others[0].id)).filter((r) => r.action === 'user.recovery');
+    expect(rows.map((r) => r.detail.method)).toEqual(['reset_link', 'reset_code']);
+  });
+
+  it('will not reset a suspended account', async () => {
+    await pool.query('UPDATE users SET is_active = FALSE WHERE id = $1', [others[1].id]);
+    const res = await as(admin).post(`/api/v1/admin/users/${others[1].id}/recovery`,
+      { method: 'reset_link', reason: 'User called the helpline' });
+    expect(res.status).toBe(409);
+    expect(auth.forgotPassword).not.toHaveBeenCalled();
+    await pool.query('UPDATE users SET is_active = TRUE WHERE id = $1', [others[1].id]);
+  });
+});

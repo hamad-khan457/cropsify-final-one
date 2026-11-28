@@ -22,6 +22,18 @@ export const adminApi = {
     return data.data.user;
   },
 
+  // M10 FE-1: several accounts at once, one reason; each is audited and emailed.
+  bulkSetUserStatus: async (userIds, isActive, reason) => {
+    const { data } = await api.post('/admin/users/bulk-status', { userIds, isActive, reason });
+    return data.data;
+  },
+
+  // M10 FE-1: account recovery — a reset link or code to the account's own email.
+  sendRecovery: async (id, method, reason) => {
+    const { data } = await api.post(`/admin/users/${id}/recovery`, { method, reason });
+    return { ...data.data, message: data.message };
+  },
+
   // Billing & plan: Pro without payment, or taken back (landowners only).
   setUserPlan: async (id, pro) => {
     const { data } = await api.put(`/admin/users/${id}/plan`, { pro });

@@ -24,6 +24,11 @@ router.get('/export',   v.exportValidator, validate, controller.exportFile);
 // Owner-only, decided in the service through parcel.access.
 router.post('/export/email', v.exportValidator, validate, controller.emailExport);
 
+// ── Crop cycles: profit and loss per seasonal plan (M7 FE-4) ────────────────
+router.get('/crop-cycles',            v.cropCyclesValidator,    validate, controller.cropCycles);
+router.post('/crop-cycles/:id/sales', v.saleValidator,          validate, controller.recordSale);
+router.delete('/sales/:id',           v.idValidator('sale'),    validate, controller.deleteSale);
+
 // ── Budgets (landowner allocates; anyone with access reads) ─────────────────
 router.get('/budgets',       v.parcelQueryValidator,   validate, controller.listBudgets);
 router.post('/budgets',      v.budgetValidator,        validate, controller.setBudget);

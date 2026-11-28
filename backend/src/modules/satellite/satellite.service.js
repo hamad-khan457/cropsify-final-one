@@ -194,6 +194,32 @@ async function getZone(userId, zoneId) {
   return shapeZone(zone);
 }
 
+/** FR2.2's badge bands, the same the parcel cards use. */
+const HEALTHY_FROM = 0.6;
+const band = (ndvi) => (ndvi >= HEALTHY_FROM ? 'healthy' : ndvi >= STRESS_NDVI ? 'moderate' : 'stressed');
+
+/**
+ * Satellite health across these parcels, for the morning briefing (FE-2): how many
+ * are healthy, moderate or stressed by their latest NDVI, the weakest one, and how
+ * old the freshest reading is. Null when none has been measured yet, so the
+ * briefing says nothing rather than implying the crops are fine.
+ */
+async function healthSummary(parcelIds, { now = new Date() } = {}) {
+  const rows = await repo.parcelNdvi(parcelIds);
+  if (!rows.length) return null;
+  const counts = { healthy: 0, moderate: 0, stressed: 0 };
+  for (const r of rows) counts[band(Number(r.ndvi_score))] += 1;
+  const worst = rows[0];
+  return {
+    measured: rows.length,
+    ...counts,
+    worst: { parcelId: worst.id, name: worst.name, ndvi: Number(worst.ndvi_score),
+             band: band(Number(worst.ndvi_score)) },
+    newestAgeDays: Math.min(...rows.map((r) => daysSince(r.ndvi_observed_on, now))),
+  };
+}
+
 module.exports = {
-  mapsUrl, investigationTask, parcelHealth, history, getZone, STRESS_NDVI, STALE_AFTER_DAYS,
+  mapsUrl, investigationTask, parcelHealth, history, getZone, healthSummary,
+  STRESS_NDVI, STALE_AFTER_DAYS, HEALTHY_FROM,
 };

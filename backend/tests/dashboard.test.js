@@ -385,3 +385,36 @@ describe('the 07:00 briefing job', () => {
     expect(theirs.body.data.briefings.every((b) => b.user_id === stranger.id)).toBe(true);
   });
 });
+
+describe('satellite health in the morning briefing (M9 FE-2)', () => {
+  const quiet = {
+    parcels: { count: 2, totalAcres: 10 },
+    tasks: { pending: 0, overdue: 0, awaitingReview: 0 },
+    finance: { pendingExpenses: 0, pendingAmountPkr: 0, allocatedPkr: 0, spentPkr: 0, utilisationPct: null },
+    alerts: { weather: 0, risks: 0, critical: 0 },
+    workers: { registered: 0, presentToday: 0 },
+    calendar: { next: null, dueThisWeek: 0 },
+    unread: { notifications: 0, messages: 0 },
+  };
+  const sat = (over) => ({ measured: 2, healthy: 1, moderate: 0, stressed: 1,
+                           worst: { name: 'North field', ndvi: 0.312, band: 'stressed' }, newestAgeDays: 3, ...over });
+
+  it('leads with a stressed parcel, as urgent, naming it and its NDVI', () => {
+    const b = dashboard.composeBriefing(quiet, { satellite: sat() });
+    expect(b.lines[0]).toEqual({ kind: 'satellite', tone: 'urgent',
+                                 text: 'Satellite: 1 parcel stressed (lowest North field, NDVI 0.31).' });
+    expect(b.needsAttention).toBe(true);
+  });
+
+  it('says all is healthy, and how old the reading is once it is over a week', () => {
+    const b = dashboard.composeBriefing(quiet, { satellite: sat({ stressed: 0, healthy: 2, newestAgeDays: 9,
+      worst: { name: 'North field', ndvi: 0.71, band: 'healthy' } }) });
+    expect(b.lines[0].text).toBe('Satellite: all 2 measured parcels are healthy. Latest clear pass 9 days ago.');
+    expect(b.lines[0].tone).toBe('neutral');
+  });
+
+  it('says nothing about crop health when no parcel has been measured', () => {
+    const b = dashboard.composeBriefing(quiet, { satellite: null });
+    expect(b.lines.some((l) => l.kind === 'satellite')).toBe(false);
+  });
+});

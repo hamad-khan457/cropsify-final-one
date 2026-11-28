@@ -8,6 +8,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/task_comments.dart';
 import '../widgets/maps_link.dart';
 import '../widgets/proof_photos.dart';
 import '../widgets/treatment_sheets.dart';
@@ -455,6 +456,11 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                     borderColor: const Color(0xFFCFC7B6),
                     onTap: _newSubtask,
                   ),
+                  // M5 FE-3: talk about the task with the landowner, on a saved task.
+                  if (_live) ...[
+                    const SizedBox(height: 26),
+                    TaskComments(taskId: widget.task.id),
+                  ],
                   if (_live)
                     ..._liveActions()
                   else if (_hasProof) ...[

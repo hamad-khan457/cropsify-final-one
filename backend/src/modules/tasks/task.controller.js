@@ -25,6 +25,19 @@ async function list(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function listComments(req, res, next) {
+  try {
+    return success(res, { comments: await service.listComments(req.user.sub, req.params.id) });
+  } catch (err) { next(err); }
+}
+
+async function addComment(req, res, next) {
+  try {
+    const comment = await service.addComment(req.user.sub, req.params.id, req.body.body);
+    return success(res, { comment }, 'Comment added', 201);
+  } catch (err) { next(err); }
+}
+
 async function getOne(req, res, next) {
   try {
     return success(res, { task: await service.getTask(req.user.sub, req.params.id) });
@@ -162,5 +175,5 @@ module.exports = {
   create, list, getOne, update, changeStatus, submit, approve, reject, remove,
   addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, report,
   completeJobStep, attachJobProof,
-  createTemplate, listTemplates, deleteTemplate,
+  createTemplate, listTemplates, deleteTemplate, listComments, addComment,
 };

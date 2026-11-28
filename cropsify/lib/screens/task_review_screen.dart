@@ -9,6 +9,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/task_comments.dart';
 import '../widgets/maps_link.dart';
 import '../widgets/proof_photos.dart';
 
@@ -340,6 +341,11 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                             style: AppText.sans(size: 11.5, color: AppColors.body, weight: FontWeight.w400, height: 1.4),
                           ),
                         ),
+                    ],
+                    // M5 FE-3: only a saved task has a thread on the server.
+                    if (context.read<AppState>().isLiveTask(widget.task)) ...[
+                      const SizedBox(height: 24),
+                      TaskComments(taskId: widget.task.id),
                     ],
                     if (rejecting) ...[
                       const SizedBox(height: 18),

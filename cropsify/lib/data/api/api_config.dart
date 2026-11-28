@@ -104,6 +104,7 @@ class ApiConfig {
   static String taskApprove(String id)      => '$base/tasks/$id/approve';
   static String taskReject(String id)       => '$base/tasks/$id/reject';
   static String taskSubtasks(String id)     => '$base/tasks/$id/subtasks';
+  static String taskComments(String id)     => '$base/tasks/$id/comments';
   static String taskAttachments(String id)  => '$base/tasks/$id/attachments';
   static String taskAttachment(String id, String attachmentId) =>
       '$base/tasks/$id/attachments/$attachmentId';
@@ -148,6 +149,9 @@ class ApiConfig {
   static String get vendors                  => '$base/finance/vendors';
   static String vendor(String id)            => '$base/finance/vendors/$id';
   static String vendorExpenses(String id)    => '$base/finance/vendors/$id/expenses';
+  static String get cropCycles               => '$base/finance/crop-cycles';
+  static String cropCycleSales(String id)    => '$base/finance/crop-cycles/$id/sales';
+  static String harvestSale(String id)       => '$base/finance/sales/$id';
   static String get financeSummary           => '$base/finance/summary';
   static String get financeExport            => '$base/finance/export';
   static String get financeExportEmail       => '$base/finance/export/email';
@@ -162,6 +166,7 @@ class ApiConfig {
   static String workerAttendance(String id)  => '$base/workers/$id/attendance';
   static String workerWages(String id)       => '$base/workers/$id/wages';
   static String workerRatings(String id)     => '$base/workers/$id/ratings';
+  static String workerPerformance(String id) => '$base/workers/$id/performance';
   static String get workerDirectory          => '$base/workers/directory';
   static String get workerMyProfile          => '$base/workers/me/profile';
 

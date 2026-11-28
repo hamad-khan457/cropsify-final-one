@@ -1,6 +1,8 @@
 import '../api/api_config.dart';
 import '../api/api_service.dart';
 import '../models/task_model.dart';
+import '../models/task_comment_model.dart';
+import '../models/task_report_model.dart';
 
 /// Wraps `/tasks`.
 ///
@@ -44,6 +46,20 @@ class TaskRepository {
   Future<TaskModel> getById(String id) async {
     final res = await _api.authGet(ApiConfig.task(id));
     return _task(res);
+  }
+
+  /// The task's comment thread, oldest first (M5 FE-3).
+  Future<List<TaskComment>> comments(String taskId) async {
+    final res = await _api.authGet(ApiConfig.taskComments(taskId));
+    return [
+      for (final c in ((res['data'] as Map)['comments'] as List?) ?? const [])
+        TaskComment.fromJson((c as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  Future<TaskComment> addComment(String taskId, String body) async {
+    final res = await _api.authPost(ApiConfig.taskComments(taskId), {'body': body.trim()});
+    return TaskComment.fromJson(((res['data'] as Map)['comment'] as Map).cast<String, dynamic>());
   }
 
   Future<TaskModel> create({
@@ -257,12 +273,13 @@ class TaskRepository {
     return _task(res);
   }
 
-  /// Completion rate, average turnaround and overdue counts (FR5.9).
-  Future<Map<String, dynamic>> report({String? parcelId}) async {
+  /// Completion rate, average turnaround, overdue counts, recurring late tasks
+  /// and who raised the work (M5 FE-9).
+  Future<TaskReport> report({String? parcelId}) async {
     final res = await _api.authGet(
       parcelId == null ? ApiConfig.taskReports : '${ApiConfig.taskReports}?parcelId=$parcelId',
     );
-    return res['data'] as Map<String, dynamic>;
+    return TaskReport.fromJson(res['data'] as Map<String, dynamic>);
   }
 
   TaskModel _task(Map<String, dynamic> res) {

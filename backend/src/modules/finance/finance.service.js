@@ -74,10 +74,12 @@ async function vendorExpenses(userId, vendorId) {
   if (!vendor || !(await ownerFor(userId)).includes(vendor.owner_id)) throw notFound('Vendor');
 
   const parcelIds = await accessibleParcelIds(userId);
-  const [purchases, history] = await Promise.all([
+  const [purchases, history, record] = await Promise.all([
     repo.vendorPurchases(vendorId, parcelIds),
     repo.vendorPriceHistory(vendorId, parcelIds),
+    repo.vendorRecordStats(vendorId, parcelIds),
   ]);
+  const share = (n, of) => (of ? Math.round((n / of) * 100) : null);
 
   return {
     vendor: {
@@ -94,8 +96,119 @@ async function vendorExpenses(userId, vendorId) {
       maxPkr: Number(h.max_pkr),
       firstAt: h.first_at,
       lastAt: h.last_at,
+      // Pricing consistency: how far apart its dearest and cheapest bills are.
+      // Amounts, not unit prices (an expense records no quantity), so read it
+      // as a spread of bills, not of the price per bag.
+      spreadRatio: Number(h.min_pkr) > 0 ? Math.round((Number(h.max_pkr) / Number(h.min_pkr)) * 10) / 10 : null,
     })),
+    // M7 FE-5: delivery from the managers' "on time?" answers; record quality
+    // from how its expenses fared at review.
+    performance: {
+      expenses: record?.total || 0,
+      deliveryAnswered: record?.delivery_answered || 0,
+      onTimePct: share(record?.delivered_on_time || 0, record?.delivery_answered || 0),
+      rejectedPct: share(record?.rejected || 0, record?.total || 0),
+      duplicatePct: share(record?.duplicates || 0, record?.total || 0),
+    },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Crop cycles (M7 FE-4): profit and loss per seasonal plan, and cost per acre
+// ---------------------------------------------------------------------------
+
+const isoDate = (d) => (d instanceof Date ? d : new Date(d)).toISOString().slice(0, 10);
+const shiftDays = (d, days) => {
+  const t = new Date(`${isoDate(d)}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + days);
+  return isoDate(t);
+};
+const money = (v) => (v === null || v === undefined ? null : Math.round(Number(v)));
+
+/**
+ * Every crop cycle (seasonal plan) the user can see, with what it cost and earned.
+ *
+ * Costs are approved expenses on the parcel from 30 days before sowing to 15 days
+ * after harvest - expenses are not tied to a plan, so the window is the rule, and
+ * the response states it. Revenue is the recorded harvest sales; with none yet it
+ * is the projection the plan was accepted on (basis 'projected'), never mixed.
+ */
+async function cropCycles(userId, { parcelId } = {}) {
+  let parcelIds = await accessibleParcelIds(userId);
+  if (parcelId) {
+    await assertParcelAccess(userId, parcelId, 'read');
+    parcelIds = [parcelId];
+  }
+  const plans = await repo.cropCycles(parcelIds, parcelId || null);
+  const ids = plans.map((p) => p.id);
+  const [costs, sales, comparison] = await Promise.all([
+    repo.cycleCosts(ids), repo.salesForPlans(ids), repo.parcelCostComparison(parcelIds),
+  ]);
+
+  const cycles = plans.map((p) => {
+    const byCategory = costs.filter((c) => c.plan_id === p.id)
+      .map((c) => ({ category: c.category, amountPkr: money(c.amount_pkr), count: c.count }));
+    const costPkr = byCategory.reduce((sum, c) => sum + c.amountPkr, 0);
+    const revenue = p.sales_count > 0
+      ? { basis: 'actual', amountPkr: money(p.sales_pkr) }
+      : p.projected_revenue_pkr !== null
+        ? { basis: 'projected', amountPkr: money(p.projected_revenue_pkr) }
+        : { basis: 'none', amountPkr: null };
+    const profit = revenue.amountPkr === null ? null : revenue.amountPkr - costPkr;
+    const acres = p.area_acres === null ? null : Number(p.area_acres);
+    return {
+      plan_id: p.id, parcel_id: p.parcel_id, parcel_name: p.parcel_name,
+      crop_id: p.crop_id, crop_name: p.crop_name, season: p.season, status: p.status,
+      sowing_date: isoDate(p.sowing_date), harvest_date: isoDate(p.harvest_date), area_acres: acres,
+      cost_window: { from: shiftDays(p.sowing_date, -repo.CYCLE_COST_DAYS_BEFORE),
+                     to: shiftDays(p.harvest_date, repo.CYCLE_COST_DAYS_AFTER) },
+      cost_pkr: costPkr,
+      cost_by_category: byCategory,
+      projected_cost_pkr: money(p.projected_cost_pkr),
+      revenue,
+      profit_pkr: profit,
+      profit_per_acre_pkr: profit === null || !acres ? null : Math.round(profit / acres),
+      sales: sales.filter((s) => s.plan_id === p.id).map((s) => ({
+        id: s.id, quantity_40kg: Number(s.quantity_40kg), price_pkr_per_40kg: Number(s.price_pkr_per_40kg),
+        amount_pkr: money(s.amount_pkr), buyer: s.buyer, sold_on: isoDate(s.sold_on),
+      })),
+    };
+  });
+
+  return {
+    cycles,
+    // FE-4's "basic cost comparison across parcels": the last 12 months' approved
+    // spending over each parcel's measured area.
+    comparison: comparison.map((c) => {
+      const acres = c.area_acres === null ? null : Number(c.area_acres);
+      const cost = money(c.cost_pkr);
+      return { parcel_id: c.parcel_id, parcel_name: c.parcel_name, area_acres: acres, cost_pkr: cost,
+               cost_per_acre_pkr: acres ? Math.round(cost / acres) : null };
+    }),
+  };
+}
+
+/** Record a sale of a crop cycle's harvest. The amount is computed here, not sent. */
+async function recordSale(userId, planId, { quantity40kg, pricePkrPer40kg, buyer, soldOn }) {
+  const plan = await repo.findPlanForSale(planId);
+  if (!plan) throw notFound('Crop plan');
+  await assertParcelAccess(userId, plan.parcel_id, 'write');
+  const today = shiftDays(new Date(Date.now() + 5 * 3600 * 1000), 0);   // Pakistan's date
+  if (soldOn > today) throw invalid('A sale cannot be dated in the future', 'soldOn');
+  const quantity = Number(quantity40kg);
+  const price = Number(pricePkrPer40kg);
+  return repo.insertSale({
+    planId, parcelId: plan.parcel_id, recordedBy: userId, quantity40kg: quantity,
+    pricePerKg40: price, amountPkr: Math.round(quantity * price * 100) / 100,
+    buyer: buyer?.trim() || null, soldOn,
+  });
+}
+
+async function deleteSale(userId, saleId) {
+  const sale = await repo.findSale(saleId);
+  if (!sale) throw notFound('Sale');
+  await assertParcelAccess(userId, sale.parcel_id, 'write');
+  await repo.deleteSale(saleId);
 }
 
 // ---------------------------------------------------------------------------
@@ -268,6 +381,9 @@ async function submitExpense(userId, body) {
     vendorId: body.vendorId,
     isPossibleDuplicate: Boolean(duplicate),
     duplicateOf: duplicate ? duplicate.id : null,
+    // M7 FE-5: only meaningful when a vendor delivered it; otherwise not recorded.
+    deliveredOnTime: body.vendorId && typeof body.deliveredOnTime === 'boolean'
+      ? body.deliveredOnTime : null,
   });
 
   // The owner reviews it; a manager submitting for themselves is not told twice.
@@ -668,6 +784,7 @@ async function canSeeReceipt(userId, attachmentId) {
 }
 
 module.exports = {
+  cropCycles, recordSale, deleteSale,
   canSeeReceipt,
   createVendor, listVendors, deleteVendor, vendorExpenses,
   setBudget, updateBudget, listBudgets, setParcelBudget, liveBudget, currentSeason,

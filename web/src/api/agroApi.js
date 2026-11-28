@@ -17,6 +17,8 @@ export const PROVINCES = [
 ];
 
 export const agroApi = {
+  // M10 FE-4: put back the version an audit entry replaced (a new, audited version).
+  restoreAudit:  (id) => api.post(`/admin/agro/audit/${id}/restore`, {}).then(unwrap),
   // ── Pipeline overview & models ─────────────────────────────────────────────
   summary:       () => api.get('/admin/agro/training/summary').then(unwrap),
   listModels:    () => api.get('/admin/agro/training/models').then(unwrap),

@@ -349,6 +349,21 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
                                 weight: FontWeight.w400, height: 1.5)),
                         const SizedBox(height: 18),
                       ],
+                      // M7 FE-5: delivery and record quality, from the managers' answers and reviews.
+                      if (h.performance.expenses > 0) ...[
+                        const SectionHeaderRow(title: 'Performance'),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            _perf('On time', h.performance.onTimePct == null ? '—' : '${h.performance.onTimePct}%',
+                                h.performance.deliveryAnswered == 0
+                                    ? 'no answers yet' : 'of ${h.performance.deliveryAnswered} answered'),
+                            _perf('Rejected', '${h.performance.rejectedPct ?? 0}%', 'of ${h.performance.expenses} bills'),
+                            _perf('Duplicates', '${h.performance.duplicatePct ?? 0}%', 'flagged'),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                      ],
                       const SectionHeaderRow(title: 'Prices by category'),
                       if (h.byCategory.isEmpty)
                         Padding(
@@ -421,4 +436,26 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
       ),
     );
   }
+
+  Widget _perf(String label, String value, String note) => Expanded(
+        child: Container(
+          margin: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            border: Border.all(color: AppColors.line),
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Kicker(label, size: 8),
+              const SizedBox(height: 6),
+              Text(value, style: AppText.serif(size: 20)),
+              const SizedBox(height: 2),
+              Text(note, style: AppText.sans(size: 10, color: AppColors.muted, weight: FontWeight.w400)),
+            ],
+          ),
+        ),
+      );
 }

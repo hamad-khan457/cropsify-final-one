@@ -444,21 +444,53 @@ async function findOpenCheckIns() {
 // Ratings
 // ---------------------------------------------------------------------------
 
-async function rateWorker({ workerId, managerId, stars, feedback }) {
+async function rateWorker({ workerId, managerId, stars, feedback, trainingTopics, trainingNote }) {
   const { rows } = await query(
-    `INSERT INTO worker_ratings (worker_id, manager_id, stars, feedback)
-     VALUES ($1,$2,$3,$4)
-     RETURNING id, worker_id, manager_id, stars, feedback, created_at`,
-    [workerId, managerId, stars, feedback],
+    `INSERT INTO worker_ratings (worker_id, manager_id, stars, feedback, training_topics, training_note)
+     VALUES ($1,$2,$3,$4,$5,$6)
+     RETURNING id, worker_id, manager_id, stars, feedback, training_topics, training_note, created_at`,
+    [workerId, managerId, stars, feedback, trainingTopics || [], trainingNote || null],
   );
   return rows[0];
+}
+
+/**
+ * The worker's last `months` calendar months, oldest first (M1 FE-7): ratings,
+ * attendance by status, and jobs finished. Every month appears, even an empty one,
+ * so a trend line has no gaps that look like improvement.
+ */
+async function monthlyPerformance(workerId, months) {
+  const { rows } = await query(
+    `WITH m AS (
+       SELECT generate_series(date_trunc('month', CURRENT_DATE) - (($2::int - 1) * INTERVAL '1 month'),
+                              date_trunc('month', CURRENT_DATE), INTERVAL '1 month')::date AS month
+     ), w AS (SELECT id, user_id FROM workers WHERE id = $1)
+     SELECT to_char(m.month, 'YYYY-MM') AS month,
+            (SELECT ROUND(AVG(r.stars)::numeric, 2) FROM worker_ratings r
+              WHERE r.worker_id = $1 AND date_trunc('month', r.created_at)::date = m.month) AS avg_stars,
+            (SELECT COUNT(*)::int FROM worker_ratings r
+              WHERE r.worker_id = $1 AND date_trunc('month', r.created_at)::date = m.month) AS ratings,
+            (SELECT COUNT(*)::int FROM attendance a WHERE a.worker_id = $1 AND a.status = 'present'
+              AND date_trunc('month', a.work_date)::date = m.month) AS days_present,
+            (SELECT COUNT(*)::int FROM attendance a WHERE a.worker_id = $1 AND a.status = 'late'
+              AND date_trunc('month', a.work_date)::date = m.month) AS days_late,
+            (SELECT COUNT(*)::int FROM attendance a WHERE a.worker_id = $1 AND a.status = 'absent'
+              AND date_trunc('month', a.work_date)::date = m.month) AS days_absent,
+            (SELECT COUNT(*)::int FROM subtasks s, w
+              WHERE w.user_id IS NOT NULL AND s.assigned_worker_id = w.user_id AND s.is_done
+                AND date_trunc('month', s.done_at)::date = m.month) AS jobs_done
+     FROM m ORDER BY m.month`,
+    [workerId, months],
+  );
+  return rows;
 }
 
 async function listWorkerRatings(workerId) {
   const { rows } = await query(
     // The stars stand; a comment a moderator hid is withheld (FE-2).
     `SELECT id, worker_id, manager_id, stars,
-            CASE WHEN hidden_at IS NULL THEN feedback END AS feedback, hidden_at, created_at
+            CASE WHEN hidden_at IS NULL THEN feedback END AS feedback,
+            training_topics, training_note, hidden_at, created_at
      FROM worker_ratings WHERE worker_id = $1 ORDER BY created_at DESC`,
     [workerId],
   );
@@ -466,6 +498,7 @@ async function listWorkerRatings(workerId) {
 }
 
 module.exports = {
+  monthlyPerformance,
   findWorkerAccountByPhone, isWorkerOnParcel, linkAccountByPhone,
   getProfile, upsertProfile, regionPlaces, directory, findWorkerAccount,
   createWorker, findWorkerById, findWorkerByUser, listWorkers, updateWorker, deactivateWorker,

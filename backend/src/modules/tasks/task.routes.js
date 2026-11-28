@@ -32,6 +32,8 @@ router.delete('/subtasks/:id',     v.subtaskIdValidator,     validate, controlle
 router.get('/',                    v.listTasksValidator,  validate, controller.list);
 router.post('/',                   v.createTaskValidator, validate, controller.create);
 router.get('/:id',                 v.taskIdValidator,     validate, controller.getOne);
+router.get('/:id/comments',        v.taskIdValidator,     validate, controller.listComments);
+router.post('/:id/comments',       v.commentValidator,    validate, controller.addComment);
 router.patch('/:id',               v.updateTaskValidator, validate, controller.update);
 router.delete('/:id',              v.taskIdValidator,     validate, controller.remove);
 

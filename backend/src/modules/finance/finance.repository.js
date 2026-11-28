@@ -2,7 +2,7 @@ const { query } = require('../../config/database');
 
 const EXPENSE_COLUMNS = `id, parcel_id, budget_id, submitted_by, category, amount_pkr,
        description, receipt_attachment_id, vendor_id, status, reviewed_by, reviewed_at,
-       review_note, is_possible_duplicate, duplicate_of, submitted_at, updated_at`;
+       review_note, is_possible_duplicate, duplicate_of, delivered_on_time, submitted_at, updated_at`;
 
 const BUDGET_COLUMNS = `id, parcel_id, season, amount_pkr, alert_threshold_pct,
        created_by, is_active, created_at, updated_at`;
@@ -140,15 +140,16 @@ async function budgetSpend(budgetId) {
 
 async function createExpense({ parcelId, budgetId, submittedBy, category, amountPkr,
                                description, receiptAttachmentId, vendorId,
-                               isPossibleDuplicate, duplicateOf }) {
+                               isPossibleDuplicate, duplicateOf, deliveredOnTime }) {
   const { rows } = await query(
     `INSERT INTO expenses
        (parcel_id, budget_id, submitted_by, category, amount_pkr, description,
-        receipt_attachment_id, vendor_id, is_possible_duplicate, duplicate_of)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,FALSE),$10)
+        receipt_attachment_id, vendor_id, is_possible_duplicate, duplicate_of, delivered_on_time)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,FALSE),$10,$11)
      RETURNING ${EXPENSE_COLUMNS}`,
     [parcelId, budgetId ?? null, submittedBy, category, amountPkr, description,
-     receiptAttachmentId, vendorId ?? null, isPossibleDuplicate ?? null, duplicateOf ?? null],
+     receiptAttachmentId, vendorId ?? null, isPossibleDuplicate ?? null, duplicateOf ?? null,
+     deliveredOnTime ?? null],
   );
   return rows[0];
 }
@@ -378,7 +379,138 @@ async function parcelsForReceipt(attachmentId) {
   return rows.map((r) => r.parcel_id);
 }
 
+// ---------------------------------------------------------------------------
+// Crop cycles: profit and loss per seasonal plan (M7 FE-4)
+// ---------------------------------------------------------------------------
+
+/** Costs belong to a cycle from this many days before sowing to this many after harvest. */
+const CYCLE_COST_DAYS_BEFORE = 30;
+const CYCLE_COST_DAYS_AFTER = 15;
+
+/**
+ * Each seasonal plan on these parcels, newest first, with the projection it was
+ * accepted on (the matching crop in its recommendation snapshot) and its recorded sales.
+ */
+async function cropCycles(parcelIds, parcelId = null) {
+  if (!parcelIds.length) return [];
+  const { rows } = await query(
+    `SELECT sp.id, sp.parcel_id, p.name AS parcel_name, sp.crop_id, sp.crop_name, sp.season,
+            sp.sowing_date, sp.harvest_date, sp.area_acres, sp.status,
+            proj.revenue AS projected_revenue_pkr, proj.cost AS projected_cost_pkr,
+            (SELECT COALESCE(SUM(hs.amount_pkr), 0) FROM harvest_sales hs WHERE hs.plan_id = sp.id) AS sales_pkr,
+            (SELECT COUNT(*)::int FROM harvest_sales hs WHERE hs.plan_id = sp.id) AS sales_count
+       FROM seasonal_plans sp
+       JOIN parcels p ON p.id = sp.parcel_id
+       LEFT JOIN LATERAL (
+         SELECT (rec->'economics'->'parcel'->>'gross_revenue_pkr')::numeric AS revenue,
+                (rec->'economics'->'parcel'->>'input_cost_pkr')::numeric AS cost
+           FROM crop_recommendations cr,
+                jsonb_array_elements(cr.result->'recommendations') rec
+          WHERE cr.id = sp.recommendation_id AND rec->>'crop_id' = sp.crop_id
+          LIMIT 1
+       ) proj ON TRUE
+      WHERE sp.parcel_id = ANY($1::uuid[]) AND ($2::uuid IS NULL OR sp.parcel_id = $2)
+      ORDER BY sp.sowing_date DESC, sp.created_at DESC`,
+    [parcelIds, parcelId],
+  );
+  return rows;
+}
+
+/** Approved spending inside each plan's window, by category (Pakistan dates). */
+async function cycleCosts(planIds) {
+  if (!planIds.length) return [];
+  const { rows } = await query(
+    `SELECT sp.id AS plan_id, e.category, SUM(e.amount_pkr) AS amount_pkr, COUNT(*)::int AS count
+       FROM seasonal_plans sp
+       JOIN expenses e ON e.parcel_id = sp.parcel_id AND e.status = 'approved'
+        AND (e.submitted_at AT TIME ZONE 'Asia/Karachi')::date
+            BETWEEN sp.sowing_date - $2::int AND sp.harvest_date + $3::int
+      WHERE sp.id = ANY($1::uuid[])
+      GROUP BY sp.id, e.category
+      ORDER BY sp.id, SUM(e.amount_pkr) DESC`,
+    [planIds, CYCLE_COST_DAYS_BEFORE, CYCLE_COST_DAYS_AFTER],
+  );
+  return rows;
+}
+
+const SALE_COLUMNS = `id, plan_id, parcel_id, recorded_by, quantity_40kg, price_pkr_per_40kg,
+       amount_pkr, buyer, sold_on, created_at`;
+
+async function salesForPlans(planIds) {
+  if (!planIds.length) return [];
+  const { rows } = await query(
+    `SELECT ${SALE_COLUMNS} FROM harvest_sales WHERE plan_id = ANY($1::uuid[])
+      ORDER BY sold_on DESC, created_at DESC`,
+    [planIds],
+  );
+  return rows;
+}
+
+async function findPlanForSale(planId) {
+  const { rows } = await query(
+    'SELECT id, parcel_id, crop_name, sowing_date, status FROM seasonal_plans WHERE id = $1',
+    [planId],
+  );
+  return rows[0] || null;
+}
+
+async function insertSale({ planId, parcelId, recordedBy, quantity40kg, pricePerKg40, amountPkr,
+                           buyer, soldOn }) {
+  const { rows } = await query(
+    `INSERT INTO harvest_sales
+       (plan_id, parcel_id, recorded_by, quantity_40kg, price_pkr_per_40kg, amount_pkr, buyer, sold_on)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+     RETURNING ${SALE_COLUMNS}`,
+    [planId, parcelId, recordedBy, quantity40kg, pricePerKg40, amountPkr, buyer || null, soldOn],
+  );
+  return rows[0];
+}
+
+async function findSale(id) {
+  const { rows } = await query(`SELECT ${SALE_COLUMNS} FROM harvest_sales WHERE id = $1`, [id]);
+  return rows[0] || null;
+}
+
+async function deleteSale(id) {
+  const { rowCount } = await query('DELETE FROM harvest_sales WHERE id = $1', [id]);
+  return rowCount === 1;
+}
+
+/** Approved spending per parcel over the last 12 months, with its measured area. */
+async function parcelCostComparison(parcelIds) {
+  if (!parcelIds.length) return [];
+  const { rows } = await query(
+    `SELECT p.id AS parcel_id, p.name AS parcel_name, p.area_acres,
+            COALESCE(SUM(e.amount_pkr) FILTER (WHERE e.status = 'approved'), 0) AS cost_pkr
+       FROM parcels p
+       LEFT JOIN expenses e ON e.parcel_id = p.id AND e.submitted_at >= NOW() - INTERVAL '12 months'
+      WHERE p.id = ANY($1::uuid[]) AND p.is_active
+      GROUP BY p.id, p.name, p.area_acres
+      ORDER BY p.name`,
+    [parcelIds],
+  );
+  return rows;
+}
+
+/** Every expense naming this vendor, in any status, for its record (M7 FE-5). */
+async function vendorRecordStats(vendorId, parcelIds) {
+  if (!parcelIds.length) return null;
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS total,
+            COUNT(*) FILTER (WHERE status = 'rejected')::int AS rejected,
+            COUNT(*) FILTER (WHERE is_possible_duplicate)::int AS duplicates,
+            COUNT(*) FILTER (WHERE delivered_on_time IS NOT NULL)::int AS delivery_answered,
+            COUNT(*) FILTER (WHERE delivered_on_time)::int AS delivered_on_time
+       FROM expenses
+      WHERE vendor_id = $1 AND parcel_id = ANY($2::uuid[])`,
+    [vendorId, parcelIds],
+  );
+  return rows[0];
+}
+
 module.exports = {
+  cropCycles, cycleCosts, salesForPlans, findPlanForSale, insertSale, findSale, deleteSale,
+  parcelCostComparison, vendorRecordStats, CYCLE_COST_DAYS_BEFORE, CYCLE_COST_DAYS_AFTER,
   parcelsForReceipt,
   createVendor, listVendors, findVendor, deactivateVendor,
   createBudget, updateBudget, findBudgetById, findActiveBudget, listBudgets, budgetSpend,

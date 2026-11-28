@@ -39,6 +39,7 @@ router.delete('/:id',                v.workerIdValidator,       validate, contro
 router.get('/:id/attendance',        v.monthValidator,    validate, controller.attendanceForMonth);
 router.post('/:id/attendance',       v.recordValidator,   validate, controller.recordAttendance);
 router.get('/:id/wages',             v.monthValidator,    validate, controller.wages);
+router.get('/:id/performance',       v.performanceValidator, validate, controller.performance);
 router.get('/:id/ratings',           v.workerIdValidator, validate, controller.listRatings);
 router.post('/:id/ratings',          v.rateValidator,     validate, controller.rate);
 

@@ -101,6 +101,27 @@ async function deleteVendor(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function cropCycles(req, res, next) {
+  try {
+    return success(res, await service.cropCycles(req.user.sub, { parcelId: req.query.parcelId }),
+      'Crop cycles fetched');
+  } catch (err) { next(err); }
+}
+
+async function recordSale(req, res, next) {
+  try {
+    const sale = await service.recordSale(req.user.sub, req.params.id, req.body);
+    return success(res, { sale }, 'Sale recorded', 201);
+  } catch (err) { next(err); }
+}
+
+async function deleteSale(req, res, next) {
+  try {
+    await service.deleteSale(req.user.sub, req.params.id);
+    return success(res, {}, 'Sale removed');
+  } catch (err) { next(err); }
+}
+
 async function vendorExpenses(req, res, next) {
   try {
     return success(res, await service.vendorExpenses(req.user.sub, req.params.id),
@@ -147,6 +168,7 @@ async function mailedReceipt(req, res, next) {
 }
 
 module.exports = {
+  cropCycles, recordSale, deleteSale,
   submitExpense, listExpenses, getExpense, approveExpense, rejectExpense,
   setBudget, updateBudget, listBudgets,
   createVendor, listVendors, deleteVendor, vendorExpenses,

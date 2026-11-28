@@ -62,6 +62,9 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   /// Who it was bought from, if they are on the landowner's vendor list (FR7.5).
   String? vendorId;
 
+  /// M7 FE-5: was the vendor's delivery on time? Null is "not answered".
+  bool? deliveredOnTime;
+
   /// The receipt photo on this device, not yet uploaded. `submitExpense` uploads
   /// it and attaches the id in one step.
   String? receiptPath;
@@ -160,6 +163,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         description: description,
         receiptPath: receiptPath!,
         vendorId: vendorId,
+        deliveredOnTime: vendorId == null ? null : deliveredOnTime,
       );
       if (!mounted) return;
       showToast(context, switch (outcome) {
@@ -245,11 +249,25 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _chip('None', vendorId == null, () => setState(() => vendorId = null)),
+                        _chip('None', vendorId == null,
+                            () => setState(() { vendorId = null; deliveredOnTime = null; })),
                         ...vendors.map((v) => _chip(v.name, vendorId == v.id,
                             () => setState(() => vendorId = v.id))),
                       ],
                     ),
+                    if (vendorId != null) ...[
+                      const SizedBox(height: 16),
+                      const FieldLabel('Delivered on time? (optional)'),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          _chip('Yes', deliveredOnTime == true, () => setState(() => deliveredOnTime = true)),
+                          _chip('No', deliveredOnTime == false, () => setState(() => deliveredOnTime = false)),
+                          _chip('Skip', deliveredOnTime == null, () => setState(() => deliveredOnTime = null)),
+                        ],
+                      ),
+                    ],
                   ],
 
                   const SizedBox(height: 22),

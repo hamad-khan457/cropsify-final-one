@@ -66,6 +66,51 @@ async function setUserStatus(admin, targetId, isActive, reason) {
   return { ...user, status_reason: reason };
 }
 
+/**
+ * Suspend or reactivate several accounts at once (M10 FE-1), with one reason.
+ * Each goes through setUserStatus, so each gets its own audit row, email and,
+ * when suspended, signed-out sessions. One that fails (the admin's own account,
+ * an unknown id) is reported in the results; the others still go through.
+ */
+async function bulkSetUserStatus(admin, userIds, isActive, reason) {
+  const results = [];
+  for (const id of [...new Set(userIds)]) {
+    try {
+      const user = await setUserStatus(admin, id, isActive, reason);
+      results.push({ id, ok: true, email: user.email, is_active: user.is_active });
+    } catch (err) {
+      results.push({ id, ok: false, error: err.statusCode && err.statusCode < 500 ? err.message : 'Failed' });
+    }
+  }
+  return { results, changed: results.filter((r) => r.ok).length, failed: results.filter((r) => !r.ok).length };
+}
+
+/**
+ * Account recovery from the panel (M10 FE-1): send the user a password-reset link
+ * or a 6-digit reset code, through the same paths as "Forgot password". Only to
+ * the account's own address, never to an address the admin types; logged.
+ */
+async function sendRecovery(admin, targetId, method, reason) {
+  const user = await repo.getUserById(targetId);
+  if (!user) throw Object.assign(new Error('User not found'), { statusCode: 404 });
+  if (!user.is_active) {
+    throw Object.assign(new Error('This account is suspended. Reactivate it before sending a reset.'),
+      { statusCode: 409 });
+  }
+  if (!user.email) {
+    throw Object.assign(new Error('This account has no email address to send a reset to.'),
+      { statusCode: 409 });
+  }
+  const auth = require('../auth/auth.service');
+  if (method === 'reset_code') await auth.forgotPasswordOtp(user.email);
+  else await auth.forgotPassword(user.email);
+  await recordAudit(admin, {
+    action: 'user.recovery', targetType: 'user', targetId, reason,
+    detail: { method },
+  });
+  return { email: user.email, method };
+}
+
 async function getStats() {
   return repo.getStats();
 }
@@ -258,5 +303,5 @@ module.exports = {
   taskInsights,
   financeInsights,
   platformActivity,
-  jobHealth, listUsers, getUserById, setUserStatus, getStats,
+  jobHealth, listUsers, getUserById, setUserStatus, bulkSetUserStatus, sendRecovery, getStats,
   recordAudit, listAudit, grantPlan, publishSalaryScale };

@@ -241,6 +241,19 @@ async function updateParcelNdvi(parcelId, ndvi, acquiredOn) {
   );
 }
 
+/** Each of these parcels that has a measured NDVI badge (FR2.2), lowest first. */
+async function parcelNdvi(parcelIds) {
+  if (!parcelIds.length) return [];
+  const { rows } = await query(
+    `SELECT id, name, ndvi_score, ndvi_observed_on
+       FROM parcels
+      WHERE id = ANY($1::uuid[]) AND is_active AND ndvi_score IS NOT NULL
+      ORDER BY ndvi_score ASC, name`,
+    [parcelIds],
+  );
+  return rows;
+}
+
 async function markSuccess(parcelId, lastAcquiredOn) {
   await query(
     `INSERT INTO satellite_parcel_status
@@ -334,5 +347,5 @@ async function findZone(zoneId) {
 module.exports = {
   parcelsDue, parcelForAnalysis, analysableParcelIds, insertScene, zoneOutline, previousUsableScene,
   insertZone, openRiskOverlapping, linkZoneToRisk, updateParcelNdvi, markSuccess, markFailure,
-  monitoringStatus, latestScene, sceneHistory, zonesForScene, findZone,
+  monitoringStatus, latestScene, sceneHistory, zonesForScene, findZone, parcelNdvi,
 };

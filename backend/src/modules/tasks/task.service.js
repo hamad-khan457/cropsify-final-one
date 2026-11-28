@@ -728,13 +728,19 @@ async function report(userId, filters) {
     parcelIds = [filters.parcelId];
   }
   const stats = await repo.report(parcelIds, filters);
-  if (!stats) return { total: 0 };
+  if (!stats) return { total: 0, mostDelayed: [], bySource: [] };
 
+  const { mostDelayed, bySource, ...totals } = stats;
   return {
-    ...stats,
-    completionRate: stats.total ? Math.round((stats.approved / stats.total) * 100) : null,
-    avgHoursToApprove: stats.avg_hours_to_approve === null
-      ? null : Number(stats.avg_hours_to_approve),
+    ...totals,
+    completionRate: totals.total ? Math.round((totals.approved / totals.total) * 100) : null,
+    avgHoursToApprove: totals.avg_hours_to_approve === null
+      ? null : Number(totals.avg_hours_to_approve),
+    mostDelayed: mostDelayed.map((d) => ({
+      title: d.title, total: d.total, escalated: d.escalated,
+      avgHours: d.avg_hours === null ? null : Number(d.avg_hours),
+    })),
+    bySource: bySource.map((s) => ({ source: s.source, total: s.total, approved: s.approved })),
   };
 }
 
@@ -750,7 +756,52 @@ async function deleteTemplate(userId, id) {
   if (!await repo.deleteTemplate(id, userId)) throw notFound('Template');
 }
 
+// ---------------------------------------------------------------------------
+// Comments (M5 FE-3): the landowner and the manager talking about one task
+// ---------------------------------------------------------------------------
+
+async function listComments(userId, taskId) {
+  await loadWithAccess(userId, taskId, 'read');
+  return repo.listComments(taskId);
+}
+
+/**
+ * Anyone who can read the task may comment on it. The other party (the owner, or
+ * the manager it is assigned to) is told; the text is run past the word list, as
+ * a message is.
+ */
+async function addComment(userId, taskId, body) {
+  const { task } = await loadWithAccess(userId, taskId, 'read');
+  const text = (body || '').trim();
+  if (!text) throw invalid('Write a comment', 'body');
+  const comment = await repo.addComment(taskId, userId, text);
+
+  const { rows } = await query('SELECT owner_id FROM parcels WHERE id = $1', [task.parcel_id]);
+  const audience = [rows[0]?.owner_id, task.assigned_to].filter((id) => id && id !== userId);
+  if (audience.length) {
+    await notifications.notifyMany(audience, 'task_comment', {
+      title: `${comment.author_name || 'Someone'} commented on "${task.title}"`.slice(0, 200),
+      body: text.slice(0, 200), entityType: 'task', entityId: taskId,
+    });
+  }
+  await require('../moderation/moderation.service').screen({
+    entityType: 'task_comment', entityId: comment.id, ownerId: userId, text,
+  });
+  return comment;
+}
+
+/** May this user see this task? For moderation, before it accepts a report. */
+async function canSeeTask(userId, taskId) {
+  try {
+    await loadWithAccess(userId, taskId, 'read');
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 module.exports = {
+  listComments, addComment, canSeeTask,
   createTask, createAgentTask, moveAgentTaskDue, listTasks, getTask, updateTask,
   changeStatus, submitForReview, approve, reject,
   addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, deleteTask,

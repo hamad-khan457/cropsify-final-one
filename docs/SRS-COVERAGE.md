@@ -46,7 +46,7 @@ and task creation land first and the model arrives behind a stub.
 | 4 | Profile & account control | **Done** | `/users/me`, password change, `/me/export`, deactivate |
 | 5 | Task & subtask management | **Done** | `tasks` module with subtasks, photo proof, submit/approve/reject and an append-only `task_events` trail. Overdue escalation runs on a schedule |
 | 6 | Worker registration, attendance, GPS | **Done** | `workers` + `attendance`; check-in is geofenced with `ST_DWithin` against the parcel boundary. `is_within_geofence` is three-state — true / false / **null when it could not be checked**, which is not the same as a failed check. Managers also **hire workers who signed up themselves**: Today → Hire workers lists available workers whose profile area is in the manager's region (own area + parcel locations), search reaches everyone, and hiring links the login (`worker_profiles`, `GET /workers/directory`). Area is set in Edit profile; it is not asked at sign-up yet |
-| 7 | Worker performance & feedback | **Done** | `GET/POST /workers/:id/ratings`; attendance and task completion feed the manager's view |
+| 7 | Worker performance & feedback | **Done** — 2026-11-29 | Worker detail screen (manager): rate 1–5 stars with feedback and recommended training (fixed topics + note), past feedback, and the month-by-month trend of rating, attendance and jobs (`GET /workers/:id/performance`). The screen used to save nothing and show a fixed attendance strip |
 | 8 | Expense recording & budget | **Done** | See Module 7 |
 | 9 | Crop monitoring & irrigation planning | **Done** — 2026-10-23 | `GET /weather/parcels/:id/irrigation` (`weather.irrigation.js`): the FAO-56 water balance carried through the 7-day forecast to the day the root zone runs short, with the amount (net, gross by application efficiency for the parcel's water source, volume from the measured area). Holds for rain, says `short` on a rainfed parcel, stops 14 days before harvest, sets each calendar watering against the plan (keep / move / can wait / did it happen?), and cross-checks the latest satellite NDMI, flagging a disagreement. `POST …/irrigation/schedule` puts the watering on the season's calendar as the manager's task — moving the calendar's own nearby watering rather than adding a second. `irrigation_screen.dart` reads it (no sample data). Limits stated in the response: soil type and water source assumed when unset, canal turns (warabandi) not modelled, no soil-moisture sensor |
 | 10 | Weather alerts | **Done** | See Module 8; the manager's Today tab carries the most severe open alert as a banner (FR1.26) |
@@ -142,6 +142,17 @@ says so rather than presenting itself as a judgement, and an unscored manager is
 
 **Done.** `tasks`, `subtasks`, `task_events` (append-only), photo proof via `attachments`, priority,
 due dates, recurrence, submit → review → approve/reject with a reason, and scheduled overdue escalation.
+Task performance report (FE-9): Tasks tab → Report (`task_report_screen.dart`, `GET /tasks/reports`) shows
+completion rate, turnaround, overdue and escalated work, recurring tasks that keep running late, and who
+raised the work (you, the manager, or an agent), per parcel or for all.
+
+Comments (FE-3): each task has a landowner–manager comment thread (`task_comments`, task review and
+manager task detail), notified to the other party and moderated like messages.
+
+**Left out by decision (2026-11-29):** a PDF/CSV export of the task report (FE-9) and task templates in
+the app (FE-6, backend only). Elsewhere: the manager dashboard filters by parcel, not by date (M4 FE-3);
+the finance CSV export exists in the API but has no app button (M7 FE-6); the assistant takes no image in
+the chat, since disease photos go through the Scan screen, whose result it can explain (M9 FE-1).
 
 **2026-10-18 — the flow, fixed and tested end to end** (`backend/tests/task-flow.test.js`, 14 steps):
 - A manager could not submit a landowner's task: `pending → pending_review` was refused and the app has no
@@ -202,6 +213,13 @@ and `GET /finance/export` (CSV). Spend and utilisation are server-derived — a 
 of a budget is gone. `expense_screen.dart`, `add_expense_screen.dart`, `parcel_budget_screen.dart` and
 `finance_tab.dart` read the API.
 
+**Financial analytics (FE-4), 2026-11-29:** Finance → Profit & loss (`profit_loss_screen.dart`,
+`GET /finance/crop-cycles`): each crop cycle's costs (approved expenses from 30 days before sowing to 15
+after harvest, by category), revenue from recorded harvest sales (`harvest_sales`, "Record sale") or,
+before any sale, the plan's projection labelled *projected*, profit and profit per acre; and cost per acre
+across parcels. **Vendors (FE-5):** a manager answers "Delivered on time?" on a vendor expense; the vendor
+screen shows the on-time rate, rejected and duplicate shares, and price spread per category.
+
 ## Module 8 — Weather intelligence & advisory
 
 **Done — completed 2026-10-14.** `weather` module: a polled provider client, stored current/forecast
@@ -233,11 +251,11 @@ and `/kb/search`, app `ai_chat_screen.dart` / `advisor_tab.dart` through `Assist
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
 | 1 | Chat, Urdu and English, custom-trained NLP, memory | **Done** | Classifier `cropsify-agro-service/app/services/nlp.py`: Urdu script by rule; Roman Urdu vs English and 7 intents by logistic regression (character + word n-grams + e5 sentence embedding), 446 hand-written messages; 5-fold CV accuracy 0.93, macro F1 0.93 (Roman Urdu 0.86), language 0.99. Answers stream (SSE); the last 8 turns and the conversation's crop carry follow-ups. Images: a scan id attached to a message is explained from the scan and the knowledge base (the app has no attach button yet) |
-| 2 | Daily briefing | **Done** | `daily_briefings`, `GET /dashboard/briefing` |
+| 2 | Daily briefing | **Done** | `daily_briefings`, `GET /dashboard/briefing`. Leads with satellite health from each parcel's latest NDVI (the SRS's bands, the weakest parcel named, the reading's age if over a week), then weather, tasks and budget |
 | 3 | Personalised advice from farm data | **Done** | `assistant.context.js`: parcels, tasks, alerts, workers, pending expenses, through the services' own access rules |
 | 4 | Knowledge base, ranked | **Done** | 42 sources, 4,490 passages, every Urdu Punjab plan transcribed. Hybrid search (full text + multilingual-e5-small, Reciprocal Rank Fusion, crop boost, two passages per document) with the gateway's LLM rewrite. Recall@5 on 86 labelled questions: text 0.63, hybrid 0.77, hybrid with hand-written rewrites 0.89 (`scripts/eval_retrieval.py`, `artifacts/eval/`). Answers cite `[n]` and pass the search's warnings on |
 | 5 | Diagnosis decision tree, helpline referral | **Done** | `assistant.diagnosis.js` + `diagnosis/*.json` for wheat, rice, cotton, maize, potato, tomato, sugarcane: one question per turn, then the cause's treatment from the knowledge base, or a referral to a scan and 0800-17000 when no cause leads by a clear margin |
-| 6 | Risk agent | **Done** | `risk_log`, the risk jobs |
+| 6 | Risk agent | **Done** | `risk_log`. Satellite anomalies and warning/severe weather alerts each become a task for the parcel's manager (`riskService.recordAndAssign`; weather: `weatherService.protectionTask`, due the morning of the event), both parties are notified, and the Risk Log says what was done, including when no manager is assigned. Milder weather is logged and notified only |
 | 7 | Financial and market guidance | **Done** | Rule-based figures from finance summary and AMIS prices; the model only phrases them, and an answer with a number not in them is replaced by the figures. Workers get neither |
 
 Safety enforced in code: doses from IN/ZZ passages are removed before the model sees them; answers
@@ -269,10 +287,10 @@ guidance, and unread sources on the topic). What is missing, per
 
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
-| 1 | User management | **Done** | `admin` module + `Users.jsx`; search, filter, pagination. Suspend/reactivate needs a reason, which is emailed to the user and kept in the audit log (FR10.7) |
+| 1 | User management | **Done** | `admin` module + `Users.jsx`; search, filter, pagination. Suspend/reactivate needs a reason, which is emailed to the user and kept in the audit log (FR10.7). Bulk suspend/reactivate of the ticked accounts with one reason (each audited and emailed), and account recovery: send a reset link or code to the user's own email, logged as `user.recovery` |
 | 2 | Content moderation | **Done** | `moderation` module + migration 045, `Moderation.jsx`. Users report a message, profile photo or rating comment (app: long-press a chat bubble, "Report photo" on a manager's profile, Menu → Feedback about me for a manager's rating notes); a Urdu/English word list flags messages, rating comments and support text on write, labelled "flagged by word list". Dismiss / warn / hide, each with a reason in the audit log; hiding sets `hidden_at`, never deletes. One appeal per decision (app: Menu → Moderation notices). Task proof, receipts, task history and the risk log cannot be hidden — enforced by a DB CHECK. Worker rating comments can be reported through the API, but the app has no screen where a worker reads them |
 | 3 | System configuration | **Done** | `settings` module + migration 046, `Settings.jsx`. Four feature flags (SMS, satellite job, weather polling, email digest) and four parameters (default budget alert %, escalation hours, auto-checkout hour, scan low-confidence %) with code defaults, a reason on every change, append-only history. API keys stay in `.env`: the panel shows configured/missing and a live check per integration (FCM, Open-Meteo, Earth Search, S3, SMTP), never a value |
-| 4 | Knowledge base management | **Done** | `agro-admin` proxy + `KnowledgeBase.jsx`, `TrainingData.jsx`, `MarketPrices.jsx`, `CropPipeline.jsx`. Versioning and `kb_audit` are in place (satisfies NFR-S5 for this surface) |
+| 4 | Knowledge base management | **Done** | `agro-admin` proxy + `KnowledgeBase.jsx`, `TrainingData.jsx`, `MarketPrices.jsx`, `CropPipeline.jsx`. Versioning and `kb_audit` are in place (satisfies NFR-S5 for this surface). Audit log → an entry → "Restore this version" puts back the crop, calendar entry or rotation rule it replaced, as a new audited version (`POST /admin/audit/:id/restore`) |
 | 5 | Platform analytics | **Done** | `admin.service.getStats()` + `Dashboard.jsx`, plus `SystemHealth.jsx` reading real `job_runs` rows (FR10.2) — a job whose last run is older than twice its interval is called stale, and one that never ran says so |
 | 6 | Task workflow insights | **Done** | `GET /admin/insights/tasks` + `TaskInsights.jsx`. Breaks work down by what raised it, so the agentic claim is falsifiable rather than asserted |
 | 7 | Financial oversight | **Done** | `GET /admin/insights/finance` + `FinancialOversight.jsx`. Read-only by design — approval stays with the landowner |

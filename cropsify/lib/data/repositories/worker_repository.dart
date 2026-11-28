@@ -1,6 +1,7 @@
 import '../api/api_config.dart';
 import '../api/api_service.dart';
 import '../models/worker_model.dart';
+import '../models/worker_performance_model.dart';
 
 /// Wraps `/workers` — registration, GPS attendance and wages.
 ///
@@ -172,11 +173,29 @@ class WorkerRepository {
   }
 
   /// FR1.33 requires at least 10 characters of feedback; the server enforces it.
-  Future<void> rate(String workerId, {required int stars, required String feedback}) =>
+  /// [trainingTopics] come from `trainingTopicLabels` (M1 FE-7).
+  Future<void> rate(String workerId, {required int stars, required String feedback,
+      List<String> trainingTopics = const [], String? trainingNote}) =>
       _api.authPost(ApiConfig.workerRatings(workerId), {
         'stars': stars,
         'feedback': feedback.trim(),
+        if (trainingTopics.isNotEmpty) 'trainingTopics': trainingTopics,
+        if (trainingNote != null && trainingNote.trim().isNotEmpty) 'trainingNote': trainingNote.trim(),
       });
+
+  Future<List<WorkerRating>> ratings(String workerId) async {
+    final res = await _api.authGet(ApiConfig.workerRatings(workerId));
+    return [
+      for (final r in ((res['data'] as Map)['ratings'] as List?) ?? const [])
+        WorkerRating.fromJson((r as Map).cast<String, dynamic>()),
+    ];
+  }
+
+  /// The month-by-month trend (M1 FE-7).
+  Future<WorkerPerformance> performance(String workerId, {int months = 6}) async {
+    final res = await _api.authGet('${ApiConfig.workerPerformance(workerId)}?months=$months');
+    return WorkerPerformance.fromJson((res['data'] as Map).cast<String, dynamic>());
+  }
 
   // ── Hiring ────────────────────────────────────────────────────────────────
 

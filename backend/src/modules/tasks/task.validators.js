@@ -69,6 +69,12 @@ const subtaskValidator = [
   body('sortOrder').optional().isInt({ min: 0, max: 999 }),
 ];
 
+const commentValidator = [
+  param('id').isUUID().withMessage('A valid task id is required'),
+  body('body').isString().withMessage('Write a comment').bail()
+    .trim().isLength({ min: 1, max: 1000 }).withMessage('A comment is 1 to 1000 characters'),
+];
+
 const subtaskIdValidator = [
   param('id').isUUID().withMessage('A valid subtask id is required'),
 ];
@@ -130,5 +136,5 @@ module.exports = {
   submitValidator, rejectValidator, subtaskValidator, subtaskIdValidator,
   updateSubtaskValidator, attachProofValidator, listTasksValidator, reportValidator,
   jobStepValidator, jobProofValidator,
-  templateValidator, PRIORITIES, STATUSES, RECURRENCES,
+  templateValidator, commentValidator, PRIORITIES, STATUSES, RECURRENCES,
 };

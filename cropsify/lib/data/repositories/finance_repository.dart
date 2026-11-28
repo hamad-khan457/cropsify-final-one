@@ -50,6 +50,7 @@ class FinanceRepository {
     required String description,
     required String receiptPath,
     String? vendorId,
+    bool? deliveredOnTime,
     String? uploadKey,
     String? idempotencyKey,
   }) async {
@@ -72,6 +73,8 @@ class FinanceRepository {
       'description': description.trim(),
       'receiptAttachmentId': attachment['id'],
       if (vendorId != null) 'vendorId': vendorId,
+      // M7 FE-5: the vendor's delivery, when the manager answered.
+      if (vendorId != null && deliveredOnTime != null) 'deliveredOnTime': deliveredOnTime,
     }, idempotencyKey: idempotencyKey);
 
     final data = res['data'] as Map<String, dynamic>;
@@ -169,6 +172,26 @@ class FinanceRepository {
     final res = await _api.authGet(ApiConfig.vendorExpenses(id));
     return VendorHistory.fromJson(res['data'] as Map<String, dynamic>);
   }
+
+  // ── Crop cycles: profit and loss per seasonal plan (M7 FE-4) ─────────────
+
+  Future<CropCycleReport> cropCycles({String? parcelId}) async {
+    final res = await _api.authGet(
+        parcelId == null ? ApiConfig.cropCycles : '${ApiConfig.cropCycles}?parcelId=$parcelId');
+    return CropCycleReport.fromJson((res['data'] as Map).cast<String, dynamic>());
+  }
+
+  /// The server computes the amount from quantity × price; none is sent.
+  Future<void> recordSale(String planId, {required double quantity40kg, required double pricePkrPer40kg,
+      required String soldOn, String? buyer}) =>
+      _api.authPost(ApiConfig.cropCycleSales(planId), {
+        'quantity40kg': quantity40kg,
+        'pricePkrPer40kg': pricePkrPer40kg,
+        'soldOn': soldOn,
+        if (buyer != null && buyer.trim().isNotEmpty) 'buyer': buyer.trim(),
+      });
+
+  Future<void> deleteSale(String saleId) => _api.authDelete(ApiConfig.harvestSale(saleId));
 
   // ── Reporting ─────────────────────────────────────────────────────────────
 

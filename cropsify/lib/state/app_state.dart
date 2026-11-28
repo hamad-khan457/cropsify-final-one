@@ -34,6 +34,9 @@ import '../data/models/support.dart';
 import '../data/models/scan_result_model.dart';
 import '../data/models/scan_treatment_model.dart';
 import '../data/models/task_model.dart';
+import '../data/models/task_comment_model.dart';
+import '../data/models/task_report_model.dart';
+import '../data/models/worker_performance_model.dart';
 import '../data/models/worker_model.dart';
 import '../data/models/assistant_model.dart';
 import '../data/repositories/assistant_repository.dart';
@@ -627,6 +630,7 @@ class AppState extends ChangeNotifier {
           description: p['description'] as String,
           receiptPath: file(),
           vendorId: p['vendorId'] as String?,
+          deliveredOnTime: p['deliveredOnTime'] as bool?,
           uploadKey: p['uploadKey'] as String?,
           idempotencyKey: item.id,
         );
@@ -1336,6 +1340,7 @@ class AppState extends ChangeNotifier {
     required String description,
     required String receiptPath,
     String? vendorId,
+    bool? deliveredOnTime,
   }) async {
     final ({ExpenseModel expense, bool flaggedDuplicate}) result;
     try {
@@ -1346,6 +1351,7 @@ class AppState extends ChangeNotifier {
         description: description,
         receiptPath: receiptPath,
         vendorId: vendorId,
+        deliveredOnTime: deliveredOnTime,
       );
     } on AppException catch (e) {
       if (!e.isNetwork) rethrow;
@@ -1358,6 +1364,7 @@ class AppState extends ChangeNotifier {
         'amountPkr': amountPkr,
         'description': description,
         'vendorId': vendorId,
+        'deliveredOnTime': deliveredOnTime,
         'uploadKey': newUuid(),
       }, files: [receiptPath]);
       return ExpenseOutcome.queued;
@@ -1425,6 +1432,19 @@ class AppState extends ChangeNotifier {
   }
 
   Future<VendorHistory> vendorHistory(String id) => _finance.vendorHistory(id);
+
+  // ---- Profit and loss per crop cycle (M7 FE-4) ----
+
+  /// Every crop cycle with its costs and revenue (actual from recorded sales, else
+  /// the plan's projection), and cost per acre across parcels. Read fresh.
+  Future<CropCycleReport> cropCycles({String? parcelId}) => _finance.cropCycles(parcelId: parcelId);
+
+  Future<void> recordHarvestSale(String planId, {required double quantity40kg,
+          required double pricePkrPer40kg, required String soldOn, String? buyer}) =>
+      _finance.recordSale(planId, quantity40kg: quantity40kg, pricePkrPer40kg: pricePkrPer40kg,
+          soldOn: soldOn, buyer: buyer);
+
+  Future<void> deleteHarvestSale(String saleId) => _finance.deleteSale(saleId);
 
   /// Email the expense report to the signed-in landowner (FR7.5).
   Future<FinanceReportReceipt> emailFinanceReport(
@@ -1679,6 +1699,10 @@ class AppState extends ChangeNotifier {
 
   Future<PreventionAdvice> scanPrevention({String? parcelId}) =>
       _scans.prevention(parcelId: parcelId);
+
+  /// How the tasks are going (M5 FE-9): completion, turnaround, late work and who
+  /// raised it, for one parcel or all of them. Read fresh each time it is opened.
+  Future<TaskReport> taskReport({String? parcelId}) => _tasks.report(parcelId: parcelId);
 
 
   // ---- Managers a landowner can hire ----
@@ -2141,6 +2165,20 @@ class AppState extends ChangeNotifier {
 
   Future<WageStatement> wagesFor(String workerId, {String? month}) =>
       _workerRepo.wages(workerId, month: month);
+
+  // ---- Worker performance and feedback (M1 FE-7) ----
+
+  Future<List<WorkerRating>> workerRatings(String workerId) => _workerRepo.ratings(workerId);
+
+  Future<WorkerPerformance> workerPerformance(String workerId, {int months = 6}) =>
+      _workerRepo.performance(workerId, months: months);
+
+  /// A manager's rating, with any training recommended. Throws [AppException]
+  /// with the field the server refused (`feedback`, `trainingTopics`).
+  Future<void> rateWorker(String workerId, {required int stars, required String feedback,
+          List<String> trainingTopics = const [], String? trainingNote}) =>
+      _workerRepo.rate(workerId, stars: stars, feedback: feedback,
+          trainingTopics: trainingTopics, trainingNote: trainingNote);
   /// The manager's tasks: the same server list as [tasks], which the API scopes
   /// to the parcels this manager is assigned to. The manager's own sample set
   /// stands in only until it loads — it used to be the only thing ever shown.
@@ -2158,6 +2196,12 @@ class AppState extends ChangeNotifier {
   /// One task with its subtasks, proof count and log. The list endpoint carries
   /// none of those, so a detail screen asks for this.
   Future<TaskModel> taskDetail(String id) => _tasks.getById(id);
+
+  /// A task's comment thread (M5 FE-3), read fresh when the task is opened.
+  Future<List<TaskComment>> taskComments(String taskId) => _tasks.comments(taskId);
+
+  /// Post a comment; the other party is told by the server. Throws [AppException].
+  Future<TaskComment> addTaskComment(String taskId, String body) => _tasks.addComment(taskId, body);
 
   int get mgrSubmittedCount => mgrTasks.where((t) => t.status == TaskStatus.submitted).length;
   int get mgrActiveWorkers => workers.where((w) => w.present).length;
@@ -3208,6 +3252,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> _askAssistant(String question) async {
     aiTyping = true;
+    // Not const: a const instance is canonicalised, so every placeholder would be
+    // the same object, and the bubble is found again below by identity.
+    // ignore: prefer_const_constructors
     final placeholder = ChatMessage(me: false, text: '', pending: true);
     chat.add(placeholder);
     notifyListeners();

@@ -158,8 +158,27 @@ async function overview(userId, { parcelId } = {}) {
  *
  * Exported and pure-ish so the wording can be tested against a known overview.
  */
-function composeBriefing(overviewData, { weather = null, parcelName = null } = {}) {
+function composeBriefing(overviewData, { weather = null, parcelName = null, satellite = null } = {}) {
   const lines = [];
+
+  // FE-2 / FR1.17 name satellite health first. From each parcel's latest NDVI
+  // badge (satellite job), in the SRS's bands; said only when something was measured.
+  if (satellite && satellite.measured > 0) {
+    const s = satellite;
+    const plural = (n) => (n === 1 ? 'parcel' : 'parcels');
+    const age = s.newestAgeDays > 7 ? ` Latest clear pass ${s.newestAgeDays} days ago.` : '';
+    const worst = `${s.worst.name}, NDVI ${s.worst.ndvi.toFixed(2)}`;
+    if (s.stressed > 0) {
+      lines.push({ kind: 'satellite', tone: 'urgent',
+                   text: `Satellite: ${s.stressed} ${plural(s.stressed)} stressed (lowest ${worst}).${age}` });
+    } else if (s.moderate > 0) {
+      lines.push({ kind: 'satellite', tone: 'action',
+                   text: `Satellite: ${s.moderate} ${plural(s.moderate)} moderate (lowest ${worst}).${age}` });
+    } else {
+      lines.push({ kind: 'satellite', tone: 'neutral',
+                   text: `Satellite: ${s.measured === 1 ? 'the measured parcel is' : `all ${s.measured} measured parcels are`} healthy.${age}` });
+    }
+  }
 
   if (overviewData.alerts.critical > 0) {
     lines.push({
@@ -226,10 +245,6 @@ function composeBriefing(overviewData, { weather = null, parcelName = null } = {
     });
   }
 
-  // NOTE: satellite health belongs here (FR1.18 names it first). Module 8.3 has
-  // not been built, and parcels.ndvi_score is written by nothing, so a line
-  // claiming crop health would be fabricated. It is left out rather than faked.
-
   const urgent = lines.filter((l) => l.tone === 'urgent').length;
   const headline = urgent > 0
     ? `${urgent} thing${urgent === 1 ? '' : 's'} need your attention`
@@ -256,9 +271,13 @@ async function briefingFor(userId) {
   const weather = rows[0]
     ? { temp_c: Number(rows[0].temp_c), condition: rows[0].condition }
     : null;
+  // Required here: the satellite service pulls in billing and parcel access.
+  const satellite = await require('../satellite/satellite.service')
+    .healthSummary(await accessibleParcelIds(userId));
 
   return {
-    ...composeBriefing(data, { weather, parcelName: rows[0]?.name }),
+    ...composeBriefing(data, { weather, parcelName: rows[0]?.name, satellite }),
+    satellite,
     overview: data,
     generatedAt: new Date().toISOString(),
   };

@@ -285,6 +285,17 @@ Never deleted; ending early sets `ends_at`. **`announcement_dismissals`** — PK
 `weekly|monthly`, `recipients TEXT[1..10]`, `is_active`, `next_due_at` (moved forward by the job before
 sending, so overlapping runs cannot mail twice), `last_sent_at`, `last_error`. Switched off, never deleted.
 
+### Remaining SRS features (migrations 058–061)
+
+- **058** `worker_ratings.training_topics` (text[]) and `training_note`: the training a rating recommends (M1 FE-7).
+- **059** `task_comments` (task, author, body 1–1000, `hidden_at`): the landowner–manager thread on a task
+  (M5 FE-3). Moderatable like a message (`content_reports.entity_type` gains `task_comment`); separate from
+  the immutable `task_events`.
+- **060** `harvest_sales` (plan, parcel, quantity in 40 kg units, price per 40 kg, server-computed amount,
+  buyer, date): a crop cycle's actual revenue (M7 FE-4). `expenses.delivered_on_time` (null = not
+  answered): vendor delivery (M7 FE-5).
+- **061** `admin_audit_log` accepts `user.recovery` (M10 FE-1).
+
 ### AI assistant (migration 057)
 
 `assistant_sessions` — one conversation per row: `user_id`, `title` (the first question), `parcel_id`,

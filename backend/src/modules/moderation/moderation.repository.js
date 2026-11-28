@@ -48,6 +48,16 @@ const CONTENT = {
           JOIN parcels p ON p.id = r.parcel_id
           WHERE r.id = $1`,
   },
+  task_comment: {
+    table: 'task_comments',
+    sql: `SELECT c.id, c.author_id AS owner_id, NULL::uuid AS subject_id, 'text' AS kind,
+                 c.body AS text, NULL::uuid AS attachment_id, NULL::int AS duration_ms, c.hidden_at,
+                 c.created_at, NULL::uuid AS thread_id, c.task_id, 'task' AS context_kind,
+                 t.title AS context_name
+          FROM task_comments c
+          JOIN tasks t ON t.id = c.task_id
+          WHERE c.id = $1`,
+  },
   support_message: {
     table: 'support_messages',
     // Only what a user wrote: the team's own replies are not moderated here.

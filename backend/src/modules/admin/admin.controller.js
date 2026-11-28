@@ -32,6 +32,23 @@ async function setUserStatus(req, res, next) {
   } catch (err) { next(err); }
 }
 
+async function bulkSetUserStatus(req, res, next) {
+  try {
+    const { userIds, isActive, reason } = req.body;
+    const data = await adminService.bulkSetUserStatus(req.user, userIds, isActive, reason);
+    return success(res, data, `${data.changed} account(s) ${isActive ? 'activated' : 'deactivated'}`
+      + (data.failed ? `, ${data.failed} not changed` : ''));
+  } catch (err) { next(err); }
+}
+
+async function sendRecovery(req, res, next) {
+  try {
+    const data = await adminService.sendRecovery(req.user, req.params.id, req.body.method, req.body.reason);
+    return success(res, data, data.method === 'reset_code'
+      ? `A reset code was sent to ${data.email}` : `A reset link was sent to ${data.email}`);
+  } catch (err) { next(err); }
+}
+
 async function setUserPlan(req, res, next) {
   try {
     const billing = await adminService.grantPlan(req.user, req.params.id, req.body.pro);
@@ -92,4 +109,5 @@ module.exports = {
   taskInsights,
   financeInsights,
   platformActivity,
-  jobHealth, getStats, listUsers, getUserById, setUserStatus, setUserPlan };
+  jobHealth, getStats, listUsers, getUserById, setUserStatus, setUserPlan,
+  bulkSetUserStatus, sendRecovery };

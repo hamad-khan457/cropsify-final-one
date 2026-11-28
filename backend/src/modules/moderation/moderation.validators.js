@@ -4,8 +4,8 @@ const REASON = (field, what) => body(field).trim().isLength({ min: 5, max: 500 }
   .withMessage(`Say ${what}, in at least 5 characters`);
 
 const reportValidator = [
-  body('entityType').isIn(['message', 'profile_photo', 'worker_rating', 'manager_rating'])
-    .withMessage('You can report a message, a profile photo or a rating comment'),
+  body('entityType').isIn(['message', 'profile_photo', 'worker_rating', 'manager_rating', 'task_comment'])
+    .withMessage('You can report a message, a profile photo, a rating comment or a task comment'),
   body('entityId').isUUID().withMessage('entityId must be a UUID'),
   body('reason').trim().isLength({ min: 3, max: 500 })
     .withMessage('Say what is wrong with it, in at least 3 characters'),

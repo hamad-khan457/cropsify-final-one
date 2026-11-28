@@ -708,7 +708,37 @@ async function acknowledgeAlert(userId, alertId) {
   return acknowledged || alert;
 }
 
+/** Alerts serious enough to send the manager to the field, not just notify (M9 FE-6). */
+const TASK_SEVERITIES = ['severe', 'warning'];
+
+/**
+ * The protection task for a weather alert (M9 FE-6, the risk agent): the alert's
+ * crop-specific action first, then the rule's general steps, due on the morning
+ * of the event in Pakistan (06:00 PKT) - or within 3 hours when that is sooner
+ * than the time left. Null for an alert too mild to send anyone out for.
+ *
+ * Pure, so its wording and due time are tested without a forecast or a database.
+ */
+function protectionTask(alert, { parcelName, now = new Date() } = {}) {
+  if (!TASK_SEVERITIES.includes(alert.severity)) return null;
+  const steps = (alert.recommendations || []).map((r) => `- ${r}`).join('\n');
+  const eventMorning = new Date(`${alert.forecastDate}T01:00:00Z`);     // 06:00 PKT
+  const soonest = new Date(now.getTime() + 3 * 3600 * 1000);
+  return {
+    taskTitle: `Protect the crop: ${alert.headline}${parcelName ? ` (${parcelName})` : ''}`.slice(0, 200),
+    taskInstructions: [
+      `Weather alert for ${alert.forecastDate}: ${alert.headline}.`,
+      alert.detail,
+      steps ? `Before then:\n${steps}` : null,
+      'Mark this task done once the field is protected, with a photo.',
+    ].filter(Boolean).join('\n\n'),
+    priority: alert.severity === 'severe' ? 'high' : 'medium',
+    dueAt: eventMorning > soonest ? eventMorning : soonest,
+  };
+}
+
 module.exports = {
+  protectionTask, TASK_SEVERITIES,
   forParcel, parcelSummaries, sprayWindows, history, cropAdvisory, listAlerts, acknowledgeAlert,
   irrigationPlan, scheduleIrrigation,
   refreshParcel, evaluateAlerts, rateSprayWindow, toForecast, karachiDate, addDays, loadCrop,

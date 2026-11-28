@@ -35,6 +35,8 @@ const TYPES = {
   task_updated:         { severity: 'routine' },
   task_overdue:         { severity: 'routine' },
   task_escalated:       { severity: 'urgent'  },
+  // M5 FE-3: the other party commented on a task.
+  task_comment:         { severity: 'routine' },
   // FR5.21: a worker finished a job, with the photo — told to the manager.
   job_completed:        { severity: 'routine' },
   manager_assigned:     { severity: 'routine' },

@@ -77,9 +77,20 @@ const recordValidator = [
     .isLength({ min: 3, max: 1000 }),
 ];
 
+// What training a manager can recommend (M1 FE-7). A fixed list, so the topics can
+// be counted per worker; the note says anything the list cannot.
+const TRAINING_TOPICS = ['pesticide_safety', 'irrigation', 'harvesting', 'machinery', 'crop_care',
+  'record_keeping'];
+
 const rateValidator = [
   ...workerIdValidator,
   body('stars').isInt({ min: 1, max: 5 }).withMessage('stars must be between 1 and 5'),
+  body('trainingTopics').optional().isArray({ max: TRAINING_TOPICS.length })
+    .withMessage('trainingTopics must be a list'),
+  body('trainingTopics.*').isIn(TRAINING_TOPICS)
+    .withMessage(`Training topics are: ${TRAINING_TOPICS.join(', ')}`),
+  body('trainingNote').optional({ values: 'null' }).isString().trim().isLength({ max: 300 })
+    .withMessage('The training note is at most 300 characters'),
   // FR1.33 sets the floor at 10 characters, so the note is actually feedback.
   body('feedback').trim().isLength({ min: 10, max: 2000 })
     .withMessage('Write at least 10 characters of feedback'),
@@ -88,6 +99,11 @@ const rateValidator = [
 const listValidator = [
   query('parcelId').optional().isUUID(),
   query('date').optional().isISO8601().withMessage('date must be a date'),
+];
+
+const performanceValidator = [
+  ...workerIdValidator,
+  query('months').optional().isInt({ min: 1, max: 12 }).toInt().withMessage('months must be 1 to 12'),
 ];
 
 const monthValidator = [
@@ -117,5 +133,5 @@ module.exports = {
   directoryValidator, profileValidator,
   workerIdValidator, attendanceIdValidator, registerWorkerValidator, updateWorkerValidator,
   checkInValidator, checkOutValidator, overrideValidator, recordValidator, rateValidator,
-  listValidator, monthValidator, STATUSES,
+  listValidator, monthValidator, performanceValidator, STATUSES, TRAINING_TOPICS,
 };
