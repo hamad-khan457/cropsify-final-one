@@ -1,0 +1,1043 @@
+{
+ "generated_by": "ml/knowledge/build_kb_corpus.py",
+ "documents": [
+  {
+   "slug": "pb-pp-wheat-2023-24",
+   "title": "Production plan for wheat 2023-24",
+   "title_ur": "پیداواری منصوبہ برائے گندم 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "wheat"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائےگندم.pdf",
+   "sha256": "330e290366e3e7df0fd7a2f373ba0a196d85f72f142e8c19f780233a1acd3e6d",
+   "pages_total": 36,
+   "pages_indexed": 36,
+   "pages_from": {
+    "ocr": 36
+   },
+   "pages_missing": {},
+   "chunks": 49
+  },
+  {
+   "slug": "pb-pp-rice-2023-24",
+   "title": "Production plan for rice (paddy) 2023-24",
+   "title_ur": "پیداواری منصوبہ برائے دھان 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "rice_basmati",
+    "rice_coarse"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائےدھان.pdf",
+   "sha256": "5ebbd0cfeb0daf3d1f4b9a2b75f13926f951f029b7aa8a5c357547550b8072f5",
+   "pages_total": 40,
+   "pages_indexed": 40,
+   "pages_from": {
+    "ocr": 40
+   },
+   "pages_missing": {},
+   "chunks": 67
+  },
+  {
+   "slug": "pb-pp-maize-2023-24",
+   "title": "Production plan for maize 2023-24",
+   "title_ur": "پیداواری منصوبہ برائے مکئی 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "maize"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائے مکئی.pdf",
+   "sha256": "0ea25b77b0ad5fa3a196871964bd76e84ac3d7556cd5f47cbdf0371d35d4aeea",
+   "pages_total": 24,
+   "pages_indexed": 24,
+   "pages_from": {
+    "ocr": 24
+   },
+   "pages_missing": {},
+   "chunks": 33
+  },
+  {
+   "slug": "pb-pp-potato-2023-24",
+   "title": "Production plan for potato 2023-24",
+   "title_ur": "پیداواری منصوبہ برائے آلو 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "potato"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائےآلو.pdf",
+   "sha256": "dc5450da81286c90fe71bd56a924e253623154fd82484d5bfc14af0aa355159a",
+   "pages_total": 20,
+   "pages_indexed": 20,
+   "pages_from": {
+    "ocr": 20
+   },
+   "pages_missing": {},
+   "chunks": 31
+  },
+  {
+   "slug": "pb-pp-gram-2023-24",
+   "title": "Production plan for gram (chickpea) 2023-24",
+   "title_ur": "پیداواری منصوبہ برائے چنا 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "chickpea"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائےچنا.pdf",
+   "sha256": "ba4b40bbe7a669d496fc63b5514c430536e5a6958daab0de9a4d7773f434f6f1",
+   "pages_total": 18,
+   "pages_indexed": 18,
+   "pages_from": {
+    "ocr": 18
+   },
+   "pages_missing": {},
+   "chunks": 30
+  },
+  {
+   "slug": "pb-pp-lentil-2023-24",
+   "title": "Production plan for lentil (masoor) 2023-24",
+   "title_ur": "پیداواری منصوبہ برائے مسور 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "lentil"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائے مسور.pdf",
+   "sha256": "7e43ffff7357594d2c1fa3aadb96d41ead56a8bad9a444bd7259074fbb219983",
+   "pages_total": 16,
+   "pages_indexed": 16,
+   "pages_from": {
+    "ocr": 16
+   },
+   "pages_missing": {},
+   "chunks": 23
+  },
+  {
+   "slug": "pb-pp-mung-mash-2023-24",
+   "title": "Production plan for mung and mash 2023-24",
+   "title_ur": "پیداواری منصوبہ برائے مونگ و ماش 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "mungbean"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائے مونگ وماش.pdf",
+   "sha256": "b7ba6e0ab27d1a1d8f09a8c73fa974ce3123bae2e411432c515d38183d421a4e",
+   "pages_total": 20,
+   "pages_indexed": 20,
+   "pages_from": {
+    "ocr": 20
+   },
+   "pages_missing": {},
+   "chunks": 31
+  },
+  {
+   "slug": "pb-pp-oilseeds-2023-24",
+   "title": "Production plan for oilseed crops 2023-24 (canola, mustard, raya, toria, taramira, linseed)",
+   "title_ur": "پیداواری منصوبہ برائے تیلدار فصلات 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [
+    "mustard_rapeseed"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2023-24 پیداواری منصوبہ برائےتیلدار فصلات (کینولا، سرسوں، رایا، توریا، تارامیرا اور السی).pdf",
+   "sha256": "a095852a524281fa5ef9987a47b5937c0207bb2ddb9bc5024f2352a2430fbf68",
+   "pages_total": 24,
+   "pages_indexed": 24,
+   "pages_from": {
+    "ocr": 24
+   },
+   "pages_missing": {},
+   "chunks": 39
+  },
+  {
+   "slug": "pb-pp-chilli-2022-23",
+   "title": "Production plan for chilli 2022-23",
+   "title_ur": "پیداواری منصوبہ برائے مرچ 2022-23",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2022-23",
+   "doc_type": "production_plan",
+   "crops": [
+    "chilli"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2022-23 پیداواری منصوبہ برائےمرچ.pdf",
+   "sha256": "7a5bca2d2607f8c6511f400582c89a6d97772f1df41270a50bde60c3c831c8d0",
+   "pages_total": 12,
+   "pages_indexed": 12,
+   "pages_from": {
+    "ocr": 12
+   },
+   "pages_missing": {},
+   "chunks": 17
+  },
+  {
+   "slug": "pb-pp-tomato-2022-23",
+   "title": "Production plan for tomato 2022-23",
+   "title_ur": "پیداواری منصوبہ برائے ٹماٹر 2022-23",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2022-23",
+   "doc_type": "production_plan",
+   "crops": [
+    "tomato"
+   ],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "2022-23 پیداواری منصوبہ برائےٹماٹر.pdf",
+   "sha256": "062d27ad0868cdfd4623765888c7f0e18350f85bf2ef15c5ec6aaba971e58361",
+   "pages_total": 12,
+   "pages_indexed": 12,
+   "pages_from": {
+    "ocr": 12
+   },
+   "pages_missing": {},
+   "chunks": 21
+  },
+  {
+   "slug": "pb-pp-kharif-fodder-2023-24",
+   "title": "Production plan for kharif fodder crops 2023-24",
+   "title_ur": "پیداواری منصوبہ خریف کے چارے 2023-24",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023-24",
+   "doc_type": "production_plan",
+   "crops": [],
+   "metadata_from": "filename",
+   "skip_reason": null,
+   "source_file": "پیداواری منصوبہ خریف کے چارے 2023-24.pdf",
+   "sha256": "3d1eb8ce9f4d1418bfdd0f8b08d13018ef08abf1f541ea5e6018bf1f4c1579bb",
+   "pages_total": 19,
+   "pages_indexed": 19,
+   "pages_from": {
+    "ocr": 19
+   },
+   "pages_missing": {},
+   "chunks": 43
+  },
+  {
+   "slug": "pb-pp-cotton",
+   "title": "Production plan for cotton",
+   "title_ur": "پیداواری منصوبہ برائے کپاس",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": null,
+   "doc_type": "production_plan",
+   "crops": [
+    "cotton"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "PP COTTON.pdf",
+   "sha256": "80408fb59506e42b46c2abdafaaf78d235788ac5541bdfe56debfd5397d1fb67",
+   "pages_total": 52,
+   "pages_indexed": 52,
+   "pages_from": {
+    "ocr": 52
+   },
+   "pages_missing": {},
+   "chunks": 90
+  },
+  {
+   "slug": "pb-pp-maize",
+   "title": "Production plan for maize (hybrid and open-pollinated varieties)",
+   "title_ur": "پیداواری منصوبہ برائے مکئی",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": null,
+   "doc_type": "production_plan",
+   "crops": [
+    "maize"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "Production Plan Maize.pdf",
+   "sha256": "1b6c2eb4d60ff40e525bd5534aba587be2083292cd826353803a32b920a9c7f8",
+   "pages_total": 28,
+   "pages_indexed": 28,
+   "pages_from": {
+    "ocr": 28
+   },
+   "pages_missing": {},
+   "chunks": 37
+  },
+  {
+   "slug": "pb-pp-lentil",
+   "title": "Production plan for lentil (masoor)",
+   "title_ur": "مسور",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": null,
+   "doc_type": "production_plan",
+   "crops": [
+    "lentil"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "Lentil_1.pdf",
+   "sha256": "9cb0fe46125d50a8c9a41ef8d7fdde91edcd97a031680a28627bb2a0d6204e0a",
+   "pages_total": 16,
+   "pages_indexed": 16,
+   "pages_from": {
+    "ocr": 16
+   },
+   "pages_missing": {},
+   "chunks": 23
+  },
+  {
+   "slug": "pb-pp-sunflower-2025",
+   "title": "Production plan for sunflower 2025",
+   "title_ur": "سورج مکھی",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2025",
+   "doc_type": "production_plan",
+   "crops": [
+    "sunflower"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "Sunflower Plan 2025.pdf",
+   "sha256": "6b9af89dfb17d5ce77a99f606c771ae910050c615fb7d26bc6c6ee557dbafc86",
+   "pages_total": 20,
+   "pages_indexed": 20,
+   "pages_from": {
+    "ocr_no_text": 1,
+    "ocr": 19
+   },
+   "pages_missing": {},
+   "chunks": 26
+  },
+  {
+   "slug": "pb-summer-vegetables-2024",
+   "title": "Production plan for summer vegetables 2024",
+   "title_ur": "گرمائی سبزیاں 2024",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2024",
+   "doc_type": "production_plan",
+   "crops": [],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "Summer Vegitables 2024.pdf",
+   "sha256": "37b7bf5b079f366bdf4ea35bf326bfc18c7e81798a14b4c1b5cc9977e2743967",
+   "pages_total": 39,
+   "pages_indexed": 39,
+   "pages_from": {
+    "ocr": 39
+   },
+   "pages_missing": {},
+   "chunks": 57
+  },
+  {
+   "slug": "pb-pearl-millet-tech",
+   "title": "Pearl millet (bajra) production technology",
+   "title_ur": "باجرہ",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": null,
+   "doc_type": "production_technology",
+   "crops": [
+    "pearl_millet"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "Pearl Millet Production Technology.pdf",
+   "sha256": "419ac600b94dfbffe71e8352ea4a3e3391eaea3321c6654b10ef883a4d770321",
+   "pages_total": 2,
+   "pages_indexed": 2,
+   "pages_from": {
+    "ocr": 2
+   },
+   "pages_missing": {},
+   "chunks": 7
+  },
+  {
+   "slug": "pb-sorghum-tech",
+   "title": "Sorghum (jowar) production technology",
+   "title_ur": "جوار",
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": null,
+   "doc_type": "production_technology",
+   "crops": [
+    "sorghum"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "Sorghum Production Technology.pdf",
+   "sha256": "15914acb1467dd435200970c0c5125d9fe339877c92ddba57035a35d115d763f",
+   "pages_total": 2,
+   "pages_indexed": 2,
+   "pages_from": {
+    "ocr": 2
+   },
+   "pages_missing": {},
+   "chunks": 7
+  },
+  {
+   "slug": "pb-brassica-tech-2024-25",
+   "title": "Brassica (raya, mustard, canola) production technology 2024-25",
+   "title_ur": "رایا، سرسوں اور کینولا کی پیداواری ٹیکنالوجی",
+   "publisher": "Oilseeds Research Institute, Khanpur",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2024-25",
+   "doc_type": "production_technology",
+   "crops": [
+    "mustard_rapeseed"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "production technology Brassica 2024-25.pdf",
+   "sha256": "5d6515e1d368f5df02ead414c1d47cc2f668cea0759ac78476230071741203a8",
+   "pages_total": 3,
+   "pages_indexed": 3,
+   "pages_from": {
+    "ocr": 3
+   },
+   "pages_missing": {},
+   "chunks": 4
+  },
+  {
+   "slug": "pb-zarat-nama-groundnut-2023",
+   "title": "Zarat Nama: groundnut - raise yield, earn profit",
+   "title_ur": "زراعت نامہ: مونگ پھلی",
+   "publisher": "Directorate General Agriculture (Information), Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2023",
+   "doc_type": "magazine",
+   "crops": [
+    "groundnut"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "1323.pdf",
+   "sha256": "6de366413783af654a7dc641c2aa2a206ccd41115686ab40cdc19e8a62c592d7",
+   "pages_total": 28,
+   "pages_indexed": 28,
+   "pages_from": {
+    "ocr": 28
+   },
+   "pages_missing": {},
+   "chunks": 54
+  },
+  {
+   "slug": "pb-zarat-nama-sugarcane-2025",
+   "title": "Zarat Nama: sugarcane - timely sowing, full yield",
+   "title_ur": "زراعت نامہ: کماد",
+   "publisher": "Directorate General Agriculture (Information), Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "ur",
+   "edition": "2025-01-15",
+   "doc_type": "magazine",
+   "crops": [
+    "sugarcane"
+   ],
+   "metadata_from": "cover",
+   "skip_reason": null,
+   "source_file": "kmaad.pdf",
+   "sha256": "0cb353b25575d054b71ac4cfe0cbccdfe7fc6949a098e7c91cfe44b751e58ea1",
+   "pages_total": 38,
+   "pages_indexed": 38,
+   "pages_from": {
+    "ocr": 38
+   },
+   "pages_missing": {},
+   "chunks": 46
+  },
+  {
+   "slug": "kp-barley",
+   "title": "Barley - crop detail",
+   "title_ur": null,
+   "publisher": "Directorate of Agriculture Extension, Agriculture Department Khyber Pakhtunkhwa",
+   "country": "PK",
+   "region": "Khyber Pakhtunkhwa",
+   "language": "en",
+   "edition": null,
+   "doc_type": "crop_detail",
+   "crops": [
+    "barley"
+   ],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "Barley.pdf",
+   "sha256": "6162b86e5f12cc1d1cf5a019352f5729e72b1203284c74ff8be4889c43205b26",
+   "pages_total": 2,
+   "pages_indexed": 2,
+   "pages_from": {
+    "text": 2
+   },
+   "pages_missing": {},
+   "chunks": 5
+  },
+  {
+   "slug": "kp-berseem",
+   "title": "Berseem - crop detail",
+   "title_ur": null,
+   "publisher": "Directorate of Agriculture Extension, Agriculture Department Khyber Pakhtunkhwa",
+   "country": "PK",
+   "region": "Khyber Pakhtunkhwa",
+   "language": "en",
+   "edition": null,
+   "doc_type": "crop_detail",
+   "crops": [
+    "berseem"
+   ],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "Berseem.pdf",
+   "sha256": "284597f5b2e9d2d282fcfa9811768161f91c8f9f7847724fbe5ba78123088797",
+   "pages_total": 2,
+   "pages_indexed": 2,
+   "pages_from": {
+    "text": 2
+   },
+   "pages_missing": {},
+   "chunks": 5
+  },
+  {
+   "slug": "kp-onion",
+   "title": "Onion - crop detail",
+   "title_ur": null,
+   "publisher": "Directorate of Agriculture Extension, Agriculture Department Khyber Pakhtunkhwa",
+   "country": "PK",
+   "region": "Khyber Pakhtunkhwa",
+   "language": "en",
+   "edition": null,
+   "doc_type": "crop_detail",
+   "crops": [
+    "onion"
+   ],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "Onion.pdf",
+   "sha256": "b1acd8b09cb2623e2c212baa2dec6bccb9032f45d489b3821fb183e9417e0e0f",
+   "pages_total": 3,
+   "pages_indexed": 3,
+   "pages_from": {
+    "text": 3
+   },
+   "pages_missing": {},
+   "chunks": 10
+  },
+  {
+   "slug": "kp-soybean",
+   "title": "Soybean - crop detail",
+   "title_ur": null,
+   "publisher": "Directorate of Agriculture Extension, Agriculture Department Khyber Pakhtunkhwa",
+   "country": "PK",
+   "region": "Khyber Pakhtunkhwa",
+   "language": "en",
+   "edition": null,
+   "doc_type": "crop_detail",
+   "crops": [
+    "soybean"
+   ],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "Soya Bean.pdf",
+   "sha256": "9ea4a50647df91a1031ce1a53a5c89c2891635546b4f9eb7be09368d9a28de77",
+   "pages_total": 2,
+   "pages_indexed": 2,
+   "pages_from": {
+    "text": 2
+   },
+   "pages_missing": {},
+   "chunks": 4
+  },
+  {
+   "slug": "pb-rice-varieties",
+   "title": "Rice variety table - varieties under cultivation in Punjab",
+   "title_ur": null,
+   "publisher": "Agriculture Department, Government of the Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "en",
+   "edition": "2025",
+   "doc_type": "variety_table",
+   "crops": [
+    "rice_basmati",
+    "rice_coarse"
+   ],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "Rice Varity Table.pdf",
+   "sha256": "908abf3cd9488cc7bac58e0ec7ac6657f927a33e2cd1bf270501299a81cc46e6",
+   "pages_total": 2,
+   "pages_indexed": 2,
+   "pages_from": {
+    "text": 2
+   },
+   "pages_missing": {},
+   "chunks": 3
+  },
+  {
+   "slug": "pb-crs-kharif-estimates-2023-24",
+   "title": "Final kharif crop estimates 2023-24 (area, production, yield by district)",
+   "title_ur": null,
+   "publisher": "Crop Reporting Service, Agriculture Department, Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "en",
+   "edition": "2023-24",
+   "doc_type": "crop_statistics",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": "District statistics tables: merged cells make the columns ambiguous when read as text (a blank column shifts every figure). The same official figures are already structured in agro_kb (data/district_yields: MNFSR and Punjab Crop Reporting, each row with its source page), so the assistant reads yields from there.",
+   "source_file": "Final Kharif Estimates 2023-24.pdf",
+   "sha256": "886db969a1bcd5bd36aed2c0afee2518c3f9eb2a9868c0d46dd9eed85be4e047",
+   "pages_total": 112,
+   "pages_indexed": 0,
+   "pages_from": {},
+   "pages_missing": {
+    "excluded": "1-112"
+   },
+   "chunks": 0
+  },
+  {
+   "slug": "pb-crs-rabi-estimates-2023-24",
+   "title": "Final rabi crop estimates 2023-24 (area, production, yield by district)",
+   "title_ur": null,
+   "publisher": "Crop Reporting Service, Agriculture Department, Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "en",
+   "edition": "2023-24",
+   "doc_type": "crop_statistics",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": "District statistics tables: merged cells make the columns ambiguous when read as text (a blank column shifts every figure). The same official figures are already structured in agro_kb (data/district_yields: MNFSR and Punjab Crop Reporting, each row with its source page), so the assistant reads yields from there.",
+   "source_file": "Final Rabi Estimates 2023-24.pdf",
+   "sha256": "707566231001e282516892fd98075053abbe87c5f57e5cfb7495669b09b49f93",
+   "pages_total": 95,
+   "pages_indexed": 0,
+   "pages_from": {},
+   "pages_missing": {
+    "excluded": "1-95"
+   },
+   "chunks": 0
+  },
+  {
+   "slug": "pb-pwqcp-annual-report-2024-25",
+   "title": "Annual report 2024-25: Pest Warning and Quality Control of Pesticides, Punjab",
+   "title_ur": null,
+   "publisher": "Directorate General Pest Warning & Quality Control of Pesticides, Punjab",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "en",
+   "edition": "2024-25",
+   "doc_type": "annual_report",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "Annual Report 2024-25.pdf",
+   "sha256": "f182e7dc59e437d7a75dd18a7b2b73747e0b570594934de2029e1fdfb837b94c",
+   "pages_total": 43,
+   "pages_indexed": 40,
+   "pages_from": {
+    "text": 40
+   },
+   "pages_missing": {
+    "image": "16-18"
+   },
+   "chunks": 49
+  },
+  {
+   "slug": "pk-banned-pesticides",
+   "title": "List of banned pesticides in Pakistan (26 products)",
+   "title_ur": null,
+   "publisher": "Government of Pakistan (S.R.O. notifications)",
+   "country": "PK",
+   "region": null,
+   "language": "en",
+   "edition": null,
+   "doc_type": "pesticide_regulation",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "LIST-OF-BANNED-PESTICIDES-26-PRODUCTS.pdf",
+   "sha256": "a225f5d9ddb815e7c6062db5bd2de61ee899c6ec55ef43bba5a89b29f380323d",
+   "pages_total": 2,
+   "pages_indexed": 2,
+   "pages_from": {
+    "text": 2
+   },
+   "pages_missing": {},
+   "chunks": 2
+  },
+  {
+   "slug": "fao-fertilizer-use-pakistan-2004",
+   "title": "Fertilizer use by crop in Pakistan",
+   "title_ur": null,
+   "publisher": "Food and Agriculture Organization of the United Nations (FAO)",
+   "country": "PK",
+   "region": null,
+   "language": "en",
+   "edition": "2004",
+   "doc_type": "fertilizer_guide",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "y5460e.pdf",
+   "sha256": "ce9a82c0a843150de5788373867e426656a67f6360b9b30e0312063692fba92d",
+   "pages_total": 46,
+   "pages_indexed": 45,
+   "pages_from": {
+    "text": 45
+   },
+   "pages_missing": {
+    "image": "1"
+   },
+   "chunks": 70
+  },
+  {
+   "slug": "in-pau-kharif-2026",
+   "title": "Package of practices for crops of Punjab - Kharif 2026",
+   "title_ur": null,
+   "publisher": "Punjab Agricultural University, Ludhiana (India)",
+   "country": "IN",
+   "region": "Punjab (India)",
+   "language": "en",
+   "edition": "2026",
+   "doc_type": "package_of_practices",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "pp_kharif.pdf",
+   "sha256": "30142d84b17afce725fe48bc5458b03bc029f3d57734e322bf5290a84f7215c0",
+   "pages_total": 208,
+   "pages_indexed": 208,
+   "pages_from": {
+    "text": 208
+   },
+   "pages_missing": {},
+   "chunks": 461
+  },
+  {
+   "slug": "pk-wheat-post-harvest-1999",
+   "title": "Wheat: post-harvest operations (harvesting, threshing, drying, storage, stored-grain pests)",
+   "title_ur": null,
+   "publisher": "Pakistan Agricultural Research Council (U.K. Baloch), edited by FAO (INPhO Post-harvest Compendium)",
+   "country": "PK",
+   "region": null,
+   "language": "en",
+   "edition": "1999",
+   "doc_type": "post_harvest_guide",
+   "crops": [
+    "wheat"
+   ],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/Post_Harvest_Compendium_-_WHEAT.pdf",
+   "sha256": "1217b68b0353a7278c0ab51039d2ad3b1477486268c91dcfa97b3ca4ad80072f",
+   "pages_total": 22,
+   "pages_indexed": 22,
+   "pages_from": {
+    "text": 22
+   },
+   "pages_missing": {},
+   "chunks": 54
+  },
+  {
+   "slug": "in-bisa-conservation-agriculture-2020",
+   "title": "Manual on conservation agriculture and scale-appropriate agricultural mechanization in smallholder systems",
+   "title_ur": null,
+   "publisher": "CIMMYT / Borlaug Institute for South Asia (BISA), India",
+   "country": "IN",
+   "region": "South Asia",
+   "language": "en",
+   "edition": "2020",
+   "doc_type": "training_manual",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/Traning_Mannual_06.02.2020.pdf",
+   "sha256": "858e863a4fcf317785942d9cd11970cef00bae4a2c1f96d5af0329bb1f665854",
+   "pages_total": 180,
+   "pages_indexed": 180,
+   "pages_from": {
+    "text": 180
+   },
+   "pages_missing": {},
+   "chunks": 583
+  },
+  {
+   "slug": "zz-fao-plant-nutrition-2006",
+   "title": "Plant nutrition for food security: a guide for integrated nutrient management (Fertilizer and Plant Nutrition Bulletin 16)",
+   "title_ur": null,
+   "publisher": "Food and Agriculture Organization of the United Nations (FAO)",
+   "country": "ZZ",
+   "region": null,
+   "language": "en",
+   "edition": "2006",
+   "doc_type": "fertilizer_guide",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/a0443e.pdf",
+   "sha256": "a8e5007b1cd6517dc2e9542785122ea6e5706e5f8da35b0c68d83554a0a1ebcb",
+   "pages_total": 366,
+   "pages_indexed": 359,
+   "pages_from": {
+    "text": 359
+   },
+   "pages_missing": {
+    "image": "1, 21, 209, 279, 297, 315, 355"
+   },
+   "chunks": 781
+  },
+  {
+   "slug": "zz-fao-soil-testing-2020",
+   "title": "Soil testing methods - Global Soil Doctors Programme (farmer-to-farmer training)",
+   "title_ur": null,
+   "publisher": "FAO Global Soil Partnership",
+   "country": "ZZ",
+   "region": null,
+   "language": "en",
+   "edition": "2020",
+   "doc_type": "soil_guide",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/ca2796en.pdf",
+   "sha256": "f6197dc22ffe87915228a5e6b1259e425187fcd19a0c14b5a19b6e6e4f36d190",
+   "pages_total": 100,
+   "pages_indexed": 92,
+   "pages_from": {
+    "text": 92
+   },
+   "pages_missing": {
+    "image": "2, 35, 54, 57, 75, 95, 98-99"
+   },
+   "chunks": 137
+  },
+  {
+   "slug": "zz-fao-irrigation-crop-water-2002",
+   "title": "Irrigation manual, module 4: crop water requirements and irrigation scheduling",
+   "title_ur": null,
+   "publisher": "FAO Sub-Regional Office for East and Southern Africa (Savva and Frenken)",
+   "country": "ZZ",
+   "region": "East and Southern Africa (methods apply anywhere)",
+   "language": "en",
+   "edition": "2002",
+   "doc_type": "irrigation_guide",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/ai593e.pdf",
+   "sha256": "e28c56625d2f0c120bcd33b7519a6aa1057e49b5f7c697bee500b36b8aba1563",
+   "pages_total": 132,
+   "pages_indexed": 125,
+   "pages_from": {
+    "text": 125
+   },
+   "pages_missing": {
+    "image": "2, 34, 44, 66, 76, 100, 132"
+   },
+   "chunks": 360
+  },
+  {
+   "slug": "zz-fao-irrigation-surface-2002",
+   "title": "Irrigation manual, module 7: surface irrigation systems (furrow, border, basin, drainage)",
+   "title_ur": null,
+   "publisher": "FAO Sub-Regional Office for East and Southern Africa (Savva and Frenken)",
+   "country": "ZZ",
+   "region": "East and Southern Africa (methods apply anywhere)",
+   "language": "en",
+   "edition": "2002",
+   "doc_type": "irrigation_guide",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/ai596e.pdf",
+   "sha256": "dd8bc7bd92436c50676952675d84e3c2b594546dd63f87f50ad2e5966d27cbf7",
+   "pages_total": 168,
+   "pages_indexed": 164,
+   "pages_from": {
+    "text": 164
+   },
+   "pages_missing": {
+    "image": "18",
+    "garbled": "138-140"
+   },
+   "chunks": 372
+  },
+  {
+   "slug": "zz-fao-composting-2003",
+   "title": "On-farm composting methods (Land and Water Discussion Paper 2)",
+   "title_ur": null,
+   "publisher": "Food and Agriculture Organization of the United Nations (FAO)",
+   "country": "ZZ",
+   "region": null,
+   "language": "en",
+   "edition": "2003",
+   "doc_type": "soil_guide",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/398_on_farm_composting.pdf",
+   "sha256": "17afa3c283e49415708f3cf02c7e5b965e733d05a7cdc734438fc4ce61c4fb06",
+   "pages_total": 51,
+   "pages_indexed": 48,
+   "pages_from": {
+    "text": 48
+   },
+   "pages_missing": {
+    "image": "14, 34, 48"
+   },
+   "chunks": 107
+  },
+  {
+   "slug": "zz-fao-farm-business-school-2011",
+   "title": "Farm Business School: training of farmers programme, South Asia - manual",
+   "title_ur": null,
+   "publisher": "FAO Regional Office for Asia and the Pacific",
+   "country": "ZZ",
+   "region": "South Asia",
+   "language": "en",
+   "edition": "2011",
+   "doc_type": "farm_management_guide",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/i2136e00.pdf",
+   "sha256": "3d2351222180e06fb4e0e6f571787ee0d693dec2d279bfadf85b09af302a9b34",
+   "pages_total": 144,
+   "pages_indexed": 139,
+   "pages_from": {
+    "text": 139
+   },
+   "pages_missing": {
+    "image": "2, 6, 10, 12, 144"
+   },
+   "chunks": 283
+  },
+  {
+   "slug": "zz-fao-who-pesticide-ppe-2020",
+   "title": "Guidelines for personal protection when handling and applying pesticides (International Code of Conduct on Pesticide Management)",
+   "title_ur": null,
+   "publisher": "FAO and WHO",
+   "country": "ZZ",
+   "region": null,
+   "language": "en",
+   "edition": "2020",
+   "doc_type": "pesticide_safety",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "files/9789240000223-eng.pdf",
+   "sha256": "b484345ae55e5455782a6b48b68c1b86da18730929efc57b3c777475914a5c98",
+   "pages_total": 75,
+   "pages_indexed": 71,
+   "pages_from": {
+    "text": 71
+   },
+   "pages_missing": {
+    "image": "2, 14, 74-75"
+   },
+   "chunks": 144
+  },
+  {
+   "slug": "kp-pest-disease-control",
+   "title": "Pest and disease control by crop (KP Zarat portal, cleaned)",
+   "title_ur": null,
+   "publisher": "Agriculture Department Khyber Pakhtunkhwa (zarat.kp.gov.pk), with Punjab ETL lists",
+   "country": "PK",
+   "region": "Khyber Pakhtunkhwa",
+   "language": "en",
+   "edition": null,
+   "doc_type": "pest_control_table",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "crop_pest_disease_control_cleaned.csv",
+   "sha256": "3e3fce66482a9478a0913c61c0bb5838de26437b77cac766f1c37ab41090d1e6",
+   "pages_total": null,
+   "pages_indexed": null,
+   "pages_from": {
+    "table": 1
+   },
+   "pages_missing": {},
+   "chunks": 325
+  }
+ ]
+}

@@ -251,6 +251,9 @@ Also `GET /api/v1/admin/calendar` (current calendar rows, flat, with ids), `GET 
 | `GET`  | `/api/v1/prices` | The price in force per crop with `status` (live / stale / manual / placeholder / missing), source and latest mandi summary; `?province=` |
 | `GET`  | `/api/v1/prices/{crop_id}/history` | Daily AMIS mandi median / low / high, and price changes; `?province=`, `?days=` |
 | `GET`  | `/api/v1/prices/{crop_id}/markets` | Each Punjab mandi's quote on one day; `?on=` (default the latest) |
+| `POST` | `/api/v1/kb/search` | The assistant's knowledge base: `{query, crops?, lang?, doc_types?, countries=["PK","ZZ"], limit=6}` (ZZ = international FAO/WHO guides) → passages with citation (document, page, section) and `warnings` (no match, foreign guidance, international-guide note, unread sources on the topic) |
+| `GET`  | `/api/v1/kb/documents` | Every source with pages read, `pages_missing` by reason and `skip_reason` |
+| `GET`  | `/api/v1/kb/chunks/{id}` | One passage, for a citation |
 
 ---
 

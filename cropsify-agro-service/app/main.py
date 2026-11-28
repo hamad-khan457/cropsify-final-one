@@ -24,7 +24,7 @@ from fastapi.responses import RedirectResponse
 from app.config import API_PREFIX, CORS_ORIGINS, SERVICE_NAME, SERVICE_VERSION
 from app.data_loader import DataIntegrityError, get_store
 from app.models import HealthResponse
-from app.routers import (admin, admin_training, calendar, crops, filter as filter_router,
+from app.routers import (admin, admin_training, calendar, crops, filter as filter_router, kb,
                          prices, recommend, zones)
 from app.services import wheat_model
 
@@ -69,6 +69,7 @@ app.include_router(calendar.router, prefix=API_PREFIX)
 app.include_router(filter_router.router, prefix=API_PREFIX)
 app.include_router(recommend.router, prefix=API_PREFIX)
 app.include_router(prices.router, prefix=API_PREFIX)
+app.include_router(kb.router, prefix=API_PREFIX)
 app.include_router(admin.router, prefix=API_PREFIX)
 app.include_router(admin_training.router, prefix=API_PREFIX)
 

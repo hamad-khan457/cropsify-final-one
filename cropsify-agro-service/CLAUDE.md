@@ -13,6 +13,7 @@ pytest -q
 alembic upgrade head
 python scripts/seed_from_json.py --if-empty
 python scripts/seed_training_data.py --if-empty
+python scripts/load_knowledge_base.py      # data/knowledge_base -> kb_documents/kb_chunks; idempotent
 ```
 
 From the host, the database is on **5433**, not 5432 (a native Windows PostgreSQL owns 5432).
@@ -21,9 +22,9 @@ Both seed scripts refuse to overwrite existing rows; `--if-empty` turns the refu
 ## Layout
 
 ```
-app/routers/    recommend · filter · crops · zones · calendar · prices · admin · admin_training   — thin
+app/routers/    recommend · filter · crops · zones · calendar · prices · kb · admin · admin_training — thin
 app/services/   zones · suitability · soil · yield_model · economics · rotation · calendar · recommend
-                amis (AMIS.pk fetch + parse) · prices (import + reads)
+                amis (AMIS.pk fetch + parse) · prices (import + reads) · kb_search (assistant's knowledge base)
 app/tables.py   SQLAlchemy Core tables (no ORM)
 app/models*.py  Pydantic contracts — models.py, models_pipeline.py, models_write.py
 alembic/        migrations for agro_kb

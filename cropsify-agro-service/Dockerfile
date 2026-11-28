@@ -26,5 +26,6 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
   CMD python -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/api/v1/health').status==200 else 1)"
 
 # Migrate, seed only an empty database (never over admin edits), load the official
-# district yields (adds only rows not already there), then serve.
-CMD ["sh", "-c", "alembic upgrade head && python scripts/seed_from_json.py --if-empty && python scripts/seed_training_data.py --if-empty && python scripts/import_district_yields.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# district yields (adds only rows not already there), load the assistant's knowledge base
+# (replaces only documents whose build changed), then serve.
+CMD ["sh", "-c", "alembic upgrade head && python scripts/seed_from_json.py --if-empty && python scripts/seed_training_data.py --if-empty && python scripts/import_district_yields.py && python scripts/load_knowledge_base.py && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
