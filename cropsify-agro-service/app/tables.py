@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from sqlalchemy import (JSON, BigInteger, Boolean, CheckConstraint, Column, Computed, Date,
                         DateTime, Float, ForeignKey, Identity, Index, Integer, MetaData,
-                        PrimaryKeyConstraint, Table, Text, UniqueConstraint, func, text)
+                        PrimaryKeyConstraint, REAL, Table, Text, UniqueConstraint, func, text)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 
 metadata = MetaData(naming_convention={
@@ -378,7 +378,12 @@ kb_chunks = Table(
     Column("content_hash", Text, nullable=False),
     Column("meta", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     Column("tsv", TSVECTOR, Computed(KB_TSV_EXPRESSION, persisted=True)),
+    # Unit-length multilingual vector (app/services/kb_embed.py) and the model that made it;
+    # a different model re-embeds on the next load. Migration 0009.
+    Column("embedding", ARRAY(REAL)),
+    Column("embedding_model", Text),
     CheckConstraint("lang IN ('en', 'ur')", name="lang"),
+    CheckConstraint("(embedding IS NULL) = (embedding_model IS NULL)", name="embedding_model"),
     UniqueConstraint("document_slug", "seq"),
     Index("ix_kb_chunks_tsv", "tsv", postgresql_using="gin"),
     Index("ix_kb_chunks_crops", "crops", postgresql_using="gin"),

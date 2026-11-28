@@ -1,0 +1,86 @@
+{"id": "wheat-sowing-en", "lang": "en", "question": "When should wheat be sown in Punjab?", "expected": ["pb-pp-wheat-2023-24"]}
+{"id": "wheat-sowing-ur", "lang": "ur", "question": "گندم کی کاشت کا بہترین وقت کیا ہے", "expected": ["pb-pp-wheat-2023-24"]}
+{"id": "wheat-sowing-roman", "lang": "roman_ur", "question": "gandum ki kasht kab karni chahiye", "expected": ["pb-pp-wheat-2023-24"]}
+{"id": "wheat-irrigation-en", "lang": "en", "question": "How many irrigations does wheat need and at which growth stages?", "expected": ["pb-pp-wheat-2023-24", "zz-fao-irrigation-crop-water-2002"]}
+{"id": "wheat-irrigation-roman", "lang": "roman_ur", "question": "gandum ko pani kab dena hai", "expected": ["pb-pp-wheat-2023-24", "zz-fao-irrigation-crop-water-2002"]}
+{"id": "wheat-weeds-ur", "lang": "ur", "question": "گندم میں جڑی بوٹیوں کی تلفی کیسے کریں", "expected": ["pb-pp-wheat-2023-24"]}
+{"id": "wheat-storage-en", "lang": "en", "question": "How do I store wheat grain safely after harvest?", "expected": ["pk-wheat-post-harvest-1999"]}
+{"id": "wheat-aphid-en", "lang": "en", "question": "aphid control in wheat", "expected": ["pb-pp-wheat-2023-24", "kp-pest-disease-control"]}
+{"id": "wheat-rust-ur", "lang": "ur", "question": "گندم کی کنگی کی بیماری کا علاج", "expected": ["pb-pp-wheat-2023-24", "kp-pest-disease-control"]}
+{"id": "wheat-fertilizer-en", "lang": "en", "question": "How much urea and DAP should I apply to wheat per acre?", "expected": ["pb-pp-wheat-2023-24", "fao-fertilizer-use-pakistan-2004"]}
+{"id": "wheat-harvest-ur", "lang": "ur", "question": "گندم کی کٹائی اور گہائی کب اور کیسے کریں", "expected": ["pk-wheat-post-harvest-1999", "pb-pp-wheat-2023-24"]}
+{"id": "rice-transplant-en", "lang": "en", "question": "When should the rice nursery be transplanted?", "expected": ["pb-pp-rice-2023-24"]}
+{"id": "rice-nursery-ur", "lang": "ur", "question": "دھان کی پنیری کب کاشت کریں", "expected": ["pb-pp-rice-2023-24"]}
+{"id": "rice-nursery-roman", "lang": "roman_ur", "question": "chawal ki paneeri kab lagani hai", "expected": ["pb-pp-rice-2023-24"]}
+{"id": "rice-varieties-en", "lang": "en", "question": "Which basmati rice varieties are grown in Punjab?", "expected": ["pb-rice-varieties", "pb-pp-rice-2023-24"]}
+{"id": "rice-borer-ur", "lang": "ur", "question": "دھان میں تنے کی سنڈی کا تدارک", "expected": ["pb-pp-rice-2023-24", "kp-pest-disease-control"]}
+{"id": "rice-zinc-en", "lang": "en", "question": "zinc deficiency in rice and how to correct it", "expected": ["pb-pp-rice-2023-24", "fao-fertilizer-use-pakistan-2004", "zz-fao-plant-nutrition-2006"]}
+{"id": "rice-bakanae-en", "lang": "en", "question": "bakanae disease of rice", "expected": ["pb-pp-rice-2023-24", "kp-pest-disease-control"]}
+{"id": "cotton-pbw-en", "lang": "en", "question": "How do I control pink bollworm in cotton?", "expected": ["pb-pp-cotton", "kp-pest-disease-control"]}
+{"id": "cotton-pbw-ur", "lang": "ur", "question": "کپاس میں گلابی سنڈی کا علاج", "expected": ["pb-pp-cotton", "kp-pest-disease-control"]}
+{"id": "cotton-whitefly-roman", "lang": "roman_ur", "question": "kapas mein safed makhi ka ilaj kya hai", "expected": ["pb-pp-cotton", "kp-pest-disease-control"]}
+{"id": "cotton-sowing-en", "lang": "en", "question": "cotton sowing time and seed rate", "expected": ["pb-pp-cotton"]}
+{"id": "cotton-sowing-ur", "lang": "ur", "question": "کپاس کی کاشت کا وقت اور شرح بیج", "expected": ["pb-pp-cotton"]}
+{"id": "cotton-fertilizer-en", "lang": "en", "question": "fertilizer recommendation for cotton in Pakistan", "expected": ["pb-pp-cotton", "fao-fertilizer-use-pakistan-2004"]}
+{"id": "maize-sowing-en", "lang": "en", "question": "When is spring maize sown?", "expected": ["pb-pp-maize-2023-24", "pb-pp-maize"]}
+{"id": "maize-sowing-ur", "lang": "ur", "question": "مکئی کی کاشت کب کریں", "expected": ["pb-pp-maize-2023-24", "pb-pp-maize"]}
+{"id": "maize-faw-roman", "lang": "roman_ur", "question": "makai mein fall armyworm ka ilaj", "expected": ["pb-pp-maize-2023-24", "pb-pp-maize", "kp-pest-disease-control"]}
+{"id": "maize-population-en", "lang": "en", "question": "plant population of hybrid maize per acre", "expected": ["pb-pp-maize-2023-24", "pb-pp-maize"]}
+{"id": "potato-sowing-en", "lang": "en", "question": "potato seed rate and planting time", "expected": ["pb-pp-potato-2023-24"]}
+{"id": "potato-blight-ur", "lang": "ur", "question": "آلو کی فصل کو پچھیتے جھلساؤ سے کیسے بچائیں", "expected": ["pb-pp-potato-2023-24", "kp-pest-disease-control"]}
+{"id": "potato-sowing-roman", "lang": "roman_ur", "question": "aloo ki kasht kab karen", "expected": ["pb-pp-potato-2023-24"]}
+{"id": "potato-fertilizer-roman", "lang": "roman_ur", "question": "aloo ki fasal mein khad kitni dalen", "expected": ["pb-pp-potato-2023-24"]}
+{"id": "gram-blight-en", "lang": "en", "question": "chickpea blight control", "expected": ["pb-pp-gram-2023-24", "kp-pest-disease-control"]}
+{"id": "gram-sowing-ur", "lang": "ur", "question": "چنے کی کاشت کا طریقہ", "expected": ["pb-pp-gram-2023-24"]}
+{"id": "lentil-en", "lang": "en", "question": "lentil varieties and sowing time", "expected": ["pb-pp-lentil-2023-24", "pb-pp-lentil"]}
+{"id": "lentil-ur", "lang": "ur", "question": "مسور کی کاشت کب کریں", "expected": ["pb-pp-lentil-2023-24", "pb-pp-lentil"]}
+{"id": "mung-en", "lang": "en", "question": "mung bean sowing time", "expected": ["pb-pp-mung-mash-2023-24"]}
+{"id": "mung-roman", "lang": "roman_ur", "question": "moong ki fasal ko pani kab lagayen", "expected": ["pb-pp-mung-mash-2023-24"]}
+{"id": "canola-en", "lang": "en", "question": "canola sowing time in Punjab", "expected": ["pb-pp-oilseeds-2023-24", "pb-brassica-tech-2024-25"]}
+{"id": "mustard-ur", "lang": "ur", "question": "سرسوں اور رایا کی کاشت", "expected": ["pb-pp-oilseeds-2023-24", "pb-brassica-tech-2024-25"]}
+{"id": "sunflower-en", "lang": "en", "question": "spring sunflower sowing", "expected": ["pb-pp-sunflower-2025"]}
+{"id": "sunflower-ur", "lang": "ur", "question": "سورج مکھی کی کاشت کا وقت", "expected": ["pb-pp-sunflower-2025"]}
+{"id": "groundnut-en", "lang": "en", "question": "groundnut cultivation in barani areas", "expected": ["pb-zarat-nama-groundnut-2023"]}
+{"id": "groundnut-ur", "lang": "ur", "question": "مونگ پھلی کی کاشت", "expected": ["pb-zarat-nama-groundnut-2023"]}
+{"id": "sugarcane-en", "lang": "en", "question": "sugarcane planting time, autumn and spring", "expected": ["pb-zarat-nama-sugarcane-2025"]}
+{"id": "sugarcane-ur", "lang": "ur", "question": "کماد کی کاشت کا طریقہ", "expected": ["pb-zarat-nama-sugarcane-2025"]}
+{"id": "sugarcane-roman", "lang": "roman_ur", "question": "ganne ki kasht ka sahi waqt", "expected": ["pb-zarat-nama-sugarcane-2025"]}
+{"id": "tomato-en", "lang": "en", "question": "tomato nursery and transplanting", "expected": ["pb-pp-tomato-2022-23", "pb-summer-vegetables-2024"]}
+{"id": "tomato-ur", "lang": "ur", "question": "ٹماٹر کی کاشت", "expected": ["pb-pp-tomato-2022-23"]}
+{"id": "chilli-virus-en", "lang": "en", "question": "chilli leaf curl virus control", "expected": ["pb-pp-chilli-2022-23", "kp-pest-disease-control"]}
+{"id": "chilli-ur", "lang": "ur", "question": "مرچ کی کاشت", "expected": ["pb-pp-chilli-2022-23"]}
+{"id": "okra-en", "lang": "en", "question": "okra cultivation", "expected": ["pb-summer-vegetables-2024"]}
+{"id": "okra-ur", "lang": "ur", "question": "بھنڈی کی کاشت", "expected": ["pb-summer-vegetables-2024"]}
+{"id": "onion-en", "lang": "en", "question": "onion transplanting time", "expected": ["kp-onion"]}
+{"id": "sorghum-en", "lang": "en", "question": "sorghum fodder cultivation", "expected": ["pb-sorghum-tech", "pb-pp-kharif-fodder-2023-24"]}
+{"id": "millet-ur", "lang": "ur", "question": "باجرے کی کاشت", "expected": ["pb-pearl-millet-tech"]}
+{"id": "fodder-roman", "lang": "roman_ur", "question": "garmiyon mein chara kaun sa kasht karen", "expected": ["pb-pp-kharif-fodder-2023-24", "pb-sorghum-tech"]}
+{"id": "berseem-en", "lang": "en", "question": "berseem sowing and number of cuttings", "expected": ["kp-berseem"]}
+{"id": "barley-en", "lang": "en", "question": "barley cultivation", "expected": ["kp-barley"]}
+{"id": "soybean-en", "lang": "en", "question": "soybean sowing", "expected": ["kp-soybean"]}
+{"id": "compost-en", "lang": "en", "question": "How do I make compost on the farm?", "expected": ["zz-fao-composting-2003"]}
+{"id": "compost-roman", "lang": "roman_ur", "question": "compost khad ghar par kaise banayein", "expected": ["zz-fao-composting-2003"]}
+{"id": "compost-ur", "lang": "ur", "question": "کمپوسٹ کھاد کیسے تیار کریں", "expected": ["zz-fao-composting-2003"]}
+{"id": "soil-sample-en", "lang": "en", "question": "How do I take a soil sample for testing?", "expected": ["zz-fao-soil-testing-2020"]}
+{"id": "soil-sample-ur", "lang": "ur", "question": "مٹی کا نمونہ کیسے لیں", "expected": ["zz-fao-soil-testing-2020"]}
+{"id": "crop-water-en", "lang": "en", "question": "How do I calculate a crop's water requirement?", "expected": ["zz-fao-irrigation-crop-water-2002"]}
+{"id": "furrow-en", "lang": "en", "question": "furrow irrigation design and spacing", "expected": ["zz-fao-irrigation-surface-2002"]}
+{"id": "basin-roman", "lang": "roman_ur", "question": "khet ko kiyariyan bana kar pani kaise dein", "expected": ["zz-fao-irrigation-surface-2002"]}
+{"id": "inm-en", "lang": "en", "question": "integrated nutrient management with organic and mineral fertilizers", "expected": ["zz-fao-plant-nutrition-2006"]}
+{"id": "nitrogen-en", "lang": "en", "question": "symptoms of nitrogen deficiency in crops", "expected": ["zz-fao-plant-nutrition-2006", "fao-fertilizer-use-pakistan-2004"]}
+{"id": "ppe-en", "lang": "en", "question": "What protective clothing should I wear when spraying pesticides?", "expected": ["zz-fao-who-pesticide-ppe-2020"]}
+{"id": "ppe-ur", "lang": "ur", "question": "زرعی زہر سپرے کرتے وقت حفاظتی لباس", "expected": ["zz-fao-who-pesticide-ppe-2020"]}
+{"id": "ppe-roman", "lang": "roman_ur", "question": "spray karte waqt kya pehnna chahiye", "expected": ["zz-fao-who-pesticide-ppe-2020"]}
+{"id": "banned-en", "lang": "en", "question": "Which pesticides are banned in Pakistan?", "expected": ["pk-banned-pesticides"]}
+{"id": "pwqcp-en", "lang": "en", "question": "pesticide sampling and quality control by the Punjab pest warning department", "expected": ["pb-pwqcp-annual-report-2024-25"]}
+{"id": "profit-en", "lang": "en", "question": "How do I calculate the gross margin of a crop?", "expected": ["zz-fao-farm-business-school-2011"]}
+{"id": "profit-roman", "lang": "roman_ur", "question": "fasal ka munafa kaise hisab karein", "expected": ["zz-fao-farm-business-school-2011"]}
+{"id": "records-en", "lang": "en", "question": "keeping farm records of costs and income", "expected": ["zz-fao-farm-business-school-2011"]}
+{"id": "grain-drying-en", "lang": "en", "question": "safe moisture content for drying grain before storage", "expected": ["pk-wheat-post-harvest-1999"]}
+{"id": "zero-till-en", "lang": "en", "question": "benefits of zero tillage and keeping crop residue", "expected": ["in-bisa-conservation-agriculture-2020"], "countries": ["PK", "ZZ", "IN"]}
+{"id": "happy-seeder-en", "lang": "en", "question": "sowing wheat into rice residue with a happy seeder", "expected": ["in-bisa-conservation-agriculture-2020"], "countries": ["PK", "ZZ", "IN"]}
+{"id": "none-cricket", "lang": "en", "question": "Who won the cricket world cup?", "expected": []}
+{"id": "none-car", "lang": "en", "question": "How do I repair a car engine gearbox?", "expected": []}
+{"id": "none-phone", "lang": "en", "question": "best smartphone camera to buy", "expected": []}
+{"id": "none-cricket-ur", "lang": "ur", "question": "کرکٹ میچ کا سکور کیا ہے", "expected": []}
+{"id": "none-bitcoin-roman", "lang": "roman_ur", "question": "bitcoin ki qeemat kya hai aaj", "expected": []}

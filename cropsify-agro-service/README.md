@@ -23,6 +23,7 @@ Only the Node gateway calls it. The gateway lets **landowners only** ask for rec
 ## Quick start
 
 ```bash
+pip install --index-url https://download.pytorch.org/whl/cpu torch   # CPU-only; the default wheel bundles CUDA
 pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 # interactive docs: http://localhost:8000/docs
@@ -40,6 +41,7 @@ Tests:
 ```bash
 pip install -r requirements-dev.txt
 pytest -q          # test_api.py: 45 read tests against DATABASE_SCHEMA
+                   # test_kb.py / test_nlp.py: the assistant's search and classifier (real model if installed)
                    # test_admin.py: the admin write path, against its own schema
                    # test_pipeline.py: /recommend and the training-data admin API, same test schema
                    # test_yield_model.py: the yield model and FAO-33 factor, no database
@@ -251,9 +253,61 @@ Also `GET /api/v1/admin/calendar` (current calendar rows, flat, with ids), `GET 
 | `GET`  | `/api/v1/prices` | The price in force per crop with `status` (live / stale / manual / placeholder / missing), source and latest mandi summary; `?province=` |
 | `GET`  | `/api/v1/prices/{crop_id}/history` | Daily AMIS mandi median / low / high, and price changes; `?province=`, `?days=` |
 | `GET`  | `/api/v1/prices/{crop_id}/markets` | Each Punjab mandi's quote on one day; `?on=` (default the latest) |
-| `POST` | `/api/v1/kb/search` | The assistant's knowledge base: `{query, crops?, lang?, doc_types?, countries=["PK","ZZ"], limit=6}` (ZZ = international FAO/WHO guides) → passages with citation (document, page, section) and `warnings` (no match, foreign guidance, international-guide note, unread sources on the topic) |
+| `POST` | `/api/v1/kb/search` | The assistant's knowledge base: `{query, rewrites?, crops?, lang?, doc_types?, countries=["PK","ZZ"], mode="hybrid", limit=6}` (ZZ = international FAO/WHO guides) → passages with citation (document, page, section), `match` (how each was found), `crops_named`, the `mode` actually used, and `warnings` (no match, foreign guidance, international-guide note, unread sources on the topic) |
 | `GET`  | `/api/v1/kb/documents` | Every source with pages read, `pages_missing` by reason and `skip_reason` |
 | `GET`  | `/api/v1/kb/chunks/{id}` | One passage, for a citation |
+| `POST` | `/api/v1/nlp/classify` | `{text}` → `intent` (kb_question, farm_status, finance, market_price, diagnosis, greeting, out_of_scope), `confidence`, `low_confidence` (< 0.5), `lang` (ur / roman_ur / en), `features`, `alternatives` |
+
+---
+
+## The assistant's search and classifier (SRS M9 FE-1, FE-4)
+
+**Search** (`app/services/kb_search.py`, `kb_embed.py`, `kb_crops.py`) has three modes.
+`text` is PostgreSQL full text (English stemmed, Urdu as written). `vector` compares the question's
+`intfloat/multilingual-e5-small` embedding with every passage's: 384 floats in `kb_chunks.embedding`
+(`real[]`; the database image has no pgvector, and at ~4,500 passages the service holds them in memory
+and compares them by brute force). `hybrid`, the default, fuses the rankings by **Reciprocal Rank
+Fusion** (k = 60), plus a ranking within the crops the question names in English, Urdu or Roman Urdu.
+That ranking is a boost, not a filter. At most two passages come from one document while others remain.
+The gateway sends its LLM's English and Urdu rewrite of the question as `rewrites`, and each phrasing's
+rankings join the fusion. If the model is missing, search runs as `text` and says so in `mode`.
+
+The vectors ship with the build (`data/knowledge_base/embeddings.npz`, float16). The loader takes a
+passage's vector from that file when its content hash matches and embeds only the rest, so a container
+start does not spend a quarter of an hour on a CPU. After rebuilding the corpus, run
+`python scripts/load_knowledge_base.py --export-embeddings`; `test_kb.py` fails until you do.
+
+Measured by `scripts/eval_retrieval.py` on `data/eval/questions.jsonl`: 86 questions (47 English,
+24 Urdu, 15 Roman Urdu, 5 off-topic), each labelled with the documents that answer it. Recall@5 is the
+share of answerable questions with such a passage in the top 5:
+
+| | text | vector | hybrid |
+|---|---|---|---|
+| question only | 0.63 | 0.74 | **0.77** (MRR@10 0.68) |
+| plus English + Urdu rewrite | 0.83 | 0.85 | **0.89** (MRR@10 0.78) |
+
+The rewrites in that second row are hand-written (`data/eval/rewrites_oracle.jsonl`), so the row is an
+upper bound on the gateway's LLM rewriting, not a measurement of it. By language, hybrid without
+rewrites: Urdu 0.87, Roman Urdu 0.86 (text alone: 0.21), English 0.68. English is weakest because most
+Pakistani crop guidance here is in Urdu, and e5-small links English to Urdu only weakly. Rejecting
+off-topic questions is the classifier's job: full text matches some word of almost any question.
+Full results: `artifacts/eval/`.
+
+**Classifier** (`app/services/nlp.py`). Urdu script is detected by rule (share of Arabic-script letters).
+Roman Urdu vs English, and the intent, are logistic regressions trained on `data/nlp/intents.csv`:
+446 hand-written messages, 7 intents × 3 languages. The intent model uses character n-grams, word
+n-grams and the e5 sentence embedding ×4. `python scripts/train_intent.py` retrains it and writes
+`artifacts/nlp/intent.joblib` and `metrics.json`. Stratified 5-fold cross-validation:
+
+| | accuracy | macro F1 |
+|---|---|---|
+| intent, n-grams + embedding (served) | 0.93 | 0.93 (en 0.98, ur 0.93, roman_ur 0.86) |
+| intent, n-grams only (fallback without the model) | 0.78 | 0.76 |
+| language (ur / roman_ur / en) | 0.99 | |
+
+The weakest class is `out_of_scope` (F1 0.85). It fails safe: a misread off-topic question goes to
+knowledge-base search, which answers "not covered". If the installed scikit-learn differs from the
+one that saved the artifact, the model is retrained from the CSV in memory at first use.
 
 ---
 

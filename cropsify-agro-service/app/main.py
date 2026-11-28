@@ -15,18 +15,19 @@ service token and called only by the Node gateway - edit it with an audit trail.
 from __future__ import annotations
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
-from app.config import API_PREFIX, CORS_ORIGINS, SERVICE_NAME, SERVICE_VERSION
+from app.config import API_PREFIX, CORS_ORIGINS, KB_EMBED_WARMUP, SERVICE_NAME, SERVICE_VERSION
 from app.data_loader import DataIntegrityError, get_store
 from app.models import HealthResponse
 from app.routers import (admin, admin_training, calendar, crops, filter as filter_router, kb,
-                         prices, recommend, zones)
-from app.services import wheat_model
+                         nlp, prices, recommend, zones)
+from app.services import kb_embed, wheat_model
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger(SERVICE_NAME)
@@ -43,7 +44,18 @@ async def lifespan(app: FastAPI):
         log.info("wheat: enable_model=%s, trend calibration %s", decision["enable_model"],
                  f"from {cal['years_used'][0]}-{cal['years_used'][-1]}" if cal else "absent")
     log.info("%s %s ready - %s", SERVICE_NAME, SERVICE_VERSION, store.counts())
+    # Load the embedding model now, off the request path, not on the first question
+    # (a search arriving meanwhile waits for it).
+    if KB_EMBED_WARMUP:
+        threading.Thread(target=_warm_embeddings, name="kb-embed-warmup", daemon=True).start()
     yield
+
+
+def _warm_embeddings() -> None:
+    try:
+        kb_embed.encoder()
+    except kb_embed.EmbeddingsUnavailable:
+        pass  # logged by kb_embed; search stays full-text
 
 
 app = FastAPI(
@@ -70,6 +82,7 @@ app.include_router(filter_router.router, prefix=API_PREFIX)
 app.include_router(recommend.router, prefix=API_PREFIX)
 app.include_router(prices.router, prefix=API_PREFIX)
 app.include_router(kb.router, prefix=API_PREFIX)
+app.include_router(nlp.router, prefix=API_PREFIX)
 app.include_router(admin.router, prefix=API_PREFIX)
 app.include_router(admin_training.router, prefix=API_PREFIX)
 

@@ -13,7 +13,19 @@ document slug) with the before and after passage counts and file hash.
 Idempotent: an unchanged document is left alone and writes nothing, so this runs on
 every container start.
 
-    python scripts/load_knowledge_base.py [--dry-run]
+Then every passage without a vector from the configured embedding model (a new or
+reloaded document's, all of them after migration 0009 or a model change) gets one
+(app/services/kb_embed.py) in the same transaction. Vectors are derived from text that
+is already audited, so they get no audit row. Without the model the text still loads,
+search stays full-text, and the next run fills the vectors in.
+
+Embedding all ~4,500 passages takes a CPU a quarter of an hour, so the vectors ship with
+the build: data/knowledge_base/embeddings.npz (ids, content hashes, model, float16
+vectors). A passage whose id and content hash match is taken from it; only the rest
+are embedded. After rebuilding the corpus, refresh the file with --export-embeddings;
+a stale entry is never used, because its hash no longer matches.
+
+    python scripts/load_knowledge_base.py [--dry-run] [--no-embed] [--export-embeddings]
 """
 from __future__ import annotations
 
@@ -25,10 +37,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from sqlalchemy import delete, func, insert, select  # noqa: E402
+import numpy as np  # noqa: E402
+from sqlalchemy import bindparam, delete, func, insert, or_, select, update  # noqa: E402
 
 from app import tables as t  # noqa: E402
+from app import config  # noqa: E402
 from app.db import get_engine  # noqa: E402
+from app.services import kb_embed  # noqa: E402
 
 DATA_DIR = ROOT / "data" / "knowledge_base"
 IMPORTER = "system:load_knowledge_base"
@@ -37,6 +52,8 @@ DOC_COLUMNS = ("title", "title_ur", "publisher", "country", "region", "language"
                "pages_indexed", "pages_missing", "skip_reason")
 CHUNK_COLUMNS = ("id", "seq", "page_start", "page_end", "section", "lang", "crops", "content",
                  "content_hash", "meta")
+EMBED_BATCH = 256
+EMBEDDINGS_FILE = "embeddings.npz"
 
 
 class CorpusError(ValueError):
@@ -67,10 +84,14 @@ def _fingerprint(sha256: str, rows) -> tuple:
     return sha256, sorted((r["id"], r["content_hash"]) for r in rows)
 
 
-def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False) -> dict[str, list[str]]:
-    """Bring the tables in line with the build. Returns the slugs loaded, removed and kept."""
+def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool = True) -> dict:
+    """Bring the tables in line with the build.
+
+    Returns the slugs loaded, removed and kept, how many passages were embedded, and
+    why none could be (None when the model was there or not asked for).
+    """
     documents, chunks = read_corpus(data_dir)
-    result = {"loaded": [], "removed": [], "unchanged": []}
+    result = {"loaded": [], "removed": [], "unchanged": [], "embedded": 0, "embedding_unavailable": None}
 
     with engine.begin() as conn:
         known_crops = set(conn.scalars(select(t.crops.c.id)))
@@ -124,22 +145,93 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False) -> dict[str, 
                 admin_user_id=IMPORTER, action="delete", table_name=t.kb_chunks.name, record_id=slug,
                 before={"sha256": stored[slug].sha256, "chunks": len(stored_chunks.get(slug, []))},
                 after=None))
+
+        if embed and not dry_run:
+            try:
+                enc = kb_embed.encoder()
+                result["embedded"] = embed_missing(conn, enc, read_precomputed(data_dir, enc.name))
+            except kb_embed.EmbeddingsUnavailable as exc:
+                result["embedding_unavailable"] = str(exc)
     return result
+
+
+def read_precomputed(data_dir: Path, model: str) -> dict[tuple[str, str], np.ndarray]:
+    """(chunk id, content hash) -> unit vector, from the build's embeddings file for this model."""
+    path = data_dir / EMBEDDINGS_FILE
+    if not path.exists():
+        return {}
+    with np.load(path, allow_pickle=False) as f:
+        if str(f["model"]) != model:
+            return {}
+        vectors = f["vectors"].astype(np.float32)
+        vectors /= np.maximum(np.linalg.norm(vectors, axis=1, keepdims=True), 1e-12)
+        return {(i, h): v for i, h, v in zip(f["ids"].tolist(), f["hashes"].tolist(), vectors)}
+
+
+def embed_missing(conn, enc: "kb_embed.Encoder",
+                  precomputed: dict[tuple[str, str], np.ndarray] | None = None) -> int:
+    """Give every passage whose vector is missing or from another model one: from the
+    precomputed file where id and content hash match, else from the model. Returns how many."""
+    c = t.kb_chunks
+    todo = conn.execute(select(c.c.id, c.c.section, c.c.content, c.c.content_hash)
+                        .where(or_(c.c.embedding_model.is_(None), c.c.embedding_model != enc.name))
+                        .order_by(c.c.id)).all()
+    stmt = (update(c).where(c.c.id == bindparam("chunk_id"))
+            .values(embedding=bindparam("vector"), embedding_model=enc.name))
+    precomputed = precomputed or {}
+    stored = [(r, precomputed[(r.id, r.content_hash)]) for r in todo
+              if (r.id, r.content_hash) in precomputed]
+    for start in range(0, len(stored), EMBED_BATCH * 4):
+        conn.execute(stmt, [{"chunk_id": r.id, "vector": v.tolist()}
+                            for r, v in stored[start:start + EMBED_BATCH * 4]])
+    fresh = [r for r in todo if (r.id, r.content_hash) not in precomputed]
+    for start in range(0, len(fresh), EMBED_BATCH):
+        batch = fresh[start:start + EMBED_BATCH]
+        vectors = enc.passages([kb_embed.passage_text(r.section, r.content) for r in batch])
+        conn.execute(stmt, [{"chunk_id": r.id, "vector": v.tolist()} for r, v in zip(batch, vectors)])
+        if len(fresh) > EMBED_BATCH:
+            print(f"  embedded {min(start + EMBED_BATCH, len(fresh))}/{len(fresh)}", file=sys.stderr)
+    return len(todo)
+
+
+def export_embeddings(engine, data_dir: Path, model: str) -> int:
+    """Write the stored vectors of this model to the build's embeddings file. Returns how many."""
+    c = t.kb_chunks
+    with engine.connect() as conn:
+        rows = conn.execute(select(c.c.id, c.c.content_hash, c.c.embedding)
+                            .where(c.c.embedding_model == model).order_by(c.c.id)).all()
+    if not rows:
+        return 0
+    np.savez_compressed(data_dir / EMBEDDINGS_FILE, model=np.array(model),
+                        ids=np.array([r.id for r in rows]),
+                        hashes=np.array([r.content_hash for r in rows]),
+                        vectors=np.asarray([r.embedding for r in rows], dtype=np.float16))
+    return len(rows)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Load data/knowledge_base into kb_documents/kb_chunks.")
     parser.add_argument("--dry-run", action="store_true", help="report what would change, write nothing")
     parser.add_argument("--data", type=Path, default=DATA_DIR, help="folder holding the build")
+    parser.add_argument("--no-embed", action="store_true",
+                        help="load the text only; search stays full-text until a run with vectors")
+    parser.add_argument("--export-embeddings", action="store_true",
+                        help=f"after loading, write the stored vectors to {EMBEDDINGS_FILE} in the build")
     args = parser.parse_args(argv)
     try:
-        result = load(get_engine(), args.data, dry_run=args.dry_run)
+        result = load(get_engine(), args.data, dry_run=args.dry_run, embed=not args.no_embed)
     except CorpusError as exc:
         print(f"knowledge base not loaded: {exc}", file=sys.stderr)
         return 1
     verb = "would load" if args.dry_run else "loaded"
     print(f"knowledge base: {verb} {len(result['loaded'])}, removed {len(result['removed'])}, "
-          f"unchanged {len(result['unchanged'])}")
+          f"unchanged {len(result['unchanged'])}; embedded {result['embedded']} passages")
+    if result["embedding_unavailable"]:
+        print(f"embeddings not computed, search is full-text only: {result['embedding_unavailable']}",
+              file=sys.stderr)
+    if args.export_embeddings and not args.dry_run:
+        n = export_embeddings(get_engine(), args.data, config.KB_EMBED_MODEL)
+        print(f"wrote {n} {config.KB_EMBED_MODEL} vectors to {args.data / EMBEDDINGS_FILE}")
     return 0
 
 

@@ -30,8 +30,9 @@ def search(req: KbSearchRequest, store: Store = Depends(get_store)):
         raise HTTPException(422, f"countries must be two-letter codes such as PK: {', '.join(bad)}")
     try:
         with get_engine().connect() as conn:
-            return svc.search(conn, req.query, crops=req.crops, lang=req.lang,
-                              doc_types=req.doc_types, countries=req.countries, limit=req.limit)
+            return svc.search(conn, req.query, rewrites=req.rewrites, crops=req.crops, lang=req.lang,
+                              doc_types=req.doc_types, countries=req.countries, mode=req.mode,
+                              limit=req.limit)
     except svc.EmptyQuery as exc:
         raise HTTPException(422, str(exc)) from exc
 

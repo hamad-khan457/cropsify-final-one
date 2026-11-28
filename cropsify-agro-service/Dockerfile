@@ -9,8 +9,18 @@ WORKDIR /srv
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
+# CPU-only torch for the embedding model; the default wheel bundles CUDA (gigabytes).
+RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
+
+# Bake the embedding model into the image, then run offline: a container start never
+# waits on, or fails for, a download. Changing KB_EMBED_MODEL means rebuilding.
+ENV HF_HOME=/srv/models
+ARG KB_EMBED_MODEL=intfloat/multilingual-e5-small
+RUN python -c "from sentence_transformers import SentenceTransformer as S; S('${KB_EMBED_MODEL}', device='cpu')"
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 KB_EMBED_MODEL=${KB_EMBED_MODEL}
 
 COPY alembic.ini .
 COPY alembic ./alembic

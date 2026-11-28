@@ -14,6 +14,9 @@ alembic upgrade head
 python scripts/seed_from_json.py --if-empty
 python scripts/seed_training_data.py --if-empty
 python scripts/load_knowledge_base.py      # data/knowledge_base -> kb_documents/kb_chunks; idempotent
+python scripts/load_knowledge_base.py --export-embeddings   # after rebuilding the corpus
+python scripts/train_intent.py            # after editing data/nlp/intents.csv
+python scripts/eval_retrieval.py          # recall@5 / MRR, text vs vector vs hybrid
 ```
 
 From the host, the database is on **5433**, not 5432 (a native Windows PostgreSQL owns 5432).
@@ -22,9 +25,10 @@ Both seed scripts refuse to overwrite existing rows; `--if-empty` turns the refu
 ## Layout
 
 ```
-app/routers/    recommend · filter · crops · zones · calendar · prices · kb · admin · admin_training — thin
+app/routers/    recommend · filter · crops · zones · calendar · prices · kb · nlp · admin · admin_training — thin
 app/services/   zones · suitability · soil · yield_model · economics · rotation · calendar · recommend
-                amis (AMIS.pk fetch + parse) · prices (import + reads) · kb_search (assistant's knowledge base)
+                amis (AMIS.pk fetch + parse) · prices (import + reads)
+                kb_search · kb_embed · kb_crops (assistant's hybrid search) · nlp (intent + language classifier)
 app/tables.py   SQLAlchemy Core tables (no ORM)
 app/models*.py  Pydantic contracts — models.py, models_pipeline.py, models_write.py
 alembic/        migrations for agro_kb
