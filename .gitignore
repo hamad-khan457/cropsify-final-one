@@ -46,3 +46,9 @@ backups/
 cropsify/assets/ml/*.tflite
 # Firebase Android client config (carries an API key) — keep local.
 cropsify/android/app/google-services.json
+
+# Kept on the developer's machine only: reports and drafts, and the source PDFs the
+# assistant's knowledge base was built from (the built passages are committed in
+# cropsify-agro-service/data/knowledge_base/). Third-party documents, not ours to publish.
+documents/
+ml/agentic Ai/

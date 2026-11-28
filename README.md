@@ -74,18 +74,32 @@ flowchart LR
 │       ├── data/             API client, models, repositories
 │       ├── screens/          UI for landowner, manager and worker roles
 │       └── state/            app-wide state (Provider)
-├── cropsify-agro-service/    FastAPI crop recommendation microservice
+├── cropsify-agro-service/    FastAPI microservice: crop recommendation, the assistant's knowledge base
+│   │                         (hybrid search) and its intent/language classifier
 │   ├── alembic/              database migrations for the agro_kb schema
 │   ├── app/                  routers, services, table definitions
-│   ├── data/                 seed data (zones, crops, calendars, prices)
+│   ├── artifacts/            trained models (wheat yield, intent classifier) and evaluation results
+│   ├── data/                 seed data, the built knowledge base, labelled NLP and evaluation sets
 │   └── tests/
 ├── web/                      React admin panel (Vite + Tailwind)
-├── ml/                       disease detection model (TFLite) and Flutter integration code
+├── ml/
+│   ├── model/                disease detection model (TFLite) and its labels
+│   ├── flutter/              Flutter integration code for the model
+│   ├── satellite-service/    FastAPI satellite microservice (Sentinel-2, NDVI/NDMI, DBSCAN zones)
+│   ├── knowledge/            builds the knowledge base and the treatment table from source documents
+│   ├── wheat-model/          wheat yield model files (LightGBM) and weather history
+│   ├── datasets/             official district crop yields (CSV)
+│   └── notebooks/            training notebooks (disease model, wheat and soybean yield)
 ├── postgres/init/            database role and schema setup, run on first start
-├── figmaDesignFiles/         Figma UI design file
+├── docs/                     architecture, API, data model, SRS coverage, setup guides
+│   └── design/               Figma UI design file
 ├── tools/repo-index/         repository navigation index tooling
-└── docker-compose.yml        PostgreSQL, API, agro service and admin panel
+└── docker-compose.yml        PostgreSQL, API, agro and satellite services, and admin panel
 ```
+
+Not in the repository, kept on the developer's machine: `.env` (secrets; copy `.env.example`),
+`backups/` (database dumps), `documents/` (reports and drafts) and `ml/agentic Ai/` (the source PDFs the
+knowledge base was built from - the built passages are in `cropsify-agro-service/data/knowledge_base/`).
 
 ## Tech stack
 
