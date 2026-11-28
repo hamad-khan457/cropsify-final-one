@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
 RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --default-timeout=120 --retries 10 -r requirements.txt
 
 # Bake the embedding model into the image, then run offline: a container start never
 # waits on, or fails for, a download. Changing KB_EMBED_MODEL means rebuilding.
