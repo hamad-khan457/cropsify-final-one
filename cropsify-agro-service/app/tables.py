@@ -6,10 +6,10 @@ on its next reload. alembic/versions/ holds the matching migrations.
 """
 from __future__ import annotations
 
-from sqlalchemy import (JSON, BigInteger, Boolean, CheckConstraint, Column, Computed, Date,
+from sqlalchemy import (JSON, BigInteger, Boolean, CheckConstraint, Column, Date,
                         DateTime, Float, ForeignKey, Identity, Index, Integer, MetaData,
-                        PrimaryKeyConstraint, REAL, Table, Text, UniqueConstraint, func, text)
-from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
+                        PrimaryKeyConstraint, Table, Text, UniqueConstraint, func, text)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 
 metadata = MetaData(naming_convention={
     "pk": "pk_%(table_name)s",
@@ -317,74 +317,4 @@ rotation_rules = Table(
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     CheckConstraint("verdict IN ('blocked', 'discouraged', 'beneficial')", name="verdict"),
     UniqueConstraint("previous_crop_id", "next_crop_id"),
-)
-
-
-# --------------------------------------------------------------------------- #
-# The assistant's knowledge base (SRS M9 FE-4): source documents and the passages
-# searched from them. Built by ml/knowledge/build_kb_corpus.py into
-# data/knowledge_base/, loaded by scripts/load_knowledge_base.py. Derived data: the
-# loader replaces a document's chunks when its build changes, with a kb_audit row.
-# --------------------------------------------------------------------------- #
-
-KB_LANGUAGES = ("en", "ur")
-
-# English passages are stemmed ("aphids" finds "aphid"); Urdu has no stemmer in
-# PostgreSQL, so its words are indexed as written. The section heading weighs more
-# than the body. Must stay identical to migration 0008.
-KB_TSV_EXPRESSION = (
-    "setweight(to_tsvector(CASE lang WHEN 'en' THEN 'english'::regconfig ELSE 'simple'::regconfig END, "
-    "coalesce(section, '')), 'A') || "
-    "setweight(to_tsvector(CASE lang WHEN 'en' THEN 'english'::regconfig ELSE 'simple'::regconfig END, "
-    "content), 'B')"
-)
-
-kb_documents = Table(
-    "kb_documents", metadata,
-    Column("slug", Text, primary_key=True),
-    Column("title", Text, nullable=False),
-    Column("title_ur", Text),
-    Column("publisher", Text, nullable=False),
-    Column("country", Text, nullable=False),
-    Column("region", Text),
-    Column("language", Text, nullable=False),
-    Column("edition", Text),
-    Column("doc_type", Text, nullable=False),
-    Column("crops", ARRAY(Text), nullable=False, server_default="{}"),
-    Column("metadata_from", Text, nullable=False),
-    Column("source_file", Text, nullable=False),
-    Column("sha256", Text, nullable=False),
-    Column("pages_total", Integer),
-    Column("pages_indexed", Integer),
-    Column("pages_missing", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
-    Column("skip_reason", Text),
-    Column("loaded_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
-    CheckConstraint("country ~ '^[A-Z]{2}$'", name="country"),
-    CheckConstraint("language IN ('en', 'ur')", name="language"),
-)
-
-kb_chunks = Table(
-    "kb_chunks", metadata,
-    Column("id", Text, primary_key=True),
-    Column("document_slug", Text, ForeignKey("kb_documents.slug", ondelete="CASCADE"),
-           nullable=False),
-    Column("seq", Integer, nullable=False),
-    Column("page_start", Integer),
-    Column("page_end", Integer),
-    Column("section", Text),
-    Column("lang", Text, nullable=False),
-    Column("crops", ARRAY(Text), nullable=False, server_default="{}"),
-    Column("content", Text, nullable=False),
-    Column("content_hash", Text, nullable=False),
-    Column("meta", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
-    Column("tsv", TSVECTOR, Computed(KB_TSV_EXPRESSION, persisted=True)),
-    # Unit-length multilingual vector (app/services/kb_embed.py) and the model that made it;
-    # a different model re-embeds on the next load. Migration 0009.
-    Column("embedding", ARRAY(REAL)),
-    Column("embedding_model", Text),
-    CheckConstraint("lang IN ('en', 'ur')", name="lang"),
-    CheckConstraint("(embedding IS NULL) = (embedding_model IS NULL)", name="embedding_model"),
-    UniqueConstraint("document_slug", "seq"),
-    Index("ix_kb_chunks_tsv", "tsv", postgresql_using="gin"),
-    Index("ix_kb_chunks_crops", "crops", postgresql_using="gin"),
 )

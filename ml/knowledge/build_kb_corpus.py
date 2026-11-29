@@ -1,9 +1,9 @@
 """Builds the AI assistant's knowledge-base corpus (SRS M9 FE-4) from the source documents.
 
     ml/agentic Ai/knowledge/*.pdf, *.csv     (listed in kb_sources.json)
-      -> cropsify-agro-service/data/knowledge_base/documents.json   one record per source
-      -> cropsify-agro-service/data/knowledge_base/chunks.jsonl     the searchable passages
-      -> cropsify-agro-service/data/knowledge_base/COVERAGE.md      what is in, what is not, and why
+      -> ml/assistant-service/data/knowledge_base/documents.json   one record per source
+      -> ml/assistant-service/data/knowledge_base/chunks.jsonl     the searchable passages
+      -> ml/assistant-service/data/knowledge_base/COVERAGE.md      what is in, what is not, and why
 
 The agro service loads the two data files into agro_kb (scripts/load_knowledge_base.py)
 and searches them (POST /api/v1/kb/search).
@@ -58,8 +58,8 @@ SRC_DIR = ROOT / "ml" / "agentic Ai" / "knowledge"
 # until they have transcripts in kb_ocr/; a file is looked for in both places.
 NEEDS_OCR = "needs_ocr"
 OCR_DIR = HERE / "kb_ocr"
-OUT_DIR = ROOT / "cropsify-agro-service" / "data" / "knowledge_base"
-CROPS_PATH = ROOT / "cropsify-agro-service" / "data" / "crops.json"
+OUT_DIR = ROOT / "ml" / "assistant-service" / "data" / "knowledge_base"
+CROPS_PATH = ROOT / "ml" / "assistant-service" / "data" / "crops.json"
 
 TARGET_CHARS = 1100      # a chunk is flushed once it reaches this ...
 MAX_CHARS = 1800         # ... and a paragraph longer than this is split at sentences

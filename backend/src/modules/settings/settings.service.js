@@ -233,11 +233,13 @@ const INTEGRATIONS = [
     check: () => require('../attachments/storage/s3.driver').healthCheck(),
   },
   {
-    key: 'openrouter',
-    label: 'OpenRouter (AI assistant language model)',
-    envVars: ['OPENROUTER_API_KEY', 'ASSISTANT_MODEL', 'ASSISTANT_FALLBACK_MODEL'],
-    configured: () => require('../../utils/llm.client').configured(),
-    check: () => require('../../utils/llm.client').healthCheck(),
+    key: 'assistant_service',
+    label: 'AI assistant service (classifier, knowledge base, language model)',
+    // The language model's own settings (OPENROUTER_API_KEY, LLM_PROVIDER...) are the
+    // service's; the check makes one real one-token call through it.
+    envVars: ['ASSISTANT_SERVICE_URL', 'ASSISTANT_SERVICE_TOKEN'],
+    configured: () => require('../../utils/assistant.client').configured(),
+    check: () => require('../../utils/assistant.client').checkLanguageModel(),
   },
   {
     key: 'smtp',

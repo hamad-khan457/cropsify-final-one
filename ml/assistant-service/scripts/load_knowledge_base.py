@@ -7,8 +7,8 @@ for what could and could not be read).
 The rows are derived data, rebuilt from files kept in git, so a document whose build
 changed - its file, or any passage's text - has all its passages replaced in one
 transaction, and a document no longer in the build is removed. Each such change
-appends a kb_audit row (action 'import' or 'delete', table kb_chunks, record the
-document slug) with the before and after passage counts and file hash.
+appends a kb_loads row (action 'import' or 'delete', the document slug) with the
+before and after passage counts and file hash.
 
 Idempotent: an unchanged document is left alone and writes nothing, so this runs on
 every container start.
@@ -42,11 +42,11 @@ from sqlalchemy import bindparam, delete, func, insert, or_, select, update  # n
 
 from app import tables as t  # noqa: E402
 from app import config  # noqa: E402
+from app.crops import crop_ids  # noqa: E402
 from app.db import get_engine  # noqa: E402
 from app.services import kb_embed  # noqa: E402
 
 DATA_DIR = ROOT / "data" / "knowledge_base"
-IMPORTER = "system:load_knowledge_base"
 DOC_COLUMNS = ("title", "title_ur", "publisher", "country", "region", "language", "edition",
                "doc_type", "crops", "metadata_from", "source_file", "sha256", "pages_total",
                "pages_indexed", "pages_missing", "skip_reason")
@@ -94,7 +94,7 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
     result = {"loaded": [], "removed": [], "unchanged": [], "embedded": 0, "embedding_unavailable": None}
 
     with engine.begin() as conn:
-        known_crops = set(conn.scalars(select(t.crops.c.id)))
+        known_crops = crop_ids()
         for doc in documents:
             for crop in set(doc["crops"]).union(*(r["crops"] for r in chunks[doc["slug"]])):
                 if crop not in known_crops:
@@ -130,8 +130,8 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
                 conn.execute(insert(t.kb_chunks), [
                     {**{c: r.get(c) for c in CHUNK_COLUMNS}, "document_slug": slug,
                      "crops": r.get("crops") or [], "meta": r.get("meta") or {}} for r in rows])
-            conn.execute(insert(t.kb_audit).values(
-                admin_user_id=IMPORTER, action="import", table_name=t.kb_chunks.name, record_id=slug,
+            conn.execute(insert(t.kb_loads).values(
+                action="import", document_slug=slug,
                 before=None if before is None else {
                     "sha256": before.sha256, "chunks": len(stored_chunks.get(slug, []))},
                 after={"sha256": doc["sha256"], "chunks": len(rows)}))
@@ -141,8 +141,8 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
             if dry_run:
                 continue
             conn.execute(delete(t.kb_documents).where(t.kb_documents.c.slug == slug))
-            conn.execute(insert(t.kb_audit).values(
-                admin_user_id=IMPORTER, action="delete", table_name=t.kb_chunks.name, record_id=slug,
+            conn.execute(insert(t.kb_loads).values(
+                action="delete", document_slug=slug,
                 before={"sha256": stored[slug].sha256, "chunks": len(stored_chunks.get(slug, []))},
                 after=None))
 

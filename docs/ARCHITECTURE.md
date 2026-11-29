@@ -2,50 +2,88 @@
 
 ## Shape
 
-A modular monolith (Node API) with two extracted microservices (agro, satellite), one shared PostgreSQL
-instance split by schema, and on-device ML. Clients never reach anything but the Node API.
+A Node API acting as the **API gateway**, three Python **AI microservices** (agro, satellite, assistant),
+**a database per service** on one PostgreSQL server, and on-device ML. Clients never reach anything but
+the Node API. This is the SRS's AI Microservices Layer (SI-5): the backend calls each service over
+internal REST.
 
 ```mermaid
 flowchart LR
     phone["Flutter app<br/>landowner · manager · worker"]
     web["React admin panel"]
-    api["Node API — Express 4<br/>:5000 /api/v1"]
+    api["Node API (gateway) — Express 4<br/>:5000 /api/v1"]
     agro["Agro service — FastAPI<br/>:8000 internal only"]
     satellite["Satellite service — FastAPI<br/>:8001 loopback only, no DB"]
-    db[("PostgreSQL 16 + PostGIS<br/>cropsify_db")]
+    assistant["Assistant service — FastAPI<br/>:8002 internal only"]
+    llm["Language model<br/>OpenRouter, or Ollama (optional)"]
+    dbmain[("cropsify_db<br/>Node API")]
+    dbagro[("cropsify_agro<br/>role agro_kb")]
+    dbassist[("cropsify_assistant<br/>role assistant_kb")]
     tflite["TFLite disease model<br/>on the phone"]
 
     phone -- "REST + JWT" --> api
     web   -- "REST + JWT" --> api
-    api   -- "X-Service-Token" --> agro
-    api   -- "X-Service-Token" --> satellite
-    api   -- "schema: public" --> db
-    agro  -- "schema: agro_kb" --> db
+    api   -- "X-Service-Token + X-Request-ID<br/>circuit breaker" --> agro
+    api   -- "X-Service-Token + X-Request-ID<br/>circuit breaker" --> satellite
+    api   -- "X-Service-Token + X-Request-ID<br/>circuit breaker, SSE" --> assistant
+    assistant --> llm
+    api   --> dbmain
+    agro  --> dbagro
+    assistant --> dbassist
     phone -.- tflite
 ```
+
+All three databases live on the one PostgreSQL 16 + PostGIS server (the `cropsify_db` container).
 
 ### Why this split
 
 - **One public door.** The Node API owns identity, roles and rate limiting. Nothing else is reachable
   from a client, so authorisation is decided in exactly one place (`auth.middleware` + `role.middleware`).
-- **The agro service is extracted because it is a different discipline** — Python, SQLAlchemy, numeric
-  models, its own Alembic migrations and test suite — not because of load. It has no host port in
-  `docker-compose.yml`. It trusts only `X-Service-Token`, and the caller's identity is always taken from
-  the JWT the Node API verified, never from the request body (see `agro-admin.routes.js`).
-- **The satellite ML is its own microservice** — `ml/satellite-service` (FastAPI, own container,
-  own dependencies and tests), as the SRS asks for ML services. It is **stateless and database-free**:
-  the Node API sends what an analysis needs and stores what comes back, so it never touches the
-  `public` tables. It trusts only its own `X-Service-Token` and is published on loopback only
-  (`127.0.0.1:8001`) for host-run tests, never the LAN. It runs strategy steps 3–6 — fetching
-  Sentinel-2 (Earth Search or Earth Engine), NDVI/NDMI, removing healthy pixels, DBSCAN, and the
-  comparison that confirms a zone — as `POST /api/v1/analyse`. Node keeps steps 1–2 (the boundary needs
-  PostGIS) and step 7 (task, Risk Log, notification), and stores everything. See
-  [ml/satellite-service/README.md](../ml/satellite-service/README.md) and
-  [SATELLITE-SETUP.md](SATELLITE-SETUP.md).
-- **Two schemas, one database.** `public` is the Node API's; `agro_kb` belongs to the `agro_kb` role,
-  created by `postgres/init/10-agro-kb.sql` on first volume creation. Neither writes the other's tables.
-  This keeps transactional integrity available if the two ever need to be joined, without coupling the
-  codebases.
+- **One job per service.** Each Python service is its own container with its own dependencies, tests,
+  Dockerfile and CI workflow, and can be rebuilt and redeployed alone:
+
+  | Service | Job | Owns |
+  |---|---|---|
+  | `cropsify-agro-service` | crop recommendation: zones, suitability, yield model, economics, ranking | database `cropsify_agro` |
+  | `ml/satellite-service` | Sentinel-2, NDVI/NDMI, DBSCAN stress zones (strategy steps 3–6) | nothing: stateless |
+  | `ml/assistant-service` | the assistant's NLP and RAG: intent and language classifier, hybrid knowledge-base search, the grounded answer through the language model, the rules on it | database `cropsify_assistant`, the language-model connection |
+
+- **The agro service** is a different discipline from the API (Python, SQLAlchemy, numeric models, its own
+  Alembic migrations). It has no host port. It trusts only `X-Service-Token`, and the caller's identity is
+  always taken from the JWT the Node API verified, never from the request body (see `agro-admin.routes.js`).
+- **The satellite ML** is **stateless and database-free**: the Node API sends what an analysis needs and
+  stores what comes back. It is published on loopback only (`127.0.0.1:8001`) for host-run tests, never
+  the LAN. It runs strategy steps 3–6 as `POST /api/v1/analyse`; Node keeps steps 1–2 (the boundary needs
+  PostGIS) and step 7 (task, Risk Log, notification). See
+  [ml/satellite-service/README.md](../ml/satellite-service/README.md) and [SATELLITE-SETUP.md](SATELLITE-SETUP.md).
+- **The assistant service** holds everything that is NLP or language model: the classifier, the knowledge
+  base and its embedding model (torch lives only here), the prompts, the call to the model and the rules
+  enforced on what it answers (doses only from Pakistani passages, citations, the spraying safety line,
+  the check that a figures answer copied every number). Knowledge answers stream back as server-sent
+  events. The Node API keeps what needs the user's records: conversations, limits, routing, canned
+  replies, the guided diagnosis, and reading the farm figures it sends for phrasing. Only the assistant
+  service talks to the language model, so only it holds the OpenRouter key. See
+  [ASSISTANT-ARCHITECTURE.md](ASSISTANT-ARCHITECTURE.md) and
+  [ml/assistant-service/README.md](../ml/assistant-service/README.md).
+- **A database per service, on one server.** `cropsify_db` is the Node API's; `cropsify_agro` belongs to
+  the `agro_kb` role and `cropsify_assistant` to `assistant_kb`. Each service logs in with its own role,
+  which can connect only to its own database (`CONNECT` is revoked from `PUBLIC`), so no service reads
+  another's tables and data crosses only through the APIs. Created by
+  `postgres/init/10-service-databases.sh` on a new volume; on an existing one the same script
+  (idempotent) creates what is missing and copies the agro schema across once. One server rather than
+  three is a cost decision for a student deployment: the services are already separated at the database
+  level, so moving one to its own server is a connection-string change.
+- **Fault isolation.** Every client in the Node API (`agro.client`, `satellite.client`,
+  `assistant.client`) goes through a circuit breaker (`utils/circuitBreaker.js`): after 5 consecutive
+  failures (unreachable, timeout, 5xx) calls fail at once with a 503 for 30 s, then one trial call decides
+  whether it closes. A 4xx, or an error the service answered on purpose (a language model not
+  configured), is not a failure. The callers' fallbacks still apply: the assistant answers a message as a
+  knowledge question when the classifier is unavailable.
+- **Observability.** Every request gets an `X-Request-ID` (`middleware/requestId.middleware.js`, kept in
+  `AsyncLocalStorage`): accepted from the caller if well formed, otherwise made. It is returned on the
+  response, printed on the access and error logs, and sent on every service call; each FastAPI service
+  logs it on every line (`app/request_id.py`), and the assistant forwards it to the language model. One
+  request can be followed through every container's logs with `docker compose logs | grep <id>`.
 - **Inference on the phone.** Images never leave the device; the backend's `scan` module only records
   what the phone computed. This removes an upload path, a GPU dependency and a privacy question at once.
   It also removes the failure the SRS cares most about: a 2 MB leaf photo on rural 3G is the one request
@@ -89,8 +127,9 @@ Two distinct service tokens, deliberately: a leaked recommend token cannot write
 <feature>.repository.js   the only place SQL is written
 ```
 
-Cross-cutting: `middleware/` (auth, role, validate, error, rateLimiter), `utils/` (response envelope,
-jwt, hash, otp, email, agro client), `config/` (pool, migrate runner).
+Cross-cutting: `middleware/` (auth, role, validate, error, rateLimiter, requestId), `utils/` (response
+envelope, jwt, hash, otp, email, the agro/satellite/assistant clients, circuitBreaker, requestContext),
+`config/` (pool, migrate runner).
 
 A module may call another module's **service**, never its repository. `recommendation.service` reads
 parcels through `parcel.repository` — acceptable because it is a read of the owning module's own shape;
@@ -117,7 +156,16 @@ routers/   FastAPI routers — recommend, filter, crops, zones, calendar, admin,
 services/  zones · suitability · soil · yield_model · economics · rotation · calendar · recommend
 tables.py  SQLAlchemy Core table definitions (no ORM)
 models*.py Pydantic request/response models
-alembic/   migrations for agro_kb
+alembic/   migrations for agro_kb (database cropsify_agro)
+```
+
+### Assistant service (`ml/assistant-service/app/`)
+
+```
+routers/   nlp (classify) · kb (search, documents, passage) · answer (knowledge SSE, figures) · health
+services/  nlp · kb_search · kb_embed · kb_crops · prompts · llm · answer
+tables.py  kb_documents, kb_chunks, kb_loads (SQLAlchemy Core)
+alembic/   migrations for assistant_kb (database cropsify_assistant)
 ```
 
 ## Offline
@@ -136,10 +184,15 @@ server stays the authority: queued attendance keeps the phone's time only within
 
 ## Data ownership
 
-| Schema | Owner | Holds |
+| Database · schema | Owner (role) | Holds |
 |---|---|---|
-| `public` | Node API | users, otps, refresh_tokens, password_resets, pending_registrations, notification_preferences, parcels (+ PostGIS `boundary`), crop_history, scans, crop_recommendations |
-| `agro_kb` | agro service | crops, crops_history, national_zones, punjab_zones, districts, zone_districts, zone_crops, crop_calendar, yield_observations, market_prices, mandi_prices, yield_models, rotation_rules, kb_audit, dataset_meta, kb_documents, kb_chunks |
+| `cropsify_db` · `public` | Node API | users, otps, refresh_tokens, password_resets, pending_registrations, notification_preferences, parcels (+ PostGIS `boundary`), crop_history, scans, crop_recommendations, assistant_sessions, assistant_messages, and every other module's tables |
+| `cropsify_agro` · `agro_kb` | agro service (`agro_kb`) | crops, crops_history, national_zones, punjab_zones, districts, zone_districts, zone_crops, crop_calendar, yield_observations, market_prices, mandi_prices, yield_models, rotation_rules, kb_audit, dataset_meta |
+| `cropsify_assistant` · `assistant_kb` | assistant service (`assistant_kb`) | kb_documents, kb_chunks (with embeddings), kb_loads |
+
+A volume from before the split still has the old `agro_kb` schema inside `cropsify_db`, which nothing
+reads any more; drop it by hand once the agro service is checked against `cropsify_agro` (the command is
+in the script's header).
 
 Full column detail: [DATA-MODEL.md](DATA-MODEL.md).
 
@@ -184,8 +237,14 @@ Flag these in any report; they are decisions, not omissions.
 ## Environment
 
 `docker-compose.yml`: `postgres` (postgis/postgis:16-3.4-alpine, host 5432 **and 5433**), `backend`
-(:5000, runs migrate → seed-admin → server), `agro-service` (internal only, healthchecked),
-`web` (:3000 nginx).
+(:5000, runs migrate → seed-admin → server), `agro-service` (internal only), `satellite-service`
+(loopback 8001), `assistant-service` (internal only; migrates and loads its knowledge base on start),
+`web` (:3000 nginx), and, only with `docker compose --profile llm up`, `ollama` (a self-hosted language
+model for `LLM_PROVIDER=ollama`). The backend starts once every service reports healthy.
+
+CI: one GitHub Actions workflow per component in `.github/workflows/`, each run only when its own folder
+changes (path filters). It runs that component's tests (with a PostGIS container where it needs one) and
+builds its Docker image. Nothing is pushed or deployed.
 
 A native Windows PostgreSQL owns IPv4 `localhost:5432` on the main dev machine, so host-side tools must
 use **5433** to reach the container. This is why the second port exists.

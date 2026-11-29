@@ -1,34 +1,29 @@
 /**
- * The AI assistant (SRS M9): conversations, routing, grounding and the rules the
- * gateway enforces whatever the language model does.
+ * The AI assistant (SRS M9) at the gateway: conversations, routing, what is sent to
+ * the assistant microservice and what is stored from it.
  *
- * The agro service is a stub HTTP server (classifier and search), and the language
- * model is the deterministic fake (tests/setup.js sets ASSISTANT_LLM=fake), whose
- * every prompt is recorded - so the tests assert what would have been sent.
+ * The assistant service (ml/assistant-service) is a stub HTTP server speaking its
+ * real protocol - JSON for the classifier and figures, server-sent events for a
+ * knowledge answer - and every call to it is recorded, so the tests assert what
+ * would have been sent. The rules the service enforces on an answer (dose
+ * redaction, citations, the safety line, the figures check) are tested there, in
+ * ml/assistant-service/tests.
  */
 const http = require('http');
 const request = require('supertest');
 const { pool } = require('../src/config/database');
 const { signAccessToken } = require('../src/utils/jwt.utils');
 
-let app; let stub; let agroCalls; let classifyReply; let searchReply;
-let llm; let llmCalls; let llmAnswer;
+let app; let stub; let calls; let classifyReply; let knowledgeReply; let figuresReply;
 let owner; let worker; let stranger;
 
-const PK_HIT = {
-  id: 'pb-pp-wheat-2023-24:0012', score: 0.03, lang: 'ur', crops: ['wheat'],
-  content: 'گندم پر سست تیلے کا حملہ ہو تو 15 تیلے فی ٹلر پر سپرے کریں۔', meta: {},
-  citation: { document: 'pb-pp-wheat-2023-24', title: 'Production plan for wheat 2023-24',
-              publisher: 'Agriculture Department, Punjab', country: 'PK', edition: '2023-24',
-              doc_type: 'production_plan', page_start: 14, page_end: 14, section: 'Aphid' },
+const CITATION = {
+  n: 1, chunkId: 'pb-pp-wheat-2023-24:0012', document: 'pb-pp-wheat-2023-24',
+  title: 'Production plan for wheat 2023-24', publisher: 'Agriculture Department, Punjab', country: 'PK',
+  edition: '2023-24', pageStart: 14, pageEnd: 14, section: 'Aphid', lang: 'ur',
 };
-const IN_HIT = {
-  id: 'in-pau-kharif-2026:0101', score: 0.02, lang: 'en', crops: ['wheat'],
-  content: 'Spray thiamethoxam 25 WG at 40 g per acre when aphids exceed the threshold.', meta: {},
-  citation: { document: 'in-pau-kharif-2026', title: 'Package of practices', publisher: 'PAU',
-              country: 'IN', edition: '2026', doc_type: 'package_of_practices',
-              page_start: 7, page_end: 7, section: 'Insect pests' },
-};
+const ANSWER = 'Spray when there are 15 aphids per tiller [1].';
+const SAFETY = '\n\nSafety: wear gloves, a mask and full clothing when spraying. Agriculture helpline: 0800-17000.';
 
 async function makeUser(role) {
   const { rows } = await pool.query(
@@ -55,8 +50,23 @@ async function newSession(u, body = {}) {
 const ask = (u, sessionId, text, extra = {}) => as(u)
   .post(`/api/v1/assistant/sessions/${sessionId}/messages`, { text, ...extra });
 
-const answerCalls = () => llmCalls.filter((c) => !c.json);
-const systemOf = (call) => call.messages.find((m) => m.role === 'system').content;
+const callsTo = (path) => calls.filter((c) => c.url === `/api/v1${path}`);
+const knowledgeCalls = () => callsTo('/answer/knowledge');
+const classify = (intent, extra = {}) => () => [200, { intent, confidence: 0.95, low_confidence: false,
+  lang: 'en', features: 'text+embedding', alternatives: [], ...extra }];
+
+/** The service's SSE answer: `tokens`, then `done` - or an `error` event instead. */
+function writeKnowledge(res, reply) {
+  if (Array.isArray(reply)) {
+    res.writeHead(reply[0], { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify(reply[1]));
+  }
+  res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+  for (const text of reply.tokens) res.write(`event: token\ndata: ${JSON.stringify({ text })}\n\n`);
+  if (reply.error) res.write(`event: error\ndata: ${JSON.stringify(reply.error)}\n\n`);
+  else res.write(`event: done\ndata: ${JSON.stringify(reply.done)}\n\n`);
+  return res.end();
+}
 
 beforeAll(async () => {
   stub = http.createServer((req, res) => {
@@ -64,41 +74,39 @@ beforeAll(async () => {
     req.on('data', (c) => { body += c; });
     req.on('end', () => {
       const parsed = body ? JSON.parse(body) : undefined;
-      agroCalls.push({ url: req.url, body: parsed });
-      const [status, payload] = req.url.endsWith('/nlp/classify') ? classifyReply(parsed)
-        : req.url.endsWith('/kb/search') ? searchReply(parsed) : [404, { detail: 'no' }];
+      calls.push({ url: req.url, body: parsed, token: req.headers['x-service-token'],
+                   requestId: req.headers['x-request-id'] });
+      if (req.url === '/api/v1/answer/knowledge') return writeKnowledge(res, knowledgeReply(parsed));
+      const [status, payload] = req.url === '/api/v1/nlp/classify' ? classifyReply(parsed)
+        : req.url === '/api/v1/answer/figures' ? figuresReply(parsed) : [404, { detail: 'no' }];
       res.writeHead(status, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(payload));
+      return res.end(JSON.stringify(payload));
     });
   });
   await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve));
-  process.env.AGRO_SERVICE_URL = `http://127.0.0.1:${stub.address().port}`;
+  process.env.ASSISTANT_SERVICE_URL = `http://127.0.0.1:${stub.address().port}`;
   // One user asks more than the per-minute limit in this file (that limit does work:
   // it is what answered 429 before this line). Read when the routes load.
   process.env.ASSISTANT_RATE_PER_MINUTE = '1000';
   app = require('../src/app');
-  llm = require('../src/utils/llm.client');
   [owner, worker, stranger] = await Promise.all(['landowner', 'worker', 'landowner'].map(makeUser));
 });
 
 beforeEach(() => {
-  agroCalls = [];
-  llmCalls = [];
-  classifyReply = () => [200, { intent: 'kb_question', confidence: 0.93, low_confidence: false,
-                               lang: 'en', features: 'text+embedding', alternatives: [] }];
-  searchReply = () => [200, { query: 'q', rewrites: [], terms: ['aphid'], crops_named: ['wheat'],
-                             mode: 'hybrid', results: [PK_HIT, IN_HIT],
-                             warnings: ['Results from IN are foreign guidance.'] }];
-  llmAnswer = () => 'Spray when there are 15 aphids per tiller [1].';
-  llm.setFakeResponder(({ messages, json }) => {
-    llmCalls.push({ messages, json });
-    if (json) return JSON.stringify({ en: 'wheat aphid control', ur: 'گندم سست تیلا' });
-    return llmAnswer({ messages });
+  calls = [];
+  require('../src/utils/assistant.client').breaker.reset();
+  classifyReply = classify('kb_question');
+  knowledgeReply = () => ({
+    tokens: ['Spray when there are ', '15 aphids per tiller [1].', SAFETY],
+    done: { content: ANSWER + SAFETY, citations: [CITATION], warnings: ['Results from IN are foreign guidance.'],
+            rewrites: ['wheat aphid control', 'گندم سست تیلا'], crops_named: ['wheat'], model: 'test/model',
+            usage: { prompt: 120, completion: 30 } },
   });
+  figuresReply = (body) => [200, { content: body.facts.join('; '), warnings: [], model: 'test/model',
+                                   usage: { prompt: 50, completion: 10 } }];
 });
 
 afterAll(async () => {
-  llm.setFakeResponder(null);
   for (const u of [owner, worker, stranger]) {
     if (u?.id) await pool.query('DELETE FROM users WHERE id = $1', [u.id]);
   }
@@ -117,7 +125,7 @@ describe('conversations', () => {
     expect((await as(stranger).get(`/api/v1/assistant/sessions/${id}/messages`)).status).toBe(404);
     expect((await ask(stranger, id, 'hello')).status).toBe(404);
     expect((await as(stranger).delete(`/api/v1/assistant/sessions/${id}`)).status).toBe(404);
-    expect(agroCalls).toEqual([]);            // refused before anything left the server
+    expect(calls).toEqual([]);            // refused before anything left the server
   });
 
   it('refuses a parcel the user cannot reach', async () => {
@@ -128,59 +136,36 @@ describe('conversations', () => {
 });
 
 describe('a knowledge-base question', () => {
-  it('is rewritten, searched with the rewrites, answered from the passages and stored with citations', async () => {
-    const id = await newSession(owner);
+  it('is answered by the service, and stored with its citations, warnings and model', async () => {
+    const id = await newSession(owner, { cropId: 'wheat' });
     const res = await ask(owner, id, 'How do I control aphids in wheat?');
     expect(res.status).toBe(201);
     const { data } = res.body;
     expect(data.route).toBe('knowledge');
+    expect(data.message.content).toBe(ANSWER + SAFETY);
+    expect(data.citations).toEqual([CITATION]);
+    expect(data.warnings).toEqual(['Results from IN are foreign guidance.']);
+    expect(data.rewrites).toEqual(['wheat aphid control', 'گندم سست تیلا']);
 
-    const search = agroCalls.find((c) => c.url.endsWith('/kb/search'));
-    expect(search.body).toMatchObject({ query: 'How do I control aphids in wheat?',
-                                        rewrites: ['wheat aphid control', 'گندم سست تیلا'] });
-    expect(data.citations).toEqual([expect.objectContaining({
-      n: 1, chunkId: PK_HIT.id, title: PK_HIT.citation.title, pageStart: 14, country: 'PK' })]);
-    expect(data.warnings).toContain('Results from IN are foreign guidance.');
+    const [sent] = knowledgeCalls();
+    expect(sent.body).toEqual({ question: 'How do I control aphids in wheat?', lang: 'en', history: [],
+                                crop_hint: 'wheat', scan: null, symptoms: false, likely: null, search_for: null });
+    expect(sent.token).toBe('test-assistant-token');
 
     const stored = await as(owner).get(`/api/v1/assistant/sessions/${id}/messages`);
     expect(stored.body.data.map((m) => m.role)).toEqual(['user', 'assistant']);
-    expect(stored.body.data[1].citations[0].chunkId).toBe(PK_HIT.id);
+    expect(stored.body.data[1].citations[0].chunkId).toBe(CITATION.chunkId);
     expect(stored.body.data[0]).toMatchObject({ intent: 'kb_question', lang: 'en' });
-  });
-
-  it('never shows the model a dose from a foreign passage', async () => {
-    const id = await newSession(owner);
-    await ask(owner, id, 'aphid spray dose for wheat');
-    const system = systemOf(answerCalls()[0]);
-    expect(system).toContain('thiamethoxam 25 WG at [rate removed: not a Pakistani source]');
-    expect(system).not.toContain('40 g per acre');
-    expect(system).toContain('15 تیلے');           // the Pakistani passage is sent as written
-    expect(system).toContain('Results from IN are foreign guidance.');
-  });
-
-  it('adds the protective-equipment line and the helpline to an answer about spraying', async () => {
-    const id = await newSession(owner);
-    const { data } = (await ask(owner, id, 'aphid spray in wheat')).body;
-    expect(data.message.content).toMatch(/Safety: wear gloves/);
-    expect(data.message.content).toContain('0800-17000');
-  });
-
-  it('flags an answer that cites nothing', async () => {
-    llmAnswer = () => 'Wheat likes cool weather.';
-    const id = await newSession(owner);
-    const { data } = (await ask(owner, id, 'tell me about wheat')).body;
-    expect(data.citations).toEqual([]);
-    expect(data.warnings).toContain('This answer did not cite the knowledge base; treat it with care.');
   });
 
   it('sends earlier turns as history, so a follow-up keeps its subject', async () => {
     const id = await newSession(owner);
     await ask(owner, id, 'How do I control aphids in wheat?');
-    llmCalls = [];
+    calls = [];
     await ask(owner, id, 'and what about rust?');
-    const rewriteCall = llmCalls.find((c) => c.json);
-    expect(rewriteCall.messages.map((m) => m.content)).toEqual(expect.arrayContaining([
-      'How do I control aphids in wheat?', 'and what about rust?']));
+    expect(knowledgeCalls()[0].body.history).toEqual([
+      { role: 'user', content: 'How do I control aphids in wheat?' },
+      { role: 'assistant', content: ANSWER + SAFETY }]);
   });
 
   it('still answers when the classifier is down, as a knowledge question', async () => {
@@ -191,18 +176,65 @@ describe('a knowledge-base question', () => {
     expect(res.body.data.route).toBe('knowledge');
   });
 
-  it('treats a low-confidence intent as a knowledge question', async () => {
-    classifyReply = () => [200, { intent: 'finance', confidence: 0.41, low_confidence: true, lang: 'roman_ur',
-                                 features: 'text+embedding', alternatives: [] }];
+  it('treats a low-confidence intent as a knowledge question, in the language detected', async () => {
+    classifyReply = classify('finance', { confidence: 0.41, low_confidence: true, lang: 'roman_ur' });
     const id = await newSession(owner);
     const { data } = (await ask(owner, id, 'gandum ka kharcha aur spray')).body;
     expect(data.route).toBe('knowledge');
-    expect(systemOf(answerCalls()[0])).toContain('Reply in Roman Urdu');
+    expect(knowledgeCalls()[0].body.lang).toBe('roman_ur');
+  });
+
+  it('stores a failed turn when the model fails mid-answer, and says why', async () => {
+    knowledgeReply = () => ({ tokens: ['Spray'], error: {
+      message: 'The assistant\'s answer was cut off.', code: 'LLM_FAILED', status: 502 } });
+    const id = await newSession(owner);
+    const res = await ask(owner, id, 'How do I control aphids in wheat?');
+    expect(res.status).toBe(502);
+    expect(res.body.message).toBe('The assistant\'s answer was cut off.');
+    const stored = await as(owner).get(`/api/v1/assistant/sessions/${id}/messages`);
+    expect(stored.body.data[1]).toMatchObject({ role: 'assistant', status: 'failed' });
+  });
+
+  it('answers 503 ASSISTANT_NOT_CONFIGURED when the service has no language model', async () => {
+    knowledgeReply = () => [503, { detail: { message: 'The assistant is not configured yet.',
+                                             code: 'LLM_NOT_CONFIGURED' } }];
+    const id = await newSession(owner);
+    const res = await ask(owner, id, 'How do I control aphids?');
+    expect(res.status).toBe(503);
+    expect(res.body.code).toBe('ASSISTANT_NOT_CONFIGURED');
+  });
+
+  it('answers 503 when the service is unreachable', async () => {
+    const before = process.env.ASSISTANT_SERVICE_URL;
+    process.env.ASSISTANT_SERVICE_URL = 'http://127.0.0.1:9';
+    try {
+      const id = await newSession(owner);
+      const res = await ask(owner, id, 'How do I control aphids?');
+      expect(res.status).toBe(503);
+      expect(res.body.message).toBe('The assistant is unavailable. Please try again shortly.');
+    } finally { process.env.ASSISTANT_SERVICE_URL = before; }
+  });
+});
+
+describe('the request id', () => {
+  it('is returned to the client and sent on every call to the service', async () => {
+    const id = await newSession(owner);
+    const res = await ask(owner, id, 'How do I control aphids in wheat?').set('X-Request-ID', 'req-test-0001');
+    expect(res.headers['x-request-id']).toBe('req-test-0001');
+    expect(calls.map((c) => [c.url, c.requestId])).toEqual([
+      ['/api/v1/nlp/classify', 'req-test-0001'], ['/api/v1/answer/knowledge', 'req-test-0001']]);
+  });
+
+  it('is made when the caller sent none or a malformed one', async () => {
+    const id = await newSession(owner);
+    const res = await ask(owner, id, 'hello').set('X-Request-ID', 'bad id with spaces');
+    expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(calls[0].requestId).toBe(res.headers['x-request-id']);
   });
 });
 
 describe('streaming', () => {
-  it('sends meta, the answer in tokens, then done with the envelope', async () => {
+  it('sends meta, the service\'s tokens as they come, then done with the envelope', async () => {
     const id = await newSession(owner);
     const res = await ask(owner, id, 'How do I control aphids in wheat?')
       .set('Accept', 'text/event-stream')
@@ -214,11 +246,12 @@ describe('streaming', () => {
       return { event: ev.slice(7), data: JSON.parse(data.slice(6)) };
     });
     expect(events[0]).toMatchObject({ event: 'meta', data: { route: 'knowledge', lang: 'en' } });
-    const text = events.filter((e) => e.event === 'token').map((e) => e.data.text).join('');
+    const tokens = events.filter((e) => e.event === 'token').map((e) => e.data.text);
+    expect(tokens).toEqual(['Spray when there are ', '15 aphids per tiller [1].', SAFETY]);
     const done = events[events.length - 1];
     expect(done.event).toBe('done');
     expect(done.data.success).toBe(true);
-    expect(text.trim()).toBe(done.data.data.message.content);
+    expect(tokens.join('')).toBe(done.data.data.message.content);
   });
 
   it('refuses with a normal JSON error before anything is streamed', async () => {
@@ -229,24 +262,21 @@ describe('streaming', () => {
 });
 
 describe('routes that need no knowledge base', () => {
-  it('greets without a model call or a search', async () => {
-    classifyReply = () => [200, { intent: 'greeting', confidence: 0.97, low_confidence: false, lang: 'ur',
-                                 features: 'text+embedding', alternatives: [] }];
+  it('greets without an answer call', async () => {
+    classifyReply = classify('greeting', { lang: 'ur' });
     const id = await newSession(owner);
     const { data } = (await ask(owner, id, 'السلام علیکم')).body;
     expect(data.route).toBe('greeting');
     expect(data.message.content).toMatch(/^السلام علیکم/);
-    expect(llmCalls).toEqual([]);
-    expect(agroCalls.map((c) => c.url)).toEqual(['/api/v1/nlp/classify']);
+    expect(calls.map((c) => c.url)).toEqual(['/api/v1/nlp/classify']);
   });
 
   it('declines an off-topic question in the user\'s language', async () => {
-    classifyReply = () => [200, { intent: 'out_of_scope', confidence: 0.9, low_confidence: false,
-                                 lang: 'roman_ur', features: 'text+embedding', alternatives: [] }];
+    classifyReply = classify('out_of_scope', { lang: 'roman_ur' });
     const id = await newSession(owner);
     const { data } = (await ask(owner, id, 'cricket match ka score')).body;
     expect(data.message.content).toMatch(/^Main sirf kheti bari/);
-    expect(llmCalls).toEqual([]);
+    expect(calls.map((c) => c.url)).toEqual(['/api/v1/nlp/classify']);
   });
 });
 
@@ -256,30 +286,31 @@ describe('the farm\'s own figures (FE-7)', () => {
                     remainingPkr: 75000, byCategory: [{ category: 'fertilizer', amountPkr: 60000, pct: 48 }] };
   let spy;
   beforeEach(() => {
-    classifyReply = () => [200, { intent: 'finance', confidence: 0.95, low_confidence: false, lang: 'en',
-                                 features: 'text+embedding', alternatives: [] }];
+    classifyReply = classify('finance');
     spy = jest.spyOn(finance, 'summary').mockResolvedValue(SUMMARY);
   });
   afterEach(() => spy.mockRestore());
 
-  it('gives the model only the recorded figures, and keeps an answer that copies them', async () => {
-    llmAnswer = () => 'You have spent PKR 125,000 of PKR 200,000, so 63% of the budget is used.';
+  it('sends the service only the recorded figures, and stores its checked answer', async () => {
+    figuresReply = () => [200, { content: 'You have spent PKR 125,000 of PKR 200,000 (63%).', warnings: [],
+                                 model: 'test/model', usage: { prompt: 50, completion: 10 } }];
     const id = await newSession(owner);
     const { data } = (await ask(owner, id, 'How much of my budget is used?')).body;
     expect(data.route).toBe('figures');
-    const system = systemOf(answerCalls()[0]);
-    expect(system).toContain('Approved spending: PKR 125,000');
-    expect(system).toContain('Budget used: 63%');
-    expect(data.message.content).toBe(llmAnswer());
-    expect(agroCalls.some((c) => c.url.endsWith('/kb/search'))).toBe(false);
+    const [sent] = callsTo('/answer/figures');
+    expect(sent.body).toMatchObject({ question: 'How much of my budget is used?', lang: 'en', topic: 'finances' });
+    expect(sent.body.facts).toEqual(expect.arrayContaining(['Approved spending: PKR 125,000', 'Budget used: 63%']));
+    expect(data.message.content).toBe('You have spent PKR 125,000 of PKR 200,000 (63%).');
+    expect(knowledgeCalls()).toEqual([]);
   });
 
-  it('replaces an answer that states a number not in the records with the records', async () => {
-    llmAnswer = () => 'You have spent about PKR 130,000.';
+  it('passes on the service\'s warning when it fell back to the figures', async () => {
+    figuresReply = (body) => [200, { content: body.facts.map((f) => `• ${f}`).join('\n'),
+                                     warnings: ['The figures are shown as recorded, not rephrased.'],
+                                     model: 'test/model', usage: {} }];
     const id = await newSession(owner);
     const { data } = (await ask(owner, id, 'How much have I spent?')).body;
     expect(data.message.content).toContain('• Approved spending: PKR 125,000');
-    expect(data.message.content).not.toContain('130,000');
     expect(data.warnings).toEqual(['The figures are shown as recorded, not rephrased.']);
   });
 
@@ -288,40 +319,36 @@ describe('the farm\'s own figures (FE-7)', () => {
     const { data } = (await ask(worker, id, 'How much of the budget is used?')).body;
     expect(data.message.content).toMatch(/shown to the landowner and the manager/);
     expect(spy).not.toHaveBeenCalled();
-    expect(llmCalls).toEqual([]);
+    expect(calls.map((c) => c.url)).toEqual(['/api/v1/nlp/classify']);
   });
 });
 
 describe('guided diagnosis (FE-5)', () => {
-  beforeEach(() => {
-    classifyReply = () => [200, { intent: 'diagnosis', confidence: 0.96, low_confidence: false, lang: 'en',
-                                 features: 'text+embedding', alternatives: [], crops: ['wheat'] }];
-  });
-  const classifyCalls = () => agroCalls.filter((c) => c.url.endsWith('/nlp/classify'));
+  beforeEach(() => { classifyReply = classify('diagnosis', { crops: ['wheat'] }); });
+  const classifyCalls = () => callsTo('/nlp/classify');
 
-  it('asks one question per turn, then answers the cause from the knowledge base', async () => {
+  it('asks one question per turn, then has the service answer the cause', async () => {
     const id = await newSession(owner);
     const first = (await ask(owner, id, 'My wheat leaves have yellow powder on them')).body.data;
     expect(first.route).toBe('diagnosis');
     expect(first.diagnosis.id).toBe('what_seen');
     expect(first.diagnosis.options).toHaveLength(4);
     expect(first.message.content).toContain('1. Yellow or orange powder');
-    expect(llmCalls).toEqual([]);                     // the engine asks, not the model
+    expect(knowledgeCalls()).toEqual([]);             // the engine asks, not the model
 
-    agroCalls = [];
+    calls = [];
     const second = (await ask(owner, id, '1')).body.data;
     expect(classifyCalls()).toEqual([]);              // "1" is an answer, not a new question
     expect(second.diagnosis.id).toBe('rust_pattern');
 
     const third = (await ask(owner, id, '1')).body.data;
     expect(third.diagnosed).toEqual({ crop: 'wheat', cause: 'yellow_rust', name: 'yellow (stripe) rust' });
-    const search = agroCalls.find((c) => c.url.endsWith('/kb/search'));
-    expect(search.body).toMatchObject({ query: 'wheat yellow rust control',
-                                        rewrites: ['گندم کی زرد کنگی کا انسداد'] });
-    expect(systemOf(answerCalls()[0])).toContain('the likely cause is yellow (stripe) rust');
-    expect(third.citations[0].chunkId).toBe(PK_HIT.id);
+    expect(knowledgeCalls()[0].body).toMatchObject({
+      symptoms: true, likely: 'yellow (stripe) rust',
+      search_for: { query: 'wheat yellow rust control', rewrites: ['گندم کی زرد کنگی کا انسداد'] } });
+    expect(third.citations[0].chunkId).toBe(CITATION.chunkId);
 
-    agroCalls = [];
+    calls = [];
     await ask(owner, id, '1');                        // the diagnosis is over: classified anew
     expect(classifyCalls()).toHaveLength(1);
   });
@@ -329,8 +356,7 @@ describe('guided diagnosis (FE-5)', () => {
   it('drops the diagnosis when the farmer asks something else', async () => {
     const id = await newSession(owner);
     await ask(owner, id, 'my wheat is turning yellow');
-    classifyReply = () => [200, { intent: 'kb_question', confidence: 0.9, low_confidence: false, lang: 'en',
-                                 features: 'text+embedding', alternatives: [], crops: ['wheat'] }];
+    classifyReply = classify('kb_question', { crops: ['wheat'] });
     const { data } = (await ask(owner, id, 'When should wheat be sown?')).body;
     expect(data.route).toBe('knowledge');
     const { rows } = await pool.query('SELECT state FROM assistant_sessions WHERE id = $1', [id]);
@@ -338,13 +364,12 @@ describe('guided diagnosis (FE-5)', () => {
   });
 
   it('falls back to a knowledge-base answer for a crop with no key', async () => {
-    classifyReply = () => [200, { intent: 'diagnosis', confidence: 0.9, low_confidence: false, lang: 'en',
-                                 features: 'text+embedding', alternatives: [], crops: ['onion'] }];
+    classifyReply = classify('diagnosis', { crops: ['onion'] });
     const id = await newSession(owner);
     const { data } = (await ask(owner, id, 'my onion leaves have purple spots')).body;
     expect(data.route).toBe('diagnosis');
     expect(data.diagnosis).toBeNull();
-    expect(systemOf(answerCalls()[0])).toContain('The farmer describes symptoms');
+    expect(knowledgeCalls()[0].body).toMatchObject({ symptoms: true, search_for: null });
   });
 });
 
@@ -375,8 +400,19 @@ describe('limits', () => {
       const res = await ask(owner, id, 'How do I control aphids?');
       expect(res.status).toBe(503);
       expect(res.body.code).toBe('ASSISTANT_DISABLED');
-      expect(llmCalls).toEqual([]);
+      expect(calls).toEqual([]);
     } finally { spy.mockRestore(); }
+  });
+
+  it('answers 503 with a code when the service token is not set', async () => {
+    const before = process.env.ASSISTANT_SERVICE_TOKEN;
+    process.env.ASSISTANT_SERVICE_TOKEN = '';
+    try {
+      const id = await newSession(owner);
+      const res = await ask(owner, id, 'How do I control aphids?');
+      expect(res.status).toBe(503);
+      expect(res.body.code).toBe('ASSISTANT_NOT_CONFIGURED');
+    } finally { process.env.ASSISTANT_SERVICE_TOKEN = before; }
   });
 
   it('validates the question before anything else', async () => {

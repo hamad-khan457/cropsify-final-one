@@ -10,7 +10,7 @@ import json
 import pytest
 
 from app.services import kb_embed, nlp
-from tests.test_admin import API, client, kb  # noqa: F401
+from tests.harness import API
 
 
 def _real_model_or_skip():

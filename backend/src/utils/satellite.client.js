@@ -15,6 +15,9 @@
  * pollSatellite, which marks the parcel `retry` (tried again after 6 h). The
  * messages are written for the reader of satellite_parcel_status.last_error.
  */
+const { createBreaker } = require('./circuitBreaker');
+const { withRequestId } = require('./requestContext');
+
 const TIMEOUT_MS = parseInt(process.env.SATELLITE_SERVICE_TIMEOUT_MS || '60000', 10);
 // When the service fetches the imagery itself: Earth Search downloads tiles at
 // ~80 s a pass over a slow link, and a parcel can have several passes.
@@ -72,18 +75,27 @@ function describe(payload) {
   return null;
 }
 
+// After 5 consecutive failures, calls fail at once for 30 s (utils/circuitBreaker):
+// the satellite job then marks the parcel `retry` without waiting on a dead service.
+const breaker = createBreaker('satellite analysis service', {
+  unavailableMessage: 'The satellite analysis service is unavailable. Please try again shortly.' });
+
 /**
  * Call the service. Resolves the parsed JSON body on 2xx; rejects with an Error
- * carrying `statusCode` otherwise — unreachable 503, rejected token or 5xx 502
- * (with the service's reason when it gave one, e.g. the imagery source failing),
- * other 4xx pass the service's reason through.
+ * carrying `statusCode` otherwise — unreachable (or an open circuit breaker) 503,
+ * rejected token or 5xx 502 (with the service's reason when it gave one, e.g. the
+ * imagery source failing), other 4xx pass the service's reason through.
  *
  * `fetchesImagery` gives the call the long timeout the imagery download needs.
  */
-async function satelliteRequest(method, path, body, { fetchesImagery = false } = {}) {
+function satelliteRequest(method, path, body, options = {}) {
+  return breaker.run(() => callSatellite(method, path, body, options));
+}
+
+async function callSatellite(method, path, body, { fetchesImagery = false } = {}) {
   const url = `${baseUrl()}/api/v1${path}`;
   const payload = body === undefined ? undefined : JSON.stringify(body);
-  const headers = { 'Content-Type': 'application/json', 'X-Service-Token': token() };
+  const headers = withRequestId({ 'Content-Type': 'application/json', 'X-Service-Token': token() });
   if (payload !== undefined) headers['Content-Length'] = Buffer.byteLength(payload);
   let res;
   try {
@@ -131,4 +143,4 @@ async function health() {
   return res.json();
 }
 
-module.exports = { satelliteRequest, health };
+module.exports = { satelliteRequest, health, breaker };

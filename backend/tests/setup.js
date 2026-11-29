@@ -23,9 +23,11 @@ process.env.DB_PASSWORD = process.env.TEST_DB_PASSWORD || process.env.DB_PASSWOR
 // as long as signing and verifying use the same one.
 process.env.JWT_ACCESS_SECRET  = process.env.JWT_ACCESS_SECRET  || 'test_access_secret';
 process.env.JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'test_refresh_secret';
-// The assistant's language model: always the deterministic stand-in. A real
-// OPENROUTER_API_KEY in .env must never turn a test run into paid API calls.
-process.env.ASSISTANT_LLM = 'fake';
+// The assistant microservice: the assistant tests start a stub of it and point
+// ASSISTANT_SERVICE_URL there; elsewhere a closed port, so nothing reaches a real
+// service (or, through it, a paid language model).
+process.env.ASSISTANT_SERVICE_URL = 'http://127.0.0.1:9';
+process.env.ASSISTANT_SERVICE_TOKEN = 'test-assistant-token';
 // CNIC encryption (NFR-S3). The .env key wins when present, so rows the dev API
 // wrote stay readable; otherwise a fixed throwaway key.
 process.env.PII_ENCRYPTION_KEY = process.env.PII_ENCRYPTION_KEY || Buffer.alloc(32, 7).toString('base64');

@@ -7,8 +7,3 @@ alembic>=1.13,<2.0
 # The wheat yield model (artifacts/wheat/) is a LightGBM booster; numpy builds its rows.
 lightgbm>=4.3,<5.0
 numpy>=1.26,<3.0
-# The assistant's knowledge base: multilingual passage embeddings (intfloat/multilingual-e5-small)
-# for meaning-based search, and the intent/language classifier. torch comes from the CPU-only
-# index in the Dockerfile; install it first the same way locally (README).
-sentence-transformers>=3.0,<6.0
-scikit-learn>=1.4,<2.0

@@ -1,16 +1,21 @@
 /**
  * The AI assistant (SRS Module 9): one conversation turn at a time.
  *
- *   1. classify    the agro service's trained classifier: intent and language
+ * The NLP and RAG work runs in the assistant microservice (ml/assistant-service,
+ * utils/assistant.client); this module keeps what needs the user's records:
+ *
+ *   1. classify    the service's trained classifier: intent and language
  *                  (ur / roman_ur / en). Below 0.5 confidence the turn is treated as
  *                  a knowledge-base question - the route that can do least harm.
  *   2. route       greeting / out_of_scope          canned reply, no model call
  *                  farm_status, finance, market_price the farm's own figures (FE-3, FE-7),
- *                                                   phrased by the model, numbers checked
- *                  kb_question, diagnosis           rewrite -> hybrid search -> grounded,
- *                                                   cited answer (FE-4), streamed
- *   3. enforce     doses only from Pakistani passages, the safety line on anything
- *                  about spraying, citations kept as snapshots (assistant.prompt)
+ *                                                   read here, phrased by the service,
+ *                                                   every number checked there
+ *                  kb_question, diagnosis           the service's rewrite -> hybrid search
+ *                                                   -> grounded, cited answer (FE-4), streamed;
+ *                                                   the guided diagnosis engine is here
+ *   3. enforce     (in the service) doses only from Pakistani passages, the safety line
+ *                  on anything about spraying, citations as snapshots
  *   4. store       both turns, with intent, citations, warnings, model and latency
  *
  * The conversation, its parcel and its state are the server's: a session another
@@ -19,15 +24,13 @@
 const repo = require('./assistant.repository');
 const prompt = require('./assistant.prompt');
 const context = require('./assistant.context');
-const llm = require('../../utils/llm.client');
-const { agroRequest } = require('../../utils/agro.client');
+const assistant = require('../../utils/assistant.client');
 const { assertParcelAccess } = require('../parcels/parcel.access');
 const settings = require('../settings/settings.service');
 const diagnosis = require('./assistant.diagnosis');
 
 const LOW_CONFIDENCE = 0.5;
 const HISTORY_TURNS = 8;
-const PASSAGES = 6;
 const DAILY_LIMIT = () => parseInt(process.env.ASSISTANT_DAILY_LIMIT || '100', 10);
 const FIGURE_ROLES = new Set(['landowner', 'manager']);
 
@@ -62,7 +65,7 @@ async function archiveSession(user, sessionId) {
 }
 
 // ---------------------------------------------------------------------------
-// Calls to the agro service (classifier, search) - each degrades, never fails the turn
+// The classifier - degrades, never fails the turn
 // ---------------------------------------------------------------------------
 
 const urduShare = (text) => {
@@ -72,42 +75,11 @@ const urduShare = (text) => {
 
 async function classify(text) {
   try {
-    const { data } = await agroRequest('POST', '/nlp/classify', { body: { text }, timeoutMs: 8000 });
-    return data;
+    return await assistant.assistantRequest('POST', '/nlp/classify', { body: { text }, timeoutMs: 8000 });
   } catch (err) {
     console.error('[assistant] classifier unavailable:', err.message);
     return { intent: 'kb_question', confidence: 0, low_confidence: true,
              lang: urduShare(text) >= 0.5 ? 'ur' : 'en', features: 'none' };
-  }
-}
-
-async function searchKnowledge(query, rewrites) {
-  try {
-    const { data } = await agroRequest('POST', '/kb/search', {
-      body: { query, rewrites: rewrites || undefined, limit: PASSAGES }, timeoutMs: 15000 });
-    return data;
-  } catch (err) {
-    if (err.statusCode === 422) return { results: [], warnings: [] };   // only filler words
-    throw Object.assign(new Error('The knowledge base is unavailable. Please try again shortly.'),
-      { statusCode: 503, expose: true });
-  }
-}
-
-/** The English and Urdu search phrasings of this turn, or none if the call fails. */
-async function rewrite(text, history, cropHint) {
-  try {
-    const out = await llm.chat({
-      purpose: 'rewrite', json: true, maxTokens: 120, temperature: 0,
-      messages: [
-        { role: 'system', content: prompt.rewritePrompt({ cropHint }) },
-        ...history.slice(-4).map((m) => ({ role: m.role, content: m.content.slice(0, 500) })),
-        { role: 'user', content: text },
-      ],
-    });
-    return prompt.parseRewrite(out.text);
-  } catch (err) {
-    console.error('[assistant] rewrite failed, searching the question as asked:', err.message);
-    return null;
   }
 }
 
@@ -125,7 +97,7 @@ async function assertAllowed(user) {
     throw Object.assign(new Error('The assistant is switched off by the administrator.'),
       { statusCode: 503, expose: true, details: { code: 'ASSISTANT_DISABLED' } });
   }
-  if (!llm.configured()) {
+  if (!assistant.configured()) {
     throw Object.assign(new Error('The assistant is not configured yet.'),
       { statusCode: 503, expose: true, details: { code: 'ASSISTANT_NOT_CONFIGURED' } });
   }
@@ -145,58 +117,54 @@ async function loadScan(user, scanId) {
            confidencePct: Math.round(scan.confidence), lowConfidence: scan.confidence < threshold };
 }
 
-/** Knowledge base: rewrite, search, answer from the passages. Streams. */
+const turnsFor = (history) => history
+  .filter((m) => m.role === 'user' || m.role === 'assistant')
+  .map((m) => ({ role: m.role, content: String(m.content).slice(0, 8000) }));
+
+/** The scan as the service reads it: the label and confidence, nothing that identifies the user. */
+const scanFor = (scan) => scan && {
+  label: scan.label, status: scan.status, disease: scan.disease || null,
+  confidence_pct: scan.confidencePct, low_confidence: Boolean(scan.lowConfidence),
+};
+
+/** The service's errors, with this API's codes: a model not configured is ASSISTANT_NOT_CONFIGURED. */
+function fromService(err) {
+  if (err.code === 'LLM_NOT_CONFIGURED') {
+    return Object.assign(new Error('The assistant is not configured yet.'),
+      { statusCode: 503, expose: true, details: { code: 'ASSISTANT_NOT_CONFIGURED' } });
+  }
+  return err;
+}
+
 /**
- * Knowledge base: rewrite, search, answer from the passages. Streams. `searchFor`
- * replaces the rewrite with a known search (a concluded diagnosis's cause).
+ * Knowledge base: the service rewrites, searches and answers from the passages,
+ * streamed. `searchFor` replaces the rewrite with a known search (a concluded
+ * diagnosis's cause).
  */
 async function answerFromKnowledge({ text, lang, history, session, scan, symptoms, likely, searchFor,
   onToken }) {
-  const query = searchFor?.query
-    || (scan && scan.status !== 'healthy' ? `${scan.disease || scan.label} ${text}` : text);
-  const rewrites = searchFor ? searchFor.rewrites : await rewrite(query, history, session.crop_id);
-  const search = await searchKnowledge(query, rewrites);
-  const hits = search.results || [];
-  const warnings = [...(search.warnings || [])];
-
-  const system = prompt.knowledgePrompt({ lang, hits, warnings, diagnosis: symptoms, likely, scan });
-  const out = await llm.chat({
-    messages: [
-      { role: 'system', content: system },
-      ...history.map((m) => ({ role: m.role, content: m.content })),
-      { role: 'user', content: text },
-    ],
-    onToken,
-  });
-
-  const cited = prompt.citedNumbers(out.text, hits.length);
-  const citations = cited.map((n) => prompt.citationOf(hits[n - 1], n));
-  if (hits.length && !cited.length) {
-    warnings.push('This answer did not cite the knowledge base; treat it with care.');
-  }
-  const pesticide = prompt.mentionsPesticides(out.text, ...cited.map((n) => hits[n - 1].content));
-  let content = out.text.trim();
-  if (pesticide) {
-    const safe = prompt.withSafety(content, lang, { force: true });
-    if (safe !== content && onToken) onToken(safe.slice(content.length));
-    content = safe;
-  }
-  return { content, citations, warnings, model: out.model, usage: out.usage,
-           rewrites: rewrites || [], crops: search.crops_named || [] };
+  let out;
+  try {
+    out = await assistant.assistantStream('/answer/knowledge', {
+      question: text, lang, history: turnsFor(history), crop_hint: session.crop_id || null,
+      scan: scanFor(scan), symptoms: Boolean(symptoms), likely: likely || null,
+      search_for: searchFor ? { query: searchFor.query, rewrites: searchFor.rewrites || [] } : null,
+    }, { onToken });
+  } catch (err) { throw fromService(err); }
+  return { content: out.content, citations: out.citations, warnings: out.warnings, model: out.model,
+           usage: out.usage || {}, rewrites: out.rewrites || [], crops: out.crops_named || [] };
 }
 
-/** The farm's own figures, phrased by the model; replaced by the figures if it changed a number. */
+/** The farm's own figures, phrased by the service; replaced by the figures if it changed a number. */
 async function answerFromFigures({ text, lang, topic, facts, onToken }) {
-  const out = await llm.chat({
-    messages: [{ role: 'system', content: prompt.factsPrompt({ lang, facts, topic }) },
-               { role: 'user', content: text }],
-    maxTokens: 400,
-  });
-  const faithful = prompt.numbersAreFromFacts(out.text, facts);
-  const content = faithful ? out.text.trim() : facts.map((f) => `• ${f}`).join('\n');
-  if (onToken) onToken(content);          // checked before it is shown, so not streamed
-  return { content, citations: [], model: out.model, usage: out.usage,
-           warnings: faithful ? [] : ['The figures are shown as recorded, not rephrased.'] };
+  let out;
+  try {
+    out = await assistant.assistantRequest('POST', '/answer/figures',
+      { body: { question: text, lang, topic, facts } });
+  } catch (err) { throw fromService(err); }
+  if (onToken) onToken(out.content);          // checked before it is shown, so not streamed
+  return { content: out.content, citations: [], model: out.model, usage: out.usage || {},
+           warnings: out.warnings || [] };
 }
 
 /**

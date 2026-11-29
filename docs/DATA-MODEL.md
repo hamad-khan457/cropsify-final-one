@@ -1,8 +1,16 @@
 # Data model
 
-One PostgreSQL 16 database, `cropsify_db`, split into two schemas owned by two roles.
-Source of truth: `backend/migrations/*.sql` (schema `public`) and
-`cropsify-agro-service/alembic/versions/*.py` (schema `agro_kb`). This file is the map, not the authority.
+One PostgreSQL 16 server with **a database per service**, each owned by its service's role
+(`postgres/init/10-service-databases.sh`):
+
+| Database · schema | Owner | Source of truth |
+|---|---|---|
+| `cropsify_db` · `public` | Node API | `backend/migrations/*.sql` |
+| `cropsify_agro` · `agro_kb` | agro service, role `agro_kb` | `cropsify-agro-service/alembic/versions/*.py` |
+| `cropsify_assistant` · `assistant_kb` | assistant service, role `assistant_kb` | `ml/assistant-service/alembic/versions/*.py` |
+
+No service reads another's database; data crosses only through the APIs. This file is the map, not the
+authority.
 
 ## `public` — owned by the Node API
 
@@ -311,7 +319,7 @@ counted from these rows.
 
 No tables for disease knowledge. See [SRS-COVERAGE.md](SRS-COVERAGE.md).
 
-## `agro_kb` — owned by the agro service
+## `agro_kb` (database `cropsify_agro`) — owned by the agro service
 
 Defined in `cropsify-agro-service/app/tables.py` (SQLAlchemy Core, no ORM).
 
@@ -329,18 +337,30 @@ Defined in `cropsify-agro-service/app/tables.py` (SQLAlchemy Core, no ORM).
 | `yield_models` | trained model versions + fitted parameters; one is active |
 | `rotation_rules` | which crop should not follow which |
 | `kb_audit` | append-only admin write log: action, before, after, `admin_user_id` (from the verified JWT), timestamp |
-| `kb_documents` | the AI assistant's sources (M9 FE-4): title, publisher, `country` (search defaults to `PK`), language, edition, `doc_type`, crops, file `sha256`, pages read vs. `pages_missing` by reason, `skip_reason` for a source left out on purpose (migration 0008) |
-| `kb_chunks` | searchable passages: `id` `<slug>:<seq>`, page range, section, `lang`, crop ids, content, `content_hash`, `meta`; generated `tsv` (English stemmed, Urdu `simple`, heading weighted) with GIN indexes on `tsv` and `crops`. Derived data: `scripts/load_knowledge_base.py` replaces a document's passages when its build changes, with a `kb_audit` row |
 | `dataset_meta` | dataset version and provenance |
+
+The assistant's `kb_documents` and `kb_chunks` were here until migration 0010 dropped them: they moved to
+the assistant service's own database (below).
 
 **Known limitation:** district resolution uses **nearest headquarters point**, not polygon containment —
 `districts.json` says so explicitly and `zones.py` attaches a warning to every such resolution. PostGIS is
 now installed and the `agro_kb` role's `search_path` includes `public`, so replacing this with
 `ST_Contains` over real district polygons is unblocked.
 
+## `assistant_kb` (database `cropsify_assistant`) — owned by the assistant service
+
+Defined in `ml/assistant-service/app/tables.py`; migration `0001` carries the agro service's 0008 and 0009.
+All derived data: `scripts/load_knowledge_base.py` loads it from `data/knowledge_base/` on every start.
+
+| Table | Holds |
+|---|---|
+| `kb_documents` | the AI assistant's sources (M9 FE-4): title, publisher, `country` (search defaults to `PK` and `ZZ`), language, edition, `doc_type`, crops, file `sha256`, pages read vs. `pages_missing` by reason, `skip_reason` for a source left out on purpose |
+| `kb_chunks` | searchable passages: `id` `<slug>:<seq>`, page range, section, `lang`, crop ids, content, `content_hash`, `meta`; generated `tsv` (English stemmed, Urdu `simple`, heading weighted) with GIN indexes on `tsv` and `crops`; `embedding` (`real[]`, 384 floats from multilingual-e5-small) and the `embedding_model` that made it |
+| `kb_loads` | what each load changed: `action` (`import` / `delete`), `document_slug`, before and after (passage count, file hash), time |
+
 ## Conventions
 
-- **UUID primary keys** in `public` (`gen_random_uuid()`); integer keys in `agro_kb`.
+- **UUID primary keys** in `public` (`gen_random_uuid()`); integer keys in `agro_kb` and `assistant_kb`.
 - **`TIMESTAMPTZ`, always UTC, always server-generated.** Never accept a client timestamp.
 - **`DECIMAL` for anything measured or monetary** — never float. The `pg` driver returns DECIMAL as a
   **string**, so every Dart model puts numbers through `_d()` / `double.tryParse` and JS code uses

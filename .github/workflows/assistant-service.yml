@@ -1,0 +1,60 @@
+# The AI assistant microservice (ml/assistant-service/): classifier, knowledge base
+# and RAG, with the fake language model, so no test makes a paid call. Its own
+# database and role, then the Docker image. Runs only when the service changes.
+name: assistant-service
+
+on:
+  push:
+    paths: ["ml/assistant-service/**", ".github/workflows/assistant-service.yml"]
+  pull_request:
+    paths: ["ml/assistant-service/**", ".github/workflows/assistant-service.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: ml/assistant-service
+    env:
+      DATABASE_URL: postgresql+psycopg://assistant_kb:assistant_ci@127.0.0.1:5432/cropsify_assistant
+      LLM_PROVIDER: fake
+    steps:
+      - uses: actions/checkout@v4
+      - name: Its own database and role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -c "CREATE ROLE assistant_kb LOGIN PASSWORD 'assistant_ci'"
+          psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE cropsify_assistant OWNER assistant_kb"
+          psql -h 127.0.0.1 -U postgres -d cropsify_assistant \
+            -c "CREATE SCHEMA assistant_kb AUTHORIZATION assistant_kb" \
+            -c "CREATE SCHEMA assistant_kb_test AUTHORIZATION assistant_kb"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ml/assistant-service/requirements*.txt
+      - name: Dependencies (CPU-only torch first, as in the Dockerfile)
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install -r requirements-dev.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-multilingual-e5-small
+      - run: pytest -q
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cropsify-assistant-service ml/assistant-service

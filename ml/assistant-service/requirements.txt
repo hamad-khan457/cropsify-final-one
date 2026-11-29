@@ -1,0 +1,14 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+pydantic>=2.7,<3.0
+sqlalchemy>=2.0,<3.0
+psycopg[binary]>=3.1,<4.0
+alembic>=1.13,<2.0
+numpy>=1.26,<3.0
+# The language model (OpenRouter or Ollama), streamed.
+httpx>=0.27,<1.0
+# Multilingual passage embeddings (intfloat/multilingual-e5-small) for meaning-based search,
+# and the intent/language classifier. torch comes from the CPU-only index in the Dockerfile;
+# install it first the same way locally (README).
+sentence-transformers>=3.0,<6.0
+scikit-learn>=1.4,<2.0

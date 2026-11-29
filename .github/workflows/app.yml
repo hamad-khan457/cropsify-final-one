@@ -1,0 +1,25 @@
+# The Flutter app (cropsify/): static analysis and the unit and widget tests.
+name: app
+
+on:
+  push:
+    paths: ["cropsify/**", ".github/workflows/app.yml"]
+  pull_request:
+    paths: ["cropsify/**", ".github/workflows/app.yml"]
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cropsify
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.24.5"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test

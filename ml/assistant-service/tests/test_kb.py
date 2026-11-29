@@ -1,7 +1,7 @@
 """The assistant's knowledge base: the loader, the search and its warnings.
 
-Database tests run against the throwaway test schema tests/test_admin.py resets,
-migrates and seeds, with a small corpus written here - so every expected hit is known.
+Database tests run against the throwaway test schema tests/harness.py resets and
+migrates, with a small corpus written here - so every expected hit is known.
 Embeddings come from a deterministic stand-in (hashed bag of words, with a two-word
 Urdu-to-English map so cross-language matching can be tested); one test uses the real
 model when sentence-transformers is installed. The last test checks the real build in
@@ -22,7 +22,7 @@ from app.services import kb_embed
 from app.services.kb_search import _fuse, query_terms
 from scripts.load_knowledge_base import (DATA_DIR, EMBEDDINGS_FILE, CorpusError, export_embeddings,
                                          load, read_corpus, read_precomputed)
-from tests.test_admin import API, audit_rows_since, client, kb, last_audit_id  # noqa: F401
+from tests.harness import API, audit_rows_since, last_audit_id
 
 ROOT = Path(__file__).resolve().parents[1]
 SEARCH = f"{API}/kb/search"
@@ -222,8 +222,7 @@ def test_a_changed_passage_reloads_only_its_document_with_an_audit_row(kb, corpu
     try:
         assert load(kb, write_corpus(tmp_path / "v2", chunks=changed))["loaded"] == ["pk-wheat-guide"]
         rows = audit_rows_since(kb, before)
-        assert [(r.action, r.table_name, r.record_id) for r in rows] == [
-            ("import", "kb_chunks", "pk-wheat-guide")]
+        assert [(r.action, r.document_slug) for r in rows] == [("import", "pk-wheat-guide")]
         assert rows[0].before["chunks"] == rows[0].after["chunks"] == 2
         with kb.connect() as conn:
             text = conn.scalar(select(t.kb_chunks.c.content).where(t.kb_chunks.c.id == "pk-wheat-guide:0002"))
@@ -242,7 +241,7 @@ def test_a_document_dropped_from_the_build_is_removed_with_its_passages(kb, corp
             left = conn.scalar(select(func.count()).select_from(t.kb_chunks)
                                .where(t.kb_chunks.c.document_slug == "pk-wheat-guide"))
         assert left == 0
-        assert [(r.action, r.record_id) for r in audit_rows_since(kb, before)] == [
+        assert [(r.action, r.document_slug) for r in audit_rows_since(kb, before)] == [
             ("delete", "pk-wheat-guide")]
     finally:
         load(kb, corpus)

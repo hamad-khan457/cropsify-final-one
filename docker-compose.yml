@@ -9,9 +9,11 @@ services:
       POSTGRES_DB:       ${DB_NAME:-cropsify}
       POSTGRES_USER:     ${DB_USER:-cropsify_user}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-cropsify_pass}
-      # Read by postgres/init/10-agro-kb.sql, which creates the agro_kb role and schemas
-      # the first time the volume is created (an existing volume is left alone).
-      AGRO_DB_PASSWORD:  ${AGRO_DB_PASSWORD:-agro_kb_dev_pass}
+      # Read by postgres/init/10-service-databases.sh, which gives each service its own
+      # database and role the first time the volume is created. On an existing volume,
+      # run it by hand (idempotent; see the script).
+      AGRO_DB_PASSWORD:      ${AGRO_DB_PASSWORD:-agro_kb_dev_pass}
+      ASSISTANT_DB_PASSWORD: ${ASSISTANT_DB_PASSWORD:-assistant_kb_dev_pass}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -138,14 +140,12 @@ services:
       AGRO_RECOMMEND_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
       AGRO_ADMIN_TOKEN:     ${AGRO_ADMIN_TOKEN:-dev_agro_admin_token_change_in_prod}
 
-      # AI assistant's language model (OpenRouter). Without a key the assistant answers
-      # 503 ASSISTANT_NOT_CONFIGURED; ASSISTANT_LLM=fake gives canned answers for a demo.
-      OPENROUTER_API_KEY:       ${OPENROUTER_API_KEY:-}
-      ASSISTANT_MODEL:          ${ASSISTANT_MODEL:-openrouter/auto}
-      ASSISTANT_FALLBACK_MODEL: ${ASSISTANT_FALLBACK_MODEL:-}
-      ASSISTANT_REWRITE_MODEL:  ${ASSISTANT_REWRITE_MODEL:-}
-      ASSISTANT_DAILY_LIMIT:    ${ASSISTANT_DAILY_LIMIT:-100}
-      ASSISTANT_LLM:            ${ASSISTANT_LLM:-}
+      # AI assistant microservice (ml/assistant-service): classifier, knowledge base and
+      # the language model. The token must match assistant-service below. The backend
+      # keeps the conversations, the daily limit and the farm's figures.
+      ASSISTANT_SERVICE_URL:   http://assistant-service:8002
+      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:-dev_assistant_token_change_in_prod}
+      ASSISTANT_DAILY_LIMIT:   ${ASSISTANT_DAILY_LIMIT:-100}
 
       # Satellite ML microservice (ml/satellite-service). The token must match
       # SATELLITE_SERVICE_TOKEN on satellite-service below.
@@ -166,6 +166,8 @@ services:
         condition: service_healthy
       satellite-service:
         condition: service_healthy
+      assistant-service:
+        condition: service_healthy
 
   # ── Crop recommendation microservice (FastAPI) ───────────────────────────────
   # Zone feasibility -> yield model -> economics -> ranking. Private: no host port,
@@ -179,7 +181,8 @@ services:
     expose:
       - "8000"
     environment:
-      DATABASE_URL:            postgresql+psycopg://agro_kb:${AGRO_DB_PASSWORD:-agro_kb_dev_pass}@postgres:5432/${DB_NAME:-cropsify}
+      # Its own database (cropsify_agro), reached only with its own role.
+      DATABASE_URL:            postgresql+psycopg://agro_kb:${AGRO_DB_PASSWORD:-agro_kb_dev_pass}@postgres:5432/cropsify_agro
       DATABASE_SCHEMA:         agro_kb
       CACHE_TTL_SECONDS:       ${AGRO_CACHE_TTL_SECONDS:-600}
       RECOMMEND_SERVICE_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
@@ -222,6 +225,51 @@ services:
       # gitignored; empty is fine — the service then uses Earth Search.
       - ./backend/secrets:/srv/secrets:ro
 
+  # ── AI assistant microservice (FastAPI) ──────────────────────────────────────
+  # ml/assistant-service (SRS Module 9): language and intent classifier, hybrid
+  # knowledge-base search, and the RAG answer through the language model. Its own
+  # database (cropsify_assistant). Private: no host port, reached only by the backend.
+  assistant-service:
+    build:
+      context: ./ml/assistant-service
+      dockerfile: Dockerfile
+    container_name: cropsify_assistant_service
+    restart: unless-stopped
+    expose:
+      - "8002"
+    environment:
+      DATABASE_URL:            postgresql+psycopg://assistant_kb:${ASSISTANT_DB_PASSWORD:-assistant_kb_dev_pass}@postgres:5432/cropsify_assistant
+      DATABASE_SCHEMA:         assistant_kb
+      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:-dev_assistant_token_change_in_prod}
+
+      # The language model: openrouter (default) | ollama | fake. Without an
+      # OpenRouter key the assistant answers 503 ASSISTANT_NOT_CONFIGURED; fake gives
+      # canned answers for a demo. ollama needs `docker compose --profile llm up`.
+      LLM_PROVIDER:             ${LLM_PROVIDER:-openrouter}
+      OPENROUTER_API_KEY:       ${OPENROUTER_API_KEY:-}
+      ASSISTANT_MODEL:          ${ASSISTANT_MODEL:-openrouter/auto}
+      ASSISTANT_FALLBACK_MODEL: ${ASSISTANT_FALLBACK_MODEL:-}
+      ASSISTANT_REWRITE_MODEL:  ${ASSISTANT_REWRITE_MODEL:-}
+      OLLAMA_URL:               http://ollama:11434
+      OLLAMA_MODEL:             ${OLLAMA_MODEL:-qwen2.5:7b}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ── Optional self-hosted language model (Ollama) ─────────────────────────────
+  # Starts only with `docker compose --profile llm up`; then set LLM_PROVIDER=ollama.
+  # Pull the model once: docker compose exec ollama ollama pull qwen2.5:7b
+  # It runs on the CPU here (a GPU needs the NVIDIA runtime); expect slow answers.
+  ollama:
+    image: ollama/ollama:0.5.7
+    container_name: cropsify_ollama
+    profiles: ["llm"]
+    restart: unless-stopped
+    expose:
+      - "11434"
+    volumes:
+      - ollama_models:/root/.ollama
+
   # ── React admin panel (nginx) ────────────────────────────────────────────────
   web:
     build:
@@ -238,4 +286,6 @@ services:
 
 volumes:
   pgdata:
+    driver: local
+  ollama_models:
     driver: local

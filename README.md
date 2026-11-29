@@ -35,23 +35,36 @@ Cropsify helps a landowner map their land parcels, get crop recommendations base
 flowchart LR
     phone["Flutter app<br/>(landowner / manager / worker)"]
     web["React admin panel"]
-    api["Node.js API<br/>Express · port 5000"]
-    agro["Agro service<br/>FastAPI · port 8000 (internal)"]
-    db[("PostgreSQL<br/>cropsify_db")]
+    api["Node.js API (gateway)<br/>Express · port 5000"]
+    agro["Agro service<br/>FastAPI · 8000 (internal)"]
+    sat["Satellite service<br/>FastAPI · 8001 (loopback)"]
+    assist["Assistant service<br/>FastAPI · 8002 (internal)"]
+    llm["Language model<br/>OpenRouter or Ollama"]
+    db[("cropsify_db")]
+    dbagro[("cropsify_agro")]
+    dbassist[("cropsify_assistant")]
     tflite["TFLite disease model<br/>(runs on the phone)"]
 
     phone -- "REST + JWT" --> api
     web -- "REST + JWT" --> api
     api -- "service token" --> agro
-    api -- "schema: public" --> db
-    agro -- "schema: agro_kb" --> db
+    api -- "service token" --> sat
+    api -- "service token, SSE" --> assist
+    assist --> llm
+    api --> db
+    agro --> dbagro
+    assist --> dbassist
     phone -.-> tflite
 ```
 
-- **Node.js API** ([backend/](backend/)) is the only entry point for clients. It is a modular monolith: each feature (`auth`, `users`, `admin`, `parcels`, `scan`, `recommendations`, `agro-admin`) has its own `routes → validators → controller → service → repository` layers, with plain SQL through `pg`.
-- **Agro service** ([cropsify-agro-service/](cropsify-agro-service/)) is a separate FastAPI microservice that holds the crop knowledge base and runs the recommendation pipeline. It is not exposed publicly: the Node API checks the user's role and forwards the call with a shared service token. See its own [README](cropsify-agro-service/README.md) for the pipeline in detail.
-- **PostgreSQL** is a single database. The Node API uses the `public` schema; the agro service owns the `agro_kb` schema through its own `agro_kb` database role, created by [postgres/init/10-agro-kb.sql](postgres/init/10-agro-kb.sql) the first time the database volume is created.
+- **Node.js API** ([backend/](backend/)) is the only entry point for clients: the API gateway. Each feature has its own `routes → validators → controller → service → repository` layers, with plain SQL through `pg`. It calls the three AI microservices over internal REST, each through a circuit breaker and with the request's `X-Request-ID`.
+- **Agro service** ([cropsify-agro-service/](cropsify-agro-service/)) holds the crop knowledge base and runs the recommendation pipeline. See its [README](cropsify-agro-service/README.md).
+- **Satellite service** ([ml/satellite-service/](ml/satellite-service/)) fetches Sentinel-2 imagery and finds stressed zones (NDVI/NDMI, DBSCAN). Stateless.
+- **Assistant service** ([ml/assistant-service/](ml/assistant-service/)) is the AI assistant's NLP and RAG: the intent and language classifier, hybrid search over 42 farming guides, and the cited answer from the language model (OpenRouter by default, or a self-hosted Ollama), with the safety rules enforced in code. See its [README](ml/assistant-service/README.md).
+- **A database per service** on one PostgreSQL server: `cropsify_db` (the API), `cropsify_agro` and `cropsify_assistant`, each reached only with its own role. Created by [postgres/init/10-service-databases.sh](postgres/init/10-service-databases.sh).
 - **Disease detection** runs on the phone, so images never leave the device; the API only stores the result.
+
+Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ### Recommendation pipeline
 
@@ -74,32 +87,33 @@ flowchart LR
 │       ├── data/             API client, models, repositories
 │       ├── screens/          UI for landowner, manager and worker roles
 │       └── state/            app-wide state (Provider)
-├── cropsify-agro-service/    FastAPI microservice: crop recommendation, the assistant's knowledge base
-│   │                         (hybrid search) and its intent/language classifier
-│   ├── alembic/              database migrations for the agro_kb schema
+├── cropsify-agro-service/    FastAPI microservice: crop recommendation
+│   ├── alembic/              database migrations for its own database
 │   ├── app/                  routers, services, table definitions
-│   ├── artifacts/            trained models (wheat yield, intent classifier) and evaluation results
-│   ├── data/                 seed data, the built knowledge base, labelled NLP and evaluation sets
+│   ├── artifacts/            the trained wheat yield model
+│   ├── data/                 seed data
 │   └── tests/
 ├── web/                      React admin panel (Vite + Tailwind)
 ├── ml/
 │   ├── model/                disease detection model (TFLite) and its labels
 │   ├── flutter/              Flutter integration code for the model
 │   ├── satellite-service/    FastAPI satellite microservice (Sentinel-2, NDVI/NDMI, DBSCAN zones)
+│   ├── assistant-service/    FastAPI AI assistant microservice: classifier, knowledge base, RAG + LLM
 │   ├── knowledge/            builds the knowledge base and the treatment table from source documents
 │   ├── wheat-model/          wheat yield model files (LightGBM) and weather history
 │   ├── datasets/             official district crop yields (CSV)
 │   └── notebooks/            training notebooks (disease model, wheat and soybean yield)
-├── postgres/init/            database role and schema setup, run on first start
+├── postgres/init/            a database and role per service, run on first start
+├── .github/workflows/        CI: one workflow per component, run when its folder changes
 ├── docs/                     architecture, API, data model, SRS coverage, setup guides
 │   └── design/               Figma UI design file
 ├── tools/repo-index/         repository navigation index tooling
-└── docker-compose.yml        PostgreSQL, API, agro and satellite services, and admin panel
+└── docker-compose.yml        PostgreSQL, API, the three AI services, admin panel (and optional Ollama)
 ```
 
 Not in the repository, kept on the developer's machine: `.env` (secrets; copy `.env.example`),
 `backups/` (database dumps), `documents/` (reports and drafts) and `ml/agentic Ai/` (the source PDFs the
-knowledge base was built from - the built passages are in `cropsify-agro-service/data/knowledge_base/`).
+knowledge base was built from - the built passages are in `ml/assistant-service/data/knowledge_base/`).
 
 ## Tech stack
 
@@ -157,9 +171,14 @@ docker compose up -d --build
 | API | http://localhost:5000/api/v1 (health check: http://localhost:5000/health) |
 | Admin panel | http://localhost:3000 |
 | PostgreSQL | `localhost:5432` (also published on `5433`) |
-| Agro service | internal only, reached through the API |
+| Agro service, assistant service | internal only, reached through the API |
+| Satellite service | `127.0.0.1:8001` (loopback, for host-run tests) |
 
-On start the API applies its migrations and creates the admin account; the agro service runs its migrations and seeds the knowledge base.
+On start the API applies its migrations and creates the admin account; the agro service runs its migrations and seeds the knowledge base; the assistant service runs its migrations and loads the farming guides.
+
+On a database volume created before the services had their own databases, run once (it is idempotent and drops nothing): `docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-service-databases.sh`.
+
+For a self-hosted language model instead of OpenRouter: `docker compose --profile llm up`, set `LLM_PROVIDER=ollama`, and pull the model once with `docker compose exec ollama ollama pull qwen2.5:7b`.
 
 **Admin login (development default):** `admin@cropsify.com` / `Admin@1234`. Override with `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` for any shared or deployed environment.
 
@@ -199,12 +218,15 @@ In VS Code, the launch configurations in [.vscode/launch.json](.vscode/launch.js
 | Variable | Used by | Purpose |
 |---|---|---|
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD` | postgres, API | main database credentials |
-| `AGRO_DB_PASSWORD` | postgres, agro service | password of the `agro_kb` database role |
+| `AGRO_DB_PASSWORD` | postgres, agro service | password of the `agro_kb` role (database `cropsify_agro`) |
+| `ASSISTANT_DB_PASSWORD` | postgres, assistant service | password of the `assistant_kb` role (database `cropsify_assistant`) |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | API | token signing keys |
 | `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | API | token lifetimes (default `15m` / `7d`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | API | outgoing email for OTP and password reset |
 | `OTP_EXPIRES_MINUTES`, `OTP_MAX_ATTEMPTS`, `MAX_FAILED_LOGIN_ATTEMPTS`, `ACCOUNT_LOCK_DURATION_MINUTES` | API | authentication limits |
 | `AGRO_RECOMMEND_TOKEN`, `AGRO_ADMIN_TOKEN` | API, agro service | service-to-service tokens; must be different from each other |
+| `ASSISTANT_SERVICE_TOKEN` | API, assistant service | service-to-service token |
+| `LLM_PROVIDER`, `OPENROUTER_API_KEY`, `ASSISTANT_MODEL`, `OLLAMA_MODEL` | assistant service | the language model: `openrouter` (default), `ollama` or `fake` |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | API | seeded admin account |
 | `FRONTEND_URL` | API | base URL used in password-reset emails |
 | `BACKEND_HOST` | mobile app (`--dart-define`) | API host for physical devices |

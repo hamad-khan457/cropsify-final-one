@@ -8,6 +8,9 @@
  *   AGRO_RECOMMEND_TOKEN   POST /recommend
  *   AGRO_ADMIN_TOKEN       /admin/*
  */
+const { createBreaker } = require('./circuitBreaker');
+const { withRequestId } = require('./requestContext');
+
 const BASE_URL = (process.env.AGRO_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
 const TIMEOUT_MS = parseInt(process.env.AGRO_SERVICE_TIMEOUT_MS || '20000', 10);
 
@@ -31,12 +34,21 @@ function describe(payload) {
   return null;
 }
 
+// After 5 consecutive failures, calls fail at once for 30 s (utils/circuitBreaker).
+const breaker = createBreaker('crop recommendation service', {
+  unavailableMessage: 'The crop recommendation service is unavailable. Please try again shortly.' });
+
 /**
  * Call the service. Resolves `{ status, data }` on 2xx; rejects with an Error
  * carrying `statusCode` otherwise — 4xx pass the service's reason through, a
- * rejected token or a 5xx becomes 502, an unreachable service 503.
+ * rejected token or a 5xx becomes 502, an unreachable service (or an open
+ * circuit breaker) 503. Every call carries the request's X-Request-ID.
  */
-async function agroRequest(method, path, { token, body, query, timeoutMs = TIMEOUT_MS } = {}) {
+function agroRequest(method, path, options = {}) {
+  return breaker.run(() => callAgro(method, path, options));
+}
+
+async function callAgro(method, path, { token, body, query, timeoutMs = TIMEOUT_MS } = {}) {
   const url = new URL(`${BASE_URL}/api/v1${path}`);
   for (const [key, value] of Object.entries(query || {})) {
     if (typeof value === 'string' && value !== '') url.searchParams.set(key, value);
@@ -46,7 +58,7 @@ async function agroRequest(method, path, { token, body, query, timeoutMs = TIMEO
   try {
     res = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json', 'X-Service-Token': token || '' },
+      headers: withRequestId({ 'Content-Type': 'application/json', 'X-Service-Token': token || '' }),
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -78,4 +90,4 @@ async function agroRequest(method, path, { token, body, query, timeoutMs = TIMEO
 const recommendToken = () => process.env.AGRO_RECOMMEND_TOKEN;
 const adminToken = () => process.env.AGRO_ADMIN_TOKEN;
 
-module.exports = { agroRequest, recommendToken, adminToken };
+module.exports = { agroRequest, recommendToken, adminToken, breaker };

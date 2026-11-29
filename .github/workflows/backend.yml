@@ -1,0 +1,63 @@
+# The Node API (backend/): integration tests against a real PostGIS database, with
+# the satellite microservice running beside it (the strategy tests call the real
+# DBSCAN model), then the Docker image. Runs only when backend/ changes.
+name: backend
+
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_DB: cropsify_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_PORT: "5433"
+      TEST_DB_NAME: cropsify_test
+      TEST_DB_USER: postgres
+      TEST_DB_PASSWORD: postgres
+      TEST_SATELLITE_URL: http://127.0.0.1:8001
+      TEST_SATELLITE_TOKEN: ci_satellite_token
+    steps:
+      - uses: actions/checkout@v4
+      - name: Satellite service
+        run: |
+          docker build -t cropsify-satellite ml/satellite-service
+          docker run -d --name satellite -p 127.0.0.1:8001:8001 \
+            -e SATELLITE_SERVICE_TOKEN=ci_satellite_token -e SATELLITE_PROVIDER=off cropsify-satellite
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+        working-directory: backend
+      - name: Migrations, twice (they must be idempotent)
+        working-directory: backend
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: "5433"
+          DB_NAME: cropsify_test
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+        run: npm run migrate && npm run migrate
+      - run: npm test
+        working-directory: backend
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cropsify-backend backend

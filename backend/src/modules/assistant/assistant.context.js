@@ -2,7 +2,7 @@
  * The farmer's own figures for the assistant (SRS M9 FE-3 personalised advice, FE-7
  * financial and market guidance): plain fact lines built from the other modules'
  * services, which apply their own access rules. Rule-based - the language model only
- * phrases these lines, and assistant.prompt checks it copied the numbers.
+ * phrases these lines, and the assistant service checks it copied the numbers.
  */
 const dashboard = require('../dashboard/dashboard.service');
 const finance = require('../finance/finance.service');

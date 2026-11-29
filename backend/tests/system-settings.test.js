@@ -160,7 +160,7 @@ describe('integrations', () => {
     const res = await as(admin).get('/api/v1/admin/settings/integrations');
     expect(res.status).toBe(200);
     const keys = res.body.data.integrations.map((i) => i.key);
-    expect(keys).toEqual(['fcm', 'open_meteo', 'earth_search', 's3', 'openrouter', 'smtp']);
+    expect(keys).toEqual(['fcm', 'open_meteo', 'earth_search', 's3', 'assistant_service', 'smtp']);
     for (const i of res.body.data.integrations) {
       expect(['ok', 'failed', 'missing', 'not_used']).toContain(i.status);
     }

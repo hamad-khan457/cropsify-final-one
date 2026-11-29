@@ -16,12 +16,14 @@ import logging
 from fastapi import FastAPI
 
 from app import config
+from app.request_id import RequestIdMiddleware, configure_logging
 from app.routers import analyse, cluster, health
 
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+configure_logging()   # every line carries the request's X-Request-ID
 
 app = FastAPI(title=config.SERVICE_NAME, version=config.SERVICE_VERSION,
               description="Satellite stress-zone analysis for Cropsify.")
+app.add_middleware(RequestIdMiddleware)
 
 app.include_router(health.router)
 app.include_router(analyse.router, prefix=config.API_PREFIX)

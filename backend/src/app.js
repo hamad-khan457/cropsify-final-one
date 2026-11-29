@@ -38,12 +38,16 @@ const announcementAdminRoutes = require('./modules/announcements/announcement.ad
 const reportAdminRoutes     = require('./modules/reports/report.admin.routes');
 const assistantRoutes       = require('./modules/assistant/assistant.routes');
 const { errorHandler, notFoundHandler } = require('./middleware/error.middleware');
+const { assignRequestId, bindRequestId } = require('./middleware/requestId.middleware');
 const { apiLimiter } = require('./middleware/rateLimiter.middleware');
 
 const app = express();
 
 // Trust Docker/nginx reverse proxy so rate-limiter sees real client IP
 app.set('trust proxy', 1);
+
+// Every request's X-Request-ID, first, so even a rejected request has one.
+app.use(assignRequestId);
 
 // Security & parsing
 app.use(helmet());
@@ -74,9 +78,12 @@ app.use(cors({
 app.use('/api/v1/billing/safepay', billingPublicRoutes);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+// From here on the id is in context, and every service client forwards it.
+app.use(bindRequestId);
 
 if (process.env.NODE_ENV !== 'test') {
-  app.use(morgan('dev'));
+  morgan.token('id', (req) => req.id);
+  app.use(morgan('[:id] :method :url :status :response-time ms'));
 }
 
 // Health check

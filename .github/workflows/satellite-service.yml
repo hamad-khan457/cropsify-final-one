@@ -1,0 +1,48 @@
+# The satellite ML microservice (ml/satellite-service/): stateless; its parity tests
+# compare the clustering with PostGIS, so a PostGIS container runs beside it.
+name: satellite-service
+
+on:
+  push:
+    paths: ["ml/satellite-service/**", ".github/workflows/satellite-service.yml"]
+  pull_request:
+    paths: ["ml/satellite-service/**", ".github/workflows/satellite-service.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_DB: cropsify_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: ml/satellite-service
+    env:
+      TEST_DB_NAME: cropsify_test
+      TEST_DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: PostGIS in the test database
+        env:
+          PGPASSWORD: postgres
+        run: psql -h 127.0.0.1 -p 5433 -U postgres -d cropsify_test -c "CREATE EXTENSION IF NOT EXISTS postgis"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ml/satellite-service/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cropsify-satellite-service ml/satellite-service

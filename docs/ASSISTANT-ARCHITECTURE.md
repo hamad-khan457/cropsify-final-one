@@ -16,25 +16,29 @@ answer and adds the safety rules.
 
 ## 1. The big picture
 
+The assistant is its own microservice, `ml/assistant-service` (FastAPI), one of the three AI services the
+SRS's AI Microservices Layer names. It owns the NLP and the RAG: the classifier, the knowledge base, the
+prompts, the language model and the rules on its answers. The Node backend stays the gateway: it knows who
+is asking and what they may see, and it keeps the conversation.
+
 ```
- ┌──────────────────────┐   HTTPS + JWT    ┌──────────────────────────────┐   private network  ┌───────────────────────────┐
- │  Flutter app         │ ───────────────► │  Node backend (gateway)      │ ─────────────────► │  Agro service (FastAPI)   │
- │  ai_chat_screen      │ ◄─── streamed ── │  modules/assistant           │ ◄───────────────── │  /nlp/classify            │
- │  advisor_tab         │   answer (SSE)   │  - who you are, what you may │                    │  /kb/search (hybrid)      │
- │  AssistantRepository │                  │    see (role, parcel access) │                    │  e5 embedding model (CPU) │
- └──────────────────────┘                  │  - routes the question       │                    └─────────────┬─────────────┘
-                                           │  - safety rules in code      │                                  │
-                                           │  - stores the conversation   │                                  │ reads
-                                           └───────┬──────────────┬───────┘                                  ▼
-                                                   │              │ HTTPS                 ┌───────────────────────────────┐
-                                     reads/writes  │              └─────────────────────► │  OpenRouter (language model)  │
-                                                   ▼                                      │  writes the answer's wording  │
-                     ┌───────────────────────────────────────────────────────────────┐   └───────────────────────────────┘
-                     │  PostgreSQL (one database, two schemas)                       │
-                     │  public:  assistant_sessions, assistant_messages,             │
-                     │           parcels, tasks, expenses, budgets ... (farm data)   │
-                     │  agro_kb: kb_documents, kb_chunks (text + embedding)          │
-                     └───────────────────────────────────────────────────────────────┘
+ ┌──────────────────────┐   HTTPS + JWT    ┌──────────────────────────────┐  private network   ┌────────────────────────────────┐
+ │  Flutter app         │ ───────────────► │  Node backend (gateway)      │  X-Service-Token   │  Assistant service (FastAPI)   │
+ │  ai_chat_screen      │ ◄─── streamed ── │  modules/assistant           │  X-Request-ID      │  /nlp/classify                 │
+ │  advisor_tab         │   answer (SSE)   │  - who you are, what you may │ ─────────────────► │  /answer/knowledge (SSE)       │
+ │  AssistantRepository │                  │    see (role, parcel access) │ ◄── streamed ───── │  /answer/figures               │
+ └──────────────────────┘                  │  - routes the question       │   answer (SSE)     │  /kb/search (hybrid)           │
+                                           │  - diagnosis interview       │                    │  e5 embedding model (CPU)      │
+                                           │  - reads the farm's figures  │                    │  prompts + safety rules        │
+                                           │  - stores the conversation   │                    └───────┬──────────────┬─────────┘
+                                           └───────┬──────────────────────┘                            │ HTTPS        │ reads
+                                                   │ reads/writes                                      ▼              ▼
+                                                   ▼                              ┌────────────────────────┐  ┌──────────────────────────┐
+                     ┌───────────────────────────────────────────────┐            │  OpenRouter, or Ollama │  │  cropsify_assistant (DB) │
+                     │  cropsify_db (the backend's database)          │            │  (self-hosted, option) │  │  kb_documents, kb_chunks │
+                     │  assistant_sessions, assistant_messages,       │            │  writes the wording    │  │  (text + embedding)      │
+                     │  parcels, tasks, expenses, budgets (farm data) │            └────────────────────────┘  └──────────────────────────┘
+                     └───────────────────────────────────────────────┘
 ```
 
 ```mermaid
@@ -42,40 +46,43 @@ flowchart LR
     subgraph Phone["Flutter app"]
         UI["ai_chat_screen / advisor_tab"] --> AS["AppState.sendChat"] --> AR["AssistantRepository"] --> API["ApiService.authPostEvents (SSE)"]
     end
-    subgraph Node["Node backend: modules/assistant"]
-        R["routes + validators<br/>auth, role, rate limit"] --> C["controller<br/>JSON or SSE stream"] --> S["service<br/>classify → route → answer → check → store"]
-        S --> P["assistant.prompt<br/>prompts + safety rules"]
+    subgraph Node["Node backend: modules/assistant (gateway)"]
+        R["routes + validators<br/>auth, role, rate limit"] --> C["controller<br/>JSON or SSE stream"] --> S["service<br/>gate → classify → route → store"]
+        S --> P["assistant.prompt<br/>canned replies"]
         S --> X["assistant.context<br/>farm figures"]
         S --> D["assistant.diagnosis<br/>decision keys"]
         S --> REPO["assistant.repository<br/>SQL"]
-        S --> LLM["utils/llm.client<br/>OpenRouter"]
+        S --> CL["utils/assistant.client<br/>token, request id, circuit breaker"]
     end
-    subgraph Agro["Agro service (Python)"]
+    subgraph Assist["Assistant service (Python, own database)"]
         NLP["/nlp/classify<br/>intent + language + crops"]
-        KB["/kb/search<br/>text + vector + crop, fused"]
+        ANS["/answer/knowledge · /answer/figures<br/>rewrite → search → prompt → model → rules"]
+        KB["hybrid search<br/>text + vector + crop, fused"]
         EMB["e5 model<br/>(in memory)"]
+        LLM["services/llm<br/>OpenRouter · Ollama · fake"]
     end
-    DB[("PostgreSQL")]
-    OR["OpenRouter"]
+    DB[("cropsify_db")]
+    ADB[("cropsify_assistant")]
+    OR["OpenRouter / Ollama"]
     API -->|POST /assistant/sessions/:id/messages| R
-    S -->|"1. what is this?"| NLP
-    S -->|"3. find passages"| KB
-    KB --> EMB
-    LLM -->|"2. rewrite, 4. answer"| OR
+    CL -->|"1. what is this?"| NLP
+    CL -->|"2. answer it"| ANS
+    ANS --> KB --> EMB
+    KB --> ADB
+    ANS --> LLM -->|"rewrite, answer"| OR
     REPO --> DB
     X --> DB
-    KB --> DB
 ```
 
 **Why it is split this way**
 
 | Part | Its job | Why there |
 |---|---|---|
-| **Flutter app** | Shows the conversation as it is written, with sources and choices | Never talks to the agro service or OpenRouter directly; it only knows the backend |
-| **Node backend** | Knows *who* is asking, *what they may see*, and runs the conversation | Users, roles and farm data already live here, and so does every access rule (a worker never sees finances) |
-| **Agro service** | Understands the question and searches the guides | Python is where the machine-learning tools are (scikit-learn, sentence-transformers). It is private: only the backend can reach it |
-| **OpenRouter** | Turns facts into a well-worded answer in the farmer's language | One account reaches many models (Claude, GPT, Gemini), so the model is a setting, not code |
-| **PostgreSQL** | Stores conversations, farm data and the knowledge base | One database the project already runs. The vectors sit in a plain `real[]` column, so no pgvector is needed |
+| **Flutter app** | Shows the conversation as it is written, with sources and choices | Never talks to the assistant service or the model directly; it only knows the backend |
+| **Node backend** | Knows *who* is asking, *what they may see*, and runs the conversation | Users, roles and farm data already live here, and so does every access rule (a worker never sees finances). It sends the service only the question, the earlier turns and, for a figures answer, the figures it read |
+| **Assistant service** | Understands the question, searches the guides, has the model write the answer, and enforces the rules on it | One job, one container: the machine-learning tools (scikit-learn, sentence-transformers, torch) and the model connection live only here. It is private: only the backend can reach it, with a service token |
+| **OpenRouter** (default) or **Ollama** | Turns facts into a well-worded answer in the farmer's language | OpenRouter reaches many models (Claude, GPT, Gemini), so the model is a setting, not code. Ollama runs an open model on your own machine (`docker compose --profile llm up`, `LLM_PROVIDER=ollama`), and falls back to OpenRouter when it fails and a key is set |
+| **Two databases** | `cropsify_db`: conversations and farm data (backend). `cropsify_assistant`: the knowledge base (assistant service) | A database per service: neither can read the other's tables. The vectors sit in a plain `real[]` column, so no pgvector is needed |
 
 ---
 
@@ -89,9 +96,9 @@ sequenceDiagram
     actor F as Farmer
     participant App as Flutter app
     participant N as Node assistant
-    participant A as Agro service
+    participant A as Assistant service
     participant O as OpenRouter
-    participant DB as PostgreSQL
+    participant DB as cropsify_db
 
     F->>App: types the question
     App->>N: POST /assistant/sessions/{id}/messages<br/>Accept: text/event-stream
@@ -99,28 +106,33 @@ sequenceDiagram
     N->>A: /nlp/classify
     A-->>N: kb_question · 0.95 · roman_ur · crops [wheat]
     N-->>App: event: meta (route = knowledge)
-    N->>O: rewrite for search (cheap model, JSON)
-    O-->>N: {"en": "when to irrigate wheat", "ur": "گندم کو پانی کب لگائیں"}
-    N->>A: /kb/search {query, rewrites}
-    A-->>N: 6 passages with document + page, and warnings
-    N->>O: answer ONLY from these numbered passages, in Roman Urdu
-    O-->>N: the answer, word by word
+    N->>A: /answer/knowledge {question, lang, history, crop_hint}
+    A->>O: rewrite for search (cheap model, JSON)
+    O-->>A: {"en": "when to irrigate wheat", "ur": "گندم کو پانی کب لگائیں"}
+    A->>A: hybrid search {query, rewrites}: 6 passages + warnings
+    A->>O: answer ONLY from these numbered passages, in Roman Urdu
+    O-->>A: the answer, word by word
+    A-->>N: event: token ... event: token ...
     N-->>App: event: token ... event: token ...
-    N->>N: check citations [n]; add safety line if spraying
+    A->>A: check citations [n]; add safety line if spraying
+    A-->>N: event: done {content, citations, warnings, model, usage}
     N->>DB: store both turns + citations + warnings
     N-->>App: event: done (the full envelope)
     App-->>F: answer with "Sources" chips
 ```
 
+Every call from the backend carries the same `X-Request-ID`, which the assistant service puts on its log
+lines and forwards to the model, so one question can be followed through every log.
+
 Step by step, in plain words:
 
 1. **Gate.** The backend checks the login, that the conversation belongs to this user (anyone else's gives
    404), the per-minute and daily limits, and the admin's on/off switch.
-2. **Understand.** The agro service's **trained classifier** says what the message is (`kb_question`), how
+2. **Understand.** The assistant service's **trained classifier** says what the message is (`kb_question`), how
    sure it is (0.95), which language it is in (`roman_ur`) and which crop it names (`wheat`). Below 0.5
    confidence, the backend treats the message as a knowledge question, because that route can do least
    harm.
-3. **Rewrite.** A cheap model call turns the question into a short English search and a short Urdu search,
+3. **Rewrite** (in the assistant service, like steps 4 to 6). A cheap model call turns the question into a short English search and a short Urdu search,
    using the earlier messages, so "and its fertilizer?" becomes "wheat fertilizer". This matters because
    most Pakistani guidance in the knowledge base is in Urdu.
 4. **Search.** Hybrid search returns the 6 best passages, each with its document and page, plus warnings
@@ -163,7 +175,7 @@ flowchart TD
 
 ---
 
-## 4. Inside the search (agro service)
+## 4. Inside the search (assistant service)
 
 ```mermaid
 flowchart LR
@@ -281,7 +293,7 @@ flowchart LR
     B --> J["data/knowledge_base/<br/>chunks.jsonl, documents.json,<br/>COVERAGE.md"]
     J --> L["load_knowledge_base.py<br/>(every container start)"]
     E["embeddings.npz<br/>(vectors computed once)"] --> L
-    L --> T[("agro_kb.kb_chunks<br/>text + tsvector + embedding")]
+    L --> T[("cropsify_assistant: kb_chunks<br/>text + tsvector + embedding")]
 ```
 
 - The Urdu Punjab production plans were scans, or used fonts whose text cannot be copied, so every page was
@@ -293,12 +305,13 @@ flowchart LR
 
 ## 9. Where things are stored
 
-| Table | Schema | What |
+| Table | Database · schema | What |
 |---|---|---|
-| `assistant_sessions` | public | One conversation: owner, title, crop, diagnosis state |
-| `assistant_messages` | public | Each turn: text, language, intent, route, citations, warnings, model, tokens, time |
-| `kb_documents` | agro_kb | The 42 sources: title, publisher, country, how many pages could be read |
-| `kb_chunks` | agro_kb | 4,490 passages: text, page, section, crops, full-text index, 384-number embedding |
+| `assistant_sessions` | cropsify_db · public | One conversation: owner, title, crop, diagnosis state |
+| `assistant_messages` | cropsify_db · public | Each turn: text, language, intent, route, citations, warnings, model, tokens, time |
+| `kb_documents` | cropsify_assistant · assistant_kb | The 42 sources: title, publisher, country, how many pages could be read |
+| `kb_chunks` | cropsify_assistant · assistant_kb | 4,490 passages: text, page, section, crops, full-text index, 384-number embedding |
+| `kb_loads` | cropsify_assistant · assistant_kb | What each knowledge-base load changed: document, before and after |
 
 ---
 
@@ -307,10 +320,10 @@ flowchart LR
 | Layer | Files |
 |---|---|
 | App | `cropsify/lib/screens/ai_chat_screen.dart`, `screens/tabs/advisor_tab.dart`, `widgets/assistant_bubble.dart`, `state/app_state.dart` (`sendChat`), `data/repositories/assistant_repository.dart`, `data/models/assistant_model.dart`, `data/api/sse.dart` |
-| Backend | `backend/src/modules/assistant/` (`routes`, `validators`, `controller`, `service`, `repository`, `prompt`, `context`, `diagnosis`, `diagnosis/*.json`), `src/utils/llm.client.js`, `migrations/057_assistant_chat.sql` |
-| Agro service | `app/services/kb_search.py` (hybrid search), `kb_embed.py` (vectors), `kb_crops.py` (crop names), `nlp.py` (classifier), `app/routers/kb.py`, `nlp.py` |
-| Training and evaluation | `scripts/train_intent.py`, `scripts/eval_retrieval.py`, `data/nlp/intents.csv`, `data/eval/questions.jsonl`, `artifacts/nlp/metrics.json`, `artifacts/eval/` |
-| Knowledge base build | `ml/knowledge/build_kb_corpus.py`, `kb_sources.json`, `kb_ocr/`, `cropsify-agro-service/scripts/load_knowledge_base.py` |
+| Backend (gateway) | `backend/src/modules/assistant/` (`routes`, `validators`, `controller`, `service`, `repository`, `prompt` (canned replies), `context`, `diagnosis`, `diagnosis/*.json`), `src/utils/assistant.client.js`, `src/utils/circuitBreaker.js`, `migrations/057_assistant_chat.sql` |
+| Assistant service | `ml/assistant-service/app/`: `services/answer.py` (the RAG pipeline), `prompts.py` (prompts and safety rules), `llm.py` (OpenRouter, Ollama, fake), `kb_search.py` (hybrid search), `kb_embed.py` (vectors), `kb_crops.py` (crop names), `nlp.py` (classifier); `routers/answer.py`, `kb.py`, `nlp.py`, `health.py` |
+| Training and evaluation | `ml/assistant-service/scripts/train_intent.py`, `scripts/eval_retrieval.py`, `data/nlp/intents.csv`, `data/eval/questions.jsonl`, `artifacts/nlp/metrics.json`, `artifacts/eval/` |
+| Knowledge base build | `ml/knowledge/build_kb_corpus.py`, `kb_sources.json`, `kb_ocr/`, `ml/assistant-service/scripts/load_knowledge_base.py` |
 
 ---
 
@@ -321,5 +334,9 @@ flowchart LR
 - **Not built yet:** the rewrite's quality is not yet measured with the real model, and there is no
   LLM-judged faithfulness evaluation, no summary of conversations longer than 8 turns, no session list
   screen and no photo-attach button in the chat. The backend already accepts a `scanId`.
-- **Needs a key:** without `OPENROUTER_API_KEY` the assistant answers "not configured" (503).
-  `ASSISTANT_LLM=fake` gives canned answers for a demo.
+- **Needs a model:** without `OPENROUTER_API_KEY` (and with `LLM_PROVIDER=openrouter`) the assistant
+  answers "not configured" (503). `LLM_PROVIDER=fake` on the assistant service gives canned answers for a
+  demo; `LLM_PROVIDER=ollama` uses the self-hosted model (slow on a CPU).
+- **When the service is down,** the backend's circuit breaker fails fast after 5 failures and retries after
+  30 s; meanwhile a greeting still gets its canned reply and a question gets "the assistant is
+  unavailable".

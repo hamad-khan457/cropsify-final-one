@@ -14,8 +14,9 @@ Much of the Flutter UI renders `SampleData`, so a screen existing does **not** m
 |---|---|---|
 | `backend/` | Node 18 + Express 4 REST API, PostgreSQL via `pg`. The only entry point for clients. | `npm run dev` · `npm test` |
 | `cropsify/` | Flutter 3.24 app — landowner, manager, worker roles in one binary | `flutter run` · `flutter analyze` |
-| `cropsify-agro-service/` | FastAPI crop-recommendation microservice, own `agro_kb` schema. Never public. | `uvicorn app.main:app --reload --port 8000` · `pytest -q` |
+| `cropsify-agro-service/` | FastAPI crop-recommendation microservice, own database `cropsify_agro` (schema `agro_kb`). Never public. | `uvicorn app.main:app --reload --port 8000` · `pytest -q` |
 | `ml/satellite-service/` | FastAPI satellite ML microservice — Sentinel-2 fetch, NDVI/NDMI, DBSCAN stress zones (strategy steps 3–6). Stateless, no database; loopback only. | `uvicorn app.main:app --reload --port 8001` · `pytest -q` |
+| `ml/assistant-service/` | FastAPI AI assistant microservice (M9) — classifier, hybrid KB search, RAG answer through the LLM (OpenRouter / Ollama / fake), safety rules. Own database `cropsify_assistant`. Never public. | `uvicorn app.main:app --reload --port 8002` · `pytest -q` |
 | `web/` | Vite + React + Tailwind admin panel | `npm run dev` |
 | `ml/` | TFLite disease model artifacts. Inference runs in the Flutter app, not here. | — |
 | `backend/migrations/` | Plain SQL, applied in filename order on every API start. Must be idempotent. | `npm run migrate` |
@@ -32,6 +33,9 @@ Per-component conventions: [docs/CONVENTIONS.md](docs/CONVENTIONS.md) and the `C
 - **Never trust the client for anything the server can derive.** Parcel area is measured from the
   PostGIS boundary, not taken from the request; timestamps are server-side UTC. Apply the same rule to
   wages, budgets and scores when those modules are built.
+- **Microservices talk only through their APIs.** Each Python service owns its own database and role; never
+  read one service's database from another, or from the backend. Backend clients for them live in
+  `backend/src/utils/*.client.js`, go through `circuitBreaker.js` and forward `X-Request-ID`.
 - **Every API response uses the envelope** `{ success, message, data }` (`backend/src/utils/response.utils.js`).
   Field-level errors are `errors: [{ field, message }]` — the Flutter client reads that exact shape via
   `AppException.errorFor(field)`.
@@ -70,8 +74,9 @@ run `$R build`. Blind spots: callbacks that navigate indirectly, role-dependent 
 - **A native Windows PostgreSQL owns `localhost:5432`.** The Docker database is therefore also published
   on **5433** — use that from the host (`psql -h 127.0.0.1 -p 5433`, backend tests, Alembic). Port 5432
   from the host reaches the wrong database and fails with a misleading auth error.
-- The Docker database image is `postgis/postgis:16-3.4-alpine`. PostGIS lives in `public`; the `agro_kb`
-  role's `search_path` is set to `agro_kb, public` by migration 010 at both role and per-database scope.
+- The Docker database image is `postgis/postgis:16-3.4-alpine`. One server, a database per service:
+  `cropsify_db` (backend), `cropsify_agro` (role `agro_kb`), `cropsify_assistant` (role `assistant_kb`),
+  made by `postgres/init/10-service-databases.sh` (idempotent; run it by hand on an old volume).
 - Backend tests are integration tests against a **real PostGIS database** and default to `127.0.0.1:5433`;
   override with `TEST_DB_HOST` / `TEST_DB_PORT` / `TEST_DB_NAME` / `TEST_DB_USER` / `TEST_DB_PASSWORD`.
 - The backend container runs `migrate → seed-admin → server` on start, so `docker compose up` applies migrations.

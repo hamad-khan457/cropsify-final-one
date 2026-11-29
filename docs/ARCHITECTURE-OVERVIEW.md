@@ -1,9 +1,10 @@
 # Cropsify — Architecture Overview
 
-Cropsify has four parts, and clients reach only one of them. The Flutter mobile app and the React admin
-panel talk to a single Node/Express API. Two private Python services sit behind that API: one recommends
-crops, the other analyses satellite imagery. All data lives in one PostgreSQL + PostGIS database. The
-disease-detection model runs on the phone.
+Cropsify is a set of services, and clients reach only one of them. The Flutter mobile app and the React
+admin panel talk to a single Node/Express API, the gateway. Three private Python microservices sit behind
+it: one recommends crops, one analyses satellite imagery, and one is the AI assistant (classifier,
+knowledge base, language model). Each service owns its own database on one PostgreSQL + PostGIS server.
+The disease-detection model runs on the phone.
 
 ## High-level diagram
 
@@ -18,7 +19,9 @@ flowchart LR
         api["Node.js API — Express 4 :5000<br/>/api/v1 · JWT auth · role checks<br/>rate limiting · in-process job scheduler"]
         agro["Agro service — FastAPI :8000<br/>crop recommendation pipeline<br/>(internal only)"]
         sat["Satellite service — FastAPI :8001<br/>Sentinel-2 · NDVI/NDMI · DBSCAN<br/>(stateless, no DB)"]
-        db[("PostgreSQL 16 + PostGIS<br/>schema public → API<br/>schema agro_kb → agro service")]
+        assist["Assistant service — FastAPI :8002<br/>classifier · hybrid search · RAG<br/>(internal only)"]
+        db[("PostgreSQL 16 + PostGIS<br/>cropsify_db → API<br/>cropsify_agro → agro service<br/>cropsify_assistant → assistant")]
+        ollama["Ollama (optional)<br/>self-hosted language model"]
         files[("File storage<br/>backend/uploads or S3")]
     end
 
@@ -29,14 +32,19 @@ flowchart LR
         fcm["Firebase Cloud Messaging<br/>push only"]
         smtp["SMTP<br/>email"]
         amis["AMIS.pk<br/>market prices"]
+        openrouter["OpenRouter<br/>language model"]
     end
 
     app -- "REST + JWT" --> api
     web -- "REST + JWT" --> api
     api -- "service token" --> agro
     api -- "service token" --> sat
+    api -- "service token, SSE" --> assist
     api --> db
     agro --> db
+    assist --> db
+    assist --> openrouter
+    assist -.-> ollama
     api --> files
     sat --> imagery
     agro --> amis
@@ -54,10 +62,11 @@ flowchart LR
 | Mobile app | `cropsify/` | Flutter 3.24, Provider | One app for all three field roles. Landowners manage parcels, plans, approvals and billing. Managers run tasks, workers and expenses. Workers check in by GPS and complete jobs. Works offline through an outbox that replays writes later. |
 | Admin panel | `web/` | React 18, Vite, Tailwind, axios | Users and suspensions, knowledge base, training data, market prices, support tickets, audit log, platform insights. |
 | Backend API | `backend/` | Node 20, Express 4, `pg` (raw SQL) | The only public entry point. Handles identity, roles, business rules, files, notifications, billing and all scheduled jobs. |
-| Agro service | `cropsify-agro-service/` | FastAPI, SQLAlchemy Core, LightGBM | Crop knowledge base plus the recommendation pipeline. Owns the `agro_kb` schema. |
+| Agro service | `cropsify-agro-service/` | FastAPI, SQLAlchemy Core, LightGBM | Crop knowledge base plus the recommendation pipeline. Owns the `cropsify_agro` database. |
 | Satellite service | `ml/satellite-service/` | FastAPI, Earth Engine API | Fetches Sentinel-2 imagery, computes vegetation indices and finds stressed zones. Keeps no data of its own. |
+| Assistant service | `ml/assistant-service/` | FastAPI, SQLAlchemy Core, scikit-learn, sentence-transformers, httpx | The AI assistant's NLP and RAG: intent and language classifier, hybrid search over 42 farming guides, the cited answer from the language model (OpenRouter, or Ollama), and the safety rules on it. Owns the `cropsify_assistant` database. |
 | Disease model | `ml/model/` | TFLite (`cropsify_disease_b3_fp16.tflite`) | Leaf-disease classifier that is bundled into the app and runs on the phone. |
-| Database | `backend/migrations/`, `postgres/init/` | PostgreSQL 16 + PostGIS 3.4 | Holds all application data. PostGIS measures parcel area and checks geofences. |
+| Database | `backend/migrations/`, `postgres/init/` | PostgreSQL 16 + PostGIS 3.4 | One server, a database per service, each reached only with its own role. PostGIS measures parcel area and checks geofences. |
 
 ## Backend in more detail
 

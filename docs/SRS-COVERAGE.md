@@ -10,6 +10,17 @@ Legend: **Done** — works end to end, API + client · **Partial** — some laye
 > until its first successful load, so a screen still renders before sign-in — but the data behind it is
 > real once `bootstrap()` has run. Check the `my*` field beside each getter to see which is which.
 
+## Architecture (SI-5, AI Microservices Layer)
+
+**Done.** The three AI microservices the SRS names are separate services behind the Node API gateway:
+agro (crop recommendation, `cropsify-agro-service`), satellite (`ml/satellite-service`) and the NLP
+assistant (`ml/assistant-service`). Each has its own container, dependencies, tests and CI workflow; the
+agro and assistant services each own a database (`cropsify_agro`, `cropsify_assistant`) on the one
+PostgreSQL server, reached only with their own role. Calls carry a service token and an `X-Request-ID`
+and go through a circuit breaker. Stated divergences: one database server, not three (a cost decision;
+the databases are already separate), and the language model is a hosted one through OpenRouter by
+default, with a self-hosted Ollama container as an option.
+
 ## Summary
 
 | Module | Backend | App | Overall |
@@ -22,7 +33,7 @@ Legend: **Done** — works end to end, API + client · **Partial** — some laye
 | 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection, diagnosis, treatment steps, treatment record + follow-up, recurrence and prevention are in; dosage per acre is still unsourced (shown as "follow the label") |
 | 7. Financial overview & expense approval | **Done** | **Partial** | Budgets are set only while assigning/inviting a manager; no standalone budget editor, vendors or CSV export |
 | 8. Weather intelligence | **Done** | **Done** | ✅ crop-stage advisory (FAO-56 water balance), hourly spray windows, 2-year history vs yield, manager banner — 2026-10-14 |
-| 9. Agentic AI assistant | **Done** | **Done** | Chat with a trained intent/language classifier (FE-1), briefing (FE-2), farm figures (FE-3, FE-7), hybrid cited knowledge base of 42 sources (FE-4), guided diagnosis for 7 crops (FE-5), risk agent (FE-6). Needs an `OPENROUTER_API_KEY` to answer |
+| 9. Agentic AI assistant | **Done** | **Done** | Chat with a trained intent/language classifier (FE-1), briefing (FE-2), farm figures (FE-3, FE-7), hybrid cited knowledge base of 42 sources (FE-4), guided diagnosis for 7 crops (FE-5), risk agent (FE-6). Its own microservice, `ml/assistant-service`. Needs an `OPENROUTER_API_KEY` (or the optional self-hosted Ollama) to answer |
 | 10. Web admin panel | **Done** | — | Users, KB, task + finance oversight, system health, support, moderation, system settings, announcements, export & scheduled reports |
 
 **Backend: 19 modules, 134 endpoints, 22 migrations, 390 tests.**
@@ -245,15 +256,19 @@ FAO ET0 and a free archive). It is the third-party weather API FR8.1 asks for.
 
 ## Module 9 — Agentic AI assistant
 
-**Done**, with the limits below. Backend `modules/assistant` (migration 057), agro service `/nlp/classify`
-and `/kb/search`, app `ai_chat_screen.dart` / `advisor_tab.dart` through `AssistantRepository`.
+**Done**, with the limits below. A microservice of its own, as the SRS's AI Microservices Layer (SI-5)
+asks: `ml/assistant-service` holds the classifier, the knowledge base (its own database,
+`cropsify_assistant`), the RAG answer through the language model (OpenRouter by default, a self-hosted
+Ollama optionally) and the safety rules. The backend's `modules/assistant` (migration 057) is the gateway
+side: conversations, limits, routing, the diagnosis engine and the farm's figures. App `ai_chat_screen.dart`
+/ `advisor_tab.dart` through `AssistantRepository`.
 
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
-| 1 | Chat, Urdu and English, custom-trained NLP, memory | **Done** | Classifier `cropsify-agro-service/app/services/nlp.py`: Urdu script by rule; Roman Urdu vs English and 7 intents by logistic regression (character + word n-grams + e5 sentence embedding), 446 hand-written messages; 5-fold CV accuracy 0.93, macro F1 0.93 (Roman Urdu 0.86), language 0.99. Answers stream (SSE); the last 8 turns and the conversation's crop carry follow-ups. Images: a scan id attached to a message is explained from the scan and the knowledge base (the app has no attach button yet) |
+| 1 | Chat, Urdu and English, custom-trained NLP, memory | **Done** | Classifier `ml/assistant-service/app/services/nlp.py`: Urdu script by rule; Roman Urdu vs English and 7 intents by logistic regression (character + word n-grams + e5 sentence embedding), 446 hand-written messages; 5-fold CV accuracy 0.93, macro F1 0.93 (Roman Urdu 0.86), language 0.99. Answers stream (SSE); the last 8 turns and the conversation's crop carry follow-ups. Images: a scan id attached to a message is explained from the scan and the knowledge base (the app has no attach button yet) |
 | 2 | Daily briefing | **Done** | `daily_briefings`, `GET /dashboard/briefing`. Leads with satellite health from each parcel's latest NDVI (the SRS's bands, the weakest parcel named, the reading's age if over a week), then weather, tasks and budget |
 | 3 | Personalised advice from farm data | **Done** | `assistant.context.js`: parcels, tasks, alerts, workers, pending expenses, through the services' own access rules |
-| 4 | Knowledge base, ranked | **Done** | 42 sources, 4,490 passages, every Urdu Punjab plan transcribed. Hybrid search (full text + multilingual-e5-small, Reciprocal Rank Fusion, crop boost, two passages per document) with the gateway's LLM rewrite. Recall@5 on 86 labelled questions: text 0.63, hybrid 0.77, hybrid with hand-written rewrites 0.89 (`scripts/eval_retrieval.py`, `artifacts/eval/`). Answers cite `[n]` and pass the search's warnings on |
+| 4 | Knowledge base, ranked | **Done** | 42 sources, 4,490 passages, every Urdu Punjab plan transcribed. Hybrid search (full text + multilingual-e5-small, Reciprocal Rank Fusion, crop boost, two passages per document) with the service's LLM rewrite. Recall@5 on 86 labelled questions: text 0.63, hybrid 0.77, hybrid with hand-written rewrites 0.89 (`scripts/eval_retrieval.py`, `artifacts/eval/`). Answers cite `[n]` and pass the search's warnings on |
 | 5 | Diagnosis decision tree, helpline referral | **Done** | `assistant.diagnosis.js` + `diagnosis/*.json` for wheat, rice, cotton, maize, potato, tomato, sugarcane: one question per turn, then the cause's treatment from the knowledge base, or a referral to a scan and 0800-17000 when no cause leads by a clear margin |
 | 6 | Risk agent | **Done** | `risk_log`. Satellite anomalies and warning/severe weather alerts each become a task for the parcel's manager (`riskService.recordAndAssign`; weather: `weatherService.protectionTask`, due the morning of the event), both parties are notified, and the Risk Log says what was done, including when no manager is assigned. Milder weather is logged and notified only |
 | 7 | Financial and market guidance | **Done** | Rule-based figures from finance summary and AMIS prices; the model only phrases them, and an answer with a number not in them is replaced by the figures. Workers get neither |
@@ -269,11 +284,11 @@ The knowledge base in detail (FE-4):
 
 **FE-4 knowledge base — Partial (retrieval built, sources partly readable).** 33 sources in
 `ml/agentic Ai/knowledge/` are listed in `ml/knowledge/kb_sources.json` and built by
-`ml/knowledge/build_kb_corpus.py` into `cropsify-agro-service/data/knowledge_base/` (934 passages, each
-with document, page and section), loaded into `agro_kb.kb_documents` / `kb_chunks` and searched by the
-agro service's `POST /api/v1/kb/search` (full-text, English stemmed; warnings for no match, foreign
+`ml/knowledge/build_kb_corpus.py` into `ml/assistant-service/data/knowledge_base/` (934 passages, each
+with document, page and section), loaded into the assistant service's `kb_documents` / `kb_chunks` and
+searched by its `POST /api/v1/kb/search` (full-text, English stemmed; warnings for no match, foreign
 guidance, and unread sources on the topic). What is missing, per
-[COVERAGE.md](../cropsify-agro-service/data/knowledge_base/COVERAGE.md):
+[COVERAGE.md](../ml/assistant-service/data/knowledge_base/COVERAGE.md):
 - **Every Urdu production plan (21 sources, 474 pages) is unreadable without OCR** — scans, or InPage-style
   fonts whose text layer is glyph codes. A transcript per page in `ml/knowledge/kb_ocr/<slug>/` is picked
   up by the next build; none exist yet.

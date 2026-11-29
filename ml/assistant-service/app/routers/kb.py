@@ -1,16 +1,15 @@
 """The assistant's knowledge base: search passages, list sources, fetch one passage.
 
 Read-only. Passages are loaded from data/knowledge_base by scripts/load_knowledge_base.py;
-nothing here can change one. Like /crops and /prices, these reads take no token: the
-service is reachable only from the Node gateway.
+nothing here can change one. Every call needs the service token (app.auth).
 """
 from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 
-from app.data_loader import Store, get_store
+from app.crops import crop_ids
 from app.db import get_engine
 from app.models_kb import KbChunk, KbDocuments, KbSearchRequest, KbSearchResponse
 from app.services import kb_search as svc
@@ -21,8 +20,8 @@ COUNTRY = re.compile(r"^[A-Z]{2}$")
 
 @router.post("/search", response_model=KbSearchResponse,
              summary="Passages answering a question, each with its source and page")
-def search(req: KbSearchRequest, store: Store = Depends(get_store)):
-    unknown = sorted(set(req.crops or []) - set(store.crops))
+def search(req: KbSearchRequest):
+    unknown = sorted(set(req.crops or []) - crop_ids())
     if unknown:
         raise HTTPException(422, f"unknown crop id(s): {', '.join(unknown)}")
     bad = [c for c in req.countries if not COUNTRY.match(c)]

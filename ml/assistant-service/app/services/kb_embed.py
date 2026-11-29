@@ -107,6 +107,15 @@ def encoder() -> Encoder:
         return _encoder
 
 
+def status() -> dict:
+    """For /health: whether meaning-based search is ready, without loading the model."""
+    if _encoder is not None:
+        return {"model": _encoder.name, "state": "loaded"}
+    if _failed_at is not None:
+        return {"model": config.KB_EMBED_MODEL, "state": "unavailable"}
+    return {"model": config.KB_EMBED_MODEL, "state": "not loaded"}
+
+
 def use_encoder(enc: Encoder | None) -> None:
     """Replace the model (tests), or with None forget it so the next call loads the configured one."""
     global _encoder, _failed_at, _index

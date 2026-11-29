@@ -567,15 +567,20 @@ SRS Module 9. `POST /assistant/sessions` `{parcelId?, cropId?, title?}` → 201,
 `?limit=&before=` (oldest first) · `DELETE /assistant/sessions/:id` (archived) ·
 `POST /assistant/sessions/:id/messages` `{text, scanId?}`. Another user's conversation is **404**.
 
-Each question is classified by the agro service (`/nlp/classify`: intent and `ur` / `roman_ur` / `en`) and
-routed: greetings and off-topic questions get a canned reply in the user's language; farm status, finance
-and market prices are answered from the farm's own figures (workers are not given finances or prices),
-and an answer stating a number that is not in those figures is replaced by the figures; knowledge
-questions are rewritten into English and Urdu, searched (`/kb/search`, hybrid) and answered only from the
-passages, cited `[n]`; symptoms start a guided diagnosis (one multiple-choice question per turn, then the
+Each question is classified by the assistant microservice (`ml/assistant-service`, `/nlp/classify`:
+intent and `ur` / `roman_ur` / `en`) and routed: greetings and off-topic questions get a canned reply in
+the user's language; farm status, finance and market prices are answered from the farm's own figures,
+read here and phrased by the service (`/answer/figures`; workers are not given finances or prices), and an
+answer stating a number that is not in those figures is replaced by the figures; knowledge questions go to
+the service's `/answer/knowledge`, which rewrites them into English and Urdu, searches its knowledge base
+(hybrid) and answers only from the passages, cited `[n]`, streamed back as it is written; symptoms start a guided diagnosis (one multiple-choice question per turn, then the
 cause's treatment from the knowledge base, or a referral to a scan and the helpline when no cause clearly
 leads). Doses from non-Pakistani passages are removed before the model sees them; any answer about
-spraying ends with the protective-equipment line and the helpline 0800-17000.
+spraying ends with the protective-equipment line and the helpline 0800-17000. The service's own endpoints
+are in [ml/assistant-service/README.md](../ml/assistant-service/README.md). When the service is
+unreachable the answer is 503 "The assistant is unavailable"; when it has no language model configured,
+503 with `code: ASSISTANT_NOT_CONFIGURED`. Every response carries `X-Request-ID` (the caller's, if it sent
+a well-formed one), and the same id is sent on every call to a microservice.
 
 With `Accept: text/event-stream` the answer streams: `event: meta` `{intent, lang, route, confidence}`,
 `event: token` `{text}`…, then `event: done` with the usual envelope, or `event: error` `{success:false,

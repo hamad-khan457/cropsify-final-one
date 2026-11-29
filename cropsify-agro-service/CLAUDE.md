@@ -1,6 +1,6 @@
 # cropsify-agro-service/ — crop recommendation microservice
 
-FastAPI + SQLAlchemy Core over the `agro_kb` schema. **Never exposed publicly** — no host port in
+FastAPI + SQLAlchemy Core over the `agro_kb` schema of its own database, `cropsify_agro`. **Never exposed publicly** — no host port in
 `docker-compose.yml`; the Node API is the only caller.
 Root rules: [../CLAUDE.md](../CLAUDE.md). This service's own [README.md](README.md) has the pipeline in
 full detail — read it before changing the maths.
@@ -13,10 +13,6 @@ pytest -q
 alembic upgrade head
 python scripts/seed_from_json.py --if-empty
 python scripts/seed_training_data.py --if-empty
-python scripts/load_knowledge_base.py      # data/knowledge_base -> kb_documents/kb_chunks; idempotent
-python scripts/load_knowledge_base.py --export-embeddings   # after rebuilding the corpus
-python scripts/train_intent.py            # after editing data/nlp/intents.csv
-python scripts/eval_retrieval.py          # recall@5 / MRR, text vs vector vs hybrid
 ```
 
 From the host, the database is on **5433**, not 5432 (a native Windows PostgreSQL owns 5432).
@@ -25,14 +21,17 @@ Both seed scripts refuse to overwrite existing rows; `--if-empty` turns the refu
 ## Layout
 
 ```
-app/routers/    recommend · filter · crops · zones · calendar · prices · kb · nlp · admin · admin_training — thin
+app/routers/    recommend · filter · crops · zones · calendar · prices · admin · admin_training — thin
 app/services/   zones · suitability · soil · yield_model · economics · rotation · calendar · recommend
                 amis (AMIS.pk fetch + parse) · prices (import + reads)
-                kb_search · kb_embed · kb_crops (assistant's hybrid search) · nlp (intent + language classifier)
 app/tables.py   SQLAlchemy Core tables (no ORM)
 app/models*.py  Pydantic contracts — models.py, models_pipeline.py, models_write.py
 alembic/        migrations for agro_kb
 ```
+
+The assistant's knowledge base and classifier are not here: they are the assistant microservice,
+[ml/assistant-service](../ml/assistant-service/CLAUDE.md). Migration 0010 dropped the old `kb_documents`
+and `kb_chunks` tables. `kb_audit` stays: it is this service's admin trail.
 
 ## Pipeline
 

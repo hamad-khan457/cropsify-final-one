@@ -1,0 +1,1516 @@
+{
+  "meta": {
+    "dataset": "crops",
+    "version": "1.0.0",
+    "description": "Crop reference data for Pakistan: FAO growth-stage lengths, crop coefficients, rooting depth, water requirement and agronomic ranges.",
+    "primary_sources": [
+      "FAO Irrigation & Drainage Paper 56 - Crop Evapotranspiration, Table 11 (stage lengths), Table 12 (Kc), Table 22 (rooting depth, depletion fraction)",
+      "FAO Irrigation Water Management Training Manual 3, Chapter 3 - Crop Water Needs (stage lengths and total growing period)",
+      "FAO Land & Water crop information sheets"
+    ],
+    "stage_length_units": "days",
+    "notes": "stage_days values are the FAO reference ranges. 'typical' is the value recommended for Pakistan plains conditions; 'min'/'max' bound the FAO range across planting dates and climates."
+  },
+  "crops": [
+    {
+      "id": "wheat",
+      "name_en": "Wheat",
+      "name_ur": "گندم",
+      "scientific_name": "Triticum aestivum",
+      "category": "cereal",
+      "season": "rabi",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 15,
+          "typical": 20,
+          "max": 25
+        },
+        "development": {
+          "min": 25,
+          "typical": 30,
+          "max": 35
+        },
+        "mid_season": {
+          "min": 50,
+          "typical": 60,
+          "max": 65
+        },
+        "late_season": {
+          "min": 30,
+          "typical": 40,
+          "max": 40
+        }
+      },
+      "total_growing_period_days": {
+        "min": 120,
+        "typical": 150,
+        "max": 160
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 1.15,
+        "end": 0.3
+      },
+      "rooting_depth_m": {
+        "min": 1.5,
+        "max": 1.8
+      },
+      "depletion_fraction_p": 0.55,
+      "water_requirement_mm": {
+        "min": 450,
+        "max": 650
+      },
+      "yield_response_factor_ky": 1.15,
+      "temperature_c": {
+        "base": 4.0,
+        "optimum_min": 15.0,
+        "optimum_max": 25.0,
+        "absolute_min": 3.0,
+        "absolute_max": 35.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 8.0
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "clay loam",
+        "sandy loam"
+      ],
+      "salinity_threshold_ec_ds_m": 6.0,
+      "sources": [
+        "FAO-56 Table 11/12/22",
+        "FAO Land & Water - Wheat"
+      ]
+    },
+    {
+      "id": "rice_basmati",
+      "name_en": "Rice (Basmati, fine)",
+      "name_ur": "باسمتی چاول",
+      "scientific_name": "Oryza sativa",
+      "category": "cereal",
+      "season": "kharif",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 30,
+          "typical": 30,
+          "max": 30
+        },
+        "development": {
+          "min": 30,
+          "typical": 30,
+          "max": 30
+        },
+        "mid_season": {
+          "min": 60,
+          "typical": 65,
+          "max": 80
+        },
+        "late_season": {
+          "min": 30,
+          "typical": 35,
+          "max": 40
+        }
+      },
+      "total_growing_period_days": {
+        "min": 150,
+        "typical": 160,
+        "max": 180
+      },
+      "kc": {
+        "initial": 1.05,
+        "mid": 1.2,
+        "end": 0.75
+      },
+      "rooting_depth_m": {
+        "min": 0.5,
+        "max": 1.0
+      },
+      "depletion_fraction_p": 0.2,
+      "water_requirement_mm": {
+        "min": 900,
+        "max": 2250
+      },
+      "yield_response_factor_ky": 1.2,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 22.0,
+        "optimum_max": 32.0,
+        "absolute_min": 12.0,
+        "absolute_max": 40.0
+      },
+      "soil_ph": {
+        "min": 5.5,
+        "max": 8.0
+      },
+      "soil_texture_preferred": [
+        "clay",
+        "clay loam",
+        "loam"
+      ],
+      "salinity_threshold_ec_ds_m": 3.0,
+      "sources": [
+        "FAO-56 Table 11/12/22",
+        "FAO IWM Manual 3 Ch.3"
+      ]
+    },
+    {
+      "id": "rice_coarse",
+      "name_en": "Rice (coarse / IRRI type)",
+      "name_ur": "موٹا چاول",
+      "scientific_name": "Oryza sativa",
+      "category": "cereal",
+      "season": "kharif",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 30,
+          "typical": 30,
+          "max": 30
+        },
+        "development": {
+          "min": 30,
+          "typical": 30,
+          "max": 30
+        },
+        "mid_season": {
+          "min": 50,
+          "typical": 60,
+          "max": 60
+        },
+        "late_season": {
+          "min": 20,
+          "typical": 30,
+          "max": 30
+        }
+      },
+      "total_growing_period_days": {
+        "min": 120,
+        "typical": 150,
+        "max": 150
+      },
+      "kc": {
+        "initial": 1.05,
+        "mid": 1.2,
+        "end": 0.9
+      },
+      "rooting_depth_m": {
+        "min": 0.5,
+        "max": 1.0
+      },
+      "depletion_fraction_p": 0.2,
+      "water_requirement_mm": {
+        "min": 900,
+        "max": 2250
+      },
+      "yield_response_factor_ky": 1.2,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 22.0,
+        "optimum_max": 34.0,
+        "absolute_min": 12.0,
+        "absolute_max": 42.0
+      },
+      "soil_ph": {
+        "min": 5.5,
+        "max": 8.5
+      },
+      "soil_texture_preferred": [
+        "clay",
+        "clay loam",
+        "loam"
+      ],
+      "salinity_threshold_ec_ds_m": 3.0,
+      "sources": [
+        "FAO-56 Table 11/12/22"
+      ]
+    },
+    {
+      "id": "maize",
+      "name_en": "Maize (grain)",
+      "name_ur": "مکئی",
+      "scientific_name": "Zea mays",
+      "category": "cereal",
+      "season": "both",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 20,
+          "typical": 25,
+          "max": 30
+        },
+        "development": {
+          "min": 35,
+          "typical": 40,
+          "max": 50
+        },
+        "mid_season": {
+          "min": 40,
+          "typical": 45,
+          "max": 60
+        },
+        "late_season": {
+          "min": 30,
+          "typical": 30,
+          "max": 40
+        }
+      },
+      "total_growing_period_days": {
+        "min": 125,
+        "typical": 140,
+        "max": 180
+      },
+      "kc": {
+        "initial": 0.3,
+        "mid": 1.2,
+        "end": 0.5
+      },
+      "rooting_depth_m": {
+        "min": 1.0,
+        "max": 1.7
+      },
+      "depletion_fraction_p": 0.55,
+      "water_requirement_mm": {
+        "min": 500,
+        "max": 800
+      },
+      "yield_response_factor_ky": 1.25,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 18.0,
+        "optimum_max": 32.0,
+        "absolute_min": 10.0,
+        "absolute_max": 40.0
+      },
+      "soil_ph": {
+        "min": 5.5,
+        "max": 7.5
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "silt loam",
+        "sandy loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.7,
+      "sources": [
+        "FAO-56 Table 11/12/22 (Arid climate, Dec/Jan planting)",
+        "FAO IWM Manual 3 Ch.3"
+      ]
+    },
+    {
+      "id": "cotton",
+      "name_en": "Cotton",
+      "name_ur": "کپاس",
+      "scientific_name": "Gossypium hirsutum",
+      "category": "fibre",
+      "season": "kharif",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 30,
+          "typical": 30,
+          "max": 30
+        },
+        "development": {
+          "min": 50,
+          "typical": 50,
+          "max": 50
+        },
+        "mid_season": {
+          "min": 55,
+          "typical": 60,
+          "max": 65
+        },
+        "late_season": {
+          "min": 45,
+          "typical": 50,
+          "max": 55
+        }
+      },
+      "total_growing_period_days": {
+        "min": 180,
+        "typical": 190,
+        "max": 195
+      },
+      "kc": {
+        "initial": 0.35,
+        "mid": 1.175,
+        "end": 0.6
+      },
+      "rooting_depth_m": {
+        "min": 1.0,
+        "max": 1.7
+      },
+      "depletion_fraction_p": 0.65,
+      "water_requirement_mm": {
+        "min": 700,
+        "max": 1300
+      },
+      "yield_response_factor_ky": 0.85,
+      "temperature_c": {
+        "base": 15.0,
+        "optimum_min": 21.0,
+        "optimum_max": 35.0,
+        "absolute_min": 15.0,
+        "absolute_max": 43.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 8.5
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loam",
+        "clay loam"
+      ],
+      "salinity_threshold_ec_ds_m": 7.7,
+      "sources": [
+        "FAO-56 Table 11/12/22",
+        "FAO IWM Manual 3 Ch.3"
+      ]
+    },
+    {
+      "id": "sugarcane",
+      "name_en": "Sugarcane",
+      "name_ur": "گنا",
+      "scientific_name": "Saccharum officinarum",
+      "category": "cash",
+      "season": "annual",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 30,
+          "typical": 45,
+          "max": 50
+        },
+        "development": {
+          "min": 50,
+          "typical": 65,
+          "max": 70
+        },
+        "mid_season": {
+          "min": 180,
+          "typical": 200,
+          "max": 220
+        },
+        "late_season": {
+          "min": 60,
+          "typical": 90,
+          "max": 140
+        }
+      },
+      "total_growing_period_days": {
+        "min": 320,
+        "typical": 400,
+        "max": 480
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 1.25,
+        "end": 0.75
+      },
+      "rooting_depth_m": {
+        "min": 1.2,
+        "max": 2.0
+      },
+      "depletion_fraction_p": 0.65,
+      "water_requirement_mm": {
+        "min": 1500,
+        "max": 2500
+      },
+      "yield_response_factor_ky": 1.2,
+      "temperature_c": {
+        "base": 12.0,
+        "optimum_min": 22.0,
+        "optimum_max": 35.0,
+        "absolute_min": 12.0,
+        "absolute_max": 42.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 8.0
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "clay loam",
+        "silt loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.7,
+      "notes": "Lower end of stage range = ratoon crop; upper end = virgin (plant) cane.",
+      "sources": [
+        "FAO-56 Table 11/12/22",
+        "FAO IWM Manual 3 Ch.3"
+      ]
+    },
+    {
+      "id": "chickpea",
+      "name_en": "Chickpea / Gram",
+      "name_ur": "چنا",
+      "scientific_name": "Cicer arietinum",
+      "category": "pulse",
+      "season": "rabi",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 15,
+          "typical": 20,
+          "max": 25
+        },
+        "development": {
+          "min": 25,
+          "typical": 30,
+          "max": 35
+        },
+        "mid_season": {
+          "min": 35,
+          "typical": 55,
+          "max": 70
+        },
+        "late_season": {
+          "min": 20,
+          "typical": 35,
+          "max": 40
+        }
+      },
+      "total_growing_period_days": {
+        "min": 95,
+        "typical": 140,
+        "max": 170
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 1.0,
+        "end": 0.35
+      },
+      "rooting_depth_m": {
+        "min": 0.6,
+        "max": 1.0
+      },
+      "depletion_fraction_p": 0.5,
+      "water_requirement_mm": {
+        "min": 250,
+        "max": 400
+      },
+      "yield_response_factor_ky": 1.0,
+      "temperature_c": {
+        "base": 5.0,
+        "optimum_min": 15.0,
+        "optimum_max": 28.0,
+        "absolute_min": 2.0,
+        "absolute_max": 35.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 8.5
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loam",
+        "sandy"
+      ],
+      "salinity_threshold_ec_ds_m": 2.0,
+      "notes": "Main rainfed pulse of the Thal and Cholistan sandy-desert zones.",
+      "sources": [
+        "FAO-56 Table 11/12/22 (Beans/pulses rows)"
+      ]
+    },
+    {
+      "id": "lentil",
+      "name_en": "Lentil / Masoor",
+      "name_ur": "مسور",
+      "scientific_name": "Lens culinaris",
+      "category": "pulse",
+      "season": "rabi",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 20,
+          "typical": 25,
+          "max": 25
+        },
+        "development": {
+          "min": 30,
+          "typical": 35,
+          "max": 35
+        },
+        "mid_season": {
+          "min": 60,
+          "typical": 70,
+          "max": 70
+        },
+        "late_season": {
+          "min": 40,
+          "typical": 40,
+          "max": 40
+        }
+      },
+      "total_growing_period_days": {
+        "min": 150,
+        "typical": 170,
+        "max": 170
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 1.1,
+        "end": 0.3
+      },
+      "rooting_depth_m": {
+        "min": 0.6,
+        "max": 0.8
+      },
+      "depletion_fraction_p": 0.5,
+      "water_requirement_mm": {
+        "min": 250,
+        "max": 400
+      },
+      "yield_response_factor_ky": 1.0,
+      "temperature_c": {
+        "base": 5.0,
+        "optimum_min": 15.0,
+        "optimum_max": 25.0,
+        "absolute_min": 2.0,
+        "absolute_max": 32.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 8.0
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "sandy loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.5,
+      "sources": [
+        "FAO-56 Table 11 (Oct/Nov, Arid Region) Table 12/22"
+      ]
+    },
+    {
+      "id": "mungbean",
+      "name_en": "Mungbean / Moong",
+      "name_ur": "مونگ",
+      "scientific_name": "Vigna radiata",
+      "category": "pulse",
+      "season": "kharif",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 15,
+          "typical": 20,
+          "max": 20
+        },
+        "development": {
+          "min": 25,
+          "typical": 30,
+          "max": 30
+        },
+        "mid_season": {
+          "min": 25,
+          "typical": 30,
+          "max": 35
+        },
+        "late_season": {
+          "min": 10,
+          "typical": 20,
+          "max": 20
+        }
+      },
+      "total_growing_period_days": {
+        "min": 75,
+        "typical": 100,
+        "max": 110
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 1.05,
+        "end": 0.35
+      },
+      "rooting_depth_m": {
+        "min": 0.6,
+        "max": 1.0
+      },
+      "depletion_fraction_p": 0.45,
+      "water_requirement_mm": {
+        "min": 250,
+        "max": 350
+      },
+      "yield_response_factor_ky": 1.0,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 25.0,
+        "optimum_max": 35.0,
+        "absolute_min": 15.0,
+        "absolute_max": 42.0
+      },
+      "soil_ph": {
+        "min": 6.2,
+        "max": 7.8
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.5,
+      "sources": [
+        "FAO-56 Table 11 (Green gram/cowpeas) Table 12/22"
+      ]
+    },
+    {
+      "id": "mustard_rapeseed",
+      "name_en": "Mustard / Rapeseed (Sarson, Raya)",
+      "name_ur": "سرسوں",
+      "scientific_name": "Brassica campestris / B. juncea",
+      "category": "oilseed",
+      "season": "rabi",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 20,
+          "typical": 25,
+          "max": 25
+        },
+        "development": {
+          "min": 35,
+          "typical": 40,
+          "max": 40
+        },
+        "mid_season": {
+          "min": 45,
+          "typical": 45,
+          "max": 45
+        },
+        "late_season": {
+          "min": 25,
+          "typical": 25,
+          "max": 25
+        }
+      },
+      "total_growing_period_days": {
+        "min": 125,
+        "typical": 135,
+        "max": 150
+      },
+      "kc": {
+        "initial": 0.35,
+        "mid": 1.08,
+        "end": 0.35
+      },
+      "rooting_depth_m": {
+        "min": 1.0,
+        "max": 1.5
+      },
+      "depletion_fraction_p": 0.6,
+      "water_requirement_mm": {
+        "min": 300,
+        "max": 450
+      },
+      "yield_response_factor_ky": 0.9,
+      "temperature_c": {
+        "base": 5.0,
+        "optimum_min": 15.0,
+        "optimum_max": 25.0,
+        "absolute_min": 2.0,
+        "absolute_max": 32.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 8.0
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "sandy loam",
+        "clay loam"
+      ],
+      "salinity_threshold_ec_ds_m": 4.0,
+      "sources": [
+        "FAO-56 Table 11/12/22 (Rapeseed, Canola)"
+      ]
+    },
+    {
+      "id": "sunflower",
+      "name_en": "Sunflower",
+      "name_ur": "سورج مکھی",
+      "scientific_name": "Helianthus annuus",
+      "category": "oilseed",
+      "season": "both",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 20,
+          "typical": 25,
+          "max": 25
+        },
+        "development": {
+          "min": 35,
+          "typical": 35,
+          "max": 35
+        },
+        "mid_season": {
+          "min": 45,
+          "typical": 45,
+          "max": 45
+        },
+        "late_season": {
+          "min": 25,
+          "typical": 25,
+          "max": 25
+        }
+      },
+      "total_growing_period_days": {
+        "min": 125,
+        "typical": 130,
+        "max": 130
+      },
+      "kc": {
+        "initial": 0.35,
+        "mid": 1.08,
+        "end": 0.35
+      },
+      "rooting_depth_m": {
+        "min": 0.8,
+        "max": 1.5
+      },
+      "depletion_fraction_p": 0.45,
+      "water_requirement_mm": {
+        "min": 600,
+        "max": 1000
+      },
+      "yield_response_factor_ky": 0.95,
+      "temperature_c": {
+        "base": 7.0,
+        "optimum_min": 18.0,
+        "optimum_max": 30.0,
+        "absolute_min": 6.0,
+        "absolute_max": 38.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 8.0
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "clay loam",
+        "sandy loam"
+      ],
+      "salinity_threshold_ec_ds_m": 4.8,
+      "notes": "Sown in both spring (Zaid Rabi, Jan-Feb) and autumn (Zaid Kharif, Jul-Aug) in Pakistan.",
+      "sources": [
+        "FAO-56 Table 11/12/22"
+      ]
+    },
+    {
+      "id": "groundnut",
+      "name_en": "Groundnut / Peanut",
+      "name_ur": "مونگ پھلی",
+      "scientific_name": "Arachis hypogaea",
+      "category": "oilseed",
+      "season": "kharif",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 25,
+          "typical": 30,
+          "max": 35
+        },
+        "development": {
+          "min": 35,
+          "typical": 40,
+          "max": 40
+        },
+        "mid_season": {
+          "min": 35,
+          "typical": 45,
+          "max": 45
+        },
+        "late_season": {
+          "min": 25,
+          "typical": 25,
+          "max": 35
+        }
+      },
+      "total_growing_period_days": {
+        "min": 130,
+        "typical": 140,
+        "max": 145
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 1.15,
+        "end": 0.6
+      },
+      "rooting_depth_m": {
+        "min": 0.5,
+        "max": 1.0
+      },
+      "depletion_fraction_p": 0.5,
+      "water_requirement_mm": {
+        "min": 500,
+        "max": 700
+      },
+      "yield_response_factor_ky": 0.7,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 22.0,
+        "optimum_max": 33.0,
+        "absolute_min": 15.0,
+        "absolute_max": 40.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 7.5
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loamy sand",
+        "loam"
+      ],
+      "salinity_threshold_ec_ds_m": 3.2,
+      "notes": "The signature crop of the Potohar / Groundnut-medium-rainfall Punjab zone (Chakwal, Attock, Rawalpindi, Jhelum).",
+      "sources": [
+        "FAO-56 Table 11/12/22"
+      ]
+    },
+    {
+      "id": "potato",
+      "name_en": "Potato",
+      "name_ur": "آلو",
+      "scientific_name": "Solanum tuberosum",
+      "category": "vegetable",
+      "season": "both",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 25,
+          "typical": 25,
+          "max": 30
+        },
+        "development": {
+          "min": 30,
+          "typical": 30,
+          "max": 35
+        },
+        "mid_season": {
+          "min": 30,
+          "typical": 40,
+          "max": 50
+        },
+        "late_season": {
+          "min": 20,
+          "typical": 25,
+          "max": 30
+        }
+      },
+      "total_growing_period_days": {
+        "min": 105,
+        "typical": 120,
+        "max": 145
+      },
+      "kc": {
+        "initial": 0.5,
+        "mid": 1.15,
+        "end": 0.75
+      },
+      "rooting_depth_m": {
+        "min": 0.4,
+        "max": 0.6
+      },
+      "depletion_fraction_p": 0.35,
+      "water_requirement_mm": {
+        "min": 500,
+        "max": 700
+      },
+      "yield_response_factor_ky": 1.1,
+      "temperature_c": {
+        "base": 7.0,
+        "optimum_min": 15.0,
+        "optimum_max": 25.0,
+        "absolute_min": 2.0,
+        "absolute_max": 30.0
+      },
+      "soil_ph": {
+        "min": 5.0,
+        "max": 6.5
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loam",
+        "silt loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.7,
+      "notes": "Grown as an autumn crop (Sep-Oct sowing) and a spring crop (Jan-Feb sowing) in Punjab.",
+      "sources": [
+        "FAO-56 Table 11 (Jan/Nov, (Semi)Arid Climate) Table 12/22"
+      ]
+    },
+    {
+      "id": "onion",
+      "name_en": "Onion (dry)",
+      "name_ur": "پیاز",
+      "scientific_name": "Allium cepa",
+      "category": "vegetable",
+      "season": "rabi",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 15,
+          "typical": 20,
+          "max": 20
+        },
+        "development": {
+          "min": 25,
+          "typical": 30,
+          "max": 35
+        },
+        "mid_season": {
+          "min": 70,
+          "typical": 90,
+          "max": 110
+        },
+        "late_season": {
+          "min": 40,
+          "typical": 40,
+          "max": 45
+        }
+      },
+      "total_growing_period_days": {
+        "min": 150,
+        "typical": 180,
+        "max": 210
+      },
+      "kc": {
+        "initial": 0.7,
+        "mid": 1.05,
+        "end": 0.75
+      },
+      "rooting_depth_m": {
+        "min": 0.3,
+        "max": 0.6
+      },
+      "depletion_fraction_p": 0.3,
+      "water_requirement_mm": {
+        "min": 350,
+        "max": 550
+      },
+      "yield_response_factor_ky": 1.1,
+      "temperature_c": {
+        "base": 5.0,
+        "optimum_min": 13.0,
+        "optimum_max": 24.0,
+        "absolute_min": 0.0,
+        "absolute_max": 35.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 7.5
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loam",
+        "silt loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.2,
+      "sources": [
+        "FAO-56 Table 11 (Oct/Jan, Arid Region) Table 12/22"
+      ]
+    },
+    {
+      "id": "tomato",
+      "name_en": "Tomato",
+      "name_ur": "ٹماٹر",
+      "scientific_name": "Solanum lycopersicum",
+      "category": "vegetable",
+      "season": "both",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 30,
+          "typical": 35,
+          "max": 35
+        },
+        "development": {
+          "min": 40,
+          "typical": 45,
+          "max": 45
+        },
+        "mid_season": {
+          "min": 40,
+          "typical": 60,
+          "max": 70
+        },
+        "late_season": {
+          "min": 25,
+          "typical": 30,
+          "max": 30
+        }
+      },
+      "total_growing_period_days": {
+        "min": 135,
+        "typical": 170,
+        "max": 180
+      },
+      "kc": {
+        "initial": 0.6,
+        "mid": 1.15,
+        "end": 0.8
+      },
+      "rooting_depth_m": {
+        "min": 0.7,
+        "max": 1.5
+      },
+      "depletion_fraction_p": 0.4,
+      "water_requirement_mm": {
+        "min": 400,
+        "max": 600
+      },
+      "yield_response_factor_ky": 1.05,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 18.0,
+        "optimum_max": 27.0,
+        "absolute_min": 8.0,
+        "absolute_max": 35.0
+      },
+      "soil_ph": {
+        "min": 5.5,
+        "max": 7.5
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loam"
+      ],
+      "salinity_threshold_ec_ds_m": 2.5,
+      "sources": [
+        "FAO-56 Table 11 (Oct/Nov, Arid Region) Table 12/22"
+      ]
+    },
+    {
+      "id": "chilli",
+      "name_en": "Chilli / Pepper",
+      "name_ur": "مرچ",
+      "scientific_name": "Capsicum annuum",
+      "category": "vegetable",
+      "season": "both",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 25,
+          "typical": 30,
+          "max": 30
+        },
+        "development": {
+          "min": 35,
+          "typical": 40,
+          "max": 40
+        },
+        "mid_season": {
+          "min": 40,
+          "typical": 90,
+          "max": 110
+        },
+        "late_season": {
+          "min": 20,
+          "typical": 30,
+          "max": 30
+        }
+      },
+      "total_growing_period_days": {
+        "min": 120,
+        "typical": 190,
+        "max": 210
+      },
+      "kc": {
+        "initial": 0.6,
+        "mid": 1.05,
+        "end": 0.9
+      },
+      "rooting_depth_m": {
+        "min": 0.5,
+        "max": 1.0
+      },
+      "depletion_fraction_p": 0.3,
+      "water_requirement_mm": {
+        "min": 600,
+        "max": 900
+      },
+      "yield_response_factor_ky": 1.1,
+      "temperature_c": {
+        "base": 12.0,
+        "optimum_min": 20.0,
+        "optimum_max": 30.0,
+        "absolute_min": 12.0,
+        "absolute_max": 38.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 7.5
+      },
+      "soil_texture_preferred": [
+        "sandy loam",
+        "loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.5,
+      "notes": "Kunri (Umerkot, Sindh) is the largest chilli-producing belt in Pakistan.",
+      "sources": [
+        "FAO-56 Table 11/12/22 (Peppers)"
+      ]
+    },
+    {
+      "id": "sorghum",
+      "name_en": "Sorghum / Jowar",
+      "name_ur": "جوار",
+      "scientific_name": "Sorghum bicolor",
+      "category": "cereal",
+      "season": "kharif",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 20,
+          "typical": 20,
+          "max": 20
+        },
+        "development": {
+          "min": 30,
+          "typical": 35,
+          "max": 35
+        },
+        "mid_season": {
+          "min": 40,
+          "typical": 45,
+          "max": 45
+        },
+        "late_season": {
+          "min": 30,
+          "typical": 30,
+          "max": 30
+        }
+      },
+      "total_growing_period_days": {
+        "min": 120,
+        "typical": 130,
+        "max": 130
+      },
+      "kc": {
+        "initial": 0.3,
+        "mid": 1.05,
+        "end": 0.55
+      },
+      "rooting_depth_m": {
+        "min": 1.0,
+        "max": 2.0
+      },
+      "depletion_fraction_p": 0.55,
+      "water_requirement_mm": {
+        "min": 450,
+        "max": 650
+      },
+      "yield_response_factor_ky": 0.9,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 24.0,
+        "optimum_max": 35.0,
+        "absolute_min": 12.0,
+        "absolute_max": 42.0
+      },
+      "soil_ph": {
+        "min": 5.5,
+        "max": 8.5
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "sandy loam",
+        "clay loam"
+      ],
+      "salinity_threshold_ec_ds_m": 6.8,
+      "sources": [
+        "FAO-56 Table 11/12/22"
+      ]
+    },
+    {
+      "id": "pearl_millet",
+      "name_en": "Pearl Millet / Bajra",
+      "name_ur": "باجرہ",
+      "scientific_name": "Pennisetum glaucum",
+      "category": "cereal",
+      "season": "kharif",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 15,
+          "typical": 15,
+          "max": 20
+        },
+        "development": {
+          "min": 25,
+          "typical": 25,
+          "max": 30
+        },
+        "mid_season": {
+          "min": 40,
+          "typical": 40,
+          "max": 55
+        },
+        "late_season": {
+          "min": 25,
+          "typical": 25,
+          "max": 35
+        }
+      },
+      "total_growing_period_days": {
+        "min": 105,
+        "typical": 105,
+        "max": 140
+      },
+      "kc": {
+        "initial": 0.3,
+        "mid": 1.0,
+        "end": 0.3
+      },
+      "rooting_depth_m": {
+        "min": 1.0,
+        "max": 2.0
+      },
+      "depletion_fraction_p": 0.55,
+      "water_requirement_mm": {
+        "min": 350,
+        "max": 500
+      },
+      "yield_response_factor_ky": 0.9,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 25.0,
+        "optimum_max": 35.0,
+        "absolute_min": 12.0,
+        "absolute_max": 45.0
+      },
+      "soil_ph": {
+        "min": 5.5,
+        "max": 8.5
+      },
+      "soil_texture_preferred": [
+        "sandy",
+        "sandy loam",
+        "loamy sand"
+      ],
+      "salinity_threshold_ec_ds_m": 5.0,
+      "notes": "Most drought-tolerant cereal in the dataset; core crop of the Cholistan, Thar and Thal sandy-desert zones.",
+      "sources": [
+        "FAO-56 Table 11/12/22"
+      ]
+    },
+    {
+      "id": "barley",
+      "name_en": "Barley",
+      "name_ur": "جو",
+      "scientific_name": "Hordeum vulgare",
+      "category": "cereal",
+      "season": "rabi",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 15,
+          "typical": 15,
+          "max": 15
+        },
+        "development": {
+          "min": 25,
+          "typical": 30,
+          "max": 30
+        },
+        "mid_season": {
+          "min": 50,
+          "typical": 65,
+          "max": 65
+        },
+        "late_season": {
+          "min": 30,
+          "typical": 40,
+          "max": 40
+        }
+      },
+      "total_growing_period_days": {
+        "min": 120,
+        "typical": 150,
+        "max": 150
+      },
+      "kc": {
+        "initial": 0.3,
+        "mid": 1.15,
+        "end": 0.25
+      },
+      "rooting_depth_m": {
+        "min": 1.0,
+        "max": 1.5
+      },
+      "depletion_fraction_p": 0.55,
+      "water_requirement_mm": {
+        "min": 350,
+        "max": 500
+      },
+      "yield_response_factor_ky": 1.0,
+      "temperature_c": {
+        "base": 4.0,
+        "optimum_min": 12.0,
+        "optimum_max": 25.0,
+        "absolute_min": 2.0,
+        "absolute_max": 35.0
+      },
+      "soil_ph": {
+        "min": 6.5,
+        "max": 8.5
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "sandy loam"
+      ],
+      "salinity_threshold_ec_ds_m": 8.0,
+      "notes": "Highest salinity tolerance of the cereals - useful on saline patches where wheat fails.",
+      "sources": [
+        "FAO-56 Table 11/12/22",
+        "FAO IWM Manual 3 Ch.3"
+      ]
+    },
+    {
+      "id": "soybean",
+      "name_en": "Soybean",
+      "name_ur": "سوئابین",
+      "scientific_name": "Glycine max",
+      "category": "oilseed",
+      "season": "both",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 15,
+          "typical": 20,
+          "max": 20
+        },
+        "development": {
+          "min": 15,
+          "typical": 30,
+          "max": 30
+        },
+        "mid_season": {
+          "min": 40,
+          "typical": 60,
+          "max": 70
+        },
+        "late_season": {
+          "min": 15,
+          "typical": 25,
+          "max": 30
+        }
+      },
+      "total_growing_period_days": {
+        "min": 85,
+        "typical": 135,
+        "max": 150
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 1.15,
+        "end": 0.5
+      },
+      "rooting_depth_m": {
+        "min": 0.6,
+        "max": 1.3
+      },
+      "depletion_fraction_p": 0.5,
+      "water_requirement_mm": {
+        "min": 450,
+        "max": 700
+      },
+      "yield_response_factor_ky": 0.85,
+      "temperature_c": {
+        "base": 10.0,
+        "optimum_min": 20.0,
+        "optimum_max": 30.0,
+        "absolute_min": 10.0,
+        "absolute_max": 38.0
+      },
+      "soil_ph": {
+        "min": 6.0,
+        "max": 7.5
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "silt loam",
+        "clay loam"
+      ],
+      "salinity_threshold_ec_ds_m": 5.0,
+      "sources": [
+        "FAO-56 Table 11/12/22"
+      ]
+    },
+    {
+      "id": "berseem",
+      "name_en": "Berseem (Egyptian clover, fodder)",
+      "name_ur": "برسیم",
+      "scientific_name": "Trifolium alexandrinum",
+      "category": "fodder",
+      "season": "rabi",
+      "perennial": false,
+      "stage_days": {
+        "initial": {
+          "min": 10,
+          "typical": 10,
+          "max": 15
+        },
+        "development": {
+          "min": 15,
+          "typical": 20,
+          "max": 25
+        },
+        "mid_season": {
+          "min": 20,
+          "typical": 20,
+          "max": 25
+        },
+        "late_season": {
+          "min": 5,
+          "typical": 10,
+          "max": 10
+        }
+      },
+      "total_growing_period_days": {
+        "min": 50,
+        "typical": 60,
+        "max": 75
+      },
+      "kc": {
+        "initial": 0.4,
+        "mid": 0.9,
+        "end": 0.85
+      },
+      "rooting_depth_m": {
+        "min": 0.6,
+        "max": 0.9
+      },
+      "depletion_fraction_p": 0.5,
+      "water_requirement_mm": {
+        "min": 600,
+        "max": 900
+      },
+      "yield_response_factor_ky": 1.0,
+      "temperature_c": {
+        "base": 5.0,
+        "optimum_min": 15.0,
+        "optimum_max": 27.0,
+        "absolute_min": 2.0,
+        "absolute_max": 35.0
+      },
+      "soil_ph": {
+        "min": 6.5,
+        "max": 8.0
+      },
+      "soil_texture_preferred": [
+        "loam",
+        "clay loam"
+      ],
+      "salinity_threshold_ec_ds_m": 1.5,
+      "notes": "Multi-cut crop: stage_days describe one cutting cycle; the stand is kept Oct-May with 5-7 cuts.",
+      "sources": [
+        "FAO-56 Table 12 (Clover hay, berseem) Table 22"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+# The crop recommendation microservice (cropsify-agro-service/): its own database and
+# role, as in production, then the Docker image. Runs only when the service changes.
+name: agro-service
+
+on:
+  push:
+    paths: ["cropsify-agro-service/**", ".github/workflows/agro-service.yml"]
+  pull_request:
+    paths: ["cropsify-agro-service/**", ".github/workflows/agro-service.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: cropsify-agro-service
+    env:
+      DATABASE_URL: postgresql+psycopg://agro_kb:agro_ci@127.0.0.1:5432/cropsify_agro
+    steps:
+      - uses: actions/checkout@v4
+      - name: Its own database and role
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h 127.0.0.1 -U postgres -c "CREATE ROLE agro_kb LOGIN PASSWORD 'agro_ci'"
+          psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE cropsify_agro OWNER agro_kb"
+          psql -h 127.0.0.1 -U postgres -d cropsify_agro \
+            -c "CREATE SCHEMA agro_kb AUTHORIZATION agro_kb" -c "CREATE SCHEMA agro_kb_test AUTHORIZATION agro_kb"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: cropsify-agro-service/requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t cropsify-agro-service cropsify-agro-service

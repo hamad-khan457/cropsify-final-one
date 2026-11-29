@@ -39,16 +39,6 @@ RECOMMEND_SERVICE_TOKEN = os.getenv("RECOMMEND_SERVICE_TOKEN", "")
 AMIS_BASE_URL = os.getenv("AMIS_BASE_URL", "http://www.amis.pk").rstrip("/")
 AMIS_TIMEOUT_SECONDS = float(os.getenv("AMIS_TIMEOUT_SECONDS", "45"))
 
-# The assistant's knowledge base: the multilingual embedding model behind meaning-based
-# search (app/services/kb_embed.py). Changing it re-embeds every passage on the next load.
-KB_EMBED_MODEL = os.getenv("KB_EMBED_MODEL", "intfloat/multilingual-e5-small")
-# A passage less similar than this to the question is not a vector match at all, so a
-# question the knowledge base does not cover still gets "no passage matched". Empty: the
-# model's own calibrated default (kb_embed.MIN_SIMILARITY).
-KB_VECTOR_MIN_SIMILARITY = os.getenv("KB_VECTOR_MIN_SIMILARITY", "")
-# Load the model at startup rather than on the first search. Off in tests (tests/conftest.py).
-KB_EMBED_WARMUP = os.getenv("KB_EMBED_WARMUP", "1") == "1"
-
 # Comma-separated allowlist. Empty by default: the only caller is the Node gateway,
 # server-to-server on a private network, and that needs no CORS.
 CORS_ORIGINS = [o.strip() for o in os.getenv("CROPSIFY_CORS_ORIGINS", "").split(",") if o.strip()]
