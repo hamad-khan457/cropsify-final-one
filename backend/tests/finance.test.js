@@ -401,6 +401,26 @@ describe('summary and export', () => {
     expect(res.text).toContain('"Urea, DAP and potash for the east block, delivered Tuesday"');
   });
 
+  it('ends the CSV with a summary per parcel and category that adds up to the log (M7 FE-6)', async () => {
+    const a = await submit({ amountPkr: 1000 });
+    await as(owner).post(`/api/v1/finance/expenses/${a.body.data.expense.id}/approve`, { confirm: true });
+    await submit({ amountPkr: 250.5 });
+    await submit({ category: 'seed', amountPkr: 400 });
+
+    const res = await as(owner).get(`/api/v1/finance/export?parcelId=${parcelId}`);
+    const [log, summary] = res.text.split('\n\n');
+    expect(log.split('\n').length).toBe(4);              // header + three expenses
+    const lines = summary.split('\n');
+    expect(lines[0]).toBe('Summary by parcel and category');
+    expect(lines[1]).toBe('Parcel,Category,Expenses,Approved (PKR),Pending (PKR),Rejected (PKR)');
+    const rows = lines.slice(2).map((l) => l.split(','));
+    const byCategory = Object.fromEntries(rows.map((r) => [r[1], r]));
+    const category = a.body.data.expense.category;
+    expect(byCategory[category].slice(2)).toEqual(['2', '1000', '250.5', '0']);
+    expect(byCategory.seed.slice(2)).toEqual(['1', '0', '400', '0']);
+    expect(byCategory['All categories'].slice(2)).toEqual(['3', '1000', '650.5', '0']);
+  });
+
   it('shows a stranger nothing rather than someone else’s money', async () => {
     await submit();
     const res = await as(stranger).get('/api/v1/finance/summary');
@@ -457,7 +477,9 @@ describe('emailed export (FR7.5)', () => {
   /** Sum the CSV's Amount column per Status. Descriptions here contain no commas. */
   function csvTotals(csv) {
     const totals = { approved: 0, pending: 0, rejected: 0 };
-    const lines = csv.split('\n').slice(1).filter(Boolean);
+    // The transaction log only: the categorised summary follows a blank line.
+    const log = csv.split('\n\n')[0];
+    const lines = log.split('\n').slice(1).filter(Boolean);
     for (const line of lines) {
       const cells = line.split(',');
       totals[cells[5]] += Number(cells[3]);
@@ -588,6 +610,8 @@ describe('emailed export (FR7.5)', () => {
     expect(pdf).toContain('expense report: Finance plot');
     expect(pdf).toContain('30000.50');
     expect(pdf).toContain('4500.00');
+    expect(pdf).toContain('Summary by parcel and category');
+    expect(pdf).toContain('All categories');
     // The header totals are the summary's figures for the same filters.
     const summary = (await as(owner).get(`/api/v1/finance/summary?${qs}`)).body.data;
     expect(pdf).toContain(`Approved PKR ${summary.approvedPkr.toLocaleString('en-PK', { maximumFractionDigits: 2 })}`);

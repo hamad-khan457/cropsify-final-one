@@ -576,5 +576,25 @@
   "assistantSources": "Sources",
   "assistantNewChat": "New conversation",
   "assistantFailed": "The assistant could not answer. Please try again.",
-  "assistantOffline": "No connection. The assistant needs the internet."
+  "assistantOffline": "No connection. The assistant needs the internet.",
+  "chatPhotoAttach": "Attach a plant photo",
+  "chatPhotoTitle": "Photo of the plant",
+  "chatPhotoHint": "The photo is checked on this phone by the disease model. Only the result is sent to the assistant.",
+  "chatPhotoCamera": "Take photo",
+  "chatPhotoGallery": "Choose from gallery",
+  "chatPhotoCrop": "Which crop?",
+  "chatPhotoNotSure": "Not sure",
+  "chatPhotoChecking": "Checking the photo…",
+  "chatPhotoNotSaved": "The photo was checked but could not be saved. Check your connection and try again.",
+  "chatPhotoUnreadable": "Could not read that photo. Try another one.",
+  "chatPhotoNoCamera": "Could not open the camera or gallery.",
+  "chatPhotoDefaultQuestion": "What is wrong with this plant, and what should I do?",
+  "chatPhotoRemove": "Remove photo",
+  "chatPhotoUnsure": "unsure",
+  "chatPhotoOtherCrop": "Left to itself the model read this as a {crop} disease. Check the crop.",
+  "@chatPhotoOtherCrop": {
+    "placeholders": {
+      "crop": { "type": "String" }
+    }
+  }
 }

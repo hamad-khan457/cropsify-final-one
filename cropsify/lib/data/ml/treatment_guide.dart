@@ -61,7 +61,12 @@ class Treatment {
   /// Label figures. Present only when the table names [doseSourceUrl] — the
   /// build drops any figure without a source, so null means "follow the label",
   /// never "none needed".
-  final String? dosePerAcre;
+  ///
+  /// [dose] is quoted as the source prints it; [doseUnit] says what it is per
+  /// (one of [doseUnits]). A dose without a known unit is dropped too: a farmer
+  /// who reads "2.5 g per litre" as per acre under-doses by a factor of ~100.
+  final String? dose;
+  final String? doseUnit;
   final int? reentryHours;
   final int? phiDays;
   final String? doseSourceUrl;
@@ -91,14 +96,30 @@ class Treatment {
     this.applicationMethod,
     this.timing,
     this.ppe,
-    this.dosePerAcre,
+    this.dose,
+    this.doseUnit,
     this.reentryHours,
     this.phiDays,
     this.doseSourceUrl,
     this.prevention = const [],
   });
 
-  factory Treatment.fromJson(Map<String, dynamic> j, String safetyNote) => Treatment(
+  /// What a dose can be measured against, as written under it. Same codes as
+  /// `DOSE_UNITS` in `ml/knowledge/build_treatments.py`. Null: nothing to add.
+  static const doseUnits = <String, String?>{
+    'acre': null,
+    'litre_spray': 'This is per litre of spray water, not per acre.',
+    'litre_dip': 'This is per litre of dip solution, not per acre.',
+    'kg_seed': 'This is per kg of seed, not per acre.',
+  };
+
+  factory Treatment.fromJson(Map<String, dynamic> j, String safetyNote) {
+    // Belt and braces: the build already drops unsourced figures, and the
+    // app refuses one too rather than trust a hand-edited asset.
+    final sourced = j['dose_source_url'] != null;
+    final unit = j['dose_unit'] as String?;
+    final doseKnown = sourced && doseUnits.containsKey(unit);
+    return Treatment(
         recordId: j['record_id'] as String,
         sourceCrop: j['source_crop'] as String,
         cropSpecific: j['crop_specific'] as bool? ?? false,
@@ -120,14 +141,14 @@ class Treatment {
         applicationMethod: j['application_method'] as String?,
         timing: j['timing'] as String?,
         ppe: j['ppe'] as String?,
-        // Belt and braces: the build already drops unsourced figures, and the
-        // app refuses one too rather than trust a hand-edited asset.
-        dosePerAcre: j['dose_source_url'] == null ? null : j['dose_per_acre'] as String?,
-        reentryHours: j['dose_source_url'] == null ? null : (j['reentry_hours'] as num?)?.toInt(),
-        phiDays: j['dose_source_url'] == null ? null : (j['phi_days'] as num?)?.toInt(),
+        dose: doseKnown ? j['dose'] as String? : null,
+        doseUnit: doseKnown ? unit : null,
+        reentryHours: sourced ? (j['reentry_hours'] as num?)?.toInt() : null,
+        phiDays: sourced ? (j['phi_days'] as num?)?.toInt() : null,
         doseSourceUrl: j['dose_source_url'] as String?,
         prevention: (j['prevention'] as List? ?? const []).cast<String>(),
       );
+  }
 
   bool get hasDiagnosis =>
       affectedParts != null || spread != null || favourableConditions != null;
@@ -137,9 +158,14 @@ class Treatment {
 
   /// The dose line under the chemical step: the sourced figure, or an honest
   /// "follow the label" — never an invented number.
-  String get doseLine => dosePerAcre == null
-      ? 'Dose: follow the product label. Cropsify has no sourced per-acre figure for this entry.'
-      : 'Dose: $dosePerAcre per acre (${Uri.tryParse(doseSourceUrl!)?.host.replaceFirst('www.', '') ?? doseSourceUrl}).';
+  String get doseLine {
+    if (dose == null) {
+      return 'Dose: follow the product label. Cropsify has no sourced figure for this entry.';
+    }
+    final host = Uri.tryParse(doseSourceUrl!)?.host.replaceFirst('www.', '') ?? doseSourceUrl;
+    final basis = doseUnits[doseUnit];
+    return 'Dose: $dose ($host).${basis == null ? '' : ' $basis'}';
+  }
 
   /// The plan in the order a farmer should work through it: confirm the
   /// diagnosis, decide whether it is worth acting on, then the cheapest and

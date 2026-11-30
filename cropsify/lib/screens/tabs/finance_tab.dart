@@ -307,9 +307,10 @@ class _ExpenseCard extends StatelessWidget {
   }
 }
 
-/// Pick the parcel and season, then the server mails the CSV to the
-/// landowner's verified address (FR7.5). Its totals are the same rows the
-/// summary is built from, so they match what this tab shows.
+/// Pick the parcel and season, then the server mails the report to the
+/// landowner's verified address (FR7.5, M7 FE-6): the full transaction log and a
+/// summary by parcel and category. Its totals are the same rows the summary is
+/// built from, so they match what this tab shows.
 class _EmailReportSheet extends StatefulWidget {
   const _EmailReportSheet();
 
@@ -355,8 +356,9 @@ class _EmailReportSheetState extends State<_EmailReportSheet> {
           children: [
             Text('Email me this report', style: AppText.serif(size: 22)),
             const SizedBox(height: 6),
-            Text('Every expense, with links to the receipts, sent to your verified '
-                'email. CSV opens in Excel; PDF is for printing.',
+            Text('Every expense, with links to the receipts, and a summary by parcel '
+                'and category, sent to your verified email. CSV opens in Excel; PDF is '
+                'for printing.',
                 style: AppText.sans(size: 11.5, color: AppColors.muted,
                     weight: FontWeight.w400, height: 1.5)),
             const SizedBox(height: 18),

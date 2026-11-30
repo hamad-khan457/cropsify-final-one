@@ -4,6 +4,10 @@ import { format } from 'date-fns';
 import { adminApi } from '../api/adminApi';
 import Badge from '../components/ui/Badge';
 import { PageLoader } from '../components/ui/Spinner';
+import PageHeader from '../components/ui/PageHeader';
+import Panel from '../components/ui/Panel';
+
+const HISTORY_PREVIEW = 6;
 
 const pkr = (v) => `PKR ${Number(v).toLocaleString()}`;
 const DEFAULT_BANDS = [
@@ -47,6 +51,7 @@ export default function ManagerSalaryScale() {
   const [bands, setBands] = useState(DEFAULT_BANDS);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showAll, setShowAll] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -110,96 +115,115 @@ export default function ManagerSalaryScale() {
 
   if (loading) return <PageLoader />;
 
+  const history = data?.history ?? [];
+  const shown = showAll ? history : history.slice(0, HISTORY_PREVIEW);
+
   return (
-    <div className="space-y-4">
-      <div className="card p-4 text-sm text-gray-600">
-        A manager is paid a <b>monthly salary</b>. When a landowner assigns one, the salary is the band below for the
-        parcel&apos;s <b>measured</b> area (from its drawn boundary). The landowner may adjust it for one manager, with a
-        reason. Publishing a new scale moves every manager still on the scale to their new band <b>from today</b>;
-        earlier days stay at the old salary, and salaries a landowner set by hand are left alone.
-      </div>
-
-      <div className="card overflow-hidden">
-        <div className="px-4 py-3 border-b border-gray-200 flex items-center">
-          <h2 className="font-semibold text-gray-900">Edit the scale</h2>
-          {data?.current && (
-            <span className="ml-3 text-xs text-gray-500">
-              current since {data.current.effective_from?.slice(0, 10)}
-            </span>
-          )}
-          <button className="btn-secondary ml-auto text-xs py-1 px-3" onClick={addBand}>Add band</button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
-                <th className="px-4 py-3">From (acres)</th>
-                <th className="px-4 py-3">Up to (acres)</th>
-                <th className="px-4 py-3 text-right">Monthly salary (PKR)</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-100">
-              {bands.map((b, i) => (
-                <tr key={i}>
-                  <td className="px-4 py-3 text-gray-600">{b.min_acres}</td>
-                  <td className="px-4 py-3">
-                    {i === bands.length - 1
-                      ? <span className="text-gray-400">no limit</span>
-                      : <input className="input w-28" type="number" min="0" step="0.5" value={b.max_acres ?? ''} onChange={(e) => setMax(i, e.target.value)} />}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <input className="input w-36 text-right" type="number" min="1" step="500" value={b.monthly_salary_pkr} onChange={(e) => setSalary(i, e.target.value)} />
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    {bands.length > 1 && (
-                      <button className="btn-ghost text-xs py-1 px-2 text-red-600" onClick={() => removeBand(i)}>Remove</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="p-4 border-t border-gray-200 space-y-3">
-          {problem && <p className="text-sm text-red-600">{problem}</p>}
-          <label className="block">
-            <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Reason (kept with this version)</span>
-            <input className="input mt-1" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. 2026 salary review — wages up 10%" />
-          </label>
-          <div className="flex justify-end">
-            <button className="btn-primary" disabled={busy || !!problem} onClick={publish}>
-              {busy ? 'Publishing…' : 'Publish new scale'}
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="card overflow-hidden">
-        <div className="px-4 py-3 border-b border-gray-200">
-          <h2 className="font-semibold text-gray-900">History</h2>
-        </div>
-        {(data?.history ?? []).length === 0 ? (
-          <p className="p-6 text-sm text-gray-400 text-center">
-            No scale published yet. Until one is, landowners enter each manager&apos;s salary themselves.
-          </p>
-        ) : (
-          <ul className="divide-y divide-gray-100">
-            {data.history.map((s, i) => (
-              <li key={s.id} className="px-4 py-3 text-sm">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-gray-900">{format(new Date(s.created_at), 'd MMM yyyy, HH:mm')}</span>
-                  {i === 0 && <Badge variant="green">current</Badge>}
-                  <span className="text-gray-500">by {s.created_by_name ?? 'an admin'}</span>
-                </div>
-                <p className="text-gray-600 mt-1">{s.note}</p>
-                <p className="text-xs text-gray-500 mt-1">
-                  {s.bands.map((b) => `${bandLabel(b)}: ${pkr(b.monthly_salary_pkr)}`).join(' · ')}
-                </p>
-              </li>
-            ))}
-          </ul>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="Manager salary scale"
+        description={(
+          <>
+            A manager is paid a <b className="text-ink font-semibold">monthly salary</b>. When a landowner assigns one, the
+            salary is the band for the parcel&apos;s <b className="text-ink font-semibold">measured</b> area (from its drawn
+            boundary); the landowner may adjust it for one manager, with a reason. Publishing a new scale moves every
+            manager still on the scale to their new band <b className="text-ink font-semibold">from today</b> — earlier days
+            stay at the old salary, and salaries a landowner set by hand are left alone.
+          </>
         )}
+      />
+
+      <div className="grid grid-cols-1 2xl:grid-cols-5 gap-8 items-start">
+        <Panel
+          className="2xl:col-span-3"
+          eyebrow={data?.current ? `Current since ${data.current.effective_from?.slice(0, 10)}` : 'No scale yet'}
+          title="Edit the scale"
+          actions={<button className="btn-secondary" onClick={addBand}>Add band</button>}
+          flush
+        >
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className="th pl-6">From (acres)</th>
+                  <th className="th">Up to (acres)</th>
+                  <th className="th text-right">Monthly salary (PKR)</th>
+                  <th className="th pr-6" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {bands.map((b, i) => (
+                  <tr key={i}>
+                    <td className="pl-6 pr-3 py-3 font-figure tabular-nums text-xl">{b.min_acres}</td>
+                    <td className="px-3 py-3">
+                      {i === bands.length - 1
+                        ? <span className="text-muted">no limit</span>
+                        : <input className="input w-28" type="number" min="0" step="0.5" value={b.max_acres ?? ''} onChange={(e) => setMax(i, e.target.value)} />}
+                    </td>
+                    <td className="px-3 py-3 text-right">
+                      <input className="input w-40 text-right" type="number" min="1" step="500" value={b.monthly_salary_pkr} onChange={(e) => setSalary(i, e.target.value)} />
+                    </td>
+                    <td className="pl-3 pr-6 py-3 text-right">
+                      {bands.length > 1 && (
+                        <button className="btn-ghost !text-clay" onClick={() => removeBand(i)}>Remove</button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="px-6 py-5 border-t border-line flex flex-col gap-4">
+            {problem && <p className="text-sm text-clay">{problem}</p>}
+            <label className="block">
+              <span className="label">Reason (kept with this version)</span>
+              <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. 2026 salary review — wages up 10%" />
+            </label>
+            <div className="flex justify-end">
+              <button className="btn-primary" disabled={busy || !!problem} onClick={publish}>
+                {busy ? 'Publishing…' : 'Publish new scale'}
+              </button>
+            </div>
+          </div>
+        </Panel>
+
+        <Panel
+          className="2xl:col-span-2"
+          eyebrow={`${history.length} version${history.length === 1 ? '' : 's'}`}
+          title="History"
+          flush
+        >
+          {history.length === 0 ? (
+            <p className="p-6 text-sm text-muted text-center">
+              No scale published yet. Until one is, landowners enter each manager&apos;s salary themselves.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-line-soft">
+                {shown.map((s, i) => (
+                  <li key={s.id} className="px-6 py-4 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium">{format(new Date(s.created_at), 'd MMM yyyy, HH:mm')}</span>
+                      {i === 0 && <Badge variant="green">current</Badge>}
+                      <span className="text-muted">by {s.created_by_name ?? 'an admin'}</span>
+                    </div>
+                    {s.note && <p className="mt-1 font-serif italic text-base text-ink/80">{s.note}</p>}
+                    <p className="text-xs text-muted mt-1">
+                      {s.bands.map((b) => `${bandLabel(b)}: ${pkr(b.monthly_salary_pkr)}`).join(' · ')}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              {history.length > HISTORY_PREVIEW && (
+                <div className="px-6 py-4 border-t border-line">
+                  <button className="btn-ghost -ml-4" onClick={() => setShowAll((v) => !v)}>
+                    {showAll ? 'Show fewer' : `Show all ${history.length}`}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </Panel>
       </div>
     </div>
   );

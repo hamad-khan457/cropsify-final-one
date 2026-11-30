@@ -1121,4 +1121,51 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get assistantOffline => 'انٹرنیٹ نہیں۔ معاون کو انٹرنیٹ چاہیے۔';
+
+  @override
+  String get chatPhotoAttach => 'پودے کی تصویر لگائیں';
+
+  @override
+  String get chatPhotoTitle => 'پودے کی تصویر';
+
+  @override
+  String get chatPhotoHint => 'تصویر اسی فون پر بیماری کے ماڈل سے جانچی جاتی ہے۔ معاون کو صرف نتیجہ بھیجا جاتا ہے۔';
+
+  @override
+  String get chatPhotoCamera => 'تصویر کھینچیں';
+
+  @override
+  String get chatPhotoGallery => 'گیلری سے چنیں';
+
+  @override
+  String get chatPhotoCrop => 'کون سی فصل؟';
+
+  @override
+  String get chatPhotoNotSure => 'معلوم نہیں';
+
+  @override
+  String get chatPhotoChecking => 'تصویر جانچی جا رہی ہے…';
+
+  @override
+  String get chatPhotoNotSaved => 'تصویر جانچ لی گئی مگر محفوظ نہ ہو سکی۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔';
+
+  @override
+  String get chatPhotoUnreadable => 'یہ تصویر پڑھی نہ جا سکی۔ کوئی اور تصویر آزمائیں۔';
+
+  @override
+  String get chatPhotoNoCamera => 'کیمرہ یا گیلری نہیں کھل سکی۔';
+
+  @override
+  String get chatPhotoDefaultQuestion => 'اس پودے کو کیا مسئلہ ہے، اور مجھے کیا کرنا چاہیے؟';
+
+  @override
+  String get chatPhotoRemove => 'تصویر ہٹائیں';
+
+  @override
+  String get chatPhotoUnsure => 'غیر یقینی';
+
+  @override
+  String chatPhotoOtherCrop(String crop) {
+    return 'بغیر فصل چنے ماڈل نے اسے $crop کی بیماری سمجھا۔ فصل دوبارہ دیکھیں۔';
+  }
 }

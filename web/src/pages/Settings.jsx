@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { adminApi } from '../api/adminApi';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
+import PageHeader from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/Spinner';
 
 /**
@@ -20,7 +21,7 @@ import { PageLoader } from '../components/ui/Spinner';
 const STATUS = {
   ok:        { label: 'Working', variant: 'green' },
   failed:    { label: 'Check failed', variant: 'red' },
-  missing:   { label: 'Not configured', variant: 'gray' },
+  missing:   { label: 'Not configured', variant: 'amber' },
   not_used:  { label: 'Not in use', variant: 'gray' },
 };
 
@@ -28,6 +29,7 @@ export default function Settings() {
   const [settings, setSettings] = useState(null);
   const [editing, setEditing] = useState(null);
   const [history, setHistory] = useState(null);
+  const [showAllHistory, setShowAllHistory] = useState(false);
 
   const load = useCallback(() => {
     adminApi.getSettings().then(setSettings).catch((err) => toast.error(err.message));
@@ -39,56 +41,102 @@ export default function Settings() {
   if (!settings) return <PageLoader />;
   const groups = [...new Set(settings.map((s) => s.group))];
 
+  // Sections are numbered in page order: the setting groups, then
+  // integrations, then the history.
+  const numeral = (i) => ROMAN[i] ?? String(i + 1);
+
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-xl font-bold text-gray-900">System settings</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Feature flags and parameters. Changes take effect within 30 seconds and are recorded with your reason.
-        </p>
-      </header>
+    <div className="flex flex-col gap-12">
+      <PageHeader
+        title="System settings"
+        description="Feature flags and parameters. Changes take effect within 30 seconds and are recorded with your reason."
+      />
 
-      {groups.map((g) => (
-        <section key={g} className="card overflow-hidden">
-          <h2 className="px-5 py-3 border-b border-gray-200 font-semibold text-gray-900">{g}</h2>
-          <div className="divide-y divide-gray-100">
-            {settings.filter((s) => s.group === g).map((s) => (
-              <div key={s.key} className="px-5 py-3 flex flex-wrap items-center gap-4">
-                <div className="flex-1 min-w-[220px]">
-                  <p className="text-sm font-medium text-gray-900">{s.label}</p>
-                  <p className="text-xs text-gray-500">{s.description}</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">
-                    {s.isDefault ? 'Default' : `Changed ${format(new Date(s.updatedAt), 'dd MMM yyyy')}${s.updatedBy ? ` by ${s.updatedBy}` : ''}`}
-                  </p>
-                </div>
-                <Value setting={s} />
-                <button className="btn-secondary text-sm" onClick={() => setEditing(s)}>Change</button>
+      {groups.map((g, i) => {
+        const rows = settings.filter((s) => s.group === g);
+        const allFlags = rows.every((s) => s.kind === 'flag');
+        return (
+          <section key={g}>
+            <SectionHead numeral={numeral(i)} title={g} />
+            {allFlags ? (
+              <div className="mt-5 grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+                {rows.map((s) => (
+                  <div key={s.key} className="card p-6 flex flex-col">
+                    <div className="flex items-start justify-between gap-4">
+                      <p className="text-[0.9375rem] font-semibold">{s.label}</p>
+                      <Switch setting={s} onClick={() => setEditing(s)} />
+                    </div>
+                    <p className="mt-2 flex-1 text-[0.8125rem] leading-[1.55] text-muted">{s.description}</p>
+                    <div className="mt-4 pt-3.5 border-t border-line-soft flex items-center justify-between gap-3">
+                      <Meta setting={s} className="" />
+                      <span className={`text-[0.6875rem] font-semibold ${s.value ? 'text-sage' : 'text-muted'}`}>
+                        {s.value ? 'Running' : 'Switched off'}
+                      </span>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </section>
-      ))}
+            ) : (
+              <div className="mt-5 grid gap-5 md:grid-cols-2">
+                {rows.map((s) => (
+                  <div key={s.key} className="card p-6 flex flex-col gap-4">
+                    <div>
+                      <p className="text-[0.9375rem] font-semibold">{s.label}</p>
+                      <p className="mt-[5px] text-[0.8125rem] leading-[1.55] text-muted">{s.description}</p>
+                    </div>
+                    <div className="mt-auto flex items-end justify-between gap-3">
+                      <div>
+                        <Value setting={s} />
+                        <Meta setting={s} />
+                      </div>
+                      <button className="btn-secondary h-10" onClick={() => setEditing(s)}>Change</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
 
-      <Integrations />
+      <Integrations numeral={numeral(groups.length)} />
 
-      <section className="card overflow-hidden">
-        <h2 className="px-5 py-3 border-b border-gray-200 font-semibold text-gray-900">Change history</h2>
+      <section>
+        <SectionHead numeral={numeral(groups.length + 1)} title="Change history" />
         {!history ? <PageLoader /> : history.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-gray-400">No setting has been changed yet.</p>
+          <p className="mt-5 card px-6 py-8 text-sm text-muted text-center">No setting has been changed yet.</p>
         ) : (
-          <table className="w-full text-sm">
-            <tbody className="divide-y divide-gray-100">
-              {history.map((h) => (
-                <tr key={h.id} className="align-top">
-                  <td className="px-5 py-2 text-xs text-gray-500 whitespace-nowrap">{format(new Date(h.changed_at), 'dd MMM yyyy, HH:mm')}</td>
-                  <td className="px-2 py-2 font-mono text-xs">{h.key}</td>
-                  <td className="px-2 py-2 text-xs">{show(h.old_value)} → <strong>{show(h.new_value)}</strong></td>
-                  <td className="px-2 py-2 text-gray-700">{h.reason}</td>
-                  <td className="px-5 py-2 text-xs text-gray-400">{h.changed_by_email}</td>
+          <div className="mt-5 card overflow-x-auto">
+            <table className="w-full min-w-[720px] text-[0.8438rem]">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className="th pl-6">When</th>
+                  <th className="th">Setting</th>
+                  <th className="th">Change</th>
+                  <th className="th">Reason</th>
+                  <th className="th pr-6">By</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {(showAllHistory ? history : history.slice(0, HISTORY_PREVIEW)).map((h) => (
+                  <tr key={h.id} className="align-top">
+                    <td className="pl-6 pr-3 py-3.5 text-muted whitespace-nowrap font-data tabular-nums">{format(new Date(h.changed_at), 'dd MMM yyyy, HH:mm')}</td>
+                    <td className="px-3 py-3.5 font-mono text-xs">{h.key}</td>
+                    <td className="px-3 py-3.5 whitespace-nowrap">{show(h.old_value)} → <strong className="font-semibold">{show(h.new_value)}</strong></td>
+                    <td className="px-3 py-3.5 font-serif italic text-base">{h.reason}</td>
+                    <td className="pl-3 pr-6 py-3.5 text-muted">{h.changed_by_email}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {history.length > HISTORY_PREVIEW && (
+              <div className="px-6 py-3 border-t border-line">
+                <button className="btn-ghost -ml-4" onClick={() => setShowAllHistory((v) => !v)}>
+                  {showAllHistory ? 'Show fewer' : `Show all ${history.length} changes`}
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </section>
 
@@ -97,11 +145,64 @@ export default function Settings() {
   );
 }
 
+// Recent changes shown before 'Show all'.
+const HISTORY_PREVIEW = 10;
+
+const ROMAN = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.', 'VII.', 'VIII.', 'IX.', 'X.'];
+
+function SectionHead({ numeral, title, children }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3.5">
+      <span className="rounded inline-flex items-center justify-center min-w-9 h-9 px-2 bg-brass-soft font-serif text-base text-brass-dark">{numeral.replace('.', '')}</span>
+      <h2 className="font-serif font-normal text-[1.875rem] leading-tight">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+function Meta({ setting: s, className = 'mt-2' }) {
+  return (
+    <p className={`${className} text-[0.5938rem] font-semibold uppercase tracking-[0.16em] ${s.isDefault ? 'text-muted' : 'text-ochre'}`}>
+      {s.isDefault ? 'Default' : `Changed ${format(new Date(s.updatedAt), 'dd MMM yyyy')}${s.updatedBy ? ` by ${s.updatedBy}` : ''}`}
+    </p>
+  );
+}
+
 const show = (v) => (v === null || v === undefined ? 'default' : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));
 
+function Switch({ setting: s, onClick }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={!!s.value}
+      aria-label={`${s.label}: ${s.value ? 'on' : 'off'}. Change`}
+      title="Change (asks for a reason)"
+      onClick={onClick}
+      className={`relative shrink-0 w-12 h-7 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+        s.value ? 'bg-forest' : 'bg-line-strong'
+      }`}
+    >
+      <span className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-cream shadow transition-transform ${s.value ? 'translate-x-5' : ''}`} />
+    </button>
+  );
+}
+
 function Value({ setting: s }) {
-  if (s.kind === 'flag') return <Badge variant={s.value ? 'green' : 'gray'} dot>{s.value ? 'On' : 'Off'}</Badge>;
-  return <span className="text-sm font-semibold text-gray-900">{s.value} <span className="font-normal text-gray-500">{s.unit}</span></span>;
+  if (s.kind === 'flag') {
+    return (
+      <span className={`min-w-11 px-2.5 py-[5px] rounded text-center text-[0.625rem] font-bold uppercase tracking-[0.16em] ${
+        s.value ? 'bg-forest text-cream' : 'bg-line text-ink'
+      }`}>
+        {s.value ? 'On' : 'Off'}
+      </span>
+    );
+  }
+  return (
+    <p className="font-figure tabular-nums text-4xl leading-none text-forest">
+      {s.value} <span className="font-sans text-[0.8125rem] text-muted">{s.unit}</span>
+    </p>
+  );
 }
 
 function EditModal({ setting: s, onClose, onSaved }) {
@@ -131,7 +232,7 @@ function EditModal({ setting: s, onClose, onSaved }) {
   return (
     <Modal open onClose={onClose} title={s.label} size="sm">
       <form onSubmit={submit} className="space-y-4">
-        <p className="text-sm text-gray-600">{s.description}</p>
+        <p className="text-sm text-muted">{s.description}</p>
         {s.kind === 'flag' ? (
           <div className="flex gap-4 text-sm">
             {[true, false].map((v) => (
@@ -142,12 +243,12 @@ function EditModal({ setting: s, onClose, onSaved }) {
           </div>
         ) : (
           <label className="block text-sm">
-            <span className="block text-gray-600 mb-1">Value ({s.min}–{s.max} {s.unit}) · default {s.default}</span>
+            <span className="label">Value ({s.min}–{s.max} {s.unit}) · default {s.default}</span>
             <input type="number" className="input" min={s.min} max={s.max} value={value} onChange={(e) => setValue(e.target.value)} />
           </label>
         )}
         <label className="block text-sm">
-          <span className="block text-gray-600 mb-1">Reason (goes to the audit log)</span>
+          <span className="label">Reason (goes to the audit log)</span>
           <textarea className="input min-h-[80px]" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         </label>
         <div className="flex justify-end gap-2">
@@ -159,7 +260,7 @@ function EditModal({ setting: s, onClose, onSaved }) {
   );
 }
 
-function Integrations() {
+function Integrations({ numeral }) {
   const [rows, setRows] = useState(null);
   const [checking, setChecking] = useState(false);
 
@@ -174,31 +275,39 @@ function Integrations() {
   useEffect(() => { check(); }, [check]);
 
   return (
-    <section className="card overflow-hidden">
-      <div className="px-5 py-3 border-b border-gray-200 flex items-center justify-between">
-        <div>
-          <h2 className="font-semibold text-gray-900">Integrations</h2>
-          <p className="text-xs text-gray-500">Keys are set only in the server&apos;s .env file and are never shown here.</p>
-        </div>
-        <button className="btn-secondary text-sm" onClick={check} disabled={checking}>{checking ? 'Checking…' : 'Check again'}</button>
-      </div>
+    <section>
+      <SectionHead numeral={numeral} title="Integrations">
+        <button className="btn-secondary h-10 ml-auto self-center" onClick={check} disabled={checking}>
+          <RefreshIcon className="w-3.5 h-3.5" />
+          {checking ? 'Checking…' : 'Check again'}
+        </button>
+      </SectionHead>
+      <p className="mt-3 text-[0.8125rem] text-muted">Keys are set only in the server&apos;s .env file and are never shown here.</p>
       {!rows ? <PageLoader /> : (
-        <div className="divide-y divide-gray-100">
+        <div className="mt-5 grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {rows.map((i) => {
             const st = STATUS[i.status] ?? { label: i.status, variant: 'gray' };
             return (
-              <div key={i.key} className="px-5 py-3 flex flex-wrap items-center gap-3">
-                <div className="flex-1 min-w-[220px]">
-                  <p className="text-sm font-medium text-gray-900">{i.label}</p>
-                  <p className="text-xs text-gray-500">{i.detail}{i.ms !== undefined && ` · ${i.ms} ms`}</p>
-                  <p className="text-[11px] text-gray-400 font-mono">{i.envVars.join(' · ')}</p>
+              <div key={i.key} className="card flex gap-4 p-6">
+                <div className="flex-1 min-w-0">
+                  <p className="text-[0.9063rem] font-semibold">{i.label}</p>
+                  <p className="mt-[5px] text-[0.8125rem] text-muted">{i.detail}{i.ms !== undefined && ` · ${i.ms} ms`}</p>
+                  <p className="mt-2.5 font-mono text-[0.6875rem] leading-relaxed text-muted [overflow-wrap:anywhere]">{i.envVars.join(' · ')}</p>
                 </div>
-                <Badge variant={st.variant} dot>{st.label}</Badge>
+                <span className="self-start"><Badge variant={st.variant}>{st.label}</Badge></span>
               </div>
             );
           })}
         </div>
       )}
     </section>
+  );
+}
+
+function RefreshIcon({ className }) {
+  return (
+    <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v6h6M20 20v-6h-6M5 15a7 7 0 0012 3M19 9A7 7 0 007 6" />
+    </svg>
   );
 }

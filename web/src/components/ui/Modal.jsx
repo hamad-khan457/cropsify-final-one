@@ -14,14 +14,19 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className={`relative bg-white rounded-2xl shadow-2xl w-full ${widths[size]} max-h-[90vh] flex flex-col`}>
+      <div className="absolute inset-0 bg-ink/55" onClick={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        className={`soft-box relative bg-paper border border-line rounded shadow-[0_24px_60px_-20px_rgba(22,36,28,0.45)] w-full ${widths[size]} max-h-[90vh] flex flex-col`}
+      >
         {title && (
-          <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-            <h2 className="text-base font-semibold text-gray-900">{title}</h2>
+          <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 border-b border-line">
+            <h2 className="font-serif text-[1.625rem] leading-tight text-ink">{title}</h2>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition"
+              aria-label="Close"
+              className="p-1.5 rounded text-muted hover:bg-ink/5 hover:text-ink transition"
             >
               <CloseIcon className="w-5 h-5" />
             </button>
@@ -35,7 +40,7 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
 
 function CloseIcon({ className }) {
   return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
     </svg>
   );

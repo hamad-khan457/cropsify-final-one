@@ -114,13 +114,17 @@ tasks for the parcel's manager.
 
 ## Deployment
 
-`docker-compose.yml` runs five containers:
+`docker-compose.yml` runs six containers, plus one optional:
 
-- `postgres`
+- `postgres` (one server: `cropsify_db`, `cropsify_agro`, `cropsify_assistant`)
 - `backend` (on start it runs migrate → seed admin → server)
 - `agro-service` (no host port)
 - `satellite-service` (bound to localhost only)
+- `assistant-service` (no host port; on start it migrates and loads the knowledge base)
 - `web` (nginx)
+- `ollama`, only with `docker compose --profile llm up` (a self-hosted language model)
+
+The backend starts once every service reports healthy.
 
 Configuration comes from a single `.env` file at the repo root, which is gitignored.
 

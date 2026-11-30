@@ -569,7 +569,54 @@ function csvCell(value) {
   return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** The export rows as CSV. Every format is built from the same rows, so they cannot disagree. */
+const paisa = (n) => Math.round(n * 100) / 100;
+
+/**
+ * The categorised summary per parcel (FR7.5, M7 FE-6): for each parcel, each
+ * category's count and approved / pending / rejected totals, then the parcel's
+ * total. Built from the export rows themselves, so it always adds up to them.
+ */
+function categorySummary(rows) {
+  const parcels = new Map();
+  for (const r of rows) {
+    if (!parcels.has(r.parcel)) parcels.set(r.parcel, new Map());
+    const cats = parcels.get(r.parcel);
+    if (!cats.has(r.category)) cats.set(r.category, { expenses: 0, approved: 0, pending: 0, rejected: 0 });
+    const c = cats.get(r.category);
+    c.expenses += 1;
+    c[r.status] += Number(r.amount_pkr);
+  }
+  const out = [];
+  for (const parcel of [...parcels.keys()].sort()) {
+    const cats = parcels.get(parcel);
+    const total = { expenses: 0, approved: 0, pending: 0, rejected: 0 };
+    for (const category of [...cats.keys()].sort()) {
+      const c = cats.get(category);
+      for (const k of Object.keys(total)) total[k] += c[k];
+      out.push({ parcel, category, expenses: c.expenses, approved: paisa(c.approved),
+                 pending: paisa(c.pending), rejected: paisa(c.rejected) });
+    }
+    out.push({ parcel, category: 'All categories', expenses: total.expenses, approved: paisa(total.approved),
+               pending: paisa(total.pending), rejected: paisa(total.rejected), bold: true });
+  }
+  return out;
+}
+
+const SUMMARY_HEADING = 'Summary by parcel and category';
+const SUMMARY_COLUMNS = [
+  { key: 'parcel', label: 'Parcel' },
+  { key: 'category', label: 'Category' },
+  { key: 'expenses', label: 'Expenses' },
+  { key: 'approved', label: 'Approved (PKR)' },
+  { key: 'pending', label: 'Pending (PKR)' },
+  { key: 'rejected', label: 'Rejected (PKR)' },
+];
+
+/**
+ * The export rows as CSV: the full transaction log, then - after a blank line - the
+ * categorised summary per parcel. Every format is built from the same rows, so
+ * they cannot disagree.
+ */
 function toCsv(rows) {
   const headers = ['Submitted', 'Parcel', 'Category', 'Amount (PKR)', 'Description', 'Status',
                    'Reviewed', 'Review note', 'Submitted by', 'Reviewed by', 'Vendor', 'Receipt'];
@@ -580,6 +627,10 @@ function toCsv(rows) {
       r.reviewed_at, r.review_note, r.submitted_by, r.reviewed_by, r.vendor,
       r.has_receipt ? 'yes' : 'no',
     ].map(csvCell).join(','));
+  }
+  if (rows.length) {
+    lines.push('', csvCell(SUMMARY_HEADING), SUMMARY_COLUMNS.map((c) => csvCell(c.label)).join(','));
+    for (const s of categorySummary(rows)) lines.push(SUMMARY_COLUMNS.map((c) => csvCell(s[c.key])).join(','));
   }
   return lines.join('\n');
 }
@@ -640,6 +691,8 @@ async function reportFile(rows, format, { scope, filters }) {
       ],
       columns: PDF_COLUMNS,
       rows: rows.map((r) => ({ ...r, receipt: r.has_receipt ? 'yes' : 'no' })),
+      sections: rows.length
+        ? [{ heading: SUMMARY_HEADING, columns: SUMMARY_COLUMNS, rows: categorySummary(rows) }] : [],
     }),
   };
 }

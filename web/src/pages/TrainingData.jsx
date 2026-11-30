@@ -4,6 +4,7 @@ import { agroApi, PROVINCES } from '../api/agroApi';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
+import PageHeader from '../components/ui/PageHeader';
 
 const PAGE_SIZE = 50;
 const CSV_COLUMNS = ['crop_id', 'province', 'district_name', 'year', 'yield_kg_per_acre', 'source', 'notes', 'active'];
@@ -121,38 +122,42 @@ export default function TrainingData() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="card p-4 text-sm text-gray-600">
-        Reported yields the <b>yield model</b> learns from — national, provincial or district figures per crop and year.
-        Changes take effect for landowners after you <b>train a new model</b> on the Crop pipeline page.
-      </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Yield training data"
+        description={(
+          <>
+            Reported yields the <b className="text-ink font-semibold">yield model</b> learns from — national, provincial or district figures per crop
+            and year. Changes reach landowners after you <b className="text-ink font-semibold">train a new model</b> on the pipeline page.
+          </>
+        )}
+      >
+        <button className="btn-secondary h-11 px-5" onClick={() => setImporting(true)}>Import CSV</button>
+        <button className="btn-primary h-11 px-5" onClick={() => setEditing({ form: emptyForm() })}>Add observation</button>
+      </PageHeader>
 
-      <div className="card p-4 flex flex-wrap gap-3 items-center">
-        <select className="input w-auto" value={filters.crop_id} onChange={(e) => setFilter('crop_id', e.target.value)}>
+      <div className="flex flex-wrap gap-3 items-center">
+        <select className="input w-auto min-w-[12rem]" aria-label="Crop" value={filters.crop_id} onChange={(e) => setFilter('crop_id', e.target.value)}>
           <option value="">All crops</option>
           {crops.map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
         </select>
-        <select className="input w-auto" value={filters.province} onChange={(e) => setFilter('province', e.target.value)}>
+        <select className="input w-auto min-w-[12rem]" aria-label="Level" value={filters.province} onChange={(e) => setFilter('province', e.target.value)}>
           <option value="">All levels</option>
           <option value="national">National only</option>
           {PROVINCES.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
-        <select className="input w-auto" value={filters.active} onChange={(e) => setFilter('active', e.target.value)}>
+        <select className="input w-auto min-w-[12rem]" aria-label="Training" value={filters.active} onChange={(e) => setFilter('active', e.target.value)}>
           <option value="">Included & excluded</option>
           <option value="true">Included in training</option>
           <option value="false">Excluded from training</option>
         </select>
-        <div className="ml-auto flex gap-2">
-          <button className="btn-secondary" onClick={() => setImporting(true)}>Import CSV</button>
-          <button className="btn-primary" onClick={() => setEditing({ form: emptyForm() })}>Add observation</button>
-        </div>
       </div>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
                 <th className="px-4 py-3">Crop</th>
                 <th className="px-4 py-3">Place</th>
                 <th className="px-4 py-3 text-right">Year</th>
@@ -173,12 +178,12 @@ export default function TrainingData() {
                   <td className="px-4 py-3 text-gray-600">
                     {row.district_name ? `${row.district_name}, ${row.province}` : row.province ?? <span className="text-gray-400">National</span>}
                   </td>
-                  <td className="px-4 py-3 text-right">{row.year}</td>
-                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                  <td className="px-4 py-3 text-right font-data tabular-nums">{row.year}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap font-data tabular-nums">
                     {Number(row.yield_kg_per_acre).toLocaleString()} kg/ac
                     <p className="text-xs text-gray-400">{(row.yield_kg_per_acre / 40).toFixed(1)} mds/ac</p>
                   </td>
-                  <td className="px-4 py-3 hidden lg:table-cell text-xs text-gray-500 max-w-72 truncate" title={row.source}>{row.source}</td>
+                  <td className="px-4 py-3 hidden lg:table-cell text-xs text-gray-500 max-w-56 truncate" title={row.source}>{row.source}</td>
                   <td className="px-4 py-3">
                     <button onClick={() => toggleActive(row)} title="Toggle">
                       <Badge variant={row.active ? 'green' : 'gray'} dot>{row.active ? 'Included' : 'Excluded'}</Badge>
@@ -186,7 +191,7 @@ export default function TrainingData() {
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button className="btn-secondary text-xs py-1 px-3" onClick={() => setEditing({ id: row.id, form: { ...emptyForm(), ...row, province: row.province ?? '', district_name: row.district_name ?? '', notes: row.notes ?? '' } })}>Edit</button>
-                    <button className="btn-ghost text-xs py-1 px-2 ml-1 text-red-600" onClick={() => remove(row)}>Delete</button>
+                    <button className="btn-ghost text-xs py-1 px-2 ml-1 text-clay" onClick={() => remove(row)}>Delete</button>
                   </td>
                 </tr>
               ))}
@@ -344,9 +349,9 @@ function ImportForm({ onImported, onCancel }) {
         one bad row rejects the file and nothing is saved.
       </p>
       <input type="file" accept=".csv,text/csv" onChange={(e) => readFile(e.target.files?.[0])} className="block text-sm" />
-      {problem && <p className="text-red-700 bg-red-50 rounded-lg px-3 py-2 whitespace-pre-wrap">{problem}</p>}
+      {problem && <p className="text-clay bg-clay-soft rounded px-3 py-2 whitespace-pre-wrap">{problem}</p>}
       {rows && (
-        <div className="border border-gray-200 rounded-lg overflow-hidden">
+        <div className="soft-box border border-gray-200 rounded overflow-hidden">
           <p className="px-3 py-2 bg-gray-50 text-xs text-gray-500">{rows.length} rows — first {Math.min(rows.length, 5)} shown</p>
           <table className="w-full text-xs">
             <tbody className="divide-y divide-gray-100">

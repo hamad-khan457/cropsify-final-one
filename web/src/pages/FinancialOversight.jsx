@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import { insightsApi } from '../api/insightsApi';
 import Badge from '../components/ui/Badge';
 import { PageLoader } from '../components/ui/Spinner';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import ExportButton from '../components/ExportButton';
+import PageHeader from '../components/ui/PageHeader';
+import StatStrip from '../components/ui/StatStrip';
+import Panel from '../components/ui/Panel';
 
 /**
  * Financial oversight (FR10.7).
@@ -18,9 +21,9 @@ import ExportButton from '../components/ExportButton';
  */
 
 const CATEGORY_COLORS = {
-  fertiliser: '#15803d', pesticide: '#dc2626', seed: '#ca8a04',
-  labour:     '#2563eb', irrigation: '#0891b2', machinery: '#7c3aed',
-  transport:  '#d97706', other: '#6b7280',
+  fertiliser: '#16281E', pesticide: '#8A3F31', seed: '#A98C4B',
+  labour:     '#3C5764', irrigation: '#7A9AA6', machinery: '#5A7A5C',
+  transport:  '#7A5618', other: '#8C877C',
 };
 
 const pkr = (n) => `PKR ${Math.round(n).toLocaleString()}`;
@@ -44,78 +47,88 @@ export default function FinancialOversight() {
     .map((c) => ({ name: c.category, value: c.amountPkr, pct: c.pct }));
 
   return (
-    <div className="space-y-6">
-      <header className="flex items-start justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Financial oversight</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Across every account. Read-only — approval stays with the landowner.
-          </p>
-        </div>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="Financial oversight"
+        description="Across every account. Read-only — approval stays with the landowner."
+      >
         <ExportButton dataset="finance" label="Export expenses" />
-      </header>
+      </PageHeader>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Stat label="Approved" value={pkr(data.approvedPkr)} hint={`${data.totalClaims} claims`} />
-        <Stat label="Awaiting review" value={pkr(data.pendingPkr)} tone="amber" />
-        <Stat
-          label="Rejection rate"
-          // Null means nothing has been reviewed yet, which is not 0%.
-          value={data.rejectionRate === null ? '—' : `${data.rejectionRate}%`}
-          hint={pkr(data.rejectedPkr)}
-        />
-        <Stat
-          label="Flagged claims"
-          value={data.flaggedCount}
-          hint="possible duplicates"
-          tone={data.flaggedCount > 0 ? 'red' : 'gray'}
-        />
-      </div>
+      <StatStrip
+        items={[
+          { label: 'Approved', value: pkr(data.approvedPkr), hint: `${data.totalClaims} claims` },
+          { label: 'Awaiting review', value: pkr(data.pendingPkr), tone: data.pendingPkr > 0 ? 'ochre' : undefined },
+          {
+            label: 'Rejection rate',
+            // Null means nothing has been reviewed yet, which is not 0%.
+            value: data.rejectionRate === null ? '—' : `${data.rejectionRate}%`,
+            hint: pkr(data.rejectedPkr),
+          },
+          {
+            label: 'Flagged claims',
+            value: data.flaggedCount,
+            hint: 'possible duplicates',
+            tone: data.flaggedCount > 0 ? 'clay' : undefined,
+          },
+        ]}
+      />
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        <Panel title="Approved spend by category">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-8 items-start">
+        <Panel eyebrow="Spending" title="Approved spend by category">
           {pie.length === 0 ? (
             <Empty>Nothing approved yet.</Empty>
           ) : (
-            <ResponsiveContainer width="100%" height={260}>
-              <PieChart>
-                <Pie data={pie} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90}>
-                  {pie.map((c) => (
-                    <Cell key={c.name} fill={CATEGORY_COLORS[c.name] ?? '#6b7280'} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(v, n) => [pkr(v), n]} />
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
+            <div className="grid sm:grid-cols-[220px_1fr] gap-6 items-center">
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie data={pie} dataKey="value" nameKey="name" innerRadius={62} outerRadius={100} stroke="#FBF9F5" strokeWidth={2}>
+                    {pie.map((c) => (
+                      <Cell key={c.name} fill={CATEGORY_COLORS[c.name] ?? '#8C877C'} />
+                    ))}
+                  </Pie>
+                  <Tooltip formatter={(v, n) => [pkr(v), n]} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="border-t border-ink">
+                {pie.map((c) => (
+                  <div key={c.name} className="flex items-center gap-3 py-3 border-b border-line-soft text-sm">
+                    <span className="w-2.5 h-2.5" style={{ background: CATEGORY_COLORS[c.name] ?? '#8C877C' }} />
+                    <span className="flex-1 capitalize">{c.name}</span>
+                    <span className="font-figure tabular-nums text-lg">{pkr(c.value)}</span>
+                    <span className="w-12 text-right text-xs text-muted">{c.pct}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
           )}
         </Panel>
 
         {/* Budgets nearest their limit. Ordered by utilisation so the ones about
             to overspend are at the top rather than buried. */}
-        <Panel title="Budget pressure" subtitle="Highest utilisation first">
+        <Panel eyebrow="Budgets" title="Budget pressure" subtitle="Highest utilisation first">
           {data.budgets.length === 0 ? (
             <Empty>No budgets allocated yet.</Empty>
           ) : (
-            <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1">
+            <div className="flex flex-col gap-5">
               {data.budgets.map((b) => (
                 <div key={b.id}>
-                  <div className="flex items-baseline justify-between text-sm">
-                    <span className="text-gray-800 truncate">
-                      {b.parcelName}
-                      <span className="text-gray-400 text-xs ml-1.5">{b.ownerName}</span>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="truncate">
+                      <span className="font-medium">{b.parcelName}</span>
+                      <span className="text-muted text-xs ml-2">{b.ownerName}</span>
                     </span>
-                    <span className={b.overThreshold ? 'text-red-600 font-semibold' : 'text-gray-500'}>
+                    <span className={`font-figure tabular-nums text-lg ${b.overThreshold ? 'text-clay' : 'text-ink'}`}>
                       {b.utilisationPct === null ? '—' : `${b.utilisationPct}%`}
                     </span>
                   </div>
-                  <div className="h-1.5 bg-gray-100 rounded-full mt-1.5 overflow-hidden">
+                  <div className="h-1.5 bg-line-soft rounded-full mt-2 overflow-hidden">
                     <div
-                      className={`h-full rounded-full ${b.overThreshold ? 'bg-red-500' : 'bg-primary-600'}`}
+                      className={`h-full rounded-full ${b.overThreshold ? 'bg-clay' : 'bg-sage'}`}
                       style={{ width: `${Math.min(100, b.utilisationPct ?? 0)}%` }}
                     />
                   </div>
-                  <p className="text-xs text-gray-400 mt-1">
+                  <p className="text-xs text-muted mt-1.5">
                     {pkr(b.spentPkr)} of {pkr(b.amountPkr)} · {b.season}
                   </p>
                 </div>
@@ -130,53 +143,55 @@ export default function FinancialOversight() {
           claim far above what that category normally costs. Narrow on purpose: a
           list that cries wolf teaches an admin to scroll past it. */}
       <Panel
+        eyebrow="Anomalies"
         title="Flagged for attention"
         subtitle="Possible duplicates, and claims well above the usual for their category"
+        flush
       >
         {data.anomalies.length === 0 ? (
           <Empty>Nothing unusual.</Empty>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
-                <th className="pb-2 font-medium">Claim</th>
-                <th className="pb-2 font-medium">Farm</th>
-                <th className="pb-2 font-medium text-right">Amount</th>
-                <th className="pb-2 font-medium">Why</th>
-                <th className="pb-2 font-medium">Status</th>
+              <tr className="border-b border-line">
+                <th className="th pl-6">Claim</th>
+                <th className="th">Farm</th>
+                <th className="th text-right">Amount</th>
+                <th className="th">Why</th>
+                <th className="th pr-6">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line-soft">
               {data.anomalies.map((a) => (
                 <tr key={a.id}>
-                  <td className="py-2.5 max-w-xs">
-                    <p className="text-gray-800 truncate">{a.description}</p>
-                    <p className="text-xs text-gray-400 capitalize">
+                  <td className="py-3 pl-6 pr-3 max-w-xs">
+                    <p className="truncate">{a.description}</p>
+                    <p className="text-xs text-muted capitalize">
                       {a.category}
                       {a.submittedByName && ` · ${a.submittedByName}`}
                       {a.submittedAt && ` · ${format(new Date(a.submittedAt), 'd MMM')}`}
                     </p>
                   </td>
-                  <td className="py-2.5">
-                    <p className="text-gray-700">{a.parcelName}</p>
-                    <p className="text-xs text-gray-400">{a.ownerName}</p>
+                  <td className="py-3 px-3">
+                    <p>{a.parcelName}</p>
+                    <p className="text-xs text-muted">{a.ownerName}</p>
                   </td>
-                  <td className="py-2.5 text-right font-medium text-gray-900">
+                  <td className="py-3 px-3 text-right font-medium font-data tabular-nums">
                     {pkr(a.amountPkr)}
                     {/* The comparison that made it unusual, so the admin can
                         judge it rather than take the flag on faith. */}
                     {a.reason !== 'possible duplicate' && a.categoryMeanPkr !== null && (
-                      <p className="text-xs text-gray-400 font-normal">
+                      <p className="text-xs text-muted font-normal">
                         usual {pkr(a.categoryMeanPkr)}
                       </p>
                     )}
                   </td>
-                  <td className="py-2.5">
+                  <td className="py-3 px-3">
                     <Badge variant={a.reason === 'possible duplicate' ? 'amber' : 'red'}>
                       {a.reason}
                     </Badge>
                   </td>
-                  <td className="py-2.5">
+                  <td className="py-3 pl-3 pr-6">
                     <Badge variant={statusVariant(a.status)}>{a.status}</Badge>
                   </td>
                 </tr>
@@ -193,30 +208,6 @@ function statusVariant(status) {
   return { approved: 'green', rejected: 'red', pending: 'yellow' }[status] ?? 'gray';
 }
 
-function Stat({ label, value, hint, tone = 'gray' }) {
-  const tones = { green: 'text-green-700', red: 'text-red-600',
-                  amber: 'text-amber-700', gray: 'text-gray-900' };
-  return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4">
-      <p className="text-xs uppercase tracking-wide text-gray-400">{label}</p>
-      <p className={`text-2xl font-bold mt-1 ${tones[tone]}`}>{value}</p>
-      {hint && <p className="text-xs text-gray-400 mt-0.5">{hint}</p>}
-    </div>
-  );
-}
-
-function Panel({ title, subtitle, children }) {
-  return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5">
-      <div className="mb-4">
-        <h2 className="font-semibold text-gray-900">{title}</h2>
-        {subtitle && <p className="text-xs text-gray-400 mt-0.5">{subtitle}</p>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
 function Empty({ children }) {
-  return <p className="text-sm text-gray-400 py-8 text-center">{children}</p>;
+  return <p className="text-sm text-muted py-10 px-6 text-center">{children}</p>;
 }

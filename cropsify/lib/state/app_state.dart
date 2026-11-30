@@ -36,6 +36,7 @@ import '../data/models/scan_treatment_model.dart';
 import '../data/models/task_model.dart';
 import '../data/models/task_comment_model.dart';
 import '../data/models/task_report_model.dart';
+import '../data/models/task_template_model.dart';
 import '../data/models/worker_performance_model.dart';
 import '../data/models/worker_model.dart';
 import '../data/models/assistant_model.dart';
@@ -1604,6 +1605,43 @@ class AppState extends ChangeNotifier {
     );
     await loadTasks();
     return created;
+  }
+
+  // ---- Task templates (M5 FE-6) ----
+
+  /// The user's saved task forms, newest first. Null until [loadTaskTemplates]
+  /// has succeeded once; no sample fallback, since a sample template could only
+  /// fill the form with someone else's words.
+  List<TaskTemplate>? taskTemplates;
+
+  Future<void> loadTaskTemplates() async {
+    if (!isAuthenticated) return;
+    taskTemplates = await _tasks.templates();
+    notifyListeners();
+  }
+
+  /// Save the New Task form's words as a template. Throws AppException.
+  Future<TaskTemplate> saveTaskTemplate({
+    required String title,
+    String? instructions,
+    String? successCriteria,
+    Priority priority = Priority.medium,
+  }) async {
+    final saved = await _tasks.saveTemplate(
+      title: title,
+      instructions: instructions,
+      successCriteria: successCriteria,
+      priority: priority.name,
+    );
+    taskTemplates = [saved, ...?taskTemplates];
+    notifyListeners();
+    return saved;
+  }
+
+  Future<void> deleteTaskTemplate(String id) async {
+    await _tasks.deleteTemplate(id);
+    taskTemplates = [for (final t in taskTemplates ?? const <TaskTemplate>[]) if (t.id != id) t];
+    notifyListeners();
   }
 
   // ---- Disease scanning (FR6.1-FR6.3) ----
@@ -3232,12 +3270,15 @@ class AppState extends ChangeNotifier {
   /// Ask the assistant. Signed in, the question goes to the server (SRS M9) and the
   /// answer streams into the last bubble, with its sources and warnings. Signed
   /// out (the demo before login), the canned replies stand in.
-  void sendChat(String text) {
+  ///
+  /// [scanId] attaches a plant photo already diagnosed on this phone and recorded
+  /// ([recordScan]); [imagePath] and [scanLabel] are shown in the question's bubble.
+  void sendChat(String text, {String? scanId, String? imagePath, String? scanLabel}) {
     final t = text.trim();
     if (t.isEmpty || aiTyping) return;
-    chat.add(ChatMessage(me: true, text: t));
+    chat.add(ChatMessage(me: true, text: t, imagePath: imagePath, scanLabel: scanLabel));
     if (isAuthenticated) {
-      unawaited(_askAssistant(t));
+      unawaited(_askAssistant(t, scanId: scanId));
       return;
     }
     aiTyping = true;
@@ -3250,7 +3291,7 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  Future<void> _askAssistant(String question) async {
+  Future<void> _askAssistant(String question, {String? scanId}) async {
     aiTyping = true;
     // Not const: a const instance is canonicalised, so every placeholder would be
     // the same object, and the bubble is found again below by identity.
@@ -3272,7 +3313,7 @@ class AppState extends ChangeNotifier {
     final text = StringBuffer();
     try {
       _assistantSessionId ??= await _assistant.startSession();
-      await for (final e in _assistant.ask(_assistantSessionId!, question)) {
+      await for (final e in _assistant.ask(_assistantSessionId!, question, scanId: scanId)) {
         switch (e) {
           case AssistantToken(text: final piece):
             text.write(piece);

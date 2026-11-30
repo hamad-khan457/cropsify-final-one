@@ -581,3 +581,32 @@ describe('comments on a task (M5 FE-3)', () => {
     expect(list.body.data.comments[0].hidden_at).not.toBeNull();
   });
 });
+
+describe('task templates (M5 FE-6)', () => {
+  it('are saved and listed for their author only, newest first, with the default priority', async () => {
+    const a = await as(manager).post('/api/v1/tasks/templates', {
+      title: 'Aphid spray', instructions: 'Early morning, mask and gloves', successCriteria: 'Every row', priority: 'high' });
+    expect(a.status).toBe(201);
+    expect(a.body.data.template).toMatchObject({ title: 'Aphid spray', priority: 'high', success_criteria: 'Every row' });
+    const b = await as(manager).post('/api/v1/tasks/templates', { title: 'Motor check' });
+    expect(b.body.data.template.priority).toBe('medium');
+
+    const mine = (await as(manager).get('/api/v1/tasks/templates')).body.data.templates.map((t) => t.title);
+    expect(mine.slice(0, 2)).toEqual(['Motor check', 'Aphid spray']);
+    const theirs = (await as(otherManager).get('/api/v1/tasks/templates')).body.data.templates;
+    expect(theirs.map((t) => t.id)).not.toContain(a.body.data.template.id);
+  });
+
+  it('refuses a template without a title', async () => {
+    const res = await as(manager).post('/api/v1/tasks/templates', { title: '  ' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors[0].field).toBe('title');
+  });
+
+  it('is deleted by its author, and another user gets 404, not 403', async () => {
+    const id = (await as(manager).post('/api/v1/tasks/templates', { title: 'To delete' })).body.data.template.id;
+    expect((await as(otherManager).del(`/api/v1/tasks/templates/${id}`)).status).toBe(404);
+    expect((await as(manager).del(`/api/v1/tasks/templates/${id}`)).status).toBe(200);
+    expect((await as(manager).del(`/api/v1/tasks/templates/${id}`)).status).toBe(404);
+  });
+});

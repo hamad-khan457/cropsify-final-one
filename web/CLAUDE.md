@@ -14,7 +14,8 @@ npm run preview
 ```
 src/api/        axios.js (base URL + token interceptor) · authApi · adminApi · agroApi
 src/context/    AuthContext — session state
-src/components/ ProtectedRoute · layout/{AdminLayout,Header,Sidebar} · ui/{Badge,Modal,Pagination,Spinner}
+src/components/ ProtectedRoute · layout/{AdminLayout,Header,Sidebar}
+                ui/{Badge,Modal,Pagination,Spinner,PageHeader,StatStrip,LogoMark}
 src/pages/      Login · ResetPassword · Dashboard · Users · CropPipeline · TrainingData
                 MarketPrices · KnowledgeBase · ManagerSalaryScale · Profile
 ```
@@ -34,6 +35,13 @@ Routes are declared in `App.jsx`; everything except `/login` and `/reset-passwor
   "overwrite silently" affordance.
 - **Numbers from the API arrive as strings** (`pg` DECIMAL). `Number(...)` before arithmetic or charting.
 - Tailwind utilities inline; reach for `src/components/ui/` before writing a new primitive.
+- **Look:** the phone app's — forest/cream/brass tokens, Manrope + Instrument Serif, 3px corners
+  (`tailwind.config.js`, `.btn-*`/`.card`/`.input`/`.label`/`.eyebrow`/`.kicker`/`.th` in `index.css`).
+  Use the named tokens (`forest`, `ink`, `muted`, `line`, `brass`, `sage`, `clay`, `ochre`, `steel`) in
+  new markup. `gray` and `primary` are remapped to the same palette so older pages follow it.
+  Design reference: the "Cropsify Admin Panel · App look" design canvas.
+- Page titles: a page that draws its own `<h1>` (via `ui/PageHeader`) must be listed in `OWN_HEADING`
+  in `AdminLayout.jsx`; any page not listed there gets its title from `TITLES` in `Header.jsx`.
 - Match the existing page structure when adding one — header, filters, table/cards, pagination.
 
 ## Scope note

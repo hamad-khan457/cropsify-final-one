@@ -13,9 +13,12 @@ no guidance rather than guessing.
 
 Diagnosis and safety columns (affected_parts, spread, favourable_conditions,
 application_method, timing, ppe, prevention) are copied as written. The three label
-figures - dose_per_acre, reentry_hours and phi_days - are copied only when the row
-names the dose_source_url they were read from. A figure without one is dropped here,
-so an unsourced dose can never reach the app; the app then says "follow the label".
+figures - dose, reentry_hours and phi_days - are copied only when the row names the
+dose_source_url they were read from. A figure without one is dropped here, so an
+unsourced dose can never reach the app; the app then says "follow the label".
+
+A dose is quoted as the source prints it, and sources do not all measure per acre:
+dose_unit says what it is per (DOSE_UNITS), and a dose without one stops the build.
 
 Two outputs: the app's bundled table, and a smaller file the API reads for the
 prevention advice it derives from a parcel's scan history.
@@ -46,7 +49,10 @@ NO_BIOCONTROL = ("No proven biocontrol in routine use", "Not applicable", "Not e
 
 # Read off a product label or spray schedule. Kept only with the dose_source_url
 # that says where; see the module docstring.
-LABEL_FIGURES = ("dose_per_acre", "reentry_hours", "phi_days")
+LABEL_FIGURES = ("dose", "reentry_hours", "phi_days")
+# What a dose is measured against. The app reads the same codes, so a new one
+# needs a wording in treatment_guide.dart as well.
+DOSE_UNITS = ("acre", "litre_spray", "litre_dip", "kg_seed")
 
 # model label -> (record_id, mapping note or None)
 MAPPING = {
@@ -160,10 +166,15 @@ def label_figures(row: dict) -> tuple[dict, list[str]]:
         raise SystemExit(f"{row['record_id']}: dose_source_url must be a web address, got {source!r}")
     raw = {c: text_or_none(row, c) for c in LABEL_FIGURES}
     if not source:
-        return ({"dose_per_acre": None, "reentry_hours": None, "phi_days": None, "dose_source_url": None},
+        return ({"dose": None, "dose_unit": None, "reentry_hours": None, "phi_days": None,
+                 "dose_source_url": None},
                 [c for c, v in raw.items() if v is not None])
+    unit = text_or_none(row, "dose_unit")
+    if raw["dose"] and unit not in DOSE_UNITS:
+        raise SystemExit(f"{row['record_id']}: dose_unit must be one of {DOSE_UNITS}, got {unit!r}")
     return ({
-        "dose_per_acre": raw["dose_per_acre"],
+        "dose": raw["dose"],
+        "dose_unit": unit if raw["dose"] else None,
         "reentry_hours": whole_number(row["record_id"], "reentry_hours", raw["reentry_hours"]),
         "phi_days": whole_number(row["record_id"], "phi_days", raw["phi_days"]),
         "dose_source_url": source,
@@ -248,9 +259,9 @@ def main() -> None:
     }
     API_OUT_PATH.write_text(json.dumps(api_out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
-    sourced = sum(1 for t in treatments.values() if t["dose_per_acre"])
+    sourced = sum(1 for t in treatments.values() if t["dose"])
     print(f"{len(treatments)} of {len(diseases)} disease labels mapped -> {OUT_PATH.relative_to(ROOT)}")
-    print(f"  {sourced} carry a sourced dose per acre; the rest say 'follow the label'")
+    print(f"  {sourced} carry a sourced dose; the rest say 'follow the label'")
     print(f"  prevention for {sum(1 for t in treatments.values() if t['prevention'])} -> "
           f"{API_OUT_PATH.relative_to(ROOT)}")
     if dropped:

@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react';
 import { adminApi } from '../api/adminApi';
-import Badge, { roleBadge } from '../components/ui/Badge';
+import Badge, { roleBadge, ROLE_TONE } from '../components/ui/Badge';
 import Pagination from '../components/ui/Pagination';
 import Modal from '../components/ui/Modal';
+import PageHeader from '../components/ui/PageHeader';
 import { PageLoader } from '../components/ui/Spinner';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
@@ -92,22 +93,31 @@ export default function Users() {
     }
   };
 
+  const total = data.pagination?.total;
+
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-7">
+      <PageHeader
+        title="User management"
+        description={total != null ? `${Number(total).toLocaleString()} account${Number(total) === 1 ? '' : 's'}` : undefined}
+      />
+
       {/* Filters */}
-      <div className="card p-4 flex flex-wrap gap-3 items-center">
-        <div className="flex-1 min-w-48 relative">
-          <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+      <div className="flex flex-wrap gap-2.5 items-center">
+        <div className="flex-[1_1_280px] min-w-0 relative">
+          <SearchIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted" />
           <input
             type="text"
+            aria-label="Search users"
             placeholder="Search name, email, CNIC…"
-            className="input pl-9"
+            className="input h-11 pl-10"
             value={filters.search}
             onChange={(e) => setFilter('search', e.target.value)}
           />
         </div>
         <select
-          className="input w-auto"
+          aria-label="Filter by role"
+          className="input h-11 w-auto pr-9"
           value={filters.role}
           onChange={(e) => setFilter('role', e.target.value)}
         >
@@ -117,7 +127,8 @@ export default function Users() {
           ))}
         </select>
         <select
-          className="input w-auto"
+          aria-label="Filter by status"
+          className="input h-11 w-auto pr-9"
           value={filters.status}
           onChange={(e) => setFilter('status', e.target.value)}
         >
@@ -128,7 +139,7 @@ export default function Users() {
         </select>
         {(filters.search || filters.role || filters.status) && (
           <button
-            className="btn-ghost text-xs"
+            className="btn-ghost h-11"
             onClick={() => setFilters({ search: '', role: '', status: '', page: 1 })}
           >
             Clear
@@ -138,88 +149,90 @@ export default function Users() {
 
       {/* Bulk actions (M10 FE-1) */}
       {checked.size > 0 && (
-        <div className="card px-4 py-3 flex flex-wrap items-center gap-3">
-          <span className="text-sm font-medium text-gray-700">{checked.size} selected</span>
-          <button className="btn-danger text-xs py-1.5 px-3" onClick={() => setBulk({ isActive: false })}>
-            Deactivate selected
-          </button>
-          <button className="btn-primary text-xs py-1.5 px-3" onClick={() => setBulk({ isActive: true })}>
-            Activate selected
-          </button>
-          <button className="btn-secondary text-xs py-1.5 px-3" onClick={() => setChecked(new Set())}>
-            Clear
-          </button>
+        <div className="flex flex-wrap items-center gap-3 px-4 py-3 soft-box rounded bg-forest text-cream">
+          <p className="font-serif text-xl">{checked.size} selected</p>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <button className="btn-danger h-10" onClick={() => setBulk({ isActive: false })}>
+              Deactivate selected
+            </button>
+            <button className="btn h-10 bg-cream text-forest hover:bg-paper" onClick={() => setBulk({ isActive: true })}>
+              Activate selected
+            </button>
+            <button className="btn h-10 border border-cream/30 text-cream hover:bg-cream/10" onClick={() => setChecked(new Set())}>
+              Clear
+            </button>
+          </div>
         </div>
       )}
 
       {/* Table */}
-      <div className="card overflow-hidden">
+      <div className="card">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-[0.8438rem]">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
-                <th className="pl-4 py-3 w-8">
-                  <input type="checkbox" aria-label="Select all on this page" checked={allOnPage} onChange={toggleAll} />
+              <tr className="border-b border-ink">
+                <th className="w-11 pl-5 pt-4 pb-3.5 text-left">
+                  <input type="checkbox" className="w-4 h-4 m-0" aria-label="Select all on this page" checked={allOnPage} onChange={toggleAll} />
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">User</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider hidden md:table-cell">Role</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider hidden lg:table-cell">Joined</th>
-                <th className="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+                <th className="th">User</th>
+                <th className="th hidden md:table-cell">Role</th>
+                <th className="th">Status</th>
+                <th className="th hidden lg:table-cell">Joined</th>
+                <th className="th pr-5 !text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {loading ? (
                 <tr><td colSpan={6} className="py-16 text-center"><PageLoader /></td></tr>
               ) : data.users.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-16 text-center text-gray-400">
+                  <td colSpan={6} className="py-16 text-center text-muted">
                     <EmptyIcon className="w-10 h-10 mx-auto mb-2 text-gray-300" />
                     No users found
                   </td>
                 </tr>
               ) : (
                 data.users.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="pl-4 py-3">
-                      <input type="checkbox" aria-label={`Select ${user.full_name}`}
+                  <tr key={user.id} className={`transition-colors ${checked.has(user.id) ? 'bg-brass-soft' : 'hover:bg-sand/60'}`}>
+                    <td className="pl-5 py-3.5">
+                      <input type="checkbox" className="w-4 h-4 m-0" aria-label={`Select ${user.full_name}`}
                         checked={checked.has(user.id)} onChange={() => toggleChecked(user.id)} />
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center font-semibold text-sm shrink-0">
-                          {user.full_name?.[0]?.toUpperCase() ?? '?'}
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center font-semibold text-xs shrink-0 ${ROLE_TONE[user.role]?.avatar ?? 'bg-line text-ink'}`}>
+                          {initials(user.full_name)}
                         </div>
                         <div className="min-w-0">
-                          <p className="font-medium text-gray-900 truncate">{user.full_name}</p>
-                          <p className="text-xs text-gray-400 truncate">{user.email}</p>
+                          <p className="font-semibold truncate">{user.full_name}</p>
+                          <p className="mt-0.5 text-xs text-muted truncate">{user.email}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="px-4 py-3 hidden md:table-cell">
-                      <div className="flex gap-1 flex-wrap">
-                        <Badge variant={roleBadge(user.role)}>{user.role}</Badge>
-                        {user.plan && (
-                          <Badge variant={user.plan === 'pro' ? 'green' : 'gray'}>
-                            {user.plan === 'pro' ? 'Pro' : 'Free'}
-                          </Badge>
-                        )}
-                      </div>
+                    <td className="px-3 py-3.5 hidden md:table-cell">
+                      <span className="capitalize">{user.role}</span>
+                      {user.plan && (
+                        <span className={`ml-1.5 px-[7px] py-0.5 rounded border text-[0.5625rem] font-semibold uppercase tracking-[0.16em] ${
+                          user.plan === 'pro' ? 'border-brass text-brass-dark' : 'border-line-strong text-muted'
+                        }`}>
+                          {user.plan === 'pro' ? 'Pro' : 'Free'}
+                        </span>
+                      )}
                     </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col gap-1">
-                        <Badge variant={user.is_active ? 'green' : 'red'} dot>
+                    <td className="px-3 py-3.5">
+                      <div className="flex flex-wrap gap-1">
+                        <Badge variant={user.is_active ? 'green' : 'red'}>
                           {user.is_active ? 'Active' : 'Inactive'}
                         </Badge>
                         {!user.is_verified && <Badge variant="yellow">Unverified</Badge>}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-400 hidden lg:table-cell">
+                    <td className="px-3 py-3.5 text-muted hidden lg:table-cell font-data tabular-nums">
                       {format(new Date(user.created_at), 'dd MMM yyyy')}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="pl-3 pr-5 py-3.5 text-right">
                       <button
-                        className="btn-secondary text-xs py-1 px-3"
+                        className="text-[0.6563rem] font-semibold uppercase tracking-[0.18em] text-brass-dark hover:text-forest"
                         onClick={() => openDetail(user.id)}
                       >
                         View
@@ -231,8 +244,8 @@ export default function Users() {
             </tbody>
           </table>
         </div>
-        {data.pagination && (
-          <div className="px-4 border-t border-gray-200">
+        {data.pagination && data.pagination.pages > 1 && (
+          <div className="px-5 border-t border-ink">
             <Pagination
               pagination={data.pagination}
               onPageChange={(p) => setFilters((f) => ({ ...f, page: p }))}
@@ -273,7 +286,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <div className="w-14 h-14 rounded-2xl bg-primary-100 text-primary-700 flex items-center justify-center text-xl font-bold">
+        <div className="w-14 h-14 rounded bg-primary-100 text-primary-700 flex items-center justify-center text-xl font-bold">
           {user.full_name?.[0]?.toUpperCase()}
         </div>
         <div>
@@ -301,7 +314,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
           { label: 'Locked Until', value: user.locked_until ? format(new Date(user.locked_until), 'dd MMM yyyy HH:mm') : '—' },
           { label: 'User ID',   value: <span className="font-mono text-xs">{user.id.slice(0, 8)}…</span> },
         ].map(({ label, value }) => (
-          <div key={label} className="bg-gray-50 rounded-lg px-3 py-2">
+          <div key={label} className="bg-gray-50 rounded px-3 py-2">
             <p className="text-xs text-gray-400 font-medium">{label}</p>
             <p className="text-sm text-gray-800 mt-0.5">{value}</p>
           </div>
@@ -324,7 +337,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
       {user.plan && (
         <div>
           <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Plan</p>
-          <div className="flex items-center justify-between gap-3 bg-gray-50 rounded-lg px-3 py-2">
+          <div className="flex items-center justify-between gap-3 bg-gray-50 rounded px-3 py-2">
             <p className="text-sm text-gray-800">
               {user.plan === 'pro' ? 'Cropsify Pro' : 'Cropsify Free'}
               {user.pro_granted && <span className="text-xs text-gray-400"> · granted by an admin</span>}
@@ -345,7 +358,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
 
       {/* Why the account is in its current state */}
       {user.status_reason && (
-        <div className={`rounded-lg px-3 py-2 border ${user.is_active ? 'bg-gray-50 border-gray-200' : 'bg-red-50 border-red-200'}`}>
+        <div className={`rounded px-3 py-2 border ${user.is_active ? 'bg-gray-50 border-gray-200' : 'bg-clay-soft border-clay/30'}`}>
           <p className="text-xs font-semibold text-gray-500 uppercase">
             {user.is_active ? 'Last reactivated' : 'Deactivated'}
             {user.status_changed_at && ` · ${format(new Date(user.status_changed_at), 'dd MMM yyyy HH:mm')}`}
@@ -535,10 +548,17 @@ function StatusAction({ user, onToggleStatus, loading }) {
 
 function PrefChip({ label, on }) {
   return (
-    <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${on ? 'bg-green-50 text-green-700 border-green-200' : 'bg-gray-50 text-gray-400 border-gray-200'}`}>
+    <span className={`px-2.5 py-1 rounded-full text-xs font-medium border ${on ? 'bg-sage-soft text-sage border-sage/30' : 'bg-gray-50 text-gray-400 border-gray-200'}`}>
       {label}: {on ? 'On' : 'Off'}
     </span>
   );
+}
+
+// "Ahmed Raza" → "AR"; a single name gives one letter.
+function initials(name) {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
 }
 
 function SearchIcon({ className }) {

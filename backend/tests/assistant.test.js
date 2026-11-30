@@ -216,6 +216,43 @@ describe('a knowledge-base question', () => {
   });
 });
 
+describe('a plant photo attached in the chat (M9 FE-1)', () => {
+  const RUST = { disease: 'Wheat Yellow Rust', rawLabel: 'wheat__yellow_rust', confidence: 91.4,
+                 status: 'danger', crop: 'wheat', top5: [] };
+
+  it('sends the service the phone\'s scan result, never a photo, and answers as a diagnosis', async () => {
+    classifyReply = classify('kb_question', { lang: 'roman_ur' });
+    const scanId = (await as(owner).post('/api/v1/scan/predict', RUST)).body.id;
+    const id = await newSession(owner);
+    const res = await ask(owner, id, 'What is wrong with this plant, and what should I do?', { scanId });
+    expect(res.status).toBe(201);
+    // Classified only for its language; a scan makes the turn a diagnosis whatever the intent.
+    expect(res.body.data.route).toBe('diagnosis');
+    expect(res.body.data.lang).toBe('roman_ur');
+    const [sent] = knowledgeCalls();
+    expect(sent.body.symptoms).toBe(true);
+    expect(sent.body.scan).toEqual({ label: 'Wheat Yellow Rust on wheat', status: 'danger',
+                                     disease: 'Wheat Yellow Rust', confidence_pct: 91, low_confidence: false });
+    const stored = await as(owner).get(`/api/v1/assistant/sessions/${id}/messages`);
+    expect(stored.body.data[0].scan_id).toBe(scanId);
+  });
+
+  it('flags a low-confidence scan for the service', async () => {
+    const scanId = (await as(owner).post('/api/v1/scan/predict', { ...RUST, confidence: 41 })).body.id;
+    const id = await newSession(owner);
+    await ask(owner, id, 'what is this?', { scanId });
+    expect(knowledgeCalls()[0].body.scan).toMatchObject({ confidence_pct: 41, low_confidence: true });
+  });
+
+  it('refuses another user\'s scan with 404 and sends nothing', async () => {
+    const scanId = (await as(stranger).post('/api/v1/scan/predict', RUST)).body.id;
+    const id = await newSession(owner);
+    const res = await ask(owner, id, 'what is this?', { scanId });
+    expect(res.status).toBe(404);
+    expect(knowledgeCalls()).toEqual([]);
+  });
+});
+
 describe('the request id', () => {
   it('is returned to the client and sent on every call to the service', async () => {
     const id = await newSession(owner);

@@ -1130,4 +1130,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get assistantOffline => 'No connection. The assistant needs the internet.';
+
+  @override
+  String get chatPhotoAttach => 'Attach a plant photo';
+
+  @override
+  String get chatPhotoTitle => 'Photo of the plant';
+
+  @override
+  String get chatPhotoHint => 'The photo is checked on this phone by the disease model. Only the result is sent to the assistant.';
+
+  @override
+  String get chatPhotoCamera => 'Take photo';
+
+  @override
+  String get chatPhotoGallery => 'Choose from gallery';
+
+  @override
+  String get chatPhotoCrop => 'Which crop?';
+
+  @override
+  String get chatPhotoNotSure => 'Not sure';
+
+  @override
+  String get chatPhotoChecking => 'Checking the photo…';
+
+  @override
+  String get chatPhotoNotSaved => 'The photo was checked but could not be saved. Check your connection and try again.';
+
+  @override
+  String get chatPhotoUnreadable => 'Could not read that photo. Try another one.';
+
+  @override
+  String get chatPhotoNoCamera => 'Could not open the camera or gallery.';
+
+  @override
+  String get chatPhotoDefaultQuestion => 'What is wrong with this plant, and what should I do?';
+
+  @override
+  String get chatPhotoRemove => 'Remove photo';
+
+  @override
+  String get chatPhotoUnsure => 'unsure';
+
+  @override
+  String chatPhotoOtherCrop(String crop) {
+    return 'Left to itself the model read this as a $crop disease. Check the crop.';
+  }
 }

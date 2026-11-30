@@ -97,8 +97,7 @@
     "Inspect the crop after storms."
    ],
    "sources": [
-    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/rice%20updated%20observations_30.pdf",
-    "https://static.vikaspedia.in/media/files_en/agriculture/crop-production/package-of-practices/ipm-in-cotton.pdf",
+    "https://agripunjab.gov.pk/system/files/Production%20Plan%20Cotton%202026_0.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
    ]
@@ -379,9 +378,8 @@
     "Inspect the crop twice a week in cool, foggy weather."
    ],
    "sources": [
-    "https://pau.edu/potato/lb_mang.php",
+    "https://agripunjab.gov.pk/system/files/Production%20Plan%20Potato%202026-27.pdf",
     "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
-    "https://vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-vegetables/ipm-strategies-for-potato/potato-pests",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
    ]
@@ -461,19 +459,17 @@
   },
   "rice__smut": {
    "record_id": "PD0415",
-   "standard_name": "Smut (loose / flag / head / whip)",
+   "standard_name": "False smut",
    "source_crop": "Rice",
    "crop_specific": true,
    "prevention": [
-    "Sow certified or treated seed and setts.",
+    "Sow certified seed.",
     "Never keep seed from an infected field.",
-    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
-    "Check heads at flowering."
+    "Remove smutted panicles in a bag before they release spores.",
+    "Check panicles at flowering."
    ],
    "sources": [
-    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
-    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
-    "https://agritech.tnau.ac.in/crop_protection/rice/crop_prot_crop_insectpest%20_cereals_paddymain.html",
+    "https://agripunjab.gov.pk/system/files/Rice%20Plan-2026.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
    ]
@@ -652,20 +648,19 @@
   },
   "sugarcane__smut": {
    "record_id": "PD0483",
-   "standard_name": "Smut (loose / flag / head / whip)",
+   "standard_name": "Whip smut",
    "source_crop": "Sugarcane",
    "crop_specific": true,
    "prevention": [
-    "Sow certified or treated seed and setts.",
-    "Never keep seed from an infected field.",
-    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
-    "Check heads at flowering."
+    "Plant setts from a healthy nursery.",
+    "Do not ratoon an affected field.",
+    "Pull out and destroy smut whips in a bag before they release spores.",
+    "Check the crop for whips regularly."
    ],
    "sources": [
-    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
-    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
-    "https://en.vikaspedia.in/viewcontent/agriculture/crop-production/integrated-pest-managment/ipm-for-commercial-crops/ipm-strategies-for-sugarcane/sugarcane-pests?lgn=en",
+    "https://agripunjab.gov.pk/system/files/ProdPlan%20Sugarcane%202025.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
+    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
     "https://zarat.kp.gov.pk/crops"
    ]
   },
@@ -724,15 +719,13 @@
    "source_crop": "Tomato",
    "crop_specific": true,
    "prevention": [
-    "Plant certified seed tubers or healthy seedlings.",
-    "Destroy cull piles and volunteer plants.",
-    "Hill up potatoes to protect tubers.",
+    "Plant healthy seedlings.",
+    "Destroy volunteer plants and crop debris.",
     "Inspect the crop twice a week in cool, foggy weather."
    ],
    "sources": [
-    "https://pau.edu/potato/lb_mang.php",
+    "https://aari.punjab.gov.pk/urdu/vegetable_faqs",
     "https://openbooks.col.org/integrateddiseasemanagement/chapter_3-potato-diseases-and-their-management.html",
-    "https://agritech.tnau.ac.in/horticulture/pdf/tech_bulletin/national/IPM-Schedule-for-vegetables.pdf",
     "https://zarat.kp.gov.pk/crops"
    ]
   },
@@ -797,10 +790,9 @@
     "Count aphids on tillers weekly from February."
    ],
    "sources": [
+    "https://agripunjab.gov.pk/system/files/Plan%20Wheat%202026-27.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://pestwarning-agripunjab.punjab.gov.pk/urdu/system/files/FINAL%20Repoprt%20WHEAT%204th%20WEEK%20OF%20feb%2C%202019.pdf",
-    "https://ipm.ucanr.edu/PMG/PESTNOTES",
-    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
     "https://zarat.kp.gov.pk/crops"
    ]
   },
@@ -888,8 +880,8 @@
     "Check leaves weekly in dry spells."
    ],
    "sources": [
-    "https://extension.okstate.edu/fact-sheets/mites-in-small-grains.html",
-    "https://ipm.ucanr.edu/agriculture/small-grains/mites"
+    "https://agripunjab.gov.pk/system/files/Plan%20Wheat%202026-27.pdf",
+    "https://extension.okstate.edu/fact-sheets/mites-in-small-grains.html"
    ]
   },
   "wheat__powdery_mildew": {
@@ -929,18 +921,17 @@
   },
   "wheat__smut": {
    "record_id": "PD0541",
-   "standard_name": "Smut (loose / flag / head / whip)",
+   "standard_name": "Smut (loose smut)",
    "source_crop": "Wheat",
    "crop_specific": true,
    "prevention": [
-    "Sow certified or treated seed and setts.",
+    "Sow certified or treated seed.",
     "Never keep seed from an infected field.",
-    "Pull out and destroy smutted heads or whips in a bag before they release spores.",
+    "Pull out smutted heads in a bag before they release spores.",
     "Check heads at flowering."
    ],
    "sources": [
-    "https://en.vikaspedia.in/agriculture/crop-production/integrated-pest-managment/ipm-for-cerels/ipm-strategies-for-wheat/wheat-pests",
-    "https://pestwarning-agripunjab.punjab.gov.pk/system/files/OBSERVATIONS%20SUGARCANE%20%202022.pdf",
+    "https://agripunjab.gov.pk/system/files/Plan%20Wheat%202026-27.pdf",
     "https://agripunjab.punjab.gov.pk/node/9182",
     "https://zarat.kp.gov.pk/crops"
    ]
@@ -956,8 +947,8 @@
     "Count dead hearts along a few metres of row weekly in the first month."
    ],
    "sources": [
-    "https://epubs.icar.org.in/index.php/IJPP/article/view/105056",
-    "https://agritech.tnau.ac.in/crop_protection/crop_prot_crop_insectpest%20_cereals_maize.html"
+    "https://agripunjab.gov.pk/system/files/Plan%20Wheat%202026-27.pdf",
+    "https://epubs.icar.org.in/index.php/IJPP/article/view/105056"
    ]
   },
   "wheat__yellow_rust": {

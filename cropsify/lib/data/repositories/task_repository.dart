@@ -3,6 +3,7 @@ import '../api/api_service.dart';
 import '../models/task_model.dart';
 import '../models/task_comment_model.dart';
 import '../models/task_report_model.dart';
+import '../models/task_template_model.dart';
 
 /// Wraps `/tasks`.
 ///
@@ -61,6 +62,32 @@ class TaskRepository {
     final res = await _api.authPost(ApiConfig.taskComments(taskId), {'body': body.trim()});
     return TaskComment.fromJson(((res['data'] as Map)['comment'] as Map).cast<String, dynamic>());
   }
+
+  // ---- Templates (M5 FE-6): the caller's own saved task forms ----
+
+  Future<List<TaskTemplate>> templates() async {
+    final res = await _api.authGet(ApiConfig.taskTemplates);
+    final list = ((res['data'] as Map)['templates'] as List?) ?? const [];
+    return [for (final t in list) TaskTemplate.fromJson((t as Map).cast<String, dynamic>())];
+  }
+
+  Future<TaskTemplate> saveTemplate({
+    required String title,
+    String? instructions,
+    String? successCriteria,
+    String priority = 'medium',
+  }) async {
+    final res = await _api.authPost(ApiConfig.taskTemplates, {
+      'title': title.trim(),
+      if (instructions != null && instructions.trim().isNotEmpty) 'instructions': instructions.trim(),
+      if (successCriteria != null && successCriteria.trim().isNotEmpty)
+        'successCriteria': successCriteria.trim(),
+      'priority': priority,
+    });
+    return TaskTemplate.fromJson(((res['data'] as Map)['template'] as Map).cast<String, dynamic>());
+  }
+
+  Future<void> deleteTemplate(String id) => _api.authDelete(ApiConfig.taskTemplate(id));
 
   Future<TaskModel> create({
     required String parcelId,

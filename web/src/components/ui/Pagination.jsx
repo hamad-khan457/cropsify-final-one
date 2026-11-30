@@ -6,23 +6,22 @@ export default function Pagination({ pagination, onPageChange }) {
   const to   = Math.min(page * limit, total);
 
   return (
-    <div className="flex items-center justify-between px-1 py-3">
-      <p className="text-sm text-gray-500">
-        Showing <span className="font-medium">{from}–{to}</span> of{' '}
-        <span className="font-medium">{total}</span>
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
+      <p className="text-[0.7813rem] text-muted">
+        Page {page} of {pages} · showing {from}–{to} of {total}
       </p>
-      <div className="flex items-center gap-1">
-        <PagBtn onClick={() => onPageChange(page - 1)} disabled={page <= 1}>‹ Prev</PagBtn>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <PagBtn onClick={() => onPageChange(page - 1)} disabled={page <= 1}>Previous</PagBtn>
         {pageNumbers(page, pages).map((p, i) =>
           p === '…' ? (
-            <span key={`ellipsis-${i}`} className="px-2 text-gray-400">…</span>
+            <span key={`ellipsis-${i}`} className="px-1.5 text-gray-400">…</span>
           ) : (
             <PagBtn key={p} onClick={() => onPageChange(p)} active={p === page}>
               {p}
             </PagBtn>
           ),
         )}
-        <PagBtn onClick={() => onPageChange(page + 1)} disabled={page >= pages}>Next ›</PagBtn>
+        <PagBtn onClick={() => onPageChange(page + 1)} disabled={page >= pages}>Next</PagBtn>
       </div>
     </div>
   );
@@ -33,10 +32,12 @@ function PagBtn({ children, onClick, disabled, active }) {
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed ${
+      aria-current={active ? 'page' : undefined}
+      className={`h-10 min-w-10 px-3.5 rounded border text-[0.6563rem] font-semibold uppercase tracking-[0.16em] transition
+        disabled:border-line disabled:text-gray-400 disabled:cursor-not-allowed ${
         active
-          ? 'bg-primary-700 text-white'
-          : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+          ? 'bg-forest border-forest text-cream'
+          : 'bg-transparent border-line-strong text-ink hover:bg-ink/5'
       }`}
     >
       {children}

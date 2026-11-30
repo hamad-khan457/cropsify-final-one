@@ -6,6 +6,9 @@ import Badge, { roleBadge } from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import Spinner, { PageLoader } from '../components/ui/Spinner';
 import Announcements from '../components/Announcements';
+import PageHeader from '../components/ui/PageHeader';
+import StatStrip from '../components/ui/StatStrip';
+import Tabs from '../components/ui/Tabs';
 
 /**
  * Help & support (SRS Module 10 FE-8, FR10.11–FR10.13).
@@ -48,49 +51,38 @@ export default function Support() {
   const [summary, setSummary] = useState(null);
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="text-xl font-bold text-gray-900">Help & support</h1>
-        <p className="text-sm text-gray-500 mt-0.5">
-          Requests from the app, and the help centre users see before they write in.
-        </p>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="Help & support"
+        description="Requests from the app, and the help centre users see before they write in."
+      />
 
       {summary && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <Stat label="Waiting on us" value={summary.open} tone={summary.open > 0 ? 'blue' : 'gray'} />
-          <Stat label="Urgent" value={summary.urgentOpen} tone={summary.urgentOpen > 0 ? 'red' : 'gray'} />
-          <Stat label="Waiting on user" value={summary.answered} />
-          <Stat
-            label="Satisfaction (30 days)"
-            value={summary.avgRating === null ? '—' : `${summary.avgRating} ★`}
-            hint={`${summary.rated} rating${summary.rated === 1 ? '' : 's'}`}
-          />
-        </div>
+        <StatStrip
+          items={[
+            { label: 'Waiting on us', value: summary.open, tone: summary.open > 0 ? 'ochre' : undefined },
+            { label: 'Urgent', value: summary.urgentOpen, tone: summary.urgentOpen > 0 ? 'clay' : undefined },
+            { label: 'Waiting on user', value: summary.answered },
+            {
+              label: 'Satisfaction (30 days)',
+              value: summary.avgRating === null ? '—' : `${summary.avgRating} ★`,
+              hint: `${summary.rated} rating${summary.rated === 1 ? '' : 's'}`,
+            },
+          ]}
+        />
       )}
 
-      <div className="flex gap-1 border-b border-gray-200">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition ${
-              tab === t.key ? 'border-primary-600 text-primary-700' : 'border-transparent text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <div className="flex flex-col gap-6">
+        <Tabs label="Support sections" tabs={TABS} value={tab} onChange={setTab} />
 
-      {tab === 'faq' ? <FaqEditor />
-        : tab === 'announcements' ? <Announcements />
-          : <Queue key={tab} status={tab} onSummary={setSummary} />}
+        {tab === 'faq' ? <FaqEditor />
+          : tab === 'announcements' ? <Announcements />
+            : <Queue key={tab} status={tab} onSummary={setSummary} />}
+      </div>
     </div>
   );
 }
 
-// ── The queue ────────────────────────────────────────────────────────────────
 
 function Queue({ status, onSummary }) {
   const [rows, setRows] = useState(null);
@@ -116,12 +108,12 @@ function Queue({ status, onSummary }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search subject, name, email or #number"
-          className="flex-1 min-w-[220px] px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+          className="flex-1 min-w-[220px] px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
         <select
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
-          className="px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white"
+          className="px-3 py-2 text-sm border border-gray-300 rounded bg-paper"
         >
           <option value="">All priorities</option>
           <option value="urgent">Urgent</option>
@@ -135,7 +127,7 @@ function Queue({ status, onSummary }) {
       ) : rows.length === 0 ? (
         <Empty>{status === 'resolved' ? 'Nothing resolved yet.' : 'No requests waiting. 🎉'}</Empty>
       ) : (
-        <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+        <div className="card divide-y divide-gray-100">
           {rows.map((t) => (
             <button
               key={t.id}
@@ -203,12 +195,12 @@ function TicketModal({ id, onClose, onChanged }) {
             <div className="space-y-3 max-h-[46vh] overflow-y-auto pr-1">
               {t.messages.map((m) => (
                 <div key={m.id} className={`flex ${m.from_staff ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[85%] rounded-xl px-4 py-2.5 text-sm ${
+                  <div className={`max-w-[85%] rounded px-4 py-2.5 text-sm ${
                     m.from_staff ? 'bg-primary-600 text-white' : 'bg-gray-100 text-gray-900'}`}
                   >
                     <p className="whitespace-pre-wrap">{m.body}</p>
                     {m.attachment_id && <Photo attachmentId={m.attachment_id} />}
-                    <p className={`mt-1 text-[11px] ${m.from_staff ? 'text-primary-100' : 'text-gray-400'}`}>
+                    <p className={`mt-1 text-[0.6875rem] ${m.from_staff ? 'text-primary-100' : 'text-gray-400'}`}>
                       {m.from_staff ? 'Support' : m.author_name} · {format(new Date(m.created_at), 'd MMM, HH:mm')}
                     </p>
                   </div>
@@ -228,14 +220,14 @@ function TicketModal({ id, onClose, onChanged }) {
               onChange={(e) => setReply(e.target.value)}
               rows={4}
               placeholder={t.status === 'resolved' ? 'Write to the user again…' : 'Write a reply — the user gets a notification and an email copy'}
-              className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              className="w-full px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary-500"
             />
             <div className="flex flex-wrap gap-3 justify-end">
               {t.status !== 'resolved' && (
                 <button
                   disabled={busy}
                   onClick={() => act(() => supportApi.resolve(id, reply.trim() || undefined), 'Resolved — the user is asked to rate it')}
-                  className="px-4 py-2 text-sm font-medium rounded-lg border border-gray-300 hover:bg-gray-50 disabled:opacity-50"
+                  className="px-4 py-2 text-sm font-medium rounded border border-gray-300 hover:bg-gray-50 disabled:opacity-50"
                 >
                   {reply.trim() ? 'Send & resolve' : 'Resolve'}
                 </button>
@@ -243,7 +235,7 @@ function TicketModal({ id, onClose, onChanged }) {
               <button
                 disabled={busy || !reply.trim()}
                 onClick={() => act(() => supportApi.reply(id, reply.trim()), 'Reply sent')}
-                className="px-4 py-2 text-sm font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
+                className="px-4 py-2 text-sm font-medium rounded bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
               >
                 Send reply
               </button>
@@ -302,7 +294,7 @@ function Photo({ attachmentId }) {
   if (!url) return <div className="mt-2"><Spinner size="sm" /></div>;
   return (
     <a href={url} target="_blank" rel="noreferrer">
-      <img src={url} alt="Sent with the request" className="mt-2 max-h-56 rounded-lg" />
+      <img src={url} alt="Sent with the request" className="mt-2 max-h-56 rounded" />
     </a>
   );
 }
@@ -339,13 +331,13 @@ function FaqEditor() {
         </p>
         <button
           onClick={() => setEditing(BLANK)}
-          className="px-4 py-2 text-sm font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700"
+          className="px-4 py-2 text-sm font-medium rounded bg-primary-600 text-white hover:bg-primary-700"
         >
           Add FAQ
         </button>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 divide-y divide-gray-100">
+      <div className="card divide-y divide-gray-100">
         {faqs.map((f) => (
           <button
             key={f.id}
@@ -446,11 +438,11 @@ function FaqModal({ faq, onClose, onSaved }) {
           Published — untick to hide it from the app without losing it
         </label>
         <div className="flex justify-end gap-3 pt-2">
-          <button onClick={onClose} className="px-4 py-2 rounded-lg border border-gray-300 hover:bg-gray-50">Cancel</button>
+          <button onClick={onClose} className="px-4 py-2 rounded border border-gray-300 hover:bg-gray-50">Cancel</button>
           <button
             disabled={busy}
             onClick={save}
-            className="px-4 py-2 font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
+            className="px-4 py-2 font-medium rounded bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
           >
             {busy ? 'Saving…' : 'Save'}
           </button>
@@ -462,32 +454,21 @@ function FaqModal({ faq, onClose, onSaved }) {
 
 // ── Small pieces ─────────────────────────────────────────────────────────────
 
-const input = 'w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500';
+const input = 'w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-primary-500';
 
 function Field({ label, error, children }) {
   return (
     <div>
       <p className="mb-1 text-xs font-medium text-gray-600">{label}</p>
       {children}
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
-    </div>
-  );
-}
-
-function Stat({ label, value, hint, tone = 'gray' }) {
-  const tones = { gray: 'text-gray-900', blue: 'text-blue-700', red: 'text-red-700' };
-  return (
-    <div className="bg-white rounded-xl border border-gray-200 px-5 py-4">
-      <p className="text-xs font-medium text-gray-500">{label}</p>
-      <p className={`mt-1 text-2xl font-bold ${tones[tone]}`}>{value}</p>
-      {hint && <p className="text-xs text-gray-400 mt-0.5">{hint}</p>}
+      {error && <p className="mt-1 text-xs text-clay">{error}</p>}
     </div>
   );
 }
 
 function Panel({ title, children }) {
   return (
-    <div className="rounded-xl border border-gray-200 p-4">
+    <div className="soft-box rounded border border-gray-200 p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">{title}</p>
       {children}
     </div>

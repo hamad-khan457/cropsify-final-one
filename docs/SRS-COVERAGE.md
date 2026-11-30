@@ -30,8 +30,8 @@ default, with a self-hosted Ollama container as an option.
 | 3. Satellite monitoring & alert agent | **Done** | **Done** | ✅ real Sentinel-2 via Earth Search (no account) or Earth Engine; U-Net replaced by stated statistical checks |
 | 4. Manager appointment & supervision | **Done** | **Done** | ✅ |
 | 5. Task management & delegation | **Done** | **Done** | ✅ full flow tested end to end 2026-10-18 (`task-flow.test.js`): subtasks given to workers, photo proof viewable by the landowner and replaceable before submission, edit/delete/cancel |
-| 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection, diagnosis, treatment steps, treatment record + follow-up, recurrence and prevention are in; dosage per acre is still unsourced (shown as "follow the label") |
-| 7. Financial overview & expense approval | **Done** | **Partial** | Budgets are set only while assigning/inviting a manager; no standalone budget editor, vendors or CSV export |
+| 6. Plant disease & pest monitoring | **Partial** | **Partial** | Detection, diagnosis, treatment steps, treatment record + follow-up, recurrence and prevention are in; a sourced dose (Punjab plans / AARI) for 26 of 57 classes, the rest "follow the label" |
+| 7. Financial overview & expense approval | **Done** | **Done** | Budgets (editor), expense approval, P&L per crop cycle, vendors with delivery record, CSV/PDF export with a summary by parcel and category |
 | 8. Weather intelligence | **Done** | **Done** | ✅ crop-stage advisory (FAO-56 water balance), hourly spray windows, 2-year history vs yield, manager banner — 2026-10-14 |
 | 9. Agentic AI assistant | **Done** | **Done** | Chat with a trained intent/language classifier (FE-1), briefing (FE-2), farm figures (FE-3, FE-7), hybrid cited knowledge base of 42 sources (FE-4), guided diagnosis for 7 crops (FE-5), risk agent (FE-6). Its own microservice, `ml/assistant-service`. Needs an `OPENROUTER_API_KEY` (or the optional self-hosted Ollama) to answer |
 | 10. Web admin panel | **Done** | — | Users, KB, task + finance oversight, system health, support, moderation, system settings, announcements, export & scheduled reports |
@@ -62,7 +62,7 @@ and task creation land first and the model arrives behind a stub.
 | 9 | Crop monitoring & irrigation planning | **Done** — 2026-10-23 | `GET /weather/parcels/:id/irrigation` (`weather.irrigation.js`): the FAO-56 water balance carried through the 7-day forecast to the day the root zone runs short, with the amount (net, gross by application efficiency for the parcel's water source, volume from the measured area). Holds for rain, says `short` on a rainfed parcel, stops 14 days before harvest, sets each calendar watering against the plan (keep / move / can wait / did it happen?), and cross-checks the latest satellite NDMI, flagging a disagreement. `POST …/irrigation/schedule` puts the watering on the season's calendar as the manager's task — moving the calendar's own nearby watering rather than adding a second. `irrigation_screen.dart` reads it (no sample data). Limits stated in the response: soil type and water source assumed when unset, canal turns (warabandi) not modelled, no soil-moisture sensor |
 | 10 | Weather alerts | **Done** | See Module 8; the manager's Today tab carries the most severe open alert as a banner (FR1.26) |
 | 11 | Wage & payment transparency | **Done** | `GET /workers/:id/wages` returns a day-by-day breakdown, not just a total — including days marked outside the geofence, so a disputed figure can be traced to a day |
-| 12 | Urdu worker interface + tutorials | **Partial** | Urdu i18n layer (`lib/l10n/*.arb`, gen-l10n): workers open in Urdu by default (FR1.34), the choice is kept on the account (`users.lang`), RTL from the locale, and the server answers worker paths in Urdu via `Accept-Language`. Read aloud via the phone's own voice (`flutter_tts`, FR1.37, FR5.19): a listen button on every worker tab and on each step of a job; a phone with no Urdu voice is told how to install one, never read to in English. Task status and type icons (NFR-U4). **No tutorials, no STT** |
+| 12 | Urdu worker interface + help | **Done** | Urdu i18n layer (`lib/l10n/*.arb`, gen-l10n): workers open in Urdu by default (FR1.34), the choice is kept on the account (`users.lang`), RTL from the locale, and the server answers worker paths in Urdu via `Accept-Language`. Read aloud via the phone's own voice (`flutter_tts`, FR1.37, FR5.19): a listen button on every worker tab and on each step of a job; a phone with no Urdu voice is told how to install one, never read to in English. Task status and type icons (NFR-U4). Urdu Help: Menu → Help & support, role-specific searchable FAQs in Urdu for workers (M10 FE-8). Beyond what FE-12 asks: no video tutorials, no speech-to-text input |
 
 ## Module 2 — Land portfolio & crop planning
 
@@ -160,10 +160,13 @@ raised the work (you, the manager, or an agent), per parcel or for all.
 Comments (FE-3): each task has a landowner–manager comment thread (`task_comments`, task review and
 manager task detail), notified to the other party and moderated like messages.
 
-**Left out by decision (2026-11-29):** a PDF/CSV export of the task report (FE-9) and task templates in
-the app (FE-6, backend only). Elsewhere: the manager dashboard filters by parcel, not by date (M4 FE-3);
-the finance CSV export exists in the API but has no app button (M7 FE-6); the assistant takes no image in
-the chat, since disease photos go through the Scan screen, whose result it can explain (M9 FE-1).
+Templates (FE-6), 2026-11-29: New Task → **Use a template** fills the title, instructions, definition of
+done and priority from one the user saved; **Save as template** keeps the current form
+(`GET/POST/DELETE /tasks/templates`, each user's own). Recurrence (daily / weekly / monthly) was already in
+the same form. Not built: applying one template to several parcels at once, so FE-6 is **Partial**.
+
+**Left out by decision (2026-11-29):** a PDF/CSV export of the task report (FE-9), multi-parcel template
+apply (FE-6), and a date filter on the manager dashboard, which filters by parcel (M4 FE-3).
 
 **2026-10-18 — the flow, fixed and tested end to end** (`backend/tests/task-flow.test.js`, 14 steps):
 - A manager could not submit a landowner's task: `pending → pending_review` was refused and the app has no
@@ -204,7 +207,7 @@ that would walk them.
 | 1 | Image-based detection | **Done** | On-device TFLite (`lib/data/ml/disease_detection_service.dart`), 67 classes over 10 crops. `crop_scan_screen.dart` captures, classifies and records via `POST /scan/predict`. No photo leaves the phone |
 | 2 | Detailed diagnostics | **Partial** | The bundled table now carries `affected_parts`, `spread` and `favourable_conditions` for all 57 classes, shown as the scan screen's Diagnosis section. No visual reference images: none were found under a licence that allows bundling, so they are left out |
 | 3 | Treatment recommendations | **Partial** | The scan screen shows step-by-step treatment (symptoms, threshold, cultural, biological, chemical) from `ml/knowledge/crop_pest_disease_control.csv`, built into `cropsify/assets/ml/treatments.json` by `ml/knowledge/build_treatments.py`. All 57 disease classes are mapped to a crop-specific entry: PD rows from the KP/Punjab portal data, GAP001–GAP023 written for the classes the portal did not cover. A class removed from the mapping shows no guidance rather than a guess. The task created from a scan carries the steps |
-| 4 | Safety & IPM | **Partial** | Steps run cultural → biological → chemical; the chemical step carries the registered-products warning, application method and timing, and a Safety card gives PPE, re-entry and PHI. **Dose per acre, re-entry hours and PHI days are empty**: `build_treatments.py` drops any such figure without a `dose_source_url`, and none could yet be checked against a Pakistani spray schedule, so every entry says "follow the label" (FR6.4 open) |
+| 4 | Safety & IPM | **Partial** | Steps run cultural → biological → chemical; the chemical step carries the registered-products warning, application method and timing, and a Safety card gives PPE, re-entry and PHI. **Doses are sourced for 26 of 57 classes, PHI for 4 (rice), re-entry for none**: figures come from the Punjab Agriculture Dept production plans and AARI FAQs (`ml/knowledge/disease_data_to_research.csv` records the page for each); `build_treatments.py` drops any figure without a `dose_source_url` and any dose without a `dose_unit` (per acre, per litre of spray or dip, per kg of seed), and the app states the unit when it is not per acre. The rest say "follow the label": mango and citrus have no Punjab plan, and the plans name no product for several fungal diseases (FR6.4 partial) |
 | 5 | Detection & treatment history | **Done** | `scan_treatments` + `scan_followups` (migration 049, append-only at the DB). `POST /scan/:id/treatments`, `POST /scan/treatments/:id/follow-up` (1–5 rating, optional re-scan, opt-in photo), `GET /scan/history?parcelId=` returns the chain. A task raised from a scan is `source='disease'`; submitting it asks what was applied, and the daily `rescan_after_treatment` job raises a re-scan task 7–10 days on. `GET /scan/insights` gives "seen in 3 of the last 4 Rabi seasons" from stored scans. App: `scan_history_screen.dart`, parcel detail's Disease record |
 | 6 | Preventive recommendations | **Done** | `GET /scan/prevention`: the table's `prevention` steps for each disease seen on the parcel, plus the agro service's same-crop rotation rule when it recurs, each item with the history fact behind it. Empty history → nothing |
 | FR6.6, ER26 | Low-confidence handling | **Done** | Below 60% (`ScanResultModel.lowConfidenceBelow`) the result is labelled uncertain, treatment and the treatment task are withheld, and the screen offers a tap-to-call to the Punjab Agriculture helpline (0800-17000) |
@@ -230,6 +233,11 @@ after harvest, by category), revenue from recorded harvest sales (`harvest_sales
 before any sale, the plan's projection labelled *projected*, profit and profit per acre; and cost per acre
 across parcels. **Vendors (FE-5):** a manager answers "Delivered on time?" on a vendor expense; the vendor
 screen shows the on-time rate, rejected and duplicate shares, and price spread per category.
+
+**Export (FE-6), done:** Finance → "Email me this report" (landowner) sends the CSV, or a PDF, of the full
+transaction log for a parcel and season, ending with a **summary by parcel and category** (count, approved,
+pending, rejected), built from the same rows so it always adds up (`GET /finance/export`,
+`POST /finance/export/email`).
 
 ## Module 8 — Weather intelligence & advisory
 
@@ -265,7 +273,7 @@ side: conversations, limits, routing, the diagnosis engine and the farm's figure
 
 | FE | Feature | Status | Where / what is missing |
 |---|---|---|---|
-| 1 | Chat, Urdu and English, custom-trained NLP, memory | **Done** | Classifier `ml/assistant-service/app/services/nlp.py`: Urdu script by rule; Roman Urdu vs English and 7 intents by logistic regression (character + word n-grams + e5 sentence embedding), 446 hand-written messages; 5-fold CV accuracy 0.93, macro F1 0.93 (Roman Urdu 0.86), language 0.99. Answers stream (SSE); the last 8 turns and the conversation's crop carry follow-ups. Images: a scan id attached to a message is explained from the scan and the knowledge base (the app has no attach button yet) |
+| 1 | Chat, Urdu and English, custom-trained NLP, memory | **Done** | Classifier `ml/assistant-service/app/services/nlp.py`: Urdu script by rule; Roman Urdu vs English and 7 intents by logistic regression (character + word n-grams + e5 sentence embedding), 446 hand-written messages; 5-fold CV accuracy 0.93, macro F1 0.93 (Roman Urdu 0.86), language 0.99. Answers stream (SSE); the last 8 turns and the conversation's crop carry follow-ups. Images: the chat's attach-photo button (`widgets/chat_photo.dart`) runs the on-device disease model, records the scan and sends its id with the question, so the assistant explains the result from the knowledge base; the photo never leaves the phone and no vision LLM is used. The SRS's self-hosted LLM is the optional Ollama container; OpenRouter is the default |
 | 2 | Daily briefing | **Done** | `daily_briefings`, `GET /dashboard/briefing`. Leads with satellite health from each parcel's latest NDVI (the SRS's bands, the weakest parcel named, the reading's age if over a week), then weather, tasks and budget |
 | 3 | Personalised advice from farm data | **Done** | `assistant.context.js`: parcels, tasks, alerts, workers, pending expenses, through the services' own access rules |
 | 4 | Knowledge base, ranked | **Done** | 42 sources, 4,490 passages, every Urdu Punjab plan transcribed. Hybrid search (full text + multilingual-e5-small, Reciprocal Rank Fusion, crop boost, two passages per document) with the service's LLM rewrite. Recall@5 on 86 labelled questions: text 0.63, hybrid 0.77, hybrid with hand-written rewrites 0.89 (`scripts/eval_retrieval.py`, `artifacts/eval/`). Answers cite `[n]` and pass the search's warnings on |

@@ -13,7 +13,7 @@ import Modal from './ui/Modal';
  */
 const LABELS = { users: 'Users', finance: 'Finance', tasks: 'Tasks', kpis: 'Platform KPIs' };
 
-export default function ExportButton({ dataset, label = 'Export' }) {
+export default function ExportButton({ dataset, label = 'Export', className = 'btn-secondary' }) {
   const today = format(new Date(), 'yyyy-MM-dd');
   const [open, setOpen] = useState(false);
   const [from, setFrom] = useState(format(subDays(new Date(), 29), 'yyyy-MM-dd'));
@@ -39,19 +39,19 @@ export default function ExportButton({ dataset, label = 'Export' }) {
 
   return (
     <>
-      <button type="button" className="btn-secondary text-sm" onClick={() => setOpen(true)}>
-        <DownloadIcon className="w-4 h-4" />
+      <button type="button" className={`${className} h-11 px-5`} onClick={() => setOpen(true)}>
+        <DownloadIcon className="w-[15px] h-[15px]" />
         {label}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={`Export ${LABELS[dataset]}`} size="sm">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3">
             <label className="text-sm">
-              <span className="block text-gray-600 mb-1">From</span>
+              <span className="label">From</span>
               <input type="date" className="input" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
             </label>
             <label className="text-sm">
-              <span className="block text-gray-600 mb-1">To</span>
+              <span className="label">To</span>
               <input type="date" className="input" value={to} max={today} onChange={(e) => setTo(e.target.value)} />
             </label>
           </div>
@@ -81,7 +81,7 @@ export default function ExportButton({ dataset, label = 'Export' }) {
 
 function DownloadIcon({ className }) {
   return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+    <svg aria-hidden="true" className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.7}>
       <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4" />
     </svg>
   );

@@ -263,6 +263,12 @@ class ChatMessage {
   final bool pending;
   final bool failed;
 
+  /// A plant photo the user attached (M9 FE-1): the file on this phone, shown in
+  /// the bubble, and what the on-device disease model read from it. The photo
+  /// itself never leaves the phone; the assistant gets the recorded scan.
+  final String? imagePath;
+  final String? scanLabel;
+
   const ChatMessage({
     required this.me,
     required this.text,
@@ -271,6 +277,8 @@ class ChatMessage {
     this.options = const [],
     this.pending = false,
     this.failed = false,
+    this.imagePath,
+    this.scanLabel,
   });
 
   /// Urdu script in the text itself: lay it out right-to-left whatever the app language.

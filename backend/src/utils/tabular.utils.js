@@ -159,9 +159,11 @@ function columnWidths(columns, rows) {
 
 /**
  * A table PDF: a title block, then the rows, paginated with the header row
- * repeated on every page and "Page n of m" at the foot. Resolves to a Buffer.
+ * repeated on every page and "Page n of m" at the foot. `sections` are further
+ * tables after the main one, each `{ heading, columns, rows }` with its own
+ * column widths. Resolves to a Buffer.
  */
-function toPdf({ title, subtitle = [], columns, rows }) {
+function toPdf({ title, subtitle = [], columns, rows, sections = [] }) {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4', layout: 'landscape', margin: PAGE.margin, bufferPages: true,
@@ -173,7 +175,6 @@ function toPdf({ title, subtitle = [], columns, rows }) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    const widths = columnWidths(columns, rows);
     // Room between columns: an Urdu cell ends at its right edge, an English one
     // starts at its left, so without it they would touch.
     const gap = 12;
@@ -181,7 +182,7 @@ function toPdf({ title, subtitle = [], columns, rows }) {
     const bottom = PAGE.height - PAGE.margin - ROW_HEIGHT;
     let y = PAGE.margin;
 
-    const drawRow = (cells, bold) => {
+    const drawRow = (cells, bold, widths) => {
       let x = PAGE.margin;
       cells.forEach((value, i) => {
         drawCell(doc, value, x, y, widths[i] - gap, { bold, urduShift });
@@ -189,9 +190,22 @@ function toPdf({ title, subtitle = [], columns, rows }) {
       });
       y += ROW_HEIGHT;
     };
-    const drawHeader = () => {
-      drawRow(columns.map((c) => c.label), true);
+    const drawHeader = (cols, widths) => {
+      drawRow(cols.map((c) => c.label), true, widths);
       doc.moveTo(PAGE.margin, y - 3).lineTo(PAGE.width - PAGE.margin, y - 3).lineWidth(0.5).stroke('#888888');
+    };
+    const drawTable = (cols, tableRows) => {
+      const widths = columnWidths(cols, tableRows);
+      drawHeader(cols, widths);
+      if (!tableRows.length) drawRow(['(no rows in this period)'], false, [PAGE.width - 2 * PAGE.margin]);
+      for (const row of tableRows) {
+        if (y > bottom) {
+          doc.addPage();
+          y = PAGE.margin;
+          drawHeader(cols, widths);
+        }
+        drawRow(cols.map((c) => row[c.key]), row.bold === true, widths);
+      }
     };
 
     doc.font(LATIN_BOLD).fontSize(13).text(title, PAGE.margin, y, { lineBreak: false });
@@ -202,16 +216,19 @@ function toPdf({ title, subtitle = [], columns, rows }) {
     }
     doc.fillColor('#000000');
     y += 6;
-    drawHeader();
+    drawTable(columns, rows);
 
-    if (!rows.length) drawRow(['(no rows in this period)'], false);
-    for (const row of rows) {
-      if (y > bottom) {
+    for (const section of sections) {
+      // The heading, its header row and one row stay together on a page.
+      if (y + 18 + 2 * ROW_HEIGHT > bottom) {
         doc.addPage();
         y = PAGE.margin;
-        drawHeader();
+      } else {
+        y += 12;
       }
-      drawRow(columns.map((c) => row[c.key]), false);
+      doc.font(LATIN_BOLD).fontSize(10).fillColor('#000000').text(section.heading, PAGE.margin, y, { lineBreak: false });
+      y += 18;
+      drawTable(section.columns, section.rows);
     }
 
     const range = doc.bufferedPageRange();

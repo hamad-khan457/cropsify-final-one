@@ -3,6 +3,7 @@ import { adminApi } from '../api/adminApi';
 import Badge from '../components/ui/Badge';
 import Pagination from '../components/ui/Pagination';
 import { PageLoader } from '../components/ui/Spinner';
+import PageHeader from '../components/ui/PageHeader';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 
@@ -46,17 +47,14 @@ export default function AuditLog() {
   useEffect(() => { fetchLog(filters); }, [filters, fetchLog]);
 
   return (
-    <div className="space-y-4">
-      <div className="card p-4 flex flex-wrap gap-3 items-center justify-between">
-        <div>
-          <h1 className="text-base font-semibold text-gray-900">Admin audit log</h1>
-          <p className="text-xs text-gray-500">
-            Every account suspension, plan grant and salary-scale change, with who did it and why.
-            Entries cannot be edited or deleted.
-          </p>
-        </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Audit log"
+        description="Every account suspension, plan grant and salary-scale change, with who did it and why. Entries cannot be edited or deleted."
+      >
         <select
-          className="input w-auto"
+          className="input w-auto min-w-[14rem]"
+          aria-label="Filter by action"
           value={filters.action}
           onChange={(e) => setFilters({ action: e.target.value, page: 1 })}
         >
@@ -65,13 +63,13 @@ export default function AuditLog() {
             <option key={key} value={key}>{a.label}</option>
           ))}
         </select>
-      </div>
+      </PageHeader>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200">
+              <tr className="border-b border-line">
                 <Th>When</Th>
                 <Th>Action</Th>
                 <Th>Target</Th>
@@ -89,7 +87,7 @@ export default function AuditLog() {
                   const a = ACTIONS[e.action] ?? { label: e.action, variant: 'gray' };
                   return (
                     <tr key={e.id} className="align-top">
-                      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap">
+                      <td className="px-4 py-3 text-xs text-gray-500 whitespace-nowrap font-data tabular-nums">
                         {format(new Date(e.created_at), 'dd MMM yyyy, HH:mm')}
                       </td>
                       <td className="px-4 py-3"><Badge variant={a.variant}>{a.label}</Badge></td>
@@ -162,7 +160,7 @@ function Target({ entry }) {
 
 function Th({ children, className = '' }) {
   return (
-    <th className={`px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider ${className}`}>
+    <th className={`px-4 pt-4 pb-3.5 text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap ${className}`}>
       {children}
     </th>
   );

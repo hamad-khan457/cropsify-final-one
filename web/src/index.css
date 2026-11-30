@@ -3,39 +3,167 @@
 @tailwind utilities;
 
 @layer base {
+  /* Every size in the panel is in rem, so this one value scales all text and
+     spacing together (16px is the browser default; 18px = 112.5%). */
+  html {
+    font-size: 18px;
+  }
+
+  /* Font sets. The default is Manrope + Instrument Serif. Setting
+     data-font="schibsted" on <html> in index.html swaps titles and headline
+     numbers to Schibsted Grotesk (Manrope stays for everything else);
+     removing the attribute switches back. */
+  :root {
+    --font-sans:   Manrope, system-ui, sans-serif;
+    --font-serif:  'Instrument Serif', Georgia, serif;
+    --font-figure: 'Instrument Serif', Georgia, serif;
+    --font-data:   Manrope, system-ui, sans-serif;
+    --font-mono:   ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  :root[data-font='schibsted'] {
+    --font-serif:  'Schibsted Grotesk', Manrope, sans-serif;
+    --font-figure: 'Schibsted Grotesk', Manrope, sans-serif;
+  }
+  /* Schibsted is a grotesk, not a condensed serif: titles take weight 600
+     and slightly tighter spacing, headline numbers 700. Its tabular figures
+     give the thousands comma a full digit's width ("4 , 200"), so standalone
+     headline numbers keep proportional spacing. */
+  :root[data-font='schibsted'] .font-serif {
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+  :root[data-font='schibsted'] .font-figure {
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    font-variant-numeric: proportional-nums;
+  }
+  :root[data-font='schibsted'] .stat-figure {
+    font-size: 2.6rem;
+  }
+  :root[data-font='schibsted'] .stat-figure.is-compact {
+    font-size: 2.2rem;
+  }
+
+  /* The app shell is exactly one screen tall and scrolls inside <main>, so the
+     page itself must never move: no elastic "bounce" past the top or bottom. */
+  html,
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    overscroll-behavior: none;
+  }
+  body {
+    @apply bg-sand text-ink font-sans antialiased;
   }
   * {
     @apply box-border;
   }
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: #16281E;
+  }
+}
+
+@layer utilities {
+  /* Thin scrollbars that match the surface instead of the white OS default.
+     scrollbar-color covers Firefox and Chrome/Edge 121+; the ::-webkit rules
+     cover older WebKit browsers. */
+  .scrollbar-dark {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(246, 242, 231, 0.18) transparent;
+  }
+  .scrollbar-dark::-webkit-scrollbar { width: 6px; }
+  .scrollbar-dark::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-dark::-webkit-scrollbar-thumb { background: rgba(246, 242, 231, 0.18); border-radius: 3px; }
+  .scrollbar-dark::-webkit-scrollbar-thumb:hover { background: rgba(169, 140, 75, 0.6); }
+
+  .scrollbar-light {
+    scrollbar-width: thin;
+    scrollbar-color: #CFC7B6 transparent;
+  }
+  .scrollbar-light::-webkit-scrollbar { width: 8px; }
+  .scrollbar-light::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-light::-webkit-scrollbar-thumb { background: #CFC7B6; border-radius: 4px; }
+  .scrollbar-light::-webkit-scrollbar-thumb:hover { background: #A98C4B; }
 }
 
 @layer components {
+  /* Soft corners. Switched on for the whole panel by class="soft-corners" on
+     <body> in index.html; removing it brings back the square 3px corners.
+     Plain `rounded` elements (hand-drawn buttons, inputs, notes) take 9px;
+     cards and larger boxes (`soft-box`) take 14px. */
+  .soft-corners .rounded {
+    border-radius: 9px;
+  }
+  .soft-corners .card,
+  .soft-corners .soft-box {
+    border-radius: 14px;
+  }
+  .soft-corners .card {
+    overflow: hidden; /* clip table headers and row hovers to the corners */
+  }
+  .soft-corners .stat-strip {
+    border: 1px solid #E2DBCC;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #FBF9F5;
+  }
+  .soft-corners .stat-strip > :first-child {
+    border-left-width: 0;
+  }
+  .soft-corners .btn,
+  .soft-corners .btn-primary,
+  .soft-corners .btn-secondary,
+  .soft-corners .btn-danger,
+  .soft-corners .btn-ghost,
+  .soft-corners .input {
+    border-radius: 9px;
+  }
+  .soft-corners .chip {
+    border-radius: 6px;
+  }
+
+  /* Buttons: small uppercase label with wide tracking, 3px corners. The label
+     size is fixed so call sites that still pass text-sm/text-xs stay on-look. */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 px-4 py-3 rounded leading-none
+           !text-[0.6563rem] font-semibold uppercase tracking-[0.16em] transition-colors duration-150
+           focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass
+           disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-primary {
-    @apply btn bg-primary-700 text-white hover:bg-primary-800 active:bg-primary-900;
+    @apply btn bg-forest text-cream hover:bg-[#21382A];
   }
   .btn-secondary {
-    @apply btn bg-white text-gray-700 border border-gray-300 hover:bg-gray-50;
+    @apply btn bg-transparent text-ink border border-line-strong hover:bg-ink/5;
   }
   .btn-danger {
-    @apply btn bg-red-600 text-white hover:bg-red-700;
+    @apply btn bg-clay text-cream hover:bg-[#743427];
   }
   .btn-ghost {
-    @apply btn text-gray-600 hover:bg-gray-100;
+    @apply btn text-muted hover:text-ink hover:bg-ink/5;
   }
   .input {
-    @apply w-full px-3 py-2 border border-gray-300 rounded-lg text-sm bg-white
-           focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent
+    @apply w-full px-3.5 py-2.5 border border-line-strong rounded text-[0.8438rem] bg-paper text-ink
+           focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest
            placeholder-gray-400 transition;
   }
   .card {
-    @apply bg-white rounded-xl border border-gray-200 shadow-sm;
+    @apply bg-paper rounded border border-line;
   }
   .label {
-    @apply block text-sm font-medium text-gray-700 mb-1;
+    @apply block text-[0.5938rem] font-semibold uppercase tracking-[0.2em] text-muted mb-2;
+  }
+
+  /* Type */
+  .eyebrow {
+    @apply text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-muted;
+  }
+  .kicker {
+    @apply text-[0.5938rem] font-semibold uppercase tracking-[0.2em] text-muted;
+  }
+  .th {
+    @apply px-3 pt-4 pb-3.5 text-left text-[0.5938rem] font-semibold uppercase tracking-[0.2em] text-muted whitespace-nowrap;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[0.5938rem] font-semibold uppercase tracking-[0.16em] whitespace-nowrap;
   }
 }

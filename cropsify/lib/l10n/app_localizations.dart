@@ -2050,6 +2050,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No connection. The assistant needs the internet.'**
   String get assistantOffline;
+
+  /// No description provided for @chatPhotoAttach.
+  ///
+  /// In en, this message translates to:
+  /// **'Attach a plant photo'**
+  String get chatPhotoAttach;
+
+  /// No description provided for @chatPhotoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo of the plant'**
+  String get chatPhotoTitle;
+
+  /// No description provided for @chatPhotoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo is checked on this phone by the disease model. Only the result is sent to the assistant.'**
+  String get chatPhotoHint;
+
+  /// No description provided for @chatPhotoCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get chatPhotoCamera;
+
+  /// No description provided for @chatPhotoGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from gallery'**
+  String get chatPhotoGallery;
+
+  /// No description provided for @chatPhotoCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Which crop?'**
+  String get chatPhotoCrop;
+
+  /// No description provided for @chatPhotoNotSure.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sure'**
+  String get chatPhotoNotSure;
+
+  /// No description provided for @chatPhotoChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the photo…'**
+  String get chatPhotoChecking;
+
+  /// No description provided for @chatPhotoNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The photo was checked but could not be saved. Check your connection and try again.'**
+  String get chatPhotoNotSaved;
+
+  /// No description provided for @chatPhotoUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read that photo. Try another one.'**
+  String get chatPhotoUnreadable;
+
+  /// No description provided for @chatPhotoNoCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the camera or gallery.'**
+  String get chatPhotoNoCamera;
+
+  /// No description provided for @chatPhotoDefaultQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'What is wrong with this plant, and what should I do?'**
+  String get chatPhotoDefaultQuestion;
+
+  /// No description provided for @chatPhotoRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo'**
+  String get chatPhotoRemove;
+
+  /// No description provided for @chatPhotoUnsure.
+  ///
+  /// In en, this message translates to:
+  /// **'unsure'**
+  String get chatPhotoUnsure;
+
+  /// No description provided for @chatPhotoOtherCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Left to itself the model read this as a {crop} disease. Check the crop.'**
+  String chatPhotoOtherCrop(String crop);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

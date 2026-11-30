@@ -6,6 +6,8 @@ import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import ExportButton from '../components/ExportButton';
 import { PageLoader } from '../components/ui/Spinner';
+import PageHeader from '../components/ui/PageHeader';
+import Panel from '../components/ui/Panel';
 
 /**
  * Data export and scheduled reports (FE-9, FR10.5).
@@ -16,6 +18,12 @@ import { PageLoader } from '../components/ui/Spinner';
  * report that silently stopped would show as stale there.
  */
 const DATASETS = { users: 'Users', finance: 'Finance', tasks: 'Tasks', kpis: 'Platform KPIs' };
+const DATASET_HINTS = {
+  users:   'Every account with its role and status. CNIC numbers are masked.',
+  finance: 'Expense claims across all accounts, with their review status.',
+  tasks:   'Tasks across all farms, with where they came from and how they ended.',
+  kpis:    'The headline platform figures for the chosen dates.',
+};
 
 export default function ReportSchedules() {
   const [rows, setRows] = useState(null);
@@ -28,55 +36,66 @@ export default function ReportSchedules() {
   useEffect(() => { load(); }, [load]);
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">Reports & export</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Download a dataset now, or have it emailed on a schedule. CNIC numbers are always masked.
-          </p>
-        </div>
-        <button className="btn-primary" onClick={() => setCreating(true)}>Schedule a report</button>
-      </header>
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="Reports & export"
+        description="Download a dataset now, or have it emailed on a schedule. CNIC numbers are always masked."
+      >
+        <button className="btn-primary h-11 px-5" onClick={() => setCreating(true)}>Schedule a report</button>
+      </PageHeader>
 
-      <section className="card p-5">
-        <h2 className="font-semibold text-gray-900 mb-3">Download now</h2>
-        <div className="flex flex-wrap gap-2">
-          {Object.entries(DATASETS).map(([k, label]) => <ExportButton key={k} dataset={k} label={label} />)}
+      <section>
+        <p className="kicker mb-3">Download now</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+          {Object.entries(DATASETS).map(([k, label]) => (
+            <div key={k} className="card p-6 flex flex-col">
+              <h2 className="font-serif text-[1.75rem] leading-tight">{label}</h2>
+              <p className="mt-2 flex-1 text-[0.8125rem] leading-relaxed text-muted">{DATASET_HINTS[k]}</p>
+              <div className="mt-5">
+                <ExportButton dataset={k} label="Download" />
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
-      <section className="card overflow-hidden">
-        <h2 className="px-5 py-3 border-b border-gray-200 font-semibold text-gray-900">Schedules</h2>
+      <Panel
+        eyebrow="Emailed automatically"
+        title="Schedules"
+        subtitle={rows ? `${rows.filter((s) => s.is_active).length} active` : undefined}
+        flush
+      >
         {!rows ? <PageLoader /> : rows.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-gray-400">No reports are scheduled.</p>
+          <p className="px-6 py-10 text-sm text-muted text-center">
+            No reports are scheduled. Use <b className="text-ink font-semibold">Schedule a report</b> to have one emailed daily, weekly or monthly.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase">
-                  <th className="px-5 py-2">Report</th><th className="px-2 py-2">Recipients</th>
-                  <th className="px-2 py-2">Next</th><th className="px-2 py-2">Last sent</th><th className="px-5 py-2" />
+                <tr className="border-b border-line">
+                  <th className="th pl-6">Report</th><th className="th">Recipients</th>
+                  <th className="th">Next</th><th className="th">Last sent</th><th className="th pr-6" />
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-line-soft">
                 {rows.map((s) => (
                   <tr key={s.id} className={s.is_active ? '' : 'opacity-50'}>
-                    <td className="px-5 py-3">
-                      <p className="font-medium text-gray-900">{DATASETS[s.dataset]} · {s.format.toUpperCase()}</p>
-                      <p className="text-xs text-gray-500 capitalize">{s.frequency}</p>
+                    <td className="pl-6 pr-3 py-3.5">
+                      <p className="font-medium">{DATASETS[s.dataset]} · {s.format.toUpperCase()}</p>
+                      <p className="text-xs text-muted capitalize">{s.frequency}</p>
                     </td>
-                    <td className="px-2 py-3 text-xs text-gray-600">{s.recipients.join(', ')}</td>
-                    <td className="px-2 py-3 text-xs text-gray-600">
+                    <td className="px-3 py-3.5 text-xs text-muted">{s.recipients.join(', ')}</td>
+                    <td className="px-3 py-3.5 text-xs text-muted">
                       {s.is_active ? format(new Date(s.next_due_at), 'dd MMM, HH:mm') : <Badge>Off</Badge>}
                     </td>
-                    <td className="px-2 py-3 text-xs">
+                    <td className="px-3 py-3.5 text-xs">
                       {s.last_error
-                        ? <span className="text-red-600" title={s.last_error}>Failed — {s.last_error.slice(0, 60)}</span>
+                        ? <span className="text-clay" title={s.last_error}>Failed — {s.last_error.slice(0, 60)}</span>
                         : s.last_sent_at ? format(new Date(s.last_sent_at), 'dd MMM, HH:mm') : <span className="text-gray-400">Not yet</span>}
                     </td>
-                    <td className="px-5 py-3 text-right">
-                      {s.is_active && <button className="btn-ghost text-sm" onClick={() => setDisabling(s)}>Switch off</button>}
+                    <td className="pl-3 pr-6 py-3.5 text-right">
+                      {s.is_active && <button className="btn-ghost" onClick={() => setDisabling(s)}>Switch off</button>}
                     </td>
                   </tr>
                 ))}
@@ -84,13 +103,14 @@ export default function ReportSchedules() {
             </table>
           </div>
         )}
-      </section>
+      </Panel>
 
       {creating && <CreateModal onClose={() => setCreating(false)} onSaved={() => { setCreating(false); load(); }} />}
       {disabling && <DisableModal schedule={disabling} onClose={() => setDisabling(null)} onSaved={() => { setDisabling(null); load(); }} />}
     </div>
   );
 }
+
 
 function CreateModal({ onClose, onSaved }) {
   const [form, setForm] = useState({ dataset: 'kpis', format: 'csv', frequency: 'weekly', recipients: '' });

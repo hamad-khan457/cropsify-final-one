@@ -57,8 +57,16 @@ export default function App() {
         position="top-right"
         toastOptions={{
           duration: 4000,
-          style: { fontSize: '14px', borderRadius: '10px' },
-          success: { iconTheme: { primary: '#15803d', secondary: '#fff' } },
+          style: {
+            fontSize: '14px',
+            borderRadius: '3px',
+            background: '#FBF9F5',
+            color: '#16241C',
+            border: '1px solid #E2DBCC',
+            fontFamily: 'Manrope, system-ui, sans-serif',
+          },
+          success: { iconTheme: { primary: '#3E5A46', secondary: '#FBF9F5' } },
+          error:   { iconTheme: { primary: '#8A3F31', secondary: '#FBF9F5' } },
         }}
       />
     </AuthProvider>

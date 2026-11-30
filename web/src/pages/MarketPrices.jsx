@@ -5,6 +5,7 @@ import { agroApi, PROVINCES } from '../api/agroApi';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
+import PageHeader from '../components/ui/PageHeader';
 
 const today = () => format(new Date(), 'yyyy-MM-dd');
 
@@ -97,30 +98,37 @@ export default function MarketPrices() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="card p-4 text-sm text-gray-600">
-        The <b>economics</b> stage: farm-gate price per 40 kg and input cost per acre. A provincial price beats the
-        national one; the latest price in force today is used. Changes reach landowners immediately.
-        Punjab prices are imported from <b>AMIS.pk</b> every six hours: the median fair-quality mandi price, with the
-        input cost carried over from the latest price entered here. A price you enter for the same day is never overwritten.
-      </div>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Market prices"
+        description={(
+          <>
+            The <b className="text-ink font-semibold">economics</b> stage: farm-gate price per 40 kg and input cost per acre. A provincial price beats
+            the national one, and the latest price in force today is used; changes reach landowners immediately. Punjab
+            prices are imported from <b className="text-ink font-semibold">AMIS.pk</b> every six hours (the median fair-quality mandi price, with the
+            input cost carried over from the latest price entered here). A price you enter for the same day is never
+            overwritten.
+          </>
+        )}
+      >
+        <button className="btn-secondary h-11 px-5" disabled={importing} onClick={importAmis}>
+          {importing ? 'Importing from AMIS…' : 'Import from AMIS now'}
+        </button>
+        <button className="btn-primary h-11 px-5" onClick={() => setEditing({ form: emptyForm() })}>Add price</button>
+      </PageHeader>
 
-      <div className="card p-4 flex flex-wrap gap-3 items-center">
-        <select className="input w-auto" value={cropFilter} onChange={(e) => setCropFilter(e.target.value)}>
+      <div className="flex flex-wrap gap-3 items-center">
+        <select className="input w-auto min-w-[12rem]" aria-label="Crop" value={cropFilter} onChange={(e) => setCropFilter(e.target.value)}>
           <option value="">All crops</option>
           {crops.map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
         </select>
-        <button className="btn-secondary ml-auto" disabled={importing} onClick={importAmis}>
-          {importing ? 'Importing from AMIS…' : 'Import from AMIS now'}
-        </button>
-        <button className="btn-primary" onClick={() => setEditing({ form: emptyForm() })}>Add price</button>
       </div>
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
                 <th className="px-4 py-3">Crop</th>
                 <th className="px-4 py-3">Scope</th>
                 <th className="px-4 py-3 text-right">Price / 40 kg</th>
@@ -139,17 +147,17 @@ export default function MarketPrices() {
                 <tr key={row.id} className="hover:bg-gray-50">
                   <td className="px-4 py-3 font-medium text-gray-900">{cropName[row.crop_id] ?? row.crop_id}</td>
                   <td className="px-4 py-3 text-gray-600">{row.province ?? 'National'}</td>
-                  <td className="px-4 py-3 text-right">{pkr(row.price_pkr_per_40kg)}</td>
-                  <td className="px-4 py-3 text-right">{pkr(row.input_cost_pkr_per_acre)}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap font-data tabular-nums">{pkr(row.price_pkr_per_40kg)}</td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap font-data tabular-nums">{pkr(row.input_cost_pkr_per_acre)}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    {row.effective_from}
+                    <span className="font-data tabular-nums">{row.effective_from}</span>
                     {inForce.has(row.id) && <span className="ml-2"><Badge variant="green">in force</Badge></span>}
                     {row.effective_from > today() && <span className="ml-2"><Badge variant="blue">scheduled</Badge></span>}
                   </td>
-                  <td className="px-4 py-3 hidden lg:table-cell text-xs text-gray-500 max-w-72 truncate" title={row.source}>{row.source}</td>
+                  <td className="px-4 py-3 hidden lg:table-cell text-xs text-gray-500 max-w-56 truncate" title={row.source}>{row.source}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <button className="btn-secondary text-xs py-1 px-3" onClick={() => setEditing({ id: row.id, form: { ...emptyForm(), ...row, province: row.province ?? '', notes: row.notes ?? '' } })}>Edit</button>
-                    <button className="btn-ghost text-xs py-1 px-2 ml-1 text-red-600" onClick={() => remove(row)}>Delete</button>
+                    <button className="btn-ghost text-xs py-1 px-2 ml-1 text-clay" onClick={() => remove(row)}>Delete</button>
                   </td>
                 </tr>
               ))}

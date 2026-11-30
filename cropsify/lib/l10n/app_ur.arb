@@ -325,5 +325,20 @@
   "assistantSources": "حوالے",
   "assistantNewChat": "نئی گفتگو",
   "assistantFailed": "معاون جواب نہیں دے سکا۔ دوبارہ کوشش کریں۔",
-  "assistantOffline": "انٹرنیٹ نہیں۔ معاون کو انٹرنیٹ چاہیے۔"
+  "assistantOffline": "انٹرنیٹ نہیں۔ معاون کو انٹرنیٹ چاہیے۔",
+  "chatPhotoAttach": "پودے کی تصویر لگائیں",
+  "chatPhotoTitle": "پودے کی تصویر",
+  "chatPhotoHint": "تصویر اسی فون پر بیماری کے ماڈل سے جانچی جاتی ہے۔ معاون کو صرف نتیجہ بھیجا جاتا ہے۔",
+  "chatPhotoCamera": "تصویر کھینچیں",
+  "chatPhotoGallery": "گیلری سے چنیں",
+  "chatPhotoCrop": "کون سی فصل؟",
+  "chatPhotoNotSure": "معلوم نہیں",
+  "chatPhotoChecking": "تصویر جانچی جا رہی ہے…",
+  "chatPhotoNotSaved": "تصویر جانچ لی گئی مگر محفوظ نہ ہو سکی۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔",
+  "chatPhotoUnreadable": "یہ تصویر پڑھی نہ جا سکی۔ کوئی اور تصویر آزمائیں۔",
+  "chatPhotoNoCamera": "کیمرہ یا گیلری نہیں کھل سکی۔",
+  "chatPhotoDefaultQuestion": "اس پودے کو کیا مسئلہ ہے، اور مجھے کیا کرنا چاہیے؟",
+  "chatPhotoRemove": "تصویر ہٹائیں",
+  "chatPhotoUnsure": "غیر یقینی",
+  "chatPhotoOtherCrop": "بغیر فصل چنے ماڈل نے اسے {crop} کی بیماری سمجھا۔ فصل دوبارہ دیکھیں۔"
 }

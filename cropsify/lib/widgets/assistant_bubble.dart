@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -40,12 +42,42 @@ class AssistantBubble extends StatelessWidget {
                 border: Border.all(color: m.me ? AppColors.forest : (m.failed ? AppColors.clay : AppColors.line)),
                 borderRadius: BorderRadius.circular(3),
               ),
-              child: Text(
-                text,
-                textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
-                style: urdu
-                    ? AppText.urdu(size: 15, color: fg)
-                    : AppText.sans(size: 13.5, color: fg, weight: FontWeight.w400, height: 1.55),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // An attached plant photo (M9 FE-1): the file on this phone, and
+                  // what the on-device model read from it.
+                  if (m.imagePath != null) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: Image.file(File(m.imagePath!), height: 150, fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  if (m.scanLabel != null) ...[
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.eco_outlined, size: 13, color: fg),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(m.scanLabel!,
+                              style: AppText.sans(size: 11, color: fg, weight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Text(
+                    text,
+                    textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
+                    style: urdu
+                        ? AppText.urdu(size: 15, color: fg)
+                        : AppText.sans(size: 13.5, color: fg, weight: FontWeight.w400, height: 1.55),
+                  ),
+                ],
               ),
             ),
             for (final w in m.warnings)

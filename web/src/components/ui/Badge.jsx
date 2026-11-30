@@ -1,16 +1,19 @@
+// Square status chip in the app's palette. Variant names are unchanged so
+// callers keep choosing by meaning: green = good, red = bad, amber/yellow =
+// needs attention, blue = informational, purple = notable, gray = neutral.
 const VARIANTS = {
-  green:  'bg-green-100 text-green-700 border-green-200',
-  red:    'bg-red-100 text-red-700 border-red-200',
-  yellow: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-  blue:   'bg-blue-100 text-blue-700 border-blue-200',
-  purple: 'bg-purple-100 text-purple-700 border-purple-200',
-  gray:   'bg-gray-100 text-gray-600 border-gray-200',
-  amber:  'bg-amber-100 text-amber-700 border-amber-200',
+  green:  'bg-sage-soft text-sage border-sage-soft',
+  red:    'bg-clay-soft text-clay border-clay-soft',
+  yellow: 'bg-ochre-soft text-ochre border-ochre-soft',
+  amber:  'bg-ochre-soft text-ochre border-ochre-soft',
+  blue:   'bg-steel-soft text-steel border-steel-soft',
+  purple: 'bg-transparent text-brass-dark border-brass',
+  gray:   'bg-transparent text-muted border-line-strong',
 };
 
 export default function Badge({ children, variant = 'gray', dot = false }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-medium border ${VARIANTS[variant]}`}>
+    <span className={`chip ${VARIANTS[variant] ?? VARIANTS.gray}`}>
       {dot && <span className={`w-1.5 h-1.5 rounded-full ${dotColor(variant)}`} />}
       {children}
     </span>
@@ -19,8 +22,8 @@ export default function Badge({ children, variant = 'gray', dot = false }) {
 
 function dotColor(v) {
   const map = {
-    green: 'bg-green-500', red: 'bg-red-500', yellow: 'bg-yellow-500',
-    blue: 'bg-blue-500',   purple: 'bg-purple-500', gray: 'bg-gray-400', amber: 'bg-amber-500',
+    green: 'bg-sage', red: 'bg-clay', yellow: 'bg-ochre', amber: 'bg-ochre',
+    blue: 'bg-steel', purple: 'bg-brass', gray: 'bg-gray-400',
   };
   return map[v] ?? 'bg-gray-400';
 }
@@ -29,3 +32,11 @@ function dotColor(v) {
 export function roleBadge(role) {
   return { landowner: 'green', manager: 'blue', worker: 'amber', admin: 'purple' }[role] ?? 'gray';
 }
+
+// Role → the colour the role is drawn in (avatars, role labels, the role bar).
+export const ROLE_TONE = {
+  landowner: { swatch: 'bg-forest', text: 'text-forest', avatar: 'bg-forest text-cream' },
+  manager:   { swatch: 'bg-steel',  text: 'text-steel',  avatar: 'bg-steel text-cream' },
+  worker:    { swatch: 'bg-brass',  text: 'text-brass-dark', avatar: 'bg-line text-ink' },
+  admin:     { swatch: 'bg-clay',   text: 'text-clay',   avatar: 'bg-brass text-forest' },
+};

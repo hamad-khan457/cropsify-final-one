@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../data/api/app_exception.dart';
 import '../data/models/manager_model.dart';
+import '../data/models/task_template_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -21,6 +22,10 @@ import '../widgets/common.dart';
 ///   so the list has to be parcel-dependent and reload when the parcel changes.
 /// * A manager whose landowner cleared `can_create_tasks` is told here instead of
 ///   finding out from a 403 after filling the form in.
+/// * **Templates (M5 FE-6).** "Use a template" fills the title, instructions,
+///   definition of done and priority from one the user saved; "Save as template"
+///   keeps the current form for next time. Parcel, assignee and due date are not
+///   part of a template: they are what changes from one use to the next.
 class NewTaskScreen extends StatefulWidget {
   /// Pre-selects a parcel when opened from one.
   final String? parcelId;
@@ -49,15 +54,64 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
   bool _managersFailed = false;
 
   bool _saving = false;
+  bool _savingTemplate = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    final choices = context.read<AppState>().parcelChoices;
+    final app = context.read<AppState>();
+    final choices = app.parcelChoices;
     parcelId = widget.parcelId ??
         (choices.length == 1 ? choices.first.id : null);
     if (parcelId != null) _loadManagers(parcelId!);
+    // Fetched once per run; the sheet says so if it could not be.
+    if (app.isAuthenticated && app.taskTemplates == null) {
+      app.loadTaskTemplates().catchError((_) {});
+    }
+  }
+
+  /// Fill the form from a saved template. Only its own fields change.
+  void _applyTemplate(TaskTemplate t) {
+    setState(() {
+      title.text = t.title;
+      details.text = t.instructions ?? '';
+      criteria.text = t.successCriteria ?? '';
+      priority = t.priority;
+      _error = null;
+    });
+    showToast(context, 'Filled from "${t.title}". Pick the parcel, person and date.');
+  }
+
+  Future<void> _openTemplates() async {
+    final picked = await showModalBottomSheet<TaskTemplate>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.paper,
+      builder: (_) => const _TemplatesSheet(),
+    );
+    if (picked != null && mounted) _applyTemplate(picked);
+  }
+
+  Future<void> _saveAsTemplate() async {
+    if (title.text.trim().isEmpty) {
+      setState(() => _error = 'Enter a task title before saving it as a template');
+      return;
+    }
+    setState(() { _savingTemplate = true; _error = null; });
+    try {
+      final saved = await context.read<AppState>().saveTaskTemplate(
+        title: title.text.trim(),
+        instructions: details.text,
+        successCriteria: criteria.text,
+        priority: priority,
+      );
+      if (mounted) showToast(context, 'Saved as template "${saved.title}"');
+    } on AppException catch (e) {
+      if (mounted) setState(() => _error = e.errorFor('title') ?? e.message);
+    } finally {
+      if (mounted) setState(() => _savingTemplate = false);
+    }
   }
 
   @override
@@ -194,6 +248,22 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
                 children: [
+                  if (app.isAuthenticated) ...[
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: OutlinedButton.icon(
+                        onPressed: _saving ? null : _openTemplates,
+                        icon: const Icon(Icons.bookmarks_outlined, size: 16, color: AppColors.forest),
+                        label: Text('Use a template',
+                            style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest)),
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.line2),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   UnderlineField(
                     label: 'Task title',
                     hint: 'e.g. Apply potassium spray',
@@ -304,6 +374,24 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
                           'late approval does not drag the schedule with it.'),
                   ],
 
+                  if (app.isAuthenticated) ...[
+                    const SizedBox(height: 22),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: _savingTemplate || _saving ? null : _saveAsTemplate,
+                        icon: _savingTemplate
+                            ? const SizedBox(width: 14, height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.bookmark_add_outlined, size: 16, color: AppColors.forest),
+                        label: Text('Save as template',
+                            style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest)),
+                      ),
+                    ),
+                    _hint('Keeps the title, instructions, definition of done and priority '
+                        'for next time. The parcel, person and date are chosen each time.'),
+                  ],
+
                   if (_error != null) ...[
                     const SizedBox(height: 18),
                     _notice(_error!),
@@ -411,6 +499,123 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
                 size: 12,
                 color: on ? AppColors.brassDeep : AppColors.muted,
                 weight: FontWeight.w600)),
+      ),
+    );
+  }
+}
+
+/// The user's saved templates: tap one to fill the form, or delete it.
+class _TemplatesSheet extends StatefulWidget {
+  const _TemplatesSheet();
+  @override
+  State<_TemplatesSheet> createState() => _TemplatesSheetState();
+}
+
+class _TemplatesSheetState extends State<_TemplatesSheet> {
+  bool _loading = false;
+  String? _error;
+  final Set<String> _deleting = {};
+
+  @override
+  void initState() {
+    super.initState();
+    if (context.read<AppState>().taskTemplates == null) _reload();
+  }
+
+  Future<void> _reload() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      await context.read<AppState>().loadTaskTemplates();
+    } on AppException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _delete(TaskTemplate t) async {
+    setState(() => _deleting.add(t.id));
+    try {
+      await context.read<AppState>().deleteTaskTemplate(t.id);
+      if (mounted) showToast(context, 'Template "${t.title}" deleted');
+    } on AppException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _deleting.remove(t.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final templates = context.watch<AppState>().taskTemplates;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .7),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Your task templates', style: AppText.serif(size: 22)),
+              const SizedBox(height: 6),
+              Text('Tap one to fill in the form.',
+                  style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
+              const SizedBox(height: 14),
+              if (_error != null) ...[
+                Text(_error!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
+                TextButton(onPressed: _loading ? null : _reload, child: const Text('Try again')),
+              ],
+              if (templates == null && _loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                )
+              else if (templates != null && templates.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text(
+                    'No templates yet. Fill in a task you give often and tap '
+                    '"Save as template" at the bottom of the form.',
+                    style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
+                  ),
+                )
+              else if (templates != null)
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: templates.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.line),
+                    itemBuilder: (context, i) {
+                      final t = templates[i];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(t.title, style: AppText.sans(size: 14, weight: FontWeight.w600)),
+                        subtitle: Text(
+                          [
+                            '${t.priority.label} priority',
+                            if (t.instructions != null && t.instructions!.trim().isNotEmpty)
+                              t.instructions!.trim().split('\n').first,
+                          ].join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400),
+                        ),
+                        onTap: () => Navigator.of(context).pop(t),
+                        trailing: _deleting.contains(t.id)
+                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            : IconButton(
+                                tooltip: 'Delete template',
+                                onPressed: () => _delete(t),
+                                icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.muted),
+                              ),
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -36,37 +36,57 @@ export default function SystemHealth() {
   }, []);
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-5">
-      <div className="mb-4">
-        <h2 className="font-semibold text-gray-900">System health</h2>
-        <p className="text-xs text-gray-400 mt-0.5">
-          Last recorded run of each scheduled job
-        </p>
+    <section className="card">
+      <div className="flex flex-wrap items-end justify-between gap-3 px-6 pt-6 pb-[18px] border-b border-line">
+        <div>
+          <p className="kicker">Scheduled jobs</p>
+          <h2 className="mt-1.5 font-serif text-[1.75rem] leading-tight">System health</h2>
+          <p className="mt-1.5 text-[0.7813rem] text-muted">Last recorded run of each scheduled job</p>
+        </div>
+        {jobs && <p className="text-xs text-muted">{summarise(jobs)}</p>}
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {!jobs && !error && <p className="text-sm text-gray-400">Loading…</p>}
+      <div className="px-6 pb-4">
+        {error && <p className="py-4 text-sm text-clay">{error}</p>}
+        {!jobs && !error && <p className="py-4 text-sm text-muted">Loading…</p>}
 
-      {jobs && (
-        <div className="divide-y divide-gray-100">
-          {jobs.map((j) => (
-            <div key={j.name} className="flex items-center justify-between py-2.5">
-              <div className="min-w-0">
-                <p className="text-sm text-gray-800 truncate">{LABELS[j.name] ?? j.name}</p>
-                <p className="text-xs text-gray-400">
-                  every {j.everyMinutes} min
-                  {j.ageMinutes !== null && ` · last ${formatAge(j.ageMinutes)} ago`}
-                </p>
+        {jobs && (
+          <div className="grid md:grid-cols-2 md:gap-x-10">
+            {jobs.map((j) => (
+              <div key={j.name} className="flex items-center justify-between gap-3 py-[13px] border-b border-line-soft">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium truncate">{LABELS[j.name] ?? readable(j.name)}</p>
+                  <p className="mt-[3px] text-xs text-muted">
+                    every {j.everyMinutes} min
+                    {j.ageMinutes !== null && ` · last ${formatAge(j.ageMinutes)} ago`}
+                  </p>
+                </div>
+                <Badge variant={variantFor(j)}>
+                  {labelFor(j)}
+                </Badge>
               </div>
-              <Badge variant={variantFor(j)} dot>
-                {labelFor(j)}
-              </Badge>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
   );
+}
+
+// "poll_satellite" -> "Poll satellite", for jobs without a hand-written label.
+function readable(name) {
+  const words = name.replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+// "7 ok · 1 stale · 1 never run", in the order the states first appear.
+function summarise(jobs) {
+  const counts = new Map();
+  for (const j of jobs) {
+    const label = labelFor(j);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return [...counts].map(([label, n]) => `${n} ${label}`).join(' · ');
 }
 
 function variantFor(job) {

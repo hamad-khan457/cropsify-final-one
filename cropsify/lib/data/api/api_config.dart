@@ -105,6 +105,8 @@ class ApiConfig {
   static String taskReject(String id)       => '$base/tasks/$id/reject';
   static String taskSubtasks(String id)     => '$base/tasks/$id/subtasks';
   static String taskComments(String id)     => '$base/tasks/$id/comments';
+  static String get taskTemplates           => '$base/tasks/templates';
+  static String taskTemplate(String id)     => '$base/tasks/templates/$id';
   static String taskAttachments(String id)  => '$base/tasks/$id/attachments';
   static String taskAttachment(String id, String attachmentId) =>
       '$base/tasks/$id/attachments/$attachmentId';

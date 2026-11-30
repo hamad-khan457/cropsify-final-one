@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { adminApi } from '../api/adminApi';
 import { PageLoader } from '../components/ui/Spinner';
 import SystemHealth from '../components/SystemHealth';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import ExportButton from '../components/ExportButton';
-
-const ROLE_COLORS = { landowners: '#15803d', managers: '#2563eb', workers: '#d97706', admins: '#7c3aed' };
+import PageHeader from '../components/ui/PageHeader';
+import StatStrip from '../components/ui/StatStrip';
+import { ROLE_TONE } from '../components/ui/Badge';
 
 export default function Dashboard() {
   const [stats,   setStats]   = useState(null);
@@ -19,127 +18,83 @@ export default function Dashboard() {
   }, []);
 
   if (loading) return <PageLoader />;
-  if (!stats)  return <p className="text-gray-500">Failed to load stats.</p>;
+  if (!stats)  return <p className="text-muted">Failed to load stats.</p>;
 
-  const pieData = [
-    { name: 'Landowners', value: Number(stats.landowners) },
-    { name: 'Managers',   value: Number(stats.managers) },
-    { name: 'Workers',    value: Number(stats.workers) },
-    { name: 'Admins',     value: Number(stats.admins) },
-  ].filter((d) => d.value > 0);
+  const total = Number(stats.total);
+  const share = (value) => (total > 0 ? Math.round((Number(value) / total) * 100) : 0);
+
+  const roles = [
+    { label: 'Landowners', value: Number(stats.landowners), tone: ROLE_TONE.landowner },
+    { label: 'Managers',   value: Number(stats.managers),   tone: ROLE_TONE.manager },
+    { label: 'Workers',    value: Number(stats.workers),    tone: ROLE_TONE.worker },
+    { label: 'Admins',     value: Number(stats.admins),     tone: ROLE_TONE.admin },
+  ];
+  const hasRoles = roles.some((r) => r.value > 0);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap justify-end gap-2">
+    <div className="flex flex-col gap-10">
+      <PageHeader title="Dashboard">
         <ExportButton dataset="kpis" label="Export KPIs" />
-        <ExportButton dataset="users" label="Export users" />
-      </div>
-      {/* KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          label="Total Users"
-          value={stats.total}
-          icon={<UsersIcon />}
-          color="text-primary-700 bg-primary-50"
-        />
-        <StatCard
-          label="Active"
-          value={stats.active}
-          icon={<CheckIcon />}
-          color="text-green-700 bg-green-50"
-        />
-        <StatCard
-          label="Inactive"
-          value={stats.inactive}
-          icon={<BanIcon />}
-          color="text-red-600 bg-red-50"
-        />
-        <StatCard
-          label="New This Week"
-          value={stats.new_this_week}
-          icon={<TrendIcon />}
-          color="text-blue-700 bg-blue-50"
-        />
-      </div>
+        <ExportButton dataset="users" label="Export users" className="btn-primary" />
+      </PageHeader>
 
-      {/* FR10.2 — what the scheduler actually did, beside the user counts. */}
-      <SystemHealth />
+      <StatStrip
+        items={[
+          { label: 'Total users',   value: stats.total },
+          { label: 'Active',        value: stats.active },
+          { label: 'Inactive',      value: stats.inactive, tone: 'clay' },
+          { label: 'New this week', value: stats.new_this_week },
+        ]}
+      />
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Role distribution pie */}
-        <div className="card p-6">
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Users by Role</h2>
-          {pieData.length > 0 ? (
-            <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
-                <Pie data={pieData} dataKey="value" cx="50%" cy="50%" outerRadius={90} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`} labelLine={false}>
-                  {pieData.map((entry) => (
-                    <Cell key={entry.name} fill={ROLE_COLORS[entry.name.toLowerCase()] ?? '#94a3b8'} />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          ) : (
-            <p className="text-gray-400 text-sm text-center py-10">No data yet</p>
-          )}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
+        {/* FR10.2 — what the scheduler actually did, beside the user counts. */}
+        <div className="xl:col-span-2">
+          <SystemHealth />
         </div>
 
-        {/* Breakdown table */}
-        <div className="card p-6">
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Account Breakdown</h2>
-          <div className="space-y-3">
-            {[
-              { label: 'Landowners',  value: stats.landowners,  color: 'bg-green-500' },
-              { label: 'Managers',    value: stats.managers,    color: 'bg-blue-500' },
-              { label: 'Workers',     value: stats.workers,     color: 'bg-amber-500' },
-              { label: 'Admins',      value: stats.admins,      color: 'bg-purple-500' },
-              { label: 'Unverified',  value: stats.unverified,  color: 'bg-gray-400' },
-            ].map(({ label, value, color }) => {
-              const pct = stats.total > 0 ? Math.round((Number(value) / Number(stats.total)) * 100) : 0;
-              return (
-                <div key={label}>
-                  <div className="flex justify-between text-sm mb-1">
-                    <span className="text-gray-600">{label}</span>
-                    <span className="font-medium text-gray-800">{value}</span>
-                  </div>
-                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                    <div className={`h-full ${color} rounded-full`} style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+        <div className="flex flex-col gap-8">
+          <section className="card p-6">
+            <p className="kicker">Accounts</p>
+            <h2 className="mt-1.5 font-serif text-[1.75rem] leading-tight">Users by role</h2>
 
-      {/* Quick link */}
-      <div className="card p-5 flex items-center justify-between">
-        <div>
-          <p className="font-semibold text-gray-800">Manage Users</p>
-          <p className="text-sm text-gray-500">View, search, activate or deactivate accounts</p>
+            {hasRoles ? (
+              <div
+                role="img"
+                aria-label={`Share of users by role: ${roles.map((r) => `${r.label} ${share(r.value)}%`).join(', ')}`}
+                className="mt-[22px] flex h-3.5 gap-0.5 rounded-full overflow-hidden"
+              >
+                {roles.filter((r) => r.value > 0).map((r) => (
+                  <span key={r.label} className={r.tone.swatch} style={{ flexGrow: r.value, flexBasis: 0 }} />
+                ))}
+              </div>
+            ) : (
+              <p className="mt-[22px] text-sm text-muted">No data yet</p>
+            )}
+
+            <div className="mt-5 border-t border-ink">
+              {roles.map((r) => (
+                <RoleRow key={r.label} label={r.label} value={r.value} pct={share(r.value)}
+                  swatch={<span className={`w-2.5 h-2.5 ${r.tone.swatch}`} />} />
+              ))}
+              <RoleRow label="Unverified" value={Number(stats.unverified)} pct={share(stats.unverified)} muted last
+                swatch={<span className="w-[9px] h-[9px] border border-gray-400" />} />
+            </div>
+          </section>
+
         </div>
-        <Link to="/users" className="btn-primary whitespace-nowrap">Go to Users →</Link>
       </div>
     </div>
   );
 }
 
-function StatCard({ label, value, icon, color }) {
+function RoleRow({ label, value, pct, swatch, muted = false, last = false }) {
   return (
-    <div className="card p-5 flex items-center gap-4">
-      <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${color}`}>
-        {icon}
-      </div>
-      <div>
-        <p className="text-2xl font-bold text-gray-900">{Number(value).toLocaleString()}</p>
-        <p className="text-xs text-gray-500 font-medium">{label}</p>
-      </div>
+    <div className={`grid grid-cols-[14px_1fr_auto_56px] items-center gap-3 py-3 text-sm ${last ? '' : 'border-b border-line-soft'}`}>
+      {swatch}
+      <span className={muted ? 'text-muted' : ''}>{label}</span>
+      <span className="font-figure tabular-nums text-xl">{value.toLocaleString()}</span>
+      <span className="text-right text-xs text-muted">{pct}%</span>
     </div>
   );
 }
-
-function UsersIcon() { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.768-.231-1.48-.63-2.073M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.768.231-1.48.63-2.073m0 0A5.002 5.002 0 0112 11a5 5 0 014.37 2.57M15 7a3 3 0 11-6 0 3 3 0 016 0z" /></svg>; }
-function CheckIcon() { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>; }
-function BanIcon()   { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>; }
-function TrendIcon() { return <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>; }

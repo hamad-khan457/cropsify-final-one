@@ -5,6 +5,8 @@ import { agroApi, PROVINCES } from '../api/agroApi';
 import Badge from '../components/ui/Badge';
 import Modal from '../components/ui/Modal';
 import { PageLoader } from '../components/ui/Spinner';
+import PageHeader from '../components/ui/PageHeader';
+import Tabs from '../components/ui/Tabs';
 import { Pager } from './TrainingData';
 
 const TABS = [
@@ -42,30 +44,27 @@ export default function KnowledgeBase() {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="card p-4 flex flex-wrap items-center gap-3">
-        <p className="text-sm text-gray-600 flex-1 min-w-60">
-          The <b>feasibility screen</b>'s reference data. Edits are versioned and audited, and are served to landowners
-          after a reload (or automatically within 10 minutes).
-        </p>
-        <button className="btn-secondary" onClick={reload} disabled={reloading}>
+    <div className="flex flex-col gap-8">
+      <PageHeader
+        title="Agro knowledge base"
+        description={(
+          <>
+            The <b className="text-ink font-semibold">feasibility screen</b>&apos;s reference data. Edits are versioned and
+            audited, and reach landowners after a reload (or automatically within 10 minutes).
+          </>
+        )}
+      >
+        <button className="btn-secondary h-11 px-5" onClick={reload} disabled={reloading}>
           {reloading ? 'Reloading…' : 'Reload knowledge base'}
         </button>
-      </div>
+      </PageHeader>
 
-      <div className="flex gap-1 border-b border-gray-200">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-              tab === t.id ? 'border-primary-700 text-primary-800' : 'border-transparent text-gray-500 hover:text-gray-800'
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        label="Knowledge base sections"
+        tabs={TABS.map((t) => ({ key: t.id, label: t.label }))}
+        value={tab}
+        onChange={setTab}
+      />
 
       {tab === 'crops' && <CropsTab />}
       {tab === 'calendar' && <CalendarTab />}
@@ -102,7 +101,7 @@ function CropsTab() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+            <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
               <th className="px-4 py-3">Crop</th>
               <th className="px-4 py-3">Season</th>
               <th className="px-4 py-3 text-right">Cycle</th>
@@ -120,10 +119,10 @@ function CropsTab() {
                   <p className="text-xs text-gray-400">{c.id} · {c.category}</p>
                 </td>
                 <td className="px-4 py-3"><Badge variant={c.season === 'rabi' ? 'blue' : c.season === 'kharif' ? 'amber' : 'purple'}>{c.season}</Badge></td>
-                <td className="px-4 py-3 text-right">{c.total_growing_period_days.typical} d</td>
-                <td className="px-4 py-3 text-right">{c.water_requirement_mm.min}–{c.water_requirement_mm.max}</td>
-                <td className="px-4 py-3 text-right">{c.soil_ph.min}–{c.soil_ph.max}</td>
-                <td className="px-4 py-3 text-right">{c.salinity_threshold_ec_ds_m ?? '—'} {c.salinity_threshold_ec_ds_m != null && 'dS/m'}</td>
+                <td className="px-4 py-3 text-right font-data tabular-nums">{c.total_growing_period_days.typical} d</td>
+                <td className="px-4 py-3 text-right font-data tabular-nums">{c.water_requirement_mm.min}–{c.water_requirement_mm.max}</td>
+                <td className="px-4 py-3 text-right font-data tabular-nums">{c.soil_ph.min}–{c.soil_ph.max}</td>
+                <td className="px-4 py-3 text-right font-data tabular-nums">{c.salinity_threshold_ec_ds_m ?? '—'} {c.salinity_threshold_ec_ds_m != null && 'dS/m'}</td>
                 <td className="px-4 py-3 text-right">
                   <button className="btn-secondary text-xs py-1 px-3" onClick={() => open(c.id)}>Edit</button>
                 </td>
@@ -257,7 +256,7 @@ function CalendarTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
                   <th className="px-4 py-3">Crop</th>
                   <th className="px-4 py-3">Province</th>
                   <th className="px-4 py-3">Sowing</th>
@@ -349,7 +348,7 @@ function CalendarForm({ row, cropName, onSaved, onCancel }) {
     <form onSubmit={submit} className="space-y-4 text-sm">
       <p className="text-gray-600"><b>{cropName}</b> · {row.province} · {row.season}{row.variant ? ` · ${row.variant}` : ''}</p>
       {[['Sowing', 'sowing'], ['Harvest', 'harvest']].map(([title, phase]) => (
-        <fieldset key={phase} className="border border-gray-200 rounded-lg p-3">
+        <fieldset key={phase} className="soft-box border border-gray-200 rounded p-3">
           <legend className="px-1 text-xs font-semibold text-gray-500 uppercase">{title} window</legend>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Field label="Starts">{monthSelect(`${phase}_start_month`)}</Field>
@@ -436,7 +435,7 @@ function AuditTab() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                  <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
                     <th className="px-4 py-3">When</th>
                     <th className="px-4 py-3">Action</th>
                     <th className="px-4 py-3">Record</th>
@@ -470,7 +469,7 @@ function AuditTab() {
             {['before', 'after'].map((side) => (
               <div key={side}>
                 <p className="text-xs font-semibold text-gray-500 uppercase mb-1">{side}</p>
-                <pre className="text-xs bg-gray-50 border border-gray-200 rounded-lg p-3 overflow-auto max-h-[60vh]">
+                <pre className="text-xs bg-gray-50 border border-gray-200 rounded p-3 overflow-auto max-h-[60vh]">
                   {open[side] ? JSON.stringify(open[side], null, 2) : '—'}
                 </pre>
               </div>
@@ -554,7 +553,7 @@ function RotationTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
                   <th className="px-4 py-3">After</th>
                   <th className="px-4 py-3">Growing</th>
                   <th className="px-4 py-3">Verdict</th>
@@ -573,7 +572,7 @@ function RotationTab() {
                     <td className="px-4 py-3 hidden lg:table-cell text-xs text-gray-500 max-w-md">{r.reason}</td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <button className="btn-secondary text-xs py-1 px-3" onClick={() => setEditing({ id: r.id, form: r })}>Edit</button>
-                      <button className="btn-ghost text-xs py-1 px-2 ml-1 text-red-600" onClick={() => remove(r)}>Delete</button>
+                      <button className="btn-ghost text-xs py-1 px-2 ml-1 text-clay" onClick={() => remove(r)}>Delete</button>
                     </td>
                   </tr>
                 ))}
@@ -680,7 +679,7 @@ function CoverageTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-200 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">
+              <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
                 <th className="px-4 py-3">Zone</th>
                 <th className="px-4 py-3 text-right">Listed</th>
                 <th className="px-4 py-3">Not listed</th>

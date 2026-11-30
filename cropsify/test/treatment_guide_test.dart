@@ -80,8 +80,11 @@ void main() {
         as Map<String, dynamic>)['treatments'] as Map<String, dynamic>;
     for (final entry in treatments.entries) {
       final j = entry.value as Map<String, dynamic>;
+      if (j['dose'] != null) {
+        expect(Treatment.doseUnits.containsKey(j['dose_unit']), isTrue, reason: entry.key);
+      }
       if (j['dose_source_url'] == null) {
-        expect(j['dose_per_acre'], isNull, reason: entry.key);
+        expect(j['dose'], isNull, reason: entry.key);
         expect(j['phi_days'], isNull, reason: entry.key);
         expect(j['reentry_hours'], isNull, reason: entry.key);
       }
@@ -92,10 +95,10 @@ void main() {
     final t = Treatment.fromJson({
       'record_id': 'X1', 'source_crop': 'Wheat', 'standard_name': 'Rust',
       'chemical': 'Propiconazole', 'chemical_safety': true,
-      'dose_per_acre': '999 ml', 'phi_days': 1, 'reentry_hours': 1,
+      'dose': '999 ml/acre', 'dose_unit': 'acre', 'phi_days': 1, 'reentry_hours': 1,
     }, 'Use only products registered in Pakistan.');
 
-    expect(t.dosePerAcre, isNull);
+    expect(t.dose, isNull);
     expect(t.phiDays, isNull);
     expect(t.reentryHours, isNull);
     final chem = t.steps.firstWhere((s) => s.title.startsWith('Chemical'));
@@ -106,10 +109,32 @@ void main() {
     final t = Treatment.fromJson({
       'record_id': 'X2', 'source_crop': 'Wheat', 'standard_name': 'Rust',
       'chemical': 'Propiconazole', 'chemical_safety': true,
-      'dose_per_acre': '200 ml', 'phi_days': 30,
+      'dose': 'Propiconazole 25 EC: 200 ml/acre', 'dose_unit': 'acre', 'phi_days': 30,
       'dose_source_url': 'https://www.example.gov.pk/schedule.pdf',
     }, '');
-    expect(t.doseLine, 'Dose: 200 ml per acre (example.gov.pk).');
+    expect(t.doseLine, 'Dose: Propiconazole 25 EC: 200 ml/acre (example.gov.pk).');
+    expect(t.phiDays, 30);
+  });
+
+  test('a dose that is not per acre says so', () {
+    final t = Treatment.fromJson({
+      'record_id': 'X3', 'source_crop': 'Tomato', 'standard_name': 'Early blight',
+      'chemical': 'Mancozeb', 'chemical_safety': true,
+      'dose': 'Mancozeb: 2.5 g per litre of water', 'dose_unit': 'litre_spray',
+      'dose_source_url': 'https://aari.punjab.gov.pk/urdu/vegetable_faqs',
+    }, '');
+    expect(t.doseLine, endsWith('This is per litre of spray water, not per acre.'));
+  });
+
+  test('a dose without a known unit is refused, even with a source', () {
+    final t = Treatment.fromJson({
+      'record_id': 'X4', 'source_crop': 'Wheat', 'standard_name': 'Rust',
+      'chemical': 'Propiconazole', 'chemical_safety': true,
+      'dose': '2 ml', 'dose_unit': 'hectare', 'phi_days': 30,
+      'dose_source_url': 'https://www.example.gov.pk/schedule.pdf',
+    }, '');
+    expect(t.dose, isNull);
+    expect(t.doseLine, startsWith('Dose: follow the product label'));
     expect(t.phiDays, 30);
   });
 }

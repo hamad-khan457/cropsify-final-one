@@ -4,6 +4,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/assistant_bubble.dart';
+import '../widgets/chat_photo.dart';
 import '../widgets/common.dart';
 
 class AiChatScreen extends StatefulWidget {
@@ -23,14 +24,30 @@ class _AiChatScreenState extends State<AiChatScreen> {
     super.dispose();
   }
 
+  /// A plant photo diagnosed on this phone, sent with the next question (M9 FE-1).
+  ChatPhoto? _photo;
+
   void _send([String? text]) {
     final app = context.read<AppState>();
-    final t = text ?? input.text;
-    if (t.trim().isEmpty) return;
-    app.sendChat(t);
+    if (app.aiTyping) return;
+    final l10n = AppLocalizations.of(context);
+    final photo = _photo;
+    var t = text ?? input.text;
+    if (t.trim().isEmpty) {
+      // A photo alone is a question: what is this, and what do I do?
+      if (photo == null) return;
+      t = l10n.chatPhotoDefaultQuestion;
+    }
+    app.sendChat(t, scanId: photo?.scan.id, imagePath: photo?.path, scanLabel: photo?.label(l10n));
     input.clear();
+    if (photo != null) setState(() => _photo = null);
     Future.delayed(const Duration(milliseconds: 60), _scrollDown);
     Future.delayed(const Duration(milliseconds: 1250), _scrollDown);
+  }
+
+  Future<void> _attachPhoto() async {
+    final photo = await pickChatPhoto(context);
+    if (photo != null && mounted) setState(() => _photo = photo);
   }
 
   void _scrollDown() {
@@ -146,11 +163,17 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                if (_photo != null)
+                  ChatPhotoPreview(photo: _photo!, onRemove: () => setState(() => _photo = null)),
                 Container(
                   padding: const EdgeInsets.only(top: 14),
                   decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
                   child: Row(
                     children: [
+                      // The photo is read by the on-device model, so only a signed-in
+                      // user (whose scan can be recorded) is offered it.
+                      if (app.isAuthenticated)
+                        ChatPhotoButton(onTap: app.aiTyping ? null : _attachPhoto),
                       Expanded(
                         child: TextField(
                           controller: input,
