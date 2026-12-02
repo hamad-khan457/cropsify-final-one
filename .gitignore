@@ -52,3 +52,7 @@ cropsify/android/app/google-services.json
 # cropsify-agro-service/data/knowledge_base/). Third-party documents, not ours to publish.
 documents/
 ml/agentic Ai/
+
+# Claude Code agent worktrees (plan v2, Part B)
+.claude/worktrees/
+.claude/settings.local.json
