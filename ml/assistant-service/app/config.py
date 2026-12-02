@@ -46,3 +46,23 @@ ASSISTANT_REASONING = os.getenv("ASSISTANT_REASONING", "0") == "1"
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "30"))
+
+# ── Provider chains (contracts section 8) ───────────────────────────────────────
+# Per purpose, comma-separated `provider:model` links tried in order while no text has
+# been written: gemini, groq, openrouter (or ollama). A link whose provider has no key is
+# skipped. A purpose with no chain keeps the settings above (ASSISTANT_MODEL ... on
+# OpenRouter, or Ollama). LLM_PROVIDER=fake still wins over any chain.
+#   ASSISTANT_ANSWER_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,openrouter:openrouter/free
+ASSISTANT_REWRITE_CHAIN = os.getenv("ASSISTANT_REWRITE_CHAIN", "")
+ASSISTANT_ANSWER_CHAIN = os.getenv("ASSISTANT_ANSWER_CHAIN", "")
+ASSISTANT_TRANSLATE_CHAIN = os.getenv("ASSISTANT_TRANSLATE_CHAIN", "")
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_BASE_URL = os.getenv("GEMINI_BASE_URL",
+                            "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
+
+# ── The rewrite ("understand the question", contracts section 5) ─────────────────
+# 1: one English query + the crop id + topic ids (rewrite v2). 0: the older English and
+# Urdu keyword queries, kept for comparison in the evaluation.
+ASSISTANT_REWRITE_V2 = os.getenv("ASSISTANT_REWRITE_V2", "0") == "1"

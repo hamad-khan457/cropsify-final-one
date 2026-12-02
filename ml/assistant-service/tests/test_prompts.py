@@ -83,3 +83,50 @@ def test_the_knowledge_prompt_carries_the_rules_the_scan_and_the_search_notes():
     healthy = p.knowledge_prompt(lang="en", hits=[], warnings=[],
                                  scan={"label": "healthy wheat", "status": "healthy", "confidence_pct": 94})
     assert "never say you cannot see a photo" in healthy and "looks healthy" in healthy
+
+
+# ── Rewrite v2 ────────────────────────────────────────────────────────────────
+
+CROPS = frozenset({"wheat", "rice_basmati", "rice_coarse", "cotton"})
+
+
+def test_the_v2_rewrite_is_read_and_validated():
+    text = ('Here: {"en": " wheat  sowing time Punjab ", "crop": "Wheat", "topics": ["sowing_time", "Seed rate"], '
+            '"is_broad": false, "hypothetical": "Wheat is sown in November."}')
+    assert p.parse_rewrite_v2(text, crop_ids=CROPS) == {
+        "en": "wheat sowing time Punjab", "crop": "wheat", "topics": ["sowing_time", "seed_rate"],
+        "is_broad": False, "hypothetical": "Wheat is sown in November."}
+
+
+def test_v2_unknown_crops_and_topics_are_dropped_not_guessed():
+    out = p.parse_rewrite_v2('{"en": "how to grow rice", "crop": "rice", "topics": ["growing", "general"], '
+                             '"is_broad": true}', crop_ids=CROPS)
+    assert out["crop"] is None and out["topics"] == ["general"] and out["is_broad"] is True
+    assert out["hypothetical"] == ""
+    out = p.parse_rewrite_v2('{"en": "cotton pests", "crop": null, "topics": "pests", "is_broad": "yes"}',
+                             crop_ids=CROPS)
+    assert out["crop"] is None and out["topics"] == ["pests"] and out["is_broad"] is False
+    assert p.parse_rewrite_v2('{"en": "x y", "topics": ["general", "pests"]}', crop_ids=CROPS)["topics"] == ["pests"]
+
+
+@pytest.mark.parametrize("text", [
+    "not json", "[1, 2]", '{"crop": "wheat"}', '{"en": " "}', '{"en": 5}',
+    '{"en": "گندم کی کاشت"}',                                  # the model must not write Urdu
+    '{"en": "wheat sowing وقت کاشت"}',
+])
+def test_v2_unusable_rewrites_are_none(text):
+    assert p.parse_rewrite_v2(text, crop_ids=CROPS) is None
+
+
+def test_v2_an_urdu_hypothetical_is_dropped_not_the_rewrite():
+    out = p.parse_rewrite_v2('{"en": "wheat seed rate", "hypothetical": "گندم کا بیج"}', crop_ids=CROPS)
+    assert out["en"] == "wheat seed rate" and out["hypothetical"] == ""
+
+
+def test_the_v2_prompt_lists_the_ids_and_forbids_urdu():
+    text = p.rewrite_prompt_v2(crop_ids=CROPS, crop_hint="cotton")
+    assert "cotton, rice_basmati, rice_coarse, wheat" in text
+    assert all(t in text for t in p.TOPICS) and '["general"]' in text
+    assert "never Urdu script" in text and "crop so far is cotton" in text
+    assert "crop so far" not in p.rewrite_prompt_v2(crop_ids=CROPS)
+    assert set(p.FULL_GUIDE_ORDER) <= set(p.TOPICS)

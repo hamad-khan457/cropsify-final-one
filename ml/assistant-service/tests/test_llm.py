@@ -1,0 +1,271 @@
+"""The model client's provider chains (app.services.llm), against an httpx.MockTransport.
+
+No test reaches a network: every request goes to the mock, which answers per host with a
+stream, an HTTP error or a timeout, and records what it was sent (URL, headers, body).
+"""
+from __future__ import annotations
+
+import json
+import logging
+
+import httpx
+import pytest
+
+from app import config
+from app.services import llm
+
+GEMINI = "gemini:gemini-3.5-flash-lite"
+GROQ = "groq:openai/gpt-oss-120b"
+OPENROUTER = "openrouter:openrouter/free"
+KEYS = {"GEMINI_API_KEY": "gem-secret", "GROQ_API_KEY": "groq-secret", "OPENROUTER_API_KEY": "or-secret"}
+HI = [{"role": "user", "content": "hi"}]
+
+
+def sse(*pieces: str, error: str | None = None) -> bytes:
+    events = [{"choices": [{"delta": {"content": p}}]} for p in pieces]
+    if error:
+        events.append({"error": {"message": error}})
+    body = "".join(f"data: {json.dumps(e)}\n\n" for e in events)
+    return (body + ("" if error else "data: [DONE]\n\n")).encode()
+
+
+def host_of(provider: str) -> str:
+    return {"gemini": "generativelanguage.googleapis.com", "groq": "api.groq.com",
+            "openrouter": "openrouter.ai", "ollama": "ollama"}[provider]
+
+
+class Mock:
+    """Answers each provider's host as told: a list of pieces to stream, an int status,
+    an exception to raise, or a callable(request) -> httpx.Response."""
+
+    def __init__(self):
+        self.seen: list[httpx.Request] = []
+        self.by_host: dict[str, object] = {}
+
+    def on(self, provider: str, behaviour) -> None:
+        self.by_host[host_of(provider)] = behaviour
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.seen.append(request)
+        behaviour = self.by_host.get(request.url.host, ["ok"])
+        if isinstance(behaviour, Exception):
+            raise behaviour
+        if callable(behaviour):
+            return behaviour(request)
+        if isinstance(behaviour, int):
+            return httpx.Response(behaviour, text=f"status {behaviour}")
+        return httpx.Response(200, content=sse(*behaviour), headers={"content-type": "text/event-stream"})
+
+    @property
+    def hosts(self) -> list[str]:
+        return [r.url.host for r in self.seen]
+
+    def body(self, i: int = 0) -> dict:
+        return json.loads(self.seen[i].content)
+
+
+@pytest.fixture()
+def mock(monkeypatch):
+    m = Mock()
+    monkeypatch.setattr(llm, "_TRANSPORT", httpx.MockTransport(m))
+    monkeypatch.setattr(config, "LLM_PROVIDER", "openrouter")
+    monkeypatch.setattr(config, "ASSISTANT_REASONING", False)
+    monkeypatch.setattr(config, "ASSISTANT_MODEL", "main/model")
+    monkeypatch.setattr(config, "ASSISTANT_FALLBACK_MODEL", "cheap/model")
+    monkeypatch.setattr(config, "ASSISTANT_REWRITE_MODEL", "")
+    monkeypatch.setattr(config, "OLLAMA_URL", "http://ollama:11434")
+    for purpose in llm.PURPOSES:
+        monkeypatch.setattr(config, f"ASSISTANT_{purpose.upper()}_CHAIN", "")
+    for name, value in KEYS.items():
+        monkeypatch.setattr(config, name, value)
+    return m
+
+
+@pytest.fixture()
+def chains(mock, monkeypatch):
+    monkeypatch.setattr(config, "ASSISTANT_ANSWER_CHAIN", f"{GEMINI},{GROQ},{OPENROUTER}")
+    monkeypatch.setattr(config, "ASSISTANT_REWRITE_CHAIN", f"{GROQ},{GEMINI}")
+    monkeypatch.setattr(config, "ASSISTANT_TRANSLATE_CHAIN", f"{GEMINI},{GROQ}")
+    return mock
+
+
+def test_a_chain_is_read_in_order_and_bad_links_are_dropped():
+    links = llm.parse_chain(f" {GEMINI}, ollama:qwen2.5:7b ,nobody:x, groq: ,{GEMINI},{OPENROUTER}")
+    assert [a.name for a in links] == [GEMINI, "ollama:qwen2.5:7b", OPENROUTER]
+    assert links[1].model == "qwen2.5:7b"
+    assert llm.parse_chain("") == []
+
+
+def test_the_first_link_answers_and_is_named_provider_model(chains):
+    out = llm.chat(HI)
+    assert out.text == "ok" and out.model == GEMINI
+    assert chains.hosts == ["generativelanguage.googleapis.com"]
+    request = chains.seen[0]
+    assert str(request.url) == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+    assert request.headers["Authorization"] == "Bearer gem-secret"
+    assert chains.body()["model"] == "gemini-3.5-flash-lite" and chains.body()["stream"] is True
+
+
+@pytest.mark.parametrize("failure", [429, 500, 503, httpx.ReadTimeout("slow"), httpx.ConnectError("down")],
+                         ids=["429", "500", "503", "timeout", "network"])
+def test_a_link_failing_before_any_text_moves_on_to_the_next(chains, failure):
+    chains.on("gemini", failure)
+    out = llm.chat(HI)
+    assert out.model == GROQ and out.text == "ok"
+    assert chains.hosts == ["generativelanguage.googleapis.com", "api.groq.com"]
+
+
+def test_every_link_failing_raises_the_last_error(chains):
+    for p in ("gemini", "groq", "openrouter"):
+        chains.on(p, 503)
+    with pytest.raises(llm.LlmError) as err:
+        llm.chat(HI)
+    assert err.value.retryable and len(chains.seen) == 3
+
+
+def test_text_already_streamed_is_never_retried_on_the_next_link(chains):
+    chains.on("gemini", lambda r: httpx.Response(200, content=sse("Sow in ", error="overloaded")))
+    with pytest.raises(llm.LlmError, match="overloaded"):
+        llm.chat(HI)
+    assert chains.hosts == ["generativelanguage.googleapis.com"]
+
+    def cut_off(request):
+        def body():
+            yield sse("Sow in ")[:-len(b"data: [DONE]\n\n")]
+            raise httpx.ReadError("connection reset")
+        return httpx.Response(200, content=body())
+    chains.seen.clear()
+    chains.on("gemini", cut_off)
+    out = llm.Completion()
+    with pytest.raises(llm.LlmError) as err:
+        list(llm.stream(HI, out))
+    assert out.text == "Sow in " and not err.value.retryable and err.value.status == 502
+    assert chains.hosts == ["generativelanguage.googleapis.com"]
+
+
+@pytest.mark.parametrize("code", [401, 403])
+def test_a_rejected_key_moves_on_and_is_logged_as_configuration(chains, code, caplog):
+    chains.on("gemini", code)
+    with caplog.at_level(logging.ERROR, logger="app.services.llm"):
+        assert llm.chat(HI).model == GROQ
+    assert any("configuration error" in r.getMessage() for r in caplog.records)
+    assert not any(secret in caplog.text for secret in KEYS.values())
+
+
+def test_without_a_chain_a_rejected_key_stops_as_before(mock):
+    mock.on("openrouter", 401)
+    with pytest.raises(llm.LlmError, match="misconfigured"):
+        llm.chat(HI)
+    assert len(mock.seen) == 1
+
+
+def test_groq_is_sent_a_user_agent_and_low_reasoning(chains):
+    chains.on("gemini", 503)
+    llm.chat(HI, as_json=True)
+    groq = chains.seen[1]
+    assert groq.url.host == "api.groq.com" and str(groq.url).startswith("https://api.groq.com/openai/v1/")
+    assert groq.headers["User-Agent"] == "cropsify-assistant/1.0"
+    assert groq.headers["Authorization"] == "Bearer groq-secret"
+    body = chains.body(1)
+    assert body["reasoning_effort"] == "low" and "reasoning" not in body
+    assert "response_format" not in body                    # Groq's JSON mode does not stream
+
+
+def test_each_provider_gets_its_own_reasoning_parameter(chains):
+    chains.on("gemini", 503)
+    chains.on("groq", 503)
+    llm.chat(HI, as_json=True)
+    gemini, groq, openrouter = (chains.body(i) for i in range(3))
+    assert "reasoning" not in gemini and "reasoning_effort" not in gemini    # "none" is a 400 there
+    assert gemini["response_format"] == {"type": "json_object"}
+    assert groq["reasoning_effort"] == "low"
+    assert openrouter["reasoning"] == {"enabled": False} and "reasoning_effort" not in openrouter
+    assert chains.seen[2].headers["Authorization"] == "Bearer or-secret"
+
+
+def test_a_groq_model_without_reasoning_gets_no_reasoning_parameter():
+    body = llm._body(llm._Attempt("groq", "llama-3.3-70b-versatile", chained=True), HI,
+                     max_tokens=10, temperature=0, as_json=False)
+    assert "reasoning_effort" not in body and "reasoning" not in body
+
+
+def test_a_provider_without_a_key_is_skipped(chains, monkeypatch):
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "  ")
+    assert llm.chat(HI).model == GROQ
+    assert chains.hosts == ["api.groq.com"]
+    status = llm.status()
+    assert status["provider"] == "groq" and status["model"] == GROQ and status["fallback"] == OPENROUTER
+    assert status["chains"]["answer"] == {"links": [GROQ, OPENROUTER], "skipped": [GEMINI]}
+
+
+def test_a_chain_with_no_key_at_all_is_not_configured(chains, monkeypatch):
+    for name in KEYS:
+        monkeypatch.setattr(config, name, "")
+    assert not llm.configured()
+    assert llm.status()["configured"] is False and llm.status()["model"] == GEMINI
+    with pytest.raises(llm.LlmError) as err:
+        llm.chat(HI)
+    assert err.value.code == "LLM_NOT_CONFIGURED" and err.value.status == 503
+    assert "ASSISTANT_ANSWER_CHAIN" in str(err.value)
+    assert chains.seen == []
+
+
+def test_each_purpose_uses_its_own_chain(chains):
+    assert llm.chat(HI, purpose="rewrite").model == GROQ
+    assert llm.chat(HI, purpose="translate", temperature=0, max_tokens=900).model == GEMINI
+    assert chains.body(1)["temperature"] == 0 and chains.body(1)["max_tokens"] == 900
+
+
+def test_a_purpose_without_a_chain_keeps_the_older_settings(chains, monkeypatch):
+    monkeypatch.setattr(config, "ASSISTANT_REWRITE_CHAIN", "")
+    out = llm.chat(HI, purpose="rewrite")
+    assert out.model == "cheap/model"                       # the bare model name, as before
+    assert chains.hosts == ["openrouter.ai"] and chains.body()["model"] == "cheap/model"
+
+
+def test_with_no_chain_set_the_client_behaves_as_before(mock):
+    out = llm.chat(HI)
+    assert out.model == "main/model"
+    request = mock.seen[0]
+    assert str(request.url) == "https://openrouter.ai/api/v1/chat/completions"
+    assert request.headers["X-Title"] == "Cropsify"
+    assert mock.body()["reasoning"] == {"enabled": False}
+    mock.seen.clear()
+    mock.on("openrouter", lambda r: httpx.Response(503) if json.loads(r.content)["model"] == "main/model"
+            else httpx.Response(200, content=sse("ok")))
+    assert llm.chat(HI).model == "cheap/model" and len(mock.seen) == 2
+    assert llm.status() == {"provider": "openrouter", "configured": True, "model": "main/model",
+                            "fallback": "cheap/model"}
+
+
+def test_with_no_chain_and_no_key_the_client_is_not_configured(mock, monkeypatch):
+    monkeypatch.setattr(config, "OPENROUTER_API_KEY", "")
+    assert not llm.configured()
+    with pytest.raises(llm.LlmError) as err:
+        llm.chat(HI)
+    assert err.value.code == "LLM_NOT_CONFIGURED" and "OPENROUTER_API_KEY" in str(err.value)
+
+
+def test_an_ollama_link_needs_no_key(chains, monkeypatch):
+    monkeypatch.setattr(config, "ASSISTANT_ANSWER_CHAIN", "ollama:qwen2.5:7b")
+    for name in KEYS:
+        monkeypatch.setattr(config, name, "")
+    out = llm.chat(HI)
+    assert out.model == "ollama:qwen2.5:7b"
+    assert str(chains.seen[0].url) == "http://ollama:11434/v1/chat/completions"
+    assert "Authorization" not in chains.seen[0].headers
+
+
+def test_status_and_check_name_the_model_never_a_key(chains):
+    status = llm.status()
+    assert status["provider"] == "gemini" and status["model"] == GEMINI and status["configured"] is True
+    assert set(status["chains"]) == {"rewrite", "answer", "translate"}
+    assert llm.check() == f"Answered by {GEMINI}"
+    text = json.dumps(status) + llm.check()
+    assert not any(secret in text for secret in KEYS.values())
+
+
+def test_the_fake_wins_over_any_chain(chains, monkeypatch):
+    monkeypatch.setattr(config, "LLM_PROVIDER", "fake")
+    assert llm.chat(HI).model == "fake" and chains.seen == []
+    assert llm.status()["provider"] == "fake" and llm.configured()

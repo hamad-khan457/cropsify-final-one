@@ -210,6 +210,99 @@ def parse_rewrite(text: str | None) -> list[str] | None:
 
 
 # ---------------------------------------------------------------------------
+# Rewrite v2: "understand the question" (contracts section 5)
+# ---------------------------------------------------------------------------
+
+# Contracts section 6. GENERAL only when none of the others applies.
+TOPICS = ("sowing_time", "seed_rate", "varieties", "land_preparation", "fertilizer", "irrigation", "weeds",
+          "pests", "diseases", "harvest", "storage")
+GENERAL_TOPIC = "general"
+# The order a full guide (is_broad) covers the topics in.
+FULL_GUIDE_ORDER = ("varieties", "sowing_time", "seed_rate", "land_preparation", "fertilizer", "irrigation",
+                    "weeds", "pests", "diseases", "harvest")
+
+REWRITE_V2_RETRY = ("That was not the JSON object asked for. Reply with only the JSON object, with the keys "
+                    "en, crop, topics, is_broad and hypothetical, every value in English.")
+
+# Arabic-script letters (Urdu): the model translates into English and never writes Urdu.
+_URDU_SCRIPT = re.compile("[" + "".join(f"{chr(a)}-{chr(b)}" for a, b in (
+    (0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))) + "]")
+
+
+def rewrite_prompt_v2(*, crop_ids, crop_hint: str | None = None) -> str:
+    """The system prompt of the v2 rewrite. `crop_ids` are the ids of data/crops.json."""
+    lines = [
+        "You read a Pakistani farmer's latest message so an agriculture knowledge base can be searched. "
+        "The farmer may write in English, in Urdu (Urdu script) or in Roman Urdu (Urdu in English letters).",
+        'Return only a JSON object: {"en": "...", "crop": "...", "topics": ["..."], "is_broad": false, '
+        '"hypothetical": "..."}',
+        "- en: what the farmer is asking now, as a short English search query that names the crop and the "
+        "topic. Translate Urdu and Roman Urdu into English. Write English only: never Urdu script and never "
+        "Roman Urdu. Keep variety, pest, disease and product names, spelled in English letters. Keep every "
+        "number, with Urdu number words as digits (ڈیڑھ = 1.5, اڑھائی = 2.5, سوا دو = 2.25, پونے دو = 1.75).",
+        f"- crop: exactly one of these ids, or null when no crop is meant: {', '.join(sorted(crop_ids))}.",
+        f"- topics: one or more of these ids: {', '.join(TOPICS)}; or [\"{GENERAL_TOPIC}\"] when none applies.",
+        "- is_broad: true when the farmer asks for a whole guide to growing the crop (how to grow it, "
+        "everything from sowing to harvest), false for a question about one or a few topics.",
+        "- hypothetical: two or three English sentences, the way a Punjab crop production plan passage that "
+        "answers the question might read. It is used only to search, never shown to the farmer.",
+        'Use the earlier messages to resolve references ("and its fertilizer?" after a wheat question is about '
+        "wheat fertilizer). Do not answer the question.",
+    ]
+    if crop_hint:
+        lines.append(f"The conversation's crop so far is {crop_hint}: use it only when neither the message nor "
+                     "the earlier messages name a crop.")
+    return "\n".join(lines)
+
+
+def _crop_id(value, crop_ids) -> str | None:
+    if not isinstance(value, str):
+        return None
+    cid = re.sub(r"[\s-]+", "_", value.strip().lower())
+    return cid if cid in crop_ids else None
+
+
+def _topic_ids(value) -> list[str]:
+    items = [value] if isinstance(value, str) else value if isinstance(value, list) else []
+    allowed = set(TOPICS) | {GENERAL_TOPIC}
+    out: list[str] = []
+    for item in items:
+        if isinstance(item, str):
+            tid = re.sub(r"[\s-]+", "_", item.strip().lower())
+            if tid in allowed and tid not in out:
+                out.append(tid)
+    specific = [t for t in out if t != GENERAL_TOPIC]
+    return specific or [GENERAL_TOPIC]
+
+
+def parse_rewrite_v2(text: str | None, *, crop_ids) -> dict | None:
+    """The v2 rewrite's {"en", "crop", "topics", "is_broad", "hypothetical"}, validated, or None
+    when it is not usable (no JSON object, no English query, or Urdu written in it - then the
+    caller retries once and otherwise searches the question as asked).
+
+    An unknown crop becomes null and unknown topics are dropped (["general"] if none is
+    left): the query is still worth searching."""
+    match = _JSON_OBJECT.search(text or "")
+    if not match:
+        return None
+    try:
+        out = json.loads(match.group(0))
+    except ValueError:
+        return None
+    if not isinstance(out, dict):
+        return None
+    en = out.get("en")
+    if not isinstance(en, str) or len(en.strip()) < 2 or _URDU_SCRIPT.search(en):
+        return None
+    hypothetical = out.get("hypothetical")
+    if not isinstance(hypothetical, str) or _URDU_SCRIPT.search(hypothetical):
+        hypothetical = ""
+    return {"en": " ".join(en.split())[:300], "crop": _crop_id(out.get("crop"), crop_ids),
+            "topics": _topic_ids(out.get("topics")), "is_broad": out.get("is_broad") is True,
+            "hypothetical": hypothetical.strip()[:1500]}
+
+
+# ---------------------------------------------------------------------------
 # After the answer
 # ---------------------------------------------------------------------------
 
