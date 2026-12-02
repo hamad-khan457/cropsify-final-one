@@ -52,6 +52,10 @@ def numbers_match(source_text: str, translated_text: str) -> tuple[bool, dict]
 
 def load_glossary() -> Glossary   # reads data/glossary.json once
 ```
+As built (A1): `extract_numbers(..., skip_names=True)` ignores the digits of variety names; a month named without
+a day is `NumberSpan(0, 0, "month:N")`; `normalize_urdu` also maps ى→ی, ٪→%, ٫→. and ٬→, and drops tatweel and
+LRM/RLM marks. Not supported yet: "1 1/2" and "4x4". Keyword search must not use the ambiguous "جو" (barley / "which")
+or "پنجاب" (a potato variety / the province) without crop context.
 
 ## 2. Glossary - `data/glossary.json` (owner: data-agent)
 
@@ -75,8 +79,11 @@ One JSON line per **Urdu** passage:
 {"urdu_passage_id": "pb-pp-wheat-2023-24:0007", "doc_id": "pb-pp-wheat-2023-24", "page": 6,
  "english_text": "...", "model": "gemini:gemini-3.5-flash-lite", "numbers_match": true,
  "number_details": {"missing": [], "extra": [], "matched": 9}, "glossary_ok": true,
- "needs_review": true, "reviewed": false}
+ "needs_review": true, "reviewed": false,
+ "content_hash": "<the Urdu passage's content_hash>", "section_en": "<English heading or null>"}
 ```
+`content_hash` is required: a translation whose passage has changed since is dropped as stale.
+`section_en` becomes the twin's heading.
 `needs_review` is true for tables and for passages on doses, seed rates, sowing dates and pesticides.
 Produced offline by `scripts/translate_kb.py`; the Docker build and the service **never** call an LLM to translate.
 
@@ -97,7 +104,9 @@ Original passages get `twin_group_id` = their own id, `is_translation` false, an
 Migration (alembic, `assistant_kb`): `kb_chunks` gains `twin_group_id text`, `is_translation boolean NOT NULL
 DEFAULT false`, `translation_model text`, `verified boolean NOT NULL DEFAULT false`, `topics text[] NOT NULL
 DEFAULT '{}'`. `lang` exists already. A twin copies document, pages, crops and authority (the document's
-`country`) from its original - a citation of a twin **is** a citation of the original page.
+`country`) from its original. The unique key is `(document_slug, seq, is_translation)`, so a twin shares its
+original's seq. A record with `numbers_match` false is not emitted until `reviewed` is true.
+A citation of a twin **is** a citation of the original page.
 
 Indexing text (B2): `"<document title> | <crop names> | <section heading>\n<content>"` for the full-text vector
 and the embedding; `content` itself is stored unchanged (it is what the model reads and what is cited).
@@ -133,13 +142,15 @@ behind `ASSISTANT_USE_TWINS`, returns results **grouped by twin**: each result c
  "topics": ["sowing_time"], "urdu_text": "...", "english_text": "... or null", "id": "<id of the original>"}
 ```
 A twin group counts once in each ranking, at its best rank; RRF (k = 60) runs on groups. Per-document cap:
-up to 4 from the Pakistani plan of the asked crop, 1 from foreign sources, 2 otherwise. `id` stays the
+up to 4 from the Pakistani plan of the asked crop (country PK; doc_type production_plan, production_technology,
+crop_detail or magazine; covering the crop), 1 from foreign sources, 2 otherwise. `id` stays the
 original passage id, so `data/eval/gold.json` keeps working.
 
 ## 8. Model client - owner: llm-agent
 
 Provider chains per purpose, from the environment (`provider:model`, comma-separated, tried in order on 429,
-timeout or 5xx; the provider that answered is logged and returned):
+timeout, 5xx or any other HTTP error, e.g. a retired model id, and only before any text was streamed; the
+provider that answered is logged and returned):
 
 ```
 ASSISTANT_REWRITE_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,openrouter:openrouter/free

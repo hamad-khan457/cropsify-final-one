@@ -1,2 +1,9 @@
 # Shell scripts run inside Linux containers: never check them out with CRLF.
 *.sh text eol=lf
+
+# Corpus sources and builds are fingerprinted byte for byte (build_kb_corpus.py, the
+# loader): a CRLF checkout would change every hash and reload documents for nothing.
+cropsify-agro-service/data/*.json text eol=lf
+ml/knowledge/*.json text eol=lf
+ml/assistant-service/data/**/*.json text eol=lf
+ml/assistant-service/data/**/*.jsonl text eol=lf
