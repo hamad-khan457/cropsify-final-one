@@ -18,6 +18,14 @@ similarity floors, which is how kb_embed.MIN_SIMILARITY was chosen.
 data/eval/rewrites_oracle.jsonl holds hand-written rewrites: an upper bound on what the
 LLM step can add, not a measurement of it.
 
+--live-rewrites CACHE runs the service's real rewrite (the configured model) for each
+question instead, and keeps its output in CACHE (JSONL) so a rerun never calls the model
+twice; with a free tier of 50 calls a day it resumes where it stopped.
+
+--gold FILE adds the strict metric: FILE maps question id -> the passage ids that contain
+the answer (not just any passage of the right document). Reported as strict@5 and
+strict_mrr@10 next to the lenient numbers.
+
     python scripts/eval_retrieval.py [--modes text vector hybrid] [--sweep] [--rewrites FILE] [--out FILE]
 """
 from __future__ import annotations
@@ -50,7 +58,37 @@ def first_relevant(results: list[dict], expected: set[str]) -> int | None:
     return None
 
 
-def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] | None = None) -> dict:
+def first_gold(results: list[dict], gold: set[str]) -> int | None:
+    for rank, r in enumerate(results, start=1):
+        if r["id"] in gold:
+            return rank
+    return None
+
+
+def live_rewrites(questions: list[dict], cache: Path) -> dict[str, list[str] | None]:
+    """The real rewrite step for each question, cached in `cache` (one JSON line each)."""
+    from app.services import answer, llm  # the model client is only needed here
+    done = {r["id"]: r for r in read_questions(cache)} if cache.exists() else {}
+    with cache.open("a", encoding="utf-8") as fh:
+        for q in questions:
+            if q["id"] in done:
+                continue
+            try:
+                rw = answer.rewrite_or_raise(q["question"], [], None)
+            except llm.LlmError as err:            # out of quota: stop, keep what we have
+                print(f"rewrite stopped at {q['id']}: {err}", file=sys.stderr)
+                break
+            done[q["id"]] = {"id": q["id"], "rewrites": rw}
+            fh.write(json.dumps(done[q["id"]], ensure_ascii=False) + "\n")
+            fh.flush()
+    missing = [q["id"] for q in questions if q["id"] not in done]
+    if missing:
+        print(f"{len(missing)} questions have no live rewrite yet (run again later)", file=sys.stderr)
+    return {k: v["rewrites"] for k, v in done.items()}
+
+
+def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] | None = None,
+        gold: dict[str, list[str]] | None = None) -> dict:
     rows = []
     for q in questions:
         started = time.perf_counter()
@@ -63,9 +101,13 @@ def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] |
             results, used = [], mode
         ms = (time.perf_counter() - started) * 1000
         rank = first_relevant(results, set(q["expected"]))
-        rows.append({"id": q["id"], "lang": q["lang"], "answerable": bool(q["expected"]),
-                     "rank": rank, "found": len(results), "ms": ms, "mode_used": used,
-                     "top": [r["citation"]["document"] for r in results[:3]]})
+        row = {"id": q["id"], "lang": q["lang"], "answerable": bool(q["expected"]),
+               "rank": rank, "found": len(results), "ms": ms, "mode_used": used,
+               "top": [r["citation"]["document"] for r in results[:3]],
+               "top_ids": [r["id"] for r in results[:5]]}
+        if gold is not None and q["id"] in gold:
+            row["strict_rank"] = first_gold(results, set(gold[q["id"]]))
+        rows.append(row)
     return {"mode": mode, "rows": rows, "summary": summarise(rows)}
 
 
@@ -78,6 +120,12 @@ def summarise(rows: list[dict]) -> dict:
             out["recall@5"] = round(sum(1 for r in answerable if r["rank"] and r["rank"] <= K_RECALL)
                                     / len(answerable), 3)
             out["mrr@10"] = round(sum(1 / r["rank"] for r in answerable if r["rank"]) / len(answerable), 3)
+            graded = [r for r in answerable if "strict_rank" in r]
+            if graded:
+                out["strict@5"] = round(sum(1 for r in graded if r["strict_rank"] and r["strict_rank"] <= K_RECALL)
+                                        / len(graded), 3)
+                out["strict_mrr@10"] = round(sum(1 / r["strict_rank"] for r in graded if r["strict_rank"])
+                                             / len(graded), 3)
         if offtopic:
             out["rejected"] = round(sum(1 for r in offtopic if r["found"] == 0) / len(offtopic), 3)
         out["ms"] = round(sum(r["ms"] for r in subset) / len(subset), 1)
@@ -117,14 +165,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sweep", action="store_true", help="calibrate the vector similarity floor")
     parser.add_argument("--out", type=Path, help="write the full results as JSON")
     parser.add_argument("--rewrites", type=Path, help="JSONL of {id, en, ur} rewrites to send too")
+    parser.add_argument("--live-rewrites", type=Path, metavar="CACHE",
+                        help="run the real rewrite model, caching its output in this JSONL file")
+    parser.add_argument("--gold", type=Path, help="JSON {question id: [passage ids]} for the strict metric")
     parser.add_argument("--show-misses", action="store_true", help="list answerable questions missed at 5")
     args = parser.parse_args(argv)
+    if args.rewrites and args.live_rewrites:
+        parser.error("--rewrites and --live-rewrites are alternatives")
 
     questions = read_questions(args.questions)
     rewrites = ({r["id"]: [r["en"], r["ur"]] for r in read_questions(args.rewrites)}
                 if args.rewrites else None)
-    report: dict = {"questions": len(questions), "rewrites": str(args.rewrites) if args.rewrites else None,
-                    "modes": {}}
+    if args.live_rewrites:
+        rewrites = live_rewrites(questions, args.live_rewrites)
+    gold = json.loads(args.gold.read_text(encoding="utf-8")) if args.gold else None
+    report: dict = {"questions": len(questions),
+                    "rewrites": str(args.rewrites or args.live_rewrites or "") or None,
+                    "gold": str(args.gold) if args.gold else None, "modes": {}}
     with get_engine().connect() as conn:
         if args.sweep:
             floors = [round(0.70 + 0.01 * n, 2) for n in range(19)]
@@ -134,7 +191,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{row['floor']:.2f}   {row['recall@5']:.3f}     {row['rejected']:.3f}")
             print()
         for mode in args.modes:
-            result = run(conn, questions, mode, rewrites)
+            result = run(conn, questions, mode, rewrites, gold)
             report["modes"][mode] = result
             used = {r["mode_used"] for r in result["rows"]}
             print(f"== {mode}" + (f" (ran as {', '.join(sorted(used))})" if used != {mode} else ""))

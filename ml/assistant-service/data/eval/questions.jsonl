@@ -1,14 +1,14 @@
-{"id": "wheat-sowing-en", "lang": "en", "question": "When should wheat be sown in Punjab?", "expected": ["pb-pp-wheat-2023-24"]}
-{"id": "wheat-sowing-ur", "lang": "ur", "question": "گندم کی کاشت کا بہترین وقت کیا ہے", "expected": ["pb-pp-wheat-2023-24"]}
-{"id": "wheat-sowing-roman", "lang": "roman_ur", "question": "gandum ki kasht kab karni chahiye", "expected": ["pb-pp-wheat-2023-24"]}
-{"id": "wheat-irrigation-en", "lang": "en", "question": "How many irrigations does wheat need and at which growth stages?", "expected": ["pb-pp-wheat-2023-24", "zz-fao-irrigation-crop-water-2002"]}
-{"id": "wheat-irrigation-roman", "lang": "roman_ur", "question": "gandum ko pani kab dena hai", "expected": ["pb-pp-wheat-2023-24", "zz-fao-irrigation-crop-water-2002"]}
-{"id": "wheat-weeds-ur", "lang": "ur", "question": "گندم میں جڑی بوٹیوں کی تلفی کیسے کریں", "expected": ["pb-pp-wheat-2023-24"]}
+{"id": "wheat-sowing-en", "lang": "en", "question": "When should wheat be sown in Punjab?", "expected": ["pb-pp-wheat-2023-24", "pb-key-facts-en"]}
+{"id": "wheat-sowing-ur", "lang": "ur", "question": "گندم کی کاشت کا بہترین وقت کیا ہے", "expected": ["pb-pp-wheat-2023-24", "pb-key-facts-en"]}
+{"id": "wheat-sowing-roman", "lang": "roman_ur", "question": "gandum ki kasht kab karni chahiye", "expected": ["pb-pp-wheat-2023-24", "pb-key-facts-en"]}
+{"id": "wheat-irrigation-en", "lang": "en", "question": "How many irrigations does wheat need and at which growth stages?", "expected": ["pb-pp-wheat-2023-24", "zz-fao-irrigation-crop-water-2002", "pb-key-facts-en"]}
+{"id": "wheat-irrigation-roman", "lang": "roman_ur", "question": "gandum ko pani kab dena hai", "expected": ["pb-pp-wheat-2023-24", "zz-fao-irrigation-crop-water-2002", "pb-key-facts-en"]}
+{"id": "wheat-weeds-ur", "lang": "ur", "question": "گندم میں جڑی بوٹیوں کی تلفی کیسے کریں", "expected": ["pb-pp-wheat-2023-24", "pb-key-facts-en"]}
 {"id": "wheat-storage-en", "lang": "en", "question": "How do I store wheat grain safely after harvest?", "expected": ["pk-wheat-post-harvest-1999"]}
-{"id": "wheat-aphid-en", "lang": "en", "question": "aphid control in wheat", "expected": ["pb-pp-wheat-2023-24", "kp-pest-disease-control"]}
-{"id": "wheat-rust-ur", "lang": "ur", "question": "گندم کی کنگی کی بیماری کا علاج", "expected": ["pb-pp-wheat-2023-24", "kp-pest-disease-control"]}
-{"id": "wheat-fertilizer-en", "lang": "en", "question": "How much urea and DAP should I apply to wheat per acre?", "expected": ["pb-pp-wheat-2023-24", "fao-fertilizer-use-pakistan-2004"]}
-{"id": "wheat-harvest-ur", "lang": "ur", "question": "گندم کی کٹائی اور گہائی کب اور کیسے کریں", "expected": ["pk-wheat-post-harvest-1999", "pb-pp-wheat-2023-24"]}
+{"id": "wheat-aphid-en", "lang": "en", "question": "aphid control in wheat", "expected": ["pb-pp-wheat-2023-24", "kp-pest-disease-control", "pb-key-facts-en"]}
+{"id": "wheat-rust-ur", "lang": "ur", "question": "گندم کی کنگی کی بیماری کا علاج", "expected": ["pb-pp-wheat-2023-24", "kp-pest-disease-control", "pb-key-facts-en"]}
+{"id": "wheat-fertilizer-en", "lang": "en", "question": "How much urea and DAP should I apply to wheat per acre?", "expected": ["pb-pp-wheat-2023-24", "fao-fertilizer-use-pakistan-2004", "pb-key-facts-en"]}
+{"id": "wheat-harvest-ur", "lang": "ur", "question": "گندم کی کٹائی اور گہائی کب اور کیسے کریں", "expected": ["pk-wheat-post-harvest-1999", "pb-pp-wheat-2023-24", "pb-key-facts-en"]}
 {"id": "rice-transplant-en", "lang": "en", "question": "When should the rice nursery be transplanted?", "expected": ["pb-pp-rice-2023-24"]}
 {"id": "rice-nursery-ur", "lang": "ur", "question": "دھان کی پنیری کب کاشت کریں", "expected": ["pb-pp-rice-2023-24"]}
 {"id": "rice-nursery-roman", "lang": "roman_ur", "question": "chawal ki paneeri kab lagani hai", "expected": ["pb-pp-rice-2023-24"]}
@@ -84,3 +84,13 @@
 {"id": "none-phone", "lang": "en", "question": "best smartphone camera to buy", "expected": []}
 {"id": "none-cricket-ur", "lang": "ur", "question": "کرکٹ میچ کا سکور کیا ہے", "expected": []}
 {"id": "none-bitcoin-roman", "lang": "roman_ur", "question": "bitcoin ki qeemat kya hai aaj", "expected": []}
+{"id": "agro-wheat-temp-en", "lang": "en", "question": "What temperature and weather does wheat need?", "expected": ["zz-agro-crop-requirements"]}
+{"id": "agro-cotton-zone-en", "lang": "en", "question": "Which areas of Pakistan are best for growing cotton?", "expected": ["pk-agro-zones"]}
+{"id": "agro-cotton-zone-roman", "lang": "roman_ur", "question": "kapas ke liye kaunsa ilaqa acha hai", "expected": ["pk-agro-zones"]}
+{"id": "agro-after-rice-en", "lang": "en", "question": "What crop should I sow after rice?", "expected": ["pk-agro-rotation"]}
+{"id": "agro-cotton-sindh-en", "lang": "en", "question": "When is cotton sown in Sindh?", "expected": ["pk-agro-crop-calendar"]}
+{"id": "agro-sugarcane-water-en", "lang": "en", "question": "How much water does sugarcane need in a season?", "expected": ["zz-agro-crop-requirements", "zz-fao-irrigation-crop-water-2002"]}
+{"id": "agro-saline-en", "lang": "en", "question": "Which crop can I grow on saline soil where wheat fails?", "expected": ["zz-agro-crop-requirements"]}
+{"id": "agro-maize-harvest-kp-en", "lang": "en", "question": "When is maize harvested in Khyber Pakhtunkhwa?", "expected": ["pk-agro-crop-calendar"]}
+{"id": "agro-faisalabad-zone-en", "lang": "en", "question": "Which crops suit the Faisalabad area?", "expected": ["pk-agro-zones"]}
+{"id": "agro-potato-temp-roman", "lang": "roman_ur", "question": "aalu ko kitna garam mausam chahiye", "expected": ["zz-agro-crop-requirements"]}
