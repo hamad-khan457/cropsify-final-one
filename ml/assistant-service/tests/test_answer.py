@@ -39,6 +39,15 @@ def sse(response) -> list[tuple[str, dict]]:
     return events
 
 
+@pytest.fixture(autouse=True)
+def older_settings(monkeypatch):
+    """The tests below pin the single-provider client and the older rewrite, whatever the
+    environment sets (the chains and rewrite v2 have their own tests)."""
+    for purpose in llm.PURPOSES:
+        monkeypatch.setattr(config, f"ASSISTANT_{purpose.upper()}_CHAIN", "")
+    monkeypatch.setattr(config, "ASSISTANT_REWRITE_V2", False)
+
+
 @pytest.fixture()
 def calls(monkeypatch):
     """Every model call and search, recorded; the search returns HITS."""
@@ -280,3 +289,126 @@ def test_openrouter_calls_turn_reasoning_off_unless_asked(monkeypatch):
     monkeypatch.setattr(llm.config, "ASSISTANT_REASONING", True)
     assert "reasoning" not in llm._body(attempt, [], **kw)
     assert "reasoning" not in llm._body(llm._Attempt("ollama", "qwen"), [], **kw)
+
+
+# ── Rewrite v2: understand the question (contracts section 5) ───────────────────
+
+HYPOTHETICAL = "HYPOTHETICAL-PASSAGE wheat aphids are controlled when they reach the threshold."
+
+
+def understood(**over):
+    body = {"en": "wheat aphid control", "crop": "wheat", "topics": ["pests"], "is_broad": False,
+            "hypothetical": HYPOTHETICAL, **over}
+    return json.dumps(body, ensure_ascii=False)
+
+
+@pytest.fixture()
+def v2(calls, monkeypatch):
+    monkeypatch.setattr(config, "ASSISTANT_REWRITE_V2", True)
+    return calls
+
+
+def ask(client, **body):
+    return client.post(KNOWLEDGE, headers=AUTH, json={"question": "aur tele ka kya karun?", **body})
+
+
+def test_v2_searches_one_english_query_within_the_crop(bare_client, v2):
+    respond(v2, "Spray only at the threshold [2].", rewrite=understood())
+    r = ask(bare_client, lang="roman_ur", crop_hint="wheat",
+            history=[{"role": "user", "content": "gandum ki bijai kab?"},
+                     {"role": "assistant", "content": "November [1]."}])
+    done = sse(r)[-1][1]
+    assert v2["search"] == [("aur tele ka kya karun?", ["wheat aphid control"])]
+    assert v2["crops"] == [["wheat"]]
+    assert done["rewrites"] == ["wheat aphid control"]
+
+    (rewrite_msgs, as_json), _ = v2["llm"]
+    system = rewrite_msgs[0]["content"]
+    assert as_json and [m["role"] for m in rewrite_msgs] == ["system", "user", "assistant", "user"]
+    assert "sowing_time" in system and "rice_basmati" in system           # the ids it may choose from
+    assert "never Urdu script" in system and "crop so far is wheat" in system
+    assert "شرح بیج" not in system                                         # no Urdu keywords asked for
+
+
+def test_v2_never_lets_the_hypothetical_passage_out(bare_client, v2):
+    respond(v2, "Spray only at the threshold [2].", rewrite=understood())
+    r = ask(bare_client)
+    _, (answer_msgs, _) = v2["llm"]
+    assert not any("HYPOTHETICAL-PASSAGE" in m["content"] for m in answer_msgs)   # not in the answer prompt
+    assert "HYPOTHETICAL-PASSAGE" not in r.text                                   # nor in what the API stores
+    assert not any("HYPOTHETICAL-PASSAGE" in " ".join([q, *(rw or [])])          # nor in the search (HyDE off)
+                   for q, rw in v2["search"])
+
+
+def test_v2_asks_once_more_for_unusable_json_then_searches_the_question(bare_client, v2):
+    replies = iter(["not json", understood(en="wheat aphids")])
+
+    def fn(messages, as_json):
+        v2["llm"].append((messages, as_json))
+        return next(replies) if as_json else "Answer [1]."
+    llm.set_fake_responder(fn)
+    ask(bare_client)
+    rewrite_calls = [m for m, as_json in v2["llm"] if as_json]
+    assert len(rewrite_calls) == 2
+    assert rewrite_calls[1][-1]["content"] == prompts.REWRITE_V2_RETRY
+    assert rewrite_calls[1][-2] == {"role": "assistant", "content": "not json"}
+    assert v2["search"] == [("aur tele ka kya karun?", ["wheat aphids"])]
+
+    v2["llm"].clear()
+    v2["search"].clear()
+    v2["crops"].clear()
+    respond(v2, "Answer [1].", rewrite=understood(en="گندم تیلا"))      # Urdu is not allowed either
+    done = sse(ask(bare_client))[-1][1]
+    assert sum(1 for _, as_json in v2["llm"] if as_json) == 2
+    assert v2["search"] == [("aur tele ka kya karun?", None)] and v2["crops"] == [[]]
+    assert done["rewrites"] == []
+
+
+def test_v2_a_failing_model_searches_the_question_as_asked(bare_client, v2, monkeypatch):
+    respond(v2, "Answer [1].")
+    real_chat = llm.chat
+
+    def chat(messages, **kw):
+        if kw.get("purpose") == "rewrite":
+            raise llm.LlmError("down", retryable=True)
+        return real_chat(messages, **kw)
+    monkeypatch.setattr(llm, "chat", chat)
+    ask(bare_client)
+    assert v2["search"] == [("aur tele ka kya karun?", None)]
+
+
+def test_v2_the_scan_decides_the_crop_and_the_hint_only_hints(bare_client, v2):
+    respond(v2, "Answer [1].", rewrite=understood(crop="cotton"))
+    ask(bare_client, crop_hint="wheat")
+    assert v2["crops"] == [["cotton"]]                    # the model read the message, not the hint
+
+    v2["crops"].clear()
+    v2["search"].clear()
+    ask(bare_client, scan={"label": "healthy wheat", "status": "healthy", "confidence_pct": 94})
+    assert v2["crops"] == [["wheat"]]                     # the photo wins over the model
+    assert v2["search"][0][1] == ["wheat aphid control"]
+
+    v2["crops"].clear()
+    respond(v2, "Answer [1].", rewrite=understood(crop="rice_basmati"))
+    ask(bare_client)
+    assert v2["crops"] == [["rice_basmati", "rice_coarse"]]   # the crops that share its guides
+
+
+def test_v2_is_off_by_default_and_a_known_search_skips_it(bare_client, calls, monkeypatch):
+    respond(calls, "It is rust [2].", rewrite=understood())
+    ask(bare_client)
+    assert calls["search"] == [("aur tele ka kya karun?", ["wheat aphid control"])]
+    assert calls["crops"] == [[]]                         # off: the older rewrite, no crop filter
+
+    calls["llm"].clear()
+    monkeypatch.setattr(config, "ASSISTANT_REWRITE_V2", True)
+    bare_client.post(KNOWLEDGE, headers=AUTH, json={
+        "question": "what now?", "search_for": {"query": "wheat leaf rust control", "rewrites": []}})
+    assert all(not as_json for _, as_json in calls["llm"])
+
+
+def test_v2_search_args_map_onto_todays_search():
+    u = {"en": "wheat sowing time", "crop": "wheat", "topics": ["sowing_time"], "is_broad": False}
+    assert svc.v2_search_args(u) == (["wheat sowing time"], ["wheat"])
+    assert svc.v2_search_args({**u, "crop": None}) == (["wheat sowing time"], None)
+    assert svc.v2_search_args(u, ["maize"]) == (["wheat sowing time"], ["maize"])

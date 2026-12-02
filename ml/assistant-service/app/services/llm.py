@@ -1,7 +1,12 @@
-"""The assistant's language model: OpenRouter by default, a self-hosted Ollama optionally.
+"""The assistant's language model: a chain of providers per purpose, or OpenRouter / Ollama.
 
-Both speak the OpenAI chat-completions protocol, so one streaming client serves both:
+Every provider speaks the OpenAI chat-completions protocol, so one streaming client serves all:
 
+    ASSISTANT_<PURPOSE>_CHAIN  per purpose (rewrite, answer, translate), comma-separated
+                             `provider:model` links tried in order while no text has been
+                             written: gemini (GEMINI_API_KEY), groq (GROQ_API_KEY), openrouter
+                             (OPENROUTER_API_KEY), ollama. A link whose key is empty is skipped.
+    no chain for a purpose   the older settings below, unchanged:
     LLM_PROVIDER=openrouter  OPENROUTER_API_KEY, ASSISTANT_MODEL (default openrouter/auto),
                              ASSISTANT_FALLBACK_MODEL tried once if the first model fails
                              before any text arrives, ASSISTANT_REWRITE_MODEL for the cheap
@@ -9,11 +14,12 @@ Both speak the OpenAI chat-completions protocol, so one streaming client serves 
     LLM_PROVIDER=ollama      OLLAMA_URL, OLLAMA_MODEL (default qwen2.5:7b) in the `ollama`
                              container (compose profile `llm`); falls back to OpenRouter
                              when it fails and a key is set
-    LLM_PROVIDER=fake        deterministic answers built from what it was given (tests)
+    LLM_PROVIDER=fake        deterministic answers built from what it was given (tests); wins
+                             over any chain
 
 Only what the caller puts in `messages` leaves the service: the question, retrieved
-passages and farm figures - never a user's CNIC, phone or email. The key is never
-logged or returned.
+passages and farm figures - never a user's CNIC, phone or email. No key is ever logged
+or returned.
 """
 from __future__ import annotations
 
@@ -30,6 +36,13 @@ from app import config
 from app.request_id import HEADER as REQUEST_ID_HEADER, current as current_request_id
 
 log = logging.getLogger(__name__)
+
+PURPOSES = ("rewrite", "answer", "translate")
+# Groq sits behind Cloudflare, which answers Python's default User-Agent with HTTP 403
+# "error code: 1010". Sent to every provider.
+USER_AGENT = "cropsify-assistant/1.0"
+# Tests replace this with an httpx.MockTransport: no test reaches a real provider.
+_TRANSPORT: httpx.BaseTransport | None = None
 
 
 class LlmError(RuntimeError):
@@ -52,8 +65,16 @@ class Completion:
 
 @dataclass(frozen=True)
 class _Attempt:
-    provider: str       # openrouter | ollama
+    provider: str       # gemini | groq | openrouter | ollama
     model: str
+    chained: bool = False   # from an ASSISTANT_*_CHAIN: named "provider:model"
+
+    @property
+    def name(self) -> str:
+        """How the model is reported in Completion.model and the logs."""
+        if self.chained:
+            return f"{self.provider}:{self.model}"
+        return self.model if self.provider == "openrouter" else f"ollama/{self.model}"
 
 
 def provider() -> str:
@@ -64,17 +85,46 @@ def _has_key() -> bool:
     return bool(config.OPENROUTER_API_KEY.strip())
 
 
-def configured() -> bool:
-    p = provider()
-    return p in {"fake", "ollama"} or _has_key()
+def _key(provider_name: str) -> str:
+    return {"gemini": config.GEMINI_API_KEY, "groq": config.GROQ_API_KEY,
+            "openrouter": config.OPENROUTER_API_KEY}.get(provider_name, "").strip()
 
 
-def status() -> dict:
-    """For /health: which model would answer, never the key."""
-    p = provider()
-    model = {"fake": "fake", "ollama": config.OLLAMA_MODEL}.get(p, config.ASSISTANT_MODEL)
-    return {"provider": p, "configured": configured(), "model": model,
-            "fallback": "openrouter" if p == "ollama" and _has_key() else (config.ASSISTANT_FALLBACK_MODEL or None)}
+def _usable(attempt: _Attempt) -> bool:
+    return attempt.provider == "ollama" or bool(_key(attempt.provider))
+
+
+# ---------------------------------------------------------------------------
+# Which models to try, in order
+# ---------------------------------------------------------------------------
+
+CHAIN_PROVIDERS = {"gemini", "groq", "openrouter", "ollama"}
+
+
+def _chain_setting(purpose: str) -> str:
+    name = purpose if purpose in PURPOSES else "answer"
+    return (getattr(config, f"ASSISTANT_{name.upper()}_CHAIN", "") or "").strip()
+
+
+def parse_chain(value: str) -> list[_Attempt]:
+    """`gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b` -> the links, in order. The
+    provider is before the first colon (Ollama tags keep theirs); unknown providers are
+    dropped with a warning."""
+    links = []
+    for part in (value or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        name, _, model = part.partition(":")
+        name, model = name.strip().lower(), model.strip()
+        if name not in CHAIN_PROVIDERS or not model:
+            log.warning("ignoring model chain link %r: expected provider:model with provider one of %s",
+                        part, ", ".join(sorted(CHAIN_PROVIDERS)))
+            continue
+        attempt = _Attempt(name, model, chained=True)
+        if attempt not in links:
+            links.append(attempt)
+    return links
 
 
 def _openrouter_chain(purpose: str) -> list[_Attempt]:
@@ -88,10 +138,64 @@ def _openrouter_chain(purpose: str) -> list[_Attempt]:
     return [_Attempt("openrouter", m) for m in models]
 
 
-def _chain(purpose: str) -> list[_Attempt]:
+def _legacy_chain(purpose: str) -> list[_Attempt]:
     if provider() == "ollama":
         return [_Attempt("ollama", config.OLLAMA_MODEL)] + (_openrouter_chain(purpose)[:1] if _has_key() else [])
     return _openrouter_chain(purpose)
+
+
+def _configured_chain(purpose: str) -> list[_Attempt] | None:
+    """The purpose's ASSISTANT_*_CHAIN links (with or without keys), or None when it is unset."""
+    setting = _chain_setting(purpose)
+    return parse_chain(setting) if setting else None
+
+
+def _chain(purpose: str) -> list[_Attempt]:
+    """The links that can be tried for this purpose: keyless providers left out."""
+    links = _configured_chain(purpose)
+    if links is None:
+        return [a for a in _legacy_chain(purpose) if _usable(a)]
+    usable = [a for a in links if _usable(a)]
+    skipped = [a.name for a in links if not _usable(a)]
+    if skipped:
+        log.debug("%s chain: no key for %s, skipped", purpose, ", ".join(skipped))
+    return usable
+
+
+def configured(purpose: str = "answer") -> bool:
+    if provider() == "fake":
+        return True
+    if _configured_chain(purpose) is not None:
+        return bool(_chain(purpose))
+    p = provider()
+    return p == "ollama" or _has_key()
+
+
+def status() -> dict:
+    """For /health: which model would answer, never a key. `chains` lists, for each purpose
+    with a chain set, the links that have a key (in order) and those skipped for lack of one."""
+    p = provider()
+    if p == "fake":
+        return {"provider": "fake", "configured": True, "model": "fake", "fallback": None}
+    chains = {}
+    for purpose in PURPOSES:
+        links = _configured_chain(purpose)
+        if links is not None:
+            chains[purpose] = {"links": [a.name for a in links if _usable(a)],
+                               "skipped": [a.name for a in links if not _usable(a)]}
+    if "answer" in chains:
+        usable = _chain("answer")
+        first = (usable or _configured_chain("answer") or [None])[0]
+        out = {"provider": first.provider if first else "none", "configured": bool(usable),
+               "model": first.name if first else None,
+               "fallback": usable[1].name if len(usable) > 1 else None}
+    else:
+        model = config.OLLAMA_MODEL if p == "ollama" else config.ASSISTANT_MODEL
+        out = {"provider": p, "configured": configured(), "model": model,
+               "fallback": "openrouter" if p == "ollama" and _has_key() else (config.ASSISTANT_FALLBACK_MODEL or None)}
+    if chains:
+        out["chains"] = chains
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -127,17 +231,21 @@ def _fake_stream(messages: list[dict], as_json: bool, out: Completion) -> Iterat
 
 
 # ---------------------------------------------------------------------------
-# OpenAI-compatible streaming (OpenRouter, Ollama)
+# OpenAI-compatible streaming (Gemini, Groq, OpenRouter, Ollama)
 # ---------------------------------------------------------------------------
 
 def _endpoint(attempt: _Attempt) -> tuple[str, dict]:
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
     rid = current_request_id.get()
     if rid and rid != "-":
         headers[REQUEST_ID_HEADER] = rid
     if attempt.provider == "ollama":
         return f"{config.OLLAMA_URL}/v1/chat/completions", headers
-    headers["Authorization"] = f"Bearer {config.OPENROUTER_API_KEY}"
+    headers["Authorization"] = f"Bearer {_key(attempt.provider)}"
+    if attempt.provider == "gemini":
+        return f"{config.GEMINI_BASE_URL}/chat/completions", headers
+    if attempt.provider == "groq":
+        return f"{config.GROQ_BASE_URL}/chat/completions", headers
     headers["X-Title"] = "Cropsify"
     return f"{config.OPENROUTER_BASE_URL}/chat/completions", headers
 
@@ -146,14 +254,25 @@ def _body(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperatu
           as_json: bool) -> dict:
     body = {"model": attempt.model, "messages": messages, "max_tokens": max_tokens,
             "temperature": temperature, "stream": True}
-    if as_json:
+    # Groq's JSON mode does not stream; the prompts ask for JSON and the parsers find it
+    # in whatever text comes back.
+    if as_json and attempt.provider != "groq":
         body["response_format"] = {"type": "json_object"}
     if attempt.provider == "ollama":
         body["stream_options"] = {"include_usage": True}
+    elif attempt.provider == "gemini":
+        pass    # no reasoning parameter: reasoning_effort "none" is an HTTP 400 on Gemini
+    elif attempt.provider == "groq":
+        if "gpt-oss" in attempt.model and not config.ASSISTANT_REASONING:
+            body["reasoning_effort"] = "low"
     elif not config.ASSISTANT_REASONING:
         # Otherwise a reasoning model can use all of max_tokens thinking and return no text.
         body["reasoning"] = {"enabled": False}
     return body
+
+
+def _http_client() -> httpx.Client:
+    return httpx.Client(timeout=httpx.Timeout(config.LLM_TIMEOUT_S, connect=10.0), transport=_TRANSPORT)
 
 
 def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperature: float,
@@ -163,14 +282,18 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
     started = time.monotonic()
     streamed = False
     try:
-        with httpx.Client(timeout=httpx.Timeout(config.LLM_TIMEOUT_S, connect=10.0)) as client, \
-                client.stream("POST", url, headers=headers, json=body) as res:
+        with _http_client() as client, client.stream("POST", url, headers=headers, json=body) as res:
             if res.status_code >= 400:
                 detail = res.read().decode("utf-8", "replace")[:300]
                 # The body names the problem (quota, unknown model); it never contains the key.
+                if res.status_code in (401, 403):
+                    log.error("configuration error: %s answered %s for %s (key or access refused): %s",
+                              attempt.provider, res.status_code, attempt.model, detail)
+                    # A chain moves on to the next provider; the older single-provider
+                    # setup stops, as it always did.
+                    raise LlmError("The assistant is misconfigured (language model key rejected).",
+                                   retryable=attempt.chained)
                 log.error("%s %s for %s: %s", attempt.provider, res.status_code, attempt.model, detail)
-                if res.status_code == 401:
-                    raise LlmError("The assistant is misconfigured (language model key rejected).")
                 raise LlmError("The assistant's language model failed.", retryable=True)
             usage = None
             for line in res.iter_lines():
@@ -199,7 +322,7 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
         raise LlmError("The assistant's answer was cut off." if streamed
                        else "The assistant could not reach its language model.",
                        status=502 if streamed else 503, retryable=not streamed) from exc
-    out.model = attempt.model if attempt.provider == "openrouter" else f"ollama/{attempt.model}"
+    out.model = attempt.name
     out.usage = {"prompt": (usage or {}).get("prompt_tokens"),
                  "completion": (usage or {}).get("completion_tokens")}
     out.latency_ms = round((time.monotonic() - started) * 1000)
@@ -208,29 +331,35 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
 def stream(messages: list[dict], out: Completion, *, purpose: str = "answer", max_tokens: int = 700,
            temperature: float = 0.2, as_json: bool = False) -> Iterator[str]:
     """One chat completion, yielded as it is written; `out` holds the whole text, the
-    model that wrote it and the token counts once the iterator is exhausted."""
+    model that wrote it ("provider:model" for a chain) and the token counts once the
+    iterator is exhausted. `purpose` picks the chain: rewrite, answer or translate."""
     if provider() == "fake":
         yield from _fake_stream(messages, as_json, out)
         return
-    if not configured():
-        raise LlmError("The assistant is not configured (OPENROUTER_API_KEY).", status=503,
-                       code="LLM_NOT_CONFIGURED")
     chain = _chain(purpose)
+    if not chain:
+        setting = f"ASSISTANT_{(purpose if purpose in PURPOSES else 'answer').upper()}_CHAIN"
+        needs = (f"a key for a provider in {setting}" if _configured_chain(purpose) is not None
+                 else "OPENROUTER_API_KEY")
+        raise LlmError(f"The assistant is not configured ({needs}).", status=503, code="LLM_NOT_CONFIGURED")
     for i, attempt in enumerate(chain):
         try:
             yield from _stream_once(attempt, messages, max_tokens=max_tokens, temperature=temperature,
                                     as_json=as_json, out=out)
-            return
         except LlmError as err:
             # Text already shown to the user cannot be retried on another model.
             if not err.retryable or out.text or i == len(chain) - 1:
                 raise
             log.error("falling back from %s:%s to %s:%s", attempt.provider, attempt.model,
                       chain[i + 1].provider, chain[i + 1].model)
+            continue
+        log.info("%s answered by %s in %s ms", purpose, out.model or attempt.name, out.latency_ms)
+        return
 
 
 def chat(messages: list[dict], **kwargs) -> Completion:
-    """The whole completion at once (the rewrite and the figures answer)."""
+    """The whole completion at once (the rewrite, the figures answer, offline translation:
+    `chat(messages, purpose="translate", temperature=0, max_tokens=...)`)."""
     out = Completion()
     for _ in stream(messages, out, **kwargs):
         pass
