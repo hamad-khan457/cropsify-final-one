@@ -51,10 +51,15 @@ need a transcript in `ml/knowledge/kb_ocr/<slug>/p0001.md` before they can be se
 | `zz-fao-farm-business-school-2011` Farm Business School: training of farmers programme, South Asia - manual | en | ZZ | 144 | 139 | image 2, 6, 10, 12, 144 | 283 |
 | `zz-fao-who-pesticide-ppe-2020` Guidelines for personal protection when handling and applying pesticides (International Code of Conduct on Pesticide Management) | en | ZZ | 75 | 71 | image 2, 14, 74-75 | 144 |
 | `kp-pest-disease-control` Pest and disease control by crop (KP Zarat portal, cleaned) | en | PK | table | all rows |  | 325 |
+| `pk-agro-crop-calendar` Crop calendar of Pakistan by province (sowing and harvest windows) | en | PK | table | all rows |  | 21 |
+| `zz-agro-crop-requirements` Crop climate, water and soil requirements (FAO-56 reference values) | en | ZZ | table | all rows |  | 21 |
+| `pk-agro-zones` Agro-ecological zones of Pakistan and Punjab, and the crops each suits | en | PK | table | all rows |  | 45 |
+| `pk-agro-rotation` Crop rotation rules (Cropsify starter rules, not yet verified) | en | PK | table | all rows |  | 15 |
+| `pb-key-facts-en` Key facts from the Punjab production plans (English summary) | en | PK | table | all rows |  | 6 |
 
 **Excluded on purpose:**
 
 - `pb-crs-kharif-estimates-2023-24`: District statistics tables: merged cells make the columns ambiguous when read as text (a blank column shifts every figure). The same official figures are already structured in agro_kb (data/district_yields: MNFSR and Punjab Crop Reporting, each row with its source page), so the assistant reads yields from there.
 - `pb-crs-rabi-estimates-2023-24`: District statistics tables: merged cells make the columns ambiguous when read as text (a blank column shifts every figure). The same official figures are already structured in agro_kb (data/district_yields: MNFSR and Punjab Crop Reporting, each row with its source page), so the assistant reads yields from there.
 
-**PDF pages indexed: 1975 of 2224 (89%).** Chunks: 4490 (en 3755, ur 735).
+**PDF pages indexed: 1975 of 2224 (89%).** Chunks: 4598 (en 3863, ur 735).

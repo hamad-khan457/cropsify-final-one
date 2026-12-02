@@ -60,6 +60,8 @@ NEEDS_OCR = "needs_ocr"
 OCR_DIR = HERE / "kb_ocr"
 OUT_DIR = ROOT / "ml" / "assistant-service" / "data" / "knowledge_base"
 CROPS_PATH = ROOT / "ml" / "assistant-service" / "data" / "crops.json"
+# The agro service's reference data, copied in as passages (kb_sources.json "datasets").
+AGRO_DIR = ROOT / "cropsify-agro-service" / "data"
 
 TARGET_CHARS = 1100      # a chunk is flushed once it reaches this ...
 MAX_CHARS = 1800         # ... and a paragraph longer than this is split at sentences
@@ -362,6 +364,190 @@ def table_chunks(path: Path) -> list[Chunk]:
 
 
 # --------------------------------------------------------------------------- #
+# The agro service's reference datasets
+# --------------------------------------------------------------------------- #
+# The crop-recommendation service keeps structured reference data (crop calendars,
+# climate and water needs, agro-ecological zones, rotations) in cropsify-agro-service/
+# data/*.json. The assistant may not read that service's database, so the build copies
+# the data in as passages: plain English, one per crop or zone, with the crop's Urdu
+# name, so a question in either language finds it. Numbers are copied, never computed.
+
+MONTHS = ["", "January", "February", "March", "April", "May", "June", "July", "August",
+          "September", "October", "November", "December"]
+RATINGS = [("primary", "Main growing areas"), ("suitable", "Also suitable"),
+           ("marginal", "Marginal (possible with care)"), ("not_recommended", "Not recommended")]
+VERDICTS = [("beneficial", "Good to follow with"), ("discouraged", "Better avoided"),
+            ("blocked", "Do not follow with")]
+
+
+def _load_agro(data_dir: Path, name: str) -> dict:
+    return json.loads((data_dir / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def _span(rng: dict, unit: str) -> str:
+    lo, hi = rng.get("min"), rng.get("max")
+    return f"{lo}{unit}" if lo == hi or hi is None else f"{lo}-{hi}{unit}"
+
+
+def _crop_names(data_dir: Path) -> dict[str, dict]:
+    return {c["id"]: c for c in _load_agro(data_dir, "crops")["crops"]}
+
+
+def _named(crops: dict, crop_id: str) -> str:
+    c = crops.get(crop_id)
+    return f"{c['name_en']} ({c['name_ur']})" if c else crop_id.replace("_", " ")
+
+
+def calendar_chunks(data_dir: Path) -> list[Chunk]:
+    crops = _crop_names(data_dir)
+    by_crop: dict[str, list[dict]] = {}
+    for e in _load_agro(data_dir, "crop_calendar")["entries"]:
+        by_crop.setdefault(e["crop_id"], []).append(e)
+    chunks = []
+    for crop_id, entries in by_crop.items():
+        c = crops[crop_id]
+        lines = [f"{_named(crops, crop_id)} sowing time and harvest time in Pakistan, by province "
+                 f"(crop calendar; season: {c['season']}). When to sow, plant and harvest {c['name_en'].lower()}:"]
+        for e in entries:
+            where = e["province"] + (f", {e['variant']}" if e.get("variant") else "")
+            g = e["growth"]
+            lines.append(f"- {where}: sow {e['sowing']['label']}; the crop grows {MONTHS[g['start_month']]} "
+                         f"to {MONTHS[g['end_month']]}; harvest {e['harvest']['label']}.")
+        lines.append("Source: Pakistan Meteorological Department, National Agromet Centre, seasonal crop "
+                     "calendars, checked against provincial agriculture departments. These are the full "
+                     "provincial windows; a production plan may name a narrower best window.")
+        chunks.append(Chunk(text="\n".join(lines), page_start=None, page_end=None,
+                            section=f"{c['name_en']}: sowing and harvest calendar",
+                            extra={"crops": [crop_id], "dataset": "crop_calendar"}))
+    return chunks
+
+
+def requirement_chunks(data_dir: Path) -> list[Chunk]:
+    chunks = []
+    for c in _load_agro(data_dir, "crops")["crops"]:
+        t, st = c["temperature_c"], c["stage_days"]
+        ky = c["yield_response_factor_ky"]
+        lines = [
+            f"{c['name_en']} ({c['name_ur']}, {c['scientific_name']}): weather, climate, water and soil "
+            f"needs. A {c['category']} crop of the {c['season']} season.",
+            f"Temperature and weather: grows best at {t['optimum_min']:g}-{t['optimum_max']:g} °C; growth "
+            f"stops below {t['base']:g} °C; the crop is damaged below {t['absolute_min']:g} °C or above "
+            f"{t['absolute_max']:g} °C.",
+            f"Growing period: about {c['total_growing_period_days']['typical']} days "
+            f"({_span(c['total_growing_period_days'], ' days')}): initial stage about "
+            f"{st['initial']['typical']} days, development {st['development']['typical']}, mid-season "
+            f"{st['mid_season']['typical']}, late season {st['late_season']['typical']}.",
+            f"Water: needs {_span(c['water_requirement_mm'], ' mm')} of water over the season. Roots reach "
+            f"{_span(c['rooting_depth_m'], ' m')}. Irrigate before about {round(c['depletion_fraction_p'] * 100)}% "
+            f"of the water the root zone can hold is used up. Crop coefficient (Kc): {c['kc']['initial']:g} at "
+            f"the start, {c['kc']['mid']:g} at mid-season, {c['kc']['end']:g} at the end. Yield response to "
+            f"water shortage (Ky) {ky:g}: "
+            + ("yield falls faster than the water deficit, so avoid stress." if ky > 1
+               else "fairly tolerant of short water shortage."),
+            f"Soil: pH {_span(c['soil_ph'], '')}; best on {', '.join(c['soil_texture_preferred'])} soils; yield "
+            f"starts to fall when soil salinity exceeds EC {c['salinity_threshold_ec_ds_m']:g} dS/m.",
+        ]
+        if c.get("notes"):
+            lines.append(f"Note: {c['notes']}")
+        lines.append("Source: FAO Irrigation and Drainage Paper 56 and FAO crop information sheets; "
+                     "typical values for the plains of Pakistan.")
+        chunks.append(Chunk(text="\n".join(lines), page_start=None, page_end=None,
+                            section=f"{c['name_en']}: climate, water and soil needs",
+                            extra={"crops": [c["id"]], "dataset": "crops"}))
+    return chunks
+
+
+def zone_chunks(data_dir: Path) -> list[Chunk]:
+    crops = _crop_names(data_dir)
+    names = lambda ids: ", ".join(_named(crops, i) for i in ids)  # noqa: E731
+    # A zone passage is about a place: it carries no crop tag, or the crop boost would lift
+    # every zone that lists wheat above the wheat production plan for any wheat question.
+    chunks = []
+    for z in _load_agro(data_dir, "zones_national")["zones"]:
+        t = z["temperature_c"]
+        lines = [f"Agro-ecological zone {z['id']} of Pakistan: {z['name']} ({', '.join(z['provinces'])}).",
+                 f"Districts: {', '.join(z['districts'])}.",
+                 f"Climate: {z['climate']}. Annual rainfall {_span(z['annual_rainfall_mm'], ' mm')}; "
+                 f"summer maximum about {t['summer_max']} °C, winter minimum about {t['winter_min']} °C.",
+                 f"Soils: {', '.join(z['dominant_soils'])}. Irrigation: {z['irrigation']}.",
+                 f"Problems: {', '.join(z['constraints'])}.",
+                 f"Main crops: {names(z['dominant_crops'])}. Suitable crops: {names(z['suitable_crops'])}.",
+                 "Source: PARC agro-ecological regions of Pakistan (FAO GAEZ layer)."]
+        chunks.append(Chunk(text="\n".join(lines), page_start=None, page_end=None,
+                            section=f"Zone {z['id']}: {z['name']}",
+                            extra={"crops": [], "dataset": "zones_national"}))
+    for z in _load_agro(data_dir, "zones_punjab")["zones"]:
+        t = z["temperature_c"]
+        soil = ", ".join(f"{k} {v}%" for k, v in z["soil_texture"].items())
+        lines = [f"Punjab agro-ecological zone {z['roman']}: {z['name']}.",
+                 f"Districts (indicative): {', '.join(z['districts'])}.",
+                 f"Annual rainfall about {z['annual_rainfall_mm']} mm; summer (kharif) maximum about "
+                 f"{t['kharif_max']} °C, winter (rabi) maximum about {t['rabi_max']} °C.",
+                 f"Soil: mostly {z['dominant_soil']} ({soil}).",
+                 f"Main crops: {names(z['dominant_crops'])}. Suitable crops: {names(z['suitable_crops'])}.",
+                 "Source: FAO and University of Agriculture Faisalabad, Agro-ecological zones of Punjab (2019)."]
+        chunks.append(Chunk(text="\n".join(lines), page_start=None, page_end=None,
+                            section=f"Punjab zone {z['roman']}: {z['name']}",
+                            extra={"crops": [], "dataset": "zones_punjab"}))
+    by_crop: dict[str, list[dict]] = {}
+    for s in _load_agro(data_dir, "zone_crop_suitability")["suitability"]:
+        by_crop.setdefault(s["crop_id"], []).append(s)
+    for crop_id, rows in by_crop.items():
+        lines = [f"Where {_named(crops, crop_id)} grows best in Pakistan: which zones and districts suit it."]
+        for rating, label in RATINGS:
+            hits = [r for r in rows if r["rating"] == rating]
+            if not hits:
+                continue
+            if rating in ("primary", "suitable"):
+                lines.append(f"{label}: " + ", ".join(f"{r['zone_name']} ({r['zone_id']})" for r in hits) + ".")
+            else:   # say what holds the crop back there; the positive reasons add nothing
+                lines.append(f"{label}: " + "; ".join(
+                    f"{r['zone_name']} ({r['zone_id']}) - " + (", ".join(
+                        x for x in r["reasons"] if not x.startswith("listed") and "is a preferred" not in x)
+                        or "not a usual crop of the zone") for r in hits) + ".")
+        lines.append("Source: Cropsify zone-crop suitability screen, built from the PARC and Punjab "
+                     "agro-ecological zones and FAO crop needs.")
+        chunks.append(Chunk(text="\n".join(lines), page_start=None, page_end=None,
+                            section=f"{crops[crop_id]['name_en']}: suitable zones",
+                            extra={"crops": [crop_id], "dataset": "zone_crop_suitability"}))
+    return chunks
+
+
+def rotation_chunks(data_dir: Path) -> list[Chunk]:
+    crops = _crop_names(data_dir)
+    by_prev: dict[str, list[dict]] = {}
+    for r in _load_agro(data_dir, "rotation_rules")["rules"]:
+        by_prev.setdefault(r["previous_crop_id"], []).append(r)
+    chunks = []
+    for prev, rules in by_prev.items():
+        lines = [f"Crop rotation after {_named(crops, prev)}: which crop to sow next on the same field."]
+        for verdict, label in VERDICTS:
+            for r in (r for r in rules if r["verdict"] == verdict):
+                lines.append(f"{label} {_named(crops, r['next_crop_id'])}: {r['reason']}.")
+        lines.append("NOT VERIFIED: these are Cropsify starter rotation rules, not yet checked against "
+                     "PARC crop-rotation guidance.")
+        chunks.append(Chunk(text="\n".join(lines), page_start=None, page_end=None,
+                            section=f"{crops[prev]['name_en']}: crop rotation",
+                            extra={"crops": sorted({prev, *(r["next_crop_id"] for r in rules)}),
+                                   "dataset": "rotation_rules"}))
+    return chunks
+
+
+def key_fact_chunks(data_dir: Path) -> list[Chunk]:
+    """English key facts from the Urdu production plans (pb_key_facts.json, kept here)."""
+    chunks = []
+    for p in json.loads((data_dir / "pb_key_facts.json").read_text(encoding="utf-8"))["passages"]:
+        chunks.append(Chunk(text=p["topic_ur"] + "\n" + p["text"], page_start=None, page_end=None,
+                            section=f"{p['crop'].replace('_', ' ').capitalize()}: {p['topic']}",
+                            extra={"crops": [p["crop"]], "summarises": p["source"], "pages": p["pages"]}))
+    return chunks
+
+
+DATASET_BUILDERS = {"crop_calendar": calendar_chunks, "crops": requirement_chunks,
+                    "zones": zone_chunks, "rotation_rules": rotation_chunks, "key_facts": key_fact_chunks}
+
+
+# --------------------------------------------------------------------------- #
 # Tagging and output
 # --------------------------------------------------------------------------- #
 
@@ -423,19 +609,24 @@ REASONS = ("image", "garbled", "excluded")
 def build(src_dir: Path, out_dir: Path) -> None:
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     patterns = crop_patterns()
-    slugs = [d["slug"] for d in sources["documents"] + sources["tables"]]
+    entries = sources["documents"] + sources["tables"] + sources.get("datasets", [])
+    slugs = [d["slug"] for d in entries]
     if len(slugs) != len(set(slugs)):
         sys.exit("kb_sources.json: duplicate slug")
 
     documents, records, report = [], [], []
-    for entry in sources["documents"] + sources["tables"]:
-        path = src_dir / entry["file"]
-        if not path.exists():
+    for entry in entries:
+        dataset = entry.get("builder")
+        data_dir = HERE if entry.get("dir") == "knowledge" else AGRO_DIR
+        path = (data_dir if dataset else src_dir) / entry["file"]
+        if not path.exists() and not dataset:
             path = src_dir / NEEDS_OCR / entry["file"]
         if not path.exists():
             sys.exit(f"{entry['slug']}: missing source file {path}")
-        is_table = path.suffix.lower() == ".csv"
-        if entry.get("index", True) is False:
+        is_table = dataset is not None or path.suffix.lower() == ".csv"
+        if dataset:
+            chunks, skipped, used, total = DATASET_BUILDERS[dataset](data_dir), {}, {"dataset": 1}, None
+        elif entry.get("index", True) is False:
             with pymupdf.open(path) as doc:
                 total = doc.page_count
             chunks, used = [], {}

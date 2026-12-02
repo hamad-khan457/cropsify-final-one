@@ -192,5 +192,32 @@
      "title": "Pest and disease control by crop (KP Zarat portal, cleaned)", "publisher": "Agriculture Department Khyber Pakhtunkhwa (zarat.kp.gov.pk), with Punjab ETL lists",
      "country": "PK", "region": "Khyber Pakhtunkhwa", "language": "en", "edition": null,
      "doc_type": "pest_control_table", "crops": [], "metadata_from": "document"}
+  ],
+  "datasets": [
+    {"slug": "pk-agro-crop-calendar", "file": "crop_calendar.json", "builder": "crop_calendar",
+     "title": "Crop calendar of Pakistan by province (sowing and harvest windows)",
+     "publisher": "Pakistan Meteorological Department, National Agromet Centre (via the Cropsify agro service)",
+     "country": "PK", "region": null, "language": "en", "edition": null,
+     "doc_type": "crop_calendar", "crops": [], "metadata_from": "document"},
+    {"slug": "zz-agro-crop-requirements", "file": "crops.json", "builder": "crops",
+     "title": "Crop climate, water and soil requirements (FAO-56 reference values)",
+     "publisher": "FAO Irrigation and Drainage Paper 56 and FAO crop sheets (via the Cropsify agro service)",
+     "country": "ZZ", "region": null, "language": "en", "edition": null,
+     "doc_type": "crop_requirements", "crops": [], "metadata_from": "document"},
+    {"slug": "pk-agro-zones", "file": "zone_crop_suitability.json", "builder": "zones",
+     "title": "Agro-ecological zones of Pakistan and Punjab, and the crops each suits",
+     "publisher": "PARC; FAO and University of Agriculture Faisalabad (via the Cropsify agro service)",
+     "country": "PK", "region": null, "language": "en", "edition": "2019",
+     "doc_type": "agro_ecological_zones", "crops": [], "metadata_from": "document"},
+    {"slug": "pk-agro-rotation", "file": "rotation_rules.json", "builder": "rotation_rules",
+     "title": "Crop rotation rules (Cropsify starter rules, not yet verified)",
+     "publisher": "Cropsify agro service",
+     "country": "PK", "region": null, "language": "en", "edition": null,
+     "doc_type": "rotation_rules", "crops": [], "metadata_from": "document"},
+    {"slug": "pb-key-facts-en", "file": "pb_key_facts.json", "builder": "key_facts", "dir": "knowledge",
+     "title": "Key facts from the Punjab production plans (English summary)",
+     "publisher": "Agriculture Department, Government of the Punjab (English summary prepared for Cropsify)",
+     "country": "PK", "region": "Punjab", "language": "en", "edition": null,
+     "doc_type": "production_plan_summary", "crops": [], "metadata_from": "document"}
   ]
 }

@@ -81,7 +81,9 @@ def read_corpus(data_dir: Path) -> tuple[list[dict], dict[str, list[dict]]]:
 
 
 def _fingerprint(sha256: str, rows) -> tuple:
-    return sha256, sorted((r["id"], r["content_hash"]) for r in rows)
+    # Crop tags count: a rebuild that only retags passages must still reach the table,
+    # or the crop filter and the crop boost search with the old tags.
+    return sha256, sorted((r["id"], r["content_hash"], tuple(sorted(r["crops"]))) for r in rows)
 
 
 def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool = True) -> dict:
@@ -103,9 +105,9 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
         stored = {r.slug: r for r in conn.execute(select(t.kb_documents.c.slug, t.kb_documents.c.sha256))}
         stored_chunks: dict[str, list] = {}
         for r in conn.execute(select(t.kb_chunks.c.document_slug, t.kb_chunks.c.id,
-                                     t.kb_chunks.c.content_hash)):
+                                     t.kb_chunks.c.content_hash, t.kb_chunks.c.crops)):
             stored_chunks.setdefault(r.document_slug, []).append(
-                {"id": r.id, "content_hash": r.content_hash})
+                {"id": r.id, "content_hash": r.content_hash, "crops": r.crops or []})
 
         for doc in documents:
             slug, rows = doc["slug"], chunks[doc["slug"]]

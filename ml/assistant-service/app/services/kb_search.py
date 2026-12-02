@@ -44,6 +44,10 @@ MODES = ("text", "vector", "hybrid")
 RRF_K = 60            # the constant from Cormack et al. (2009); damps the head of each list
 CANDIDATES = 40       # how deep each ranking goes before fusion
 PER_DOCUMENT = 2      # passages from one document before others get a turn (_diversify)
+# The agro service's reference datasets copied into the corpus (pk-agro-*, zz-agro-*): a
+# calendar, needs, zones and rotations for every crop. _diversify counts them as one
+# document, or a crop question's slots fill with them before the crop's production plan.
+REFERENCE_FAMILY = re.compile(r"^[a-z]{2}-agro-")
 WORD = re.compile(r"[^\W_]+", re.UNICODE)
 # Filler words of a question. The 'english' config drops English ones from the search
 # itself; they are listed here so `terms` reports what was actually looked for.
@@ -216,6 +220,7 @@ def _diversify(conn: Connection, order: list[tuple[str, float]], limit: int) -> 
     taken, held, per_doc = [], [], {}
     for item in head:
         doc = doc_of.get(item[0])
+        doc = "agro-reference" if doc and REFERENCE_FAMILY.match(doc) else doc
         if per_doc.get(doc, 0) < PER_DOCUMENT:
             per_doc[doc] = per_doc.get(doc, 0) + 1
             taken.append(item)

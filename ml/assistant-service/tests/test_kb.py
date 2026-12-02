@@ -231,6 +231,18 @@ def test_a_changed_passage_reloads_only_its_document_with_an_audit_row(kb, corpu
         load(kb, corpus)
 
 
+def test_a_passage_retagged_with_other_crops_reloads_its_document(kb, corpus, tmp_path):
+    changed = [dict(c) for c in CHUNKS]
+    changed[1] = {**changed[1], "crops": sorted({*changed[1]["crops"], "barley"})}
+    try:
+        assert load(kb, write_corpus(tmp_path / "retag", chunks=changed))["loaded"] == [changed[1]["document"]]
+        with kb.connect() as conn:
+            crops = conn.scalar(select(t.kb_chunks.c.crops).where(t.kb_chunks.c.id == changed[1]["id"]))
+        assert "barley" in crops
+    finally:
+        load(kb, corpus)
+
+
 def test_a_document_dropped_from_the_build_is_removed_with_its_passages(kb, corpus, tmp_path):
     before = last_audit_id(kb)
     try:

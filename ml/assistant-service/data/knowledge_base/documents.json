@@ -1038,6 +1038,121 @@
    },
    "pages_missing": {},
    "chunks": 325
+  },
+  {
+   "slug": "pk-agro-crop-calendar",
+   "title": "Crop calendar of Pakistan by province (sowing and harvest windows)",
+   "title_ur": null,
+   "publisher": "Pakistan Meteorological Department, National Agromet Centre (via the Cropsify agro service)",
+   "country": "PK",
+   "region": null,
+   "language": "en",
+   "edition": null,
+   "doc_type": "crop_calendar",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "crop_calendar.json",
+   "sha256": "e7566344989a948bd7c80350e2a847a1dc26446b1cd9849a64977f215109a5da",
+   "pages_total": null,
+   "pages_indexed": null,
+   "pages_from": {
+    "dataset": 1
+   },
+   "pages_missing": {},
+   "chunks": 21
+  },
+  {
+   "slug": "zz-agro-crop-requirements",
+   "title": "Crop climate, water and soil requirements (FAO-56 reference values)",
+   "title_ur": null,
+   "publisher": "FAO Irrigation and Drainage Paper 56 and FAO crop sheets (via the Cropsify agro service)",
+   "country": "ZZ",
+   "region": null,
+   "language": "en",
+   "edition": null,
+   "doc_type": "crop_requirements",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "crops.json",
+   "sha256": "8ba9a3b960e4d884773af67330a37613c51b492f51864ad19ec13089e6bf30f5",
+   "pages_total": null,
+   "pages_indexed": null,
+   "pages_from": {
+    "dataset": 1
+   },
+   "pages_missing": {},
+   "chunks": 21
+  },
+  {
+   "slug": "pk-agro-zones",
+   "title": "Agro-ecological zones of Pakistan and Punjab, and the crops each suits",
+   "title_ur": null,
+   "publisher": "PARC; FAO and University of Agriculture Faisalabad (via the Cropsify agro service)",
+   "country": "PK",
+   "region": null,
+   "language": "en",
+   "edition": "2019",
+   "doc_type": "agro_ecological_zones",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "zone_crop_suitability.json",
+   "sha256": "04edad610905bd8ce2b651d0824f5852827620f60283195de5441cafe67f5ed5",
+   "pages_total": null,
+   "pages_indexed": null,
+   "pages_from": {
+    "dataset": 1
+   },
+   "pages_missing": {},
+   "chunks": 45
+  },
+  {
+   "slug": "pk-agro-rotation",
+   "title": "Crop rotation rules (Cropsify starter rules, not yet verified)",
+   "title_ur": null,
+   "publisher": "Cropsify agro service",
+   "country": "PK",
+   "region": null,
+   "language": "en",
+   "edition": null,
+   "doc_type": "rotation_rules",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "rotation_rules.json",
+   "sha256": "3055952fcf4af3239a7ae1628226f893b6dd3a2fabbdaf3b9c345154a6f2c5a7",
+   "pages_total": null,
+   "pages_indexed": null,
+   "pages_from": {
+    "dataset": 1
+   },
+   "pages_missing": {},
+   "chunks": 15
+  },
+  {
+   "slug": "pb-key-facts-en",
+   "title": "Key facts from the Punjab production plans (English summary)",
+   "title_ur": null,
+   "publisher": "Agriculture Department, Government of the Punjab (English summary prepared for Cropsify)",
+   "country": "PK",
+   "region": "Punjab",
+   "language": "en",
+   "edition": null,
+   "doc_type": "production_plan_summary",
+   "crops": [],
+   "metadata_from": "document",
+   "skip_reason": null,
+   "source_file": "pb_key_facts.json",
+   "sha256": "a9686d06950bf7cf252aca5a1a2c54027274823770d77296f7f1cf3b8859c3c4",
+   "pages_total": null,
+   "pages_indexed": null,
+   "pages_from": {
+    "dataset": 1
+   },
+   "pages_missing": {},
+   "chunks": 6
   }
  ]
 }
