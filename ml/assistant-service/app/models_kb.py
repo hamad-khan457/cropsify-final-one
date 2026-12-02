@@ -64,6 +64,18 @@ class KbHit(BaseModel):
         "Source-specific facts. Pest-table rows carry chemical_status: 'check' means the named "
         "chemicals are not verified as registered for this crop in Pakistan."))
     match: KbMatch | None = Field(None, description="How the passage was found (search only).")
+    # English twins (docs/assistant-contracts.md section 7). Added fields; `id`, `content` and
+    # `citation` stay the original passage's, so a citation always points at the source page.
+    twin_group_id: str | None = Field(None, description=(
+        "The original passage's id, shared with its English twin (a translation) if it has one."))
+    doc_id: str | None = Field(None, description="The document's slug (as citation.document).")
+    page: int | None = Field(None, description="The first page of the passage; null for a table row.")
+    authority: Literal["PK", "ZZ", "foreign"] | None = Field(None, description=(
+        "Whose guidance: Pakistan, international (FAO, WHO), or another country's."))
+    topics: list[str] = Field(default_factory=list, description="Topic ids (sowing_time, fertilizer, ...).")
+    urdu_text: str | None = Field(None, description="The passage in Urdu, when the original is Urdu.")
+    english_text: str | None = Field(None, description=(
+        "The passage in English: the original's text, or its twin's translation; null if neither."))
 
 
 class KbSearchResponse(BaseModel):

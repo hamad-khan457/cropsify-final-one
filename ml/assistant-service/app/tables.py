@@ -7,7 +7,7 @@ alembic/versions/ holds the matching migrations.
 """
 from __future__ import annotations
 
-from sqlalchemy import (REAL, BigInteger, CheckConstraint, Column, Computed, DateTime, ForeignKey,
+from sqlalchemy import (REAL, BigInteger, Boolean, CheckConstraint, Column, Computed, DateTime, ForeignKey,
                         Identity, Index, Integer, MetaData, Table, Text, UniqueConstraint, func, text)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 
@@ -73,11 +73,20 @@ kb_chunks = Table(
     # a different model re-embeds on the next load.
     Column("embedding", ARRAY(REAL)),
     Column("embedding_model", Text),
+    # English twins (migration 0002): a twin is the English translation of a Urdu passage,
+    # stored as its own row with the original's document, seq and pages. twin_group_id is
+    # the original's id on both rows; search counts a group once.
+    Column("twin_group_id", Text),
+    Column("is_translation", Boolean, nullable=False, server_default=text("false")),
+    Column("translation_model", Text),
+    Column("verified", Boolean, nullable=False, server_default=text("false")),
+    Column("topics", ARRAY(Text), nullable=False, server_default="{}"),
     CheckConstraint("lang IN ('en', 'ur')", name="lang"),
     CheckConstraint("(embedding IS NULL) = (embedding_model IS NULL)", name="embedding_model"),
-    UniqueConstraint("document_slug", "seq"),
+    UniqueConstraint("document_slug", "seq", "is_translation"),
     Index("ix_kb_chunks_tsv", "tsv", postgresql_using="gin"),
     Index("ix_kb_chunks_crops", "crops", postgresql_using="gin"),
+    Index("ix_kb_chunks_twin_group_id", "twin_group_id"),
 )
 
 # What each load changed: a document loaded (its build changed) or removed, with the
