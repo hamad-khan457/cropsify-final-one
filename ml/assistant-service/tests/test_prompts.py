@@ -80,3 +80,6 @@ def test_the_knowledge_prompt_carries_the_rules_the_scan_and_the_search_notes():
     assert "Foreign guidance." in text
     assert "40 g per acre" not in text and REMOVED in text
     assert p.knowledge_prompt(lang="en", hits=[], warnings=[]).endswith("(none found)")
+    healthy = p.knowledge_prompt(lang="en", hits=[], warnings=[],
+                                 scan={"label": "healthy wheat", "status": "healthy", "confidence_pct": 94})
+    assert "never say you cannot see a photo" in healthy and "looks healthy" in healthy

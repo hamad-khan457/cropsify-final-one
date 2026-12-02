@@ -19,6 +19,9 @@ RUN pip install --no-cache-dir --default-timeout=120 --retries 10 -r requirement
 # Bake the embedding model into the image, then run offline: a container start never
 # waits on, or fails for, a download. Changing KB_EMBED_MODEL means rebuilding.
 ENV HF_HOME=/srv/models
+# The hub's 10 s read timeout fails the build on a slow connection; only the build downloads.
+ARG HF_HUB_DOWNLOAD_TIMEOUT=300
+ARG HF_HUB_ETAG_TIMEOUT=60
 ARG KB_EMBED_MODEL=intfloat/multilingual-e5-small
 RUN python -c "from sentence_transformers import SentenceTransformer as S; S('${KB_EMBED_MODEL}', device='cpu')"
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 KB_EMBED_MODEL=${KB_EMBED_MODEL}

@@ -122,7 +122,8 @@ def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagno
     rules = [
         "You are the Cropsify farm assistant for farmers in Pakistan.",
         f"Reply in {language_name(lang)}. Be short and practical: at most 150 words, "
-        "numbered steps when there are steps.",
+        "numbered steps when there are steps. When the farmer asks for a full guide or a step-by-step "
+        "plan, up to 350 words.",
         "Answer ONLY from the numbered passages below, and cite each fact with its number, like [2]. "
         "If they do not answer the question, say so plainly and suggest the local agriculture extension "
         f"office or the helpline {HELPLINE}. Never answer from general knowledge.",
@@ -143,8 +144,12 @@ def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagno
     if scan:
         low = (" (LOW - say the scan is unsure and suggest a clearer photo or the helpline)"
                if scan.get("low_confidence") else "")
-        rules.append(f"The farmer's photo scan says: {scan['label']}, {scan['confidence_pct']}% "
-                     f"confidence{low}.")
+        rules.append(f"The farmer attached a crop photo, and the app's scan of it says: {scan['label']}, "
+                     f"{scan['confidence_pct']}% confidence{low}. That is what the photo shows: never say you "
+                     "cannot see a photo.")
+        if scan.get("status") == "healthy":
+            rules.append("The crop looks healthy: say so, and give the care the passages support (water, "
+                         "fertilizer, what to watch for) rather than a treatment.")
     if warnings:
         rules.append(f"Notes from the search, which you must pass on in your answer: {' '.join(warnings)}")
     passages = format_passages(hits) if hits else "(none found)"
@@ -172,6 +177,10 @@ def rewrite_prompt(*, crop_hint: str | None = None) -> str:
         "query (Urdu script) for what the farmer is asking now.",
         'Use the earlier messages to resolve references ("and its fertilizer?" after a wheat question means '
         "wheat fertilizer). Keep crop, pest and disease names. Do not answer the question.",
+        "Make both keyword queries that name the crop and the topic. In Urdu, use the words the Punjab "
+        "production plans use: sowing time وقت کاشت, seed rate شرح بیج, varieties اقسام, fertilizer کھاد, "
+        "irrigation آبپاشی, weeds جڑی بوٹیاں, pests کیڑے, diseases بیماریاں, harvest برداشت, "
+        "land preparation زمین کی تیاری, spray سپرے.",
     ]
     if crop_hint:
         lines.append(f"The farmer's current crop is {crop_hint}; use it when the message names no crop.")

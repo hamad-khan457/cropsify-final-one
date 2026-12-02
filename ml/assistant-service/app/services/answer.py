@@ -18,11 +18,12 @@ import logging
 from collections.abc import Iterator
 
 from app.db import get_engine
-from app.services import kb_search, llm, prompts
+from app.services import kb_crops, kb_search, llm, prompts
 
 log = logging.getLogger(__name__)
 
 PASSAGES = 6
+ANSWER_MAX_TOKENS = 1200   # a full step-by-step guide runs past the default 700
 REWRITE_HISTORY = 4
 
 
@@ -30,23 +31,29 @@ class KnowledgeUnavailable(RuntimeError):
     pass
 
 
-def rewrite(question: str, history: list[dict], crop_hint: str | None) -> list[str] | None:
-    """The English and Urdu search phrasings of this turn, or None if the call fails."""
+def rewrite_or_raise(question: str, history: list[dict], crop_hint: str | None) -> list[str] | None:
+    """The English and Urdu search phrasings of this turn (None if the model's JSON is
+    unusable); a model that cannot be reached raises llm.LlmError."""
     messages = [{"role": "system", "content": prompts.rewrite_prompt(crop_hint=crop_hint)},
                 *({"role": m["role"], "content": m["content"][:500]} for m in history[-REWRITE_HISTORY:]),
                 {"role": "user", "content": question}]
-    try:
-        out = llm.chat(messages, purpose="rewrite", as_json=True, max_tokens=120, temperature=0)
-    except llm.LlmError as err:
-        log.error("rewrite failed, searching the question as asked: %s", err)
-        return None
+    out = llm.chat(messages, purpose="rewrite", as_json=True, max_tokens=120, temperature=0)
     return prompts.parse_rewrite(out.text)
 
 
-def search(query: str, rewrites: list[str] | None) -> dict:
+def rewrite(question: str, history: list[dict], crop_hint: str | None) -> list[str] | None:
+    """The English and Urdu search phrasings of this turn, or None if the call fails."""
+    try:
+        return rewrite_or_raise(question, history, crop_hint)
+    except llm.LlmError as err:
+        log.error("rewrite failed, searching the question as asked: %s", err)
+        return None
+
+
+def search(query: str, rewrites: list[str] | None, crops: list[str] | None = None) -> dict:
     try:
         with get_engine().connect() as conn:
-            return kb_search.search(conn, query, rewrites=rewrites, limit=PASSAGES)
+            return kb_search.search(conn, query, rewrites=rewrites, crops=crops or None, limit=PASSAGES)
     except kb_search.EmptyQuery:
         return {"results": [], "warnings": [], "crops_named": []}    # only filler words
     except Exception as exc:  # noqa: BLE001 - any database failure is "unavailable"
@@ -70,14 +77,16 @@ class KnowledgeTurn:
     def prepare(self) -> None:
         req = self.req
         history = [t.model_dump() for t in req.history]
+        # A photo scan names the crop ("healthy wheat") that "what about this crop?" does
+        # not: the rewrite is told it and the search keeps to that crop's passages.
+        scan_crops = kb_crops.detect(req.scan.label) if req.scan else []
         if req.search_for:
             query, rewrites = req.search_for.query, req.search_for.rewrites
         else:
             scan = req.scan
-            query = (f"{scan.disease or scan.label} {req.question}" if scan and scan.status != "healthy"
-                     else req.question)
-            rewrites = rewrite(query, history, req.crop_hint)
-        found = search(query, rewrites)
+            query = f"{scan.disease or scan.label} {req.question}" if scan else req.question
+            rewrites = rewrite(query, history, scan_crops[0] if scan_crops else req.crop_hint)
+        found = search(query, rewrites, scan_crops)
         self.hits = found.get("results") or []
         self.warnings = list(found.get("warnings") or [])
         self.rewrites = rewrites or []
@@ -92,7 +101,7 @@ class KnowledgeTurn:
         messages = [{"role": "system", "content": system}, *self._history,
                     {"role": "user", "content": req.question}]
         out = llm.Completion()
-        yield from llm.stream(messages, out)
+        yield from llm.stream(messages, out, max_tokens=ANSWER_MAX_TOKENS)
 
         cited = prompts.cited_numbers(out.text, len(self.hits))
         citations = [prompts.citation_of(self.hits[n - 1], n) for n in cited]

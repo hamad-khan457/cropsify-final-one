@@ -40,6 +40,9 @@ OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/ap
 ASSISTANT_MODEL = os.getenv("ASSISTANT_MODEL", "openrouter/auto")
 ASSISTANT_FALLBACK_MODEL = os.getenv("ASSISTANT_FALLBACK_MODEL", "")
 ASSISTANT_REWRITE_MODEL = os.getenv("ASSISTANT_REWRITE_MODEL", "")
+# Reasoning ("thinking") models spend the answer's token budget before writing a word, and
+# the free OpenRouter models are mostly reasoning models: off unless set to 1.
+ASSISTANT_REASONING = os.getenv("ASSISTANT_REASONING", "0") == "1"
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:7b")
 LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "30"))

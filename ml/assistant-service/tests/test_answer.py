@@ -42,10 +42,11 @@ def sse(response) -> list[tuple[str, dict]]:
 @pytest.fixture()
 def calls(monkeypatch):
     """Every model call and search, recorded; the search returns HITS."""
-    seen = {"llm": [], "search": []}
+    seen = {"llm": [], "search": [], "crops": []}
 
-    def search(query, rewrites):
+    def search(query, rewrites, crops=None):
         seen["search"].append((query, rewrites))
+        seen["crops"].append(crops)
         return {"results": HITS, "warnings": ["Some results are from India."], "crops_named": ["wheat"]}
 
     monkeypatch.setattr(svc, "search", search)
@@ -122,6 +123,16 @@ def test_a_known_search_replaces_the_rewrite_and_a_scan_leads_the_query(bare_cli
                  "confidence_pct": 88}})
     assert calls["search"][0][0] == "leaf rust what is this?"
 
+    calls["search"].clear()
+    calls["crops"].clear()
+    calls["llm"].clear()
+    bare_client.post(KNOWLEDGE, headers=AUTH, json={
+        "question": "what should I use on this?",
+        "scan": {"label": "healthy wheat", "status": "healthy", "confidence_pct": 94}})
+    assert calls["search"][0][0] == "healthy wheat what should I use on this?"   # the crop is searched
+    assert calls["crops"][0] == ["wheat"]                                          # and kept to
+    assert "current crop is wheat" in calls["llm"][0][0][0]["content"]             # the rewrite knows it
+
 
 def test_a_failed_rewrite_searches_the_question_as_asked(bare_client, calls):
     respond(calls, "Answer [1].", rewrite="not json at all")
@@ -130,7 +141,7 @@ def test_a_failed_rewrite_searches_the_question_as_asked(bare_client, calls):
 
 
 def test_a_knowledge_base_that_is_down_is_a_503_before_the_stream(bare_client, monkeypatch):
-    def down(query, rewrites):
+    def down(query, rewrites, crops=None):
         raise svc.KnowledgeUnavailable("The knowledge base is unavailable. Please try again shortly.")
     monkeypatch.setattr(svc, "search", down)
     monkeypatch.setattr(svc, "rewrite", lambda *a: None)
@@ -259,3 +270,13 @@ def test_ollama_falls_back_to_openrouter_when_a_key_is_set(openrouter, monkeypat
     llm.chat([{"role": "user", "content": "hi"}])
     assert tried == ["ollama:qwen2.5:7b", "openrouter:main/model"]
     assert llm.status()["fallback"] == "openrouter"
+
+
+def test_openrouter_calls_turn_reasoning_off_unless_asked(monkeypatch):
+    attempt = llm._Attempt("openrouter", "some/model")
+    kw = dict(max_tokens=50, temperature=0, as_json=False)
+    monkeypatch.setattr(llm.config, "ASSISTANT_REASONING", False)
+    assert llm._body(attempt, [], **kw)["reasoning"] == {"enabled": False}
+    monkeypatch.setattr(llm.config, "ASSISTANT_REASONING", True)
+    assert "reasoning" not in llm._body(attempt, [], **kw)
+    assert "reasoning" not in llm._body(llm._Attempt("ollama", "qwen"), [], **kw)

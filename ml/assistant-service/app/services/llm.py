@@ -142,15 +142,24 @@ def _endpoint(attempt: _Attempt) -> tuple[str, dict]:
     return f"{config.OPENROUTER_BASE_URL}/chat/completions", headers
 
 
-def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperature: float,
-                 as_json: bool, out: Completion) -> Iterator[str]:
-    url, headers = _endpoint(attempt)
+def _body(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperature: float,
+          as_json: bool) -> dict:
     body = {"model": attempt.model, "messages": messages, "max_tokens": max_tokens,
             "temperature": temperature, "stream": True}
     if as_json:
         body["response_format"] = {"type": "json_object"}
     if attempt.provider == "ollama":
         body["stream_options"] = {"include_usage": True}
+    elif not config.ASSISTANT_REASONING:
+        # Otherwise a reasoning model can use all of max_tokens thinking and return no text.
+        body["reasoning"] = {"enabled": False}
+    return body
+
+
+def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperature: float,
+                 as_json: bool, out: Completion) -> Iterator[str]:
+    url, headers = _endpoint(attempt)
+    body = _body(attempt, messages, max_tokens=max_tokens, temperature=temperature, as_json=as_json)
     started = time.monotonic()
     streamed = False
     try:
