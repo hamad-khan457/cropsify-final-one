@@ -28,10 +28,25 @@ third ranking: the same meaning comparison within that crop's passages only. Mos
 Pakistani crop guidance here is in Urdu, so without it "When should wheat be sown?"
 ranks English generic sources above the Urdu wheat plan that answers it. A boost, not a
 filter: FAO principles and the pest table still come through.
+
+English twins (ASSISTANT_USE_TWINS=1, docs/assistant-contracts.md section 7). A Urdu
+passage may have an English translation stored as its own row, its twin; the two form a
+twin group named by the original's id. With the flag on, every ranking counts a group
+once, at its best place, and RRF runs over groups. The lists are: English full text and
+the meaning comparison on the English phrasings (the gateway's English rewrite), Urdu full
+text as a backup on the Urdu phrasings (the original question when it is Urdu), and the
+crop-restricted meaning ranking as before. The per-document cap depends on the source: up
+to 4 passages from a Pakistani production plan or crop guide of the crop asked, 1 from a
+foreign source, 2 from any other. A result is the original passage (its id, text and
+citation) with its twin's English text beside it. With the flag off, twins are left out
+of every list, so search behaves as it did before they existed.
 """
 from __future__ import annotations
 
+import os
 import re
+from dataclasses import dataclass
+from typing import Iterable, Mapping, Sequence
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
@@ -73,6 +88,20 @@ NO_MATCH_WARNING = ("No passage in the knowledge base matched. Say that the know
 NOT_SEARCHABLE_WARNING = ("Not searchable yet (scanned or glyph-coded pages without a transcript), "
                           "so these sources could not inform this answer: {titles}.")
 
+# Twin-grouped ranking (ASSISTANT_USE_TWINS). Per-document caps replacing PER_DOCUMENT:
+PLAN_CAP = 4          # a Pakistani production plan / crop guide of the crop asked
+FOREIGN_CAP = 1       # a source from another country (not PK, not ZZ)
+# Documents that are a crop's own Pakistani guidance, so a question about that crop may
+# take PLAN_CAP passages from one of them.
+PLAN_DOC_TYPES = frozenset({"production_plan", "production_technology", "crop_detail", "magazine"})
+REFERENCE_KEY = "agro-reference"
+TWINS_FLAG = "ASSISTANT_USE_TWINS"
+
+
+def twins_enabled() -> bool:
+    """The ASSISTANT_USE_TWINS flag, read on each call so an evaluation can switch it."""
+    return os.getenv(TWINS_FLAG, "0").strip() == "1"
+
 
 class EmptyQuery(ValueError):
     """The question has no searchable word left once filler words are dropped."""
@@ -106,9 +135,10 @@ def _filters(crops, lang, doc_types, countries) -> tuple[str, dict]:
 def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
            crops: list[str] | None = None, lang: str | None = None,
            doc_types: list[str] | None = None, countries: list[str] = DEFAULT_COUNTRIES,
-           mode: str = "hybrid", limit: int = 6) -> dict:
+           mode: str = "hybrid", limit: int = 6, twins: bool | None = None) -> dict:
     """Passages for the question. `rewrites` are other phrasings of it (the gateway's
-    English and Urdu rewrite): each is searched like the question and every ranking fused."""
+    English and Urdu rewrite): each is searched like the question and every ranking fused.
+    `twins` overrides the ASSISTANT_USE_TWINS flag (None: the flag decides)."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     queries = _unique([query, *(r.strip() for r in rewrites or [] if r.strip())])
@@ -121,6 +151,11 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
     # Crops the question names, when the caller did not filter by crop: hybrid adds a
     # ranking of the question's meaning within those crops' passages only.
     named = [] if crops else _unique(c for q in queries for c in kb_crops.detect(q))
+    if twins_enabled() if twins is None else twins:
+        found = _grouped(conn, queries, where, params, named, list(crops or named), mode, limit)
+        return _response(conn, query, queries, terms, named, crops, countries, *found)
+    # Without twins, search exactly as before they existed: translations are not searched.
+    where += " AND NOT c.is_translation"
     used = mode
     vector: list[list[tuple[str, float]]] = []
     by_crop: list[list[tuple[str, float]]] = []
@@ -148,25 +183,27 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
     else:
         order = _fuse(*([i for i, _ in r] for r in rankings))
     order = _diversify(conn, order, limit)
-    text_rank = _best_ranks(textual)
-    vector_rank = _best_ranks(vector)
-    crop_rank = _best_ranks(by_crop)
-    similarity: dict[str, float] = {}
-    for ranking in vector:
-        for i, sim in ranking:
-            similarity[i] = max(sim, similarity.get(i, -1.0))
     rows = _rows(conn, [i for i, _ in order])
+    hits = [(rows[i], score, None) for i, score in order]
+    return _response(conn, query, queries, terms, named, crops, countries, used, hits,
+                     _best_ranks(textual), _best_ranks(vector), _best_ranks(by_crop),
+                     _best_similarity(vector))
 
+
+def _response(conn: Connection, query: str, queries: list[str], terms: list[str], named: list[str],
+              crops: list[str] | None, countries, used: str, hits: list[tuple],
+              text_rank: dict[str, int], vector_rank: dict[str, int], crop_rank: dict[str, int],
+              similarity: dict[str, float]) -> dict:
+    """The search response: `hits` are (passage row, score, twin row or None), best first;
+    the rank and similarity maps are keyed by the passage's id."""
     results = []
-    for chunk_id, score in order:
-        r = rows[chunk_id]
+    for r, score, twin in hits:
+        i = r["id"]
         results.append({
-            "id": r["id"], "score": round(float(score), 6), "lang": r["lang"],
-            "crops": list(r["crops"]), "content": r["content"], "meta": r["meta"] or {},
-            "citation": _citation(r),
-            "match": {"text_rank": text_rank.get(chunk_id), "vector_rank": vector_rank.get(chunk_id),
-                      "crop_rank": crop_rank.get(chunk_id),
-                      "similarity": round(similarity[chunk_id], 4) if chunk_id in similarity else None},
+            **_passage(r, twin), "score": round(float(score), 6),
+            "match": {"text_rank": text_rank.get(i), "vector_rank": vector_rank.get(i),
+                      "crop_rank": crop_rank.get(i),
+                      "similarity": round(similarity[i], 4) if i in similarity else None},
         })
 
     warnings = []
@@ -185,6 +222,191 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
         warnings.append(NOT_SEARCHABLE_WARNING.format(titles="; ".join(shown)))
     return {"query": query, "rewrites": queries[1:], "terms": terms, "crops_named": named,
             "mode": used, "results": results, "warnings": warnings}
+
+
+def _passage(r, twin=None) -> dict:
+    """A passage as search and /kb/chunks return it. The contract-section-7 fields: the twin
+    group, the source and its page, its authority, topics, and the text in each language
+    (the original's own, and its twin's English when it has one)."""
+    topics = _unique([*(r["topics"] or []), *((twin["topics"] or []) if twin is not None else [])])
+    english = r["content"] if r["lang"] == "en" else (twin["content"] if twin is not None else None)
+    return {"id": r["id"], "lang": r["lang"], "crops": list(r["crops"]), "content": r["content"],
+            "meta": r["meta"] or {}, "citation": _citation(r),
+            "twin_group_id": r["twin_group_id"] or r["id"], "doc_id": r["slug"], "page": r["page_start"],
+            "authority": authority(r["country"]), "topics": topics,
+            "urdu_text": r["content"] if r["lang"] == "ur" else None, "english_text": english}
+
+
+# --------------------------------------------------------------------------- #
+# Twin-grouped ranking (ASSISTANT_USE_TWINS)
+# --------------------------------------------------------------------------- #
+
+@dataclass(frozen=True)
+class SourceDoc:
+    """What the per-document cap needs to know about a passage's document."""
+    slug: str
+    country: str
+    doc_type: str
+    crops: tuple[str, ...] = ()
+
+
+def is_urdu_script(s: str) -> bool:
+    """Written in Urdu (Arabic) script, as the corpus build decides a passage's language.
+    Roman Urdu is Latin script and counts as not Urdu here."""
+    letters = [ch for ch in s if ch.isalpha()]
+    return bool(letters) and sum("\u0600" <= ch <= "\u06ff" for ch in letters) / len(letters) > 0.3
+
+
+def urdu_keywords(queries: Sequence[str]) -> list[str]:
+    """Urdu words for the backup full-text search over Urdu passages, beyond the Urdu
+    phrasings themselves. The hook for the glossary (contract section 2: crop, topic and
+    term names in Urdu, from code, never from the model); none yet."""
+    return []
+
+
+def authority(country: str) -> str:
+    """'PK', 'ZZ' (international) or 'foreign' (any other country)."""
+    return country if country in ("PK", INTERNATIONAL) else "foreign"
+
+
+def group_scored(ranking: Sequence[tuple[str, float]], group_of: Mapping[str, str]) -> list[tuple[str, float]]:
+    """A best-first ranking of passages as a ranking of twin groups: each group once, at the
+    place (and with the score) of its best passage. A passage with no group is its own."""
+    seen: set[str] = set()
+    out: list[tuple[str, float]] = []
+    for chunk_id, score in ranking:
+        group = group_of.get(chunk_id, chunk_id)
+        if group not in seen:
+            seen.add(group)
+            out.append((group, score))
+    return out
+
+
+def fuse_groups(rankings: Iterable[Sequence[tuple[str, float]]],
+                group_of: Mapping[str, str]) -> list[tuple[str, float]]:
+    """RRF (k = RRF_K) over twin groups. A single ranking keeps its own scores."""
+    grouped = [g for g in (group_scored(r, group_of) for r in rankings) if g]
+    if len(grouped) == 1:
+        return grouped[0]
+    return _fuse(*([group for group, _ in g] for g in grouped))
+
+
+def document_cap(doc: SourceDoc | None, asked_crops: Iterable[str]) -> tuple[str | None, int]:
+    """The key passages of this document are counted under, and how many may be taken.
+
+    The agro reference datasets (REFERENCE_FAMILY) count as one document of PER_DOCUMENT.
+    A Pakistani production plan or crop guide about a crop asked: PLAN_CAP. A foreign
+    source: FOREIGN_CAP. Anything else: PER_DOCUMENT.
+    """
+    if doc is None:
+        return None, PER_DOCUMENT
+    if REFERENCE_FAMILY.match(doc.slug):
+        return REFERENCE_KEY, PER_DOCUMENT
+    if authority(doc.country) == "foreign":
+        return doc.slug, FOREIGN_CAP
+    if doc.country == "PK" and doc.doc_type in PLAN_DOC_TYPES and set(doc.crops) & set(asked_crops):
+        return doc.slug, PLAN_CAP
+    return doc.slug, PER_DOCUMENT
+
+
+def cap_per_document(order: Sequence[tuple[str, float]], docs: Mapping[str, SourceDoc],
+                     asked_crops: Iterable[str], limit: int) -> list[tuple[str, float]]:
+    """The first `limit` groups, at most each document's cap from one document while others
+    remain; groups held back still fill the list if nothing else is left (as _diversify)."""
+    asked = list(asked_crops)
+    taken, held, per_doc = [], [], {}
+    for item in order[:limit * 4]:
+        key, cap = document_cap(docs.get(item[0]), asked)
+        if per_doc.get(key, 0) < cap:
+            per_doc[key] = per_doc.get(key, 0) + 1
+            taken.append(item)
+        else:
+            held.append(item)
+    return (taken + held)[:limit]
+
+
+def _best_similarity(rankings: Sequence[Sequence[tuple[str, float]]]) -> dict[str, float]:
+    best: dict[str, float] = {}
+    for ranking in rankings:
+        for i, sim in ranking:
+            best[i] = max(sim, best.get(i, -1.0))
+    return best
+
+
+def _grouped(conn: Connection, queries: list[str], where: str, params: dict, named: list[str],
+             asked: list[str], mode: str, limit: int) -> tuple:
+    """Search with twin groups. Returns what _response takes after `countries`."""
+    english = [q for q in queries if not is_urdu_script(q)]
+    urdu = [q for q in queries if is_urdu_script(q)]
+    used = mode
+    vector: list[list[tuple[str, float]]] = []
+    by_crop: list[list[tuple[str, float]]] = []
+    if mode != "text":
+        try:
+            candidates = _candidate_ids(conn, where, params)
+            in_crop = (_candidate_ids(conn, f"{where} AND c.crops && CAST(:named AS text[])",
+                                      {**params, "named": named})
+                       if named and mode == "hybrid" else [])
+            # Meaning on the English phrasings: an English twin is nearer an English question
+            # than its Urdu original is. Without one (a Urdu question, no rewrite), the question.
+            for q in english or queries:
+                vector.append(kb_embed.ranked(conn, q, candidates, CANDIDATES))
+            for q in queries if in_crop else []:
+                by_crop.append(kb_embed.ranked(conn, q, in_crop, CANDIDATES, min_similarity=-1.0))
+        except kb_embed.EmbeddingsUnavailable:
+            used, vector, by_crop = "text", [], []
+    textual: list[list[tuple[str, float]]] = []
+    if used != "vector":
+        en_where, ur_where = f"{where} AND c.lang = 'en'", f"{where} AND c.lang = 'ur'"
+        textual += [_text_ranked(conn, ws, en_where, params, CANDIDATES)
+                    for ws in (query_terms(q) for q in english) if ws]
+        textual += [_text_ranked(conn, ws, ur_where, params, CANDIDATES)
+                    for ws in (query_terms(q) for q in urdu) if ws]
+        backup = query_terms(" ".join(urdu_keywords(queries)))
+        if backup:
+            textual.append(_text_ranked(conn, backup, ur_where, params, CANDIDATES))
+
+    rankings = {"text": textual, "vector": vector, "hybrid": textual + vector + by_crop}[used]
+    rankings = [r for r in rankings if r]
+    group_of, docs = _group_info(conn, {i for r in rankings for i, _ in r})
+    order = cap_per_document(fuse_groups(rankings, group_of), docs, asked, limit)
+    originals, twins = _group_rows(conn, [g for g, _ in order])
+    hits = [(originals[g], score, twins.get(g)) for g, score in order if g in originals]
+
+    def ranks(lists):
+        return _best_ranks([group_scored(r, group_of) for r in lists])
+
+    return (used, hits, ranks(textual), ranks(vector), ranks(by_crop),
+            _best_similarity([group_scored(r, group_of) for r in vector]))
+
+
+def _group_info(conn: Connection, ids: set[str]) -> tuple[dict[str, str], dict[str, SourceDoc]]:
+    """Passage id -> twin group, and twin group -> its document."""
+    if not ids:
+        return {}, {}
+    rows = conn.execute(text(f"""
+        SELECT c.id, coalesce(c.twin_group_id, c.id) AS grp, d.slug, d.country, d.doc_type, d.crops
+          FROM {t.kb_chunks.name} c JOIN {t.kb_documents.name} d ON d.slug = c.document_slug
+         WHERE c.id = ANY(CAST(:ids AS text[]))
+    """), {"ids": sorted(ids)}).mappings().all()
+    group_of = {r["id"]: r["grp"] for r in rows}
+    docs = {r["grp"]: SourceDoc(r["slug"], r["country"], r["doc_type"], tuple(r["crops"] or ()))
+            for r in rows}
+    return group_of, docs
+
+
+def _group_rows(conn: Connection, groups: list[str]) -> tuple[dict[str, dict], dict[str, dict]]:
+    """The original passage and the twin (if any) of each group."""
+    if not groups:
+        return {}, {}
+    rows = conn.execute(text(f"""
+        SELECT {_ROW_COLUMNS}
+          FROM {t.kb_chunks.name} c JOIN {t.kb_documents.name} d ON d.slug = c.document_slug
+         WHERE c.twin_group_id = ANY(CAST(:ids AS text[])) OR c.id = ANY(CAST(:ids AS text[]))
+    """), {"ids": groups}).mappings().all()
+    originals = {r["id"]: r for r in rows if not r["is_translation"]}
+    twins = {r["twin_group_id"]: r for r in rows if r["is_translation"]}
+    return originals, twins
 
 
 def _unique(items) -> list:
@@ -263,12 +485,16 @@ def _candidate_ids(conn: Connection, where: str, params: dict) -> list[str]:
     """), params))
 
 
+_ROW_COLUMNS = ("c.id, c.lang, c.crops, c.content, c.meta, c.page_start, c.page_end, c.section, "
+                "c.twin_group_id, c.is_translation, c.topics, "
+                "d.slug, d.title, d.publisher, d.country, d.edition, d.doc_type")
+
+
 def _rows(conn: Connection, ids: list[str]) -> dict[str, dict]:
     if not ids:
         return {}
     rows = conn.execute(text(f"""
-        SELECT c.id, c.lang, c.crops, c.content, c.meta, c.page_start, c.page_end, c.section,
-               d.slug, d.title, d.publisher, d.country, d.edition, d.doc_type
+        SELECT {_ROW_COLUMNS}
           FROM {t.kb_chunks.name} c JOIN {t.kb_documents.name} d ON d.slug = c.document_slug
          WHERE c.id = ANY(CAST(:ids AS text[]))
     """), {"ids": ids}).mappings().all()
@@ -299,7 +525,8 @@ def _unreadable_sources(conn: Connection, crops: list[str], countries: list[str]
 def documents(conn: Connection) -> dict:
     d, c = t.kb_documents, t.kb_chunks
     rows = conn.execute(text(f"""
-        SELECT d.*, (SELECT count(*) FROM {c.name} c WHERE c.document_slug = d.slug) AS chunks
+        SELECT d.*, (SELECT count(*) FROM {c.name} c
+                      WHERE c.document_slug = d.slug AND NOT c.is_translation) AS chunks
           FROM {d.name} d
          ORDER BY d.country, d.language, d.slug
     """)).mappings().all()
@@ -315,5 +542,4 @@ def chunk(conn: Connection, chunk_id: str) -> dict | None:
     r = _rows(conn, [chunk_id]).get(chunk_id)
     if r is None:
         return None
-    return {"id": r["id"], "lang": r["lang"], "crops": list(r["crops"]), "content": r["content"],
-            "meta": r["meta"] or {}, "citation": _citation(r)}
+    return _passage(r)

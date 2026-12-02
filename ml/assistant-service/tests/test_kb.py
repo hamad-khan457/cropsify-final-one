@@ -18,7 +18,7 @@ import pytest
 from sqlalchemy import func, select
 
 from app import tables as t
-from app.services import kb_embed
+from app.services import kb_embed, kb_search
 from app.services.kb_search import _fuse, query_terms
 from scripts.load_knowledge_base import (DATA_DIR, EMBEDDINGS_FILE, CorpusError, export_embeddings,
                                          load, read_corpus, read_precomputed)
@@ -442,6 +442,122 @@ def test_the_real_model_matches_an_urdu_question_to_english_text(kb, client, cor
     finally:
         kb_embed.use_encoder(encoder)
         load(kb, corpus)
+
+
+# --------------------------------------------------------------------------- #
+# English twins (migration 0002, ASSISTANT_USE_TWINS)
+# --------------------------------------------------------------------------- #
+
+TWIN_TEXT = "Complete wheat sowing within the first fifteen days of November."
+TWIN = {**_chunk("ur-wheat-plan", 1, TWIN_TEXT, lang="en", crops=["wheat"]),
+        "id": "ur-wheat-plan:0001~en", "twin_group_id": "ur-wheat-plan:0001", "is_translation": True,
+        "translation_model": "test:translator", "verified": False, "topics": ["sowing_time"]}
+
+
+@pytest.fixture()
+def twins(kb, corpus, tmp_path):
+    """The corpus plus an English twin of the Urdu wheat passage; the plain corpus after."""
+    result = load(kb, write_corpus(tmp_path / "twins", chunks=CHUNKS + [TWIN]))
+    try:
+        yield result
+    finally:
+        load(kb, corpus)
+
+
+def _kb_rows(kb, slug):
+    c = t.kb_chunks.c
+    with kb.connect() as conn:
+        return {r.id: r for r in conn.execute(select(c.id, c.seq, c.lang, c.twin_group_id, c.is_translation,
+                                                     c.translation_model, c.verified, c.topics)
+                                              .where(c.document_slug == slug))}
+
+
+def test_every_original_passage_is_its_own_twin_group(kb, corpus):
+    with kb.connect() as conn:
+        rows = conn.execute(select(t.kb_chunks.c.id, t.kb_chunks.c.twin_group_id,
+                                   t.kb_chunks.c.is_translation, t.kb_chunks.c.verified,
+                                   t.kb_chunks.c.topics)).all()
+    assert len(rows) == len(CHUNKS)
+    assert all(r.twin_group_id == r.id and not r.is_translation and not r.verified and r.topics == []
+               for r in rows)
+
+
+def test_a_twin_loads_beside_its_original_with_the_same_seq(kb, twins):
+    assert twins["loaded"] == ["ur-wheat-plan"] and twins["embedded"] == 2
+    rows = _kb_rows(kb, "ur-wheat-plan")
+    original, twin = rows["ur-wheat-plan:0001"], rows["ur-wheat-plan:0001~en"]
+    assert (original.seq, original.lang, original.is_translation) == (1, "ur", False)
+    assert (twin.seq, twin.lang, twin.is_translation, twin.twin_group_id) == (1, "en", True, "ur-wheat-plan:0001")
+    assert (twin.translation_model, twin.verified, twin.topics) == ("test:translator", False, ["sowing_time"])
+
+
+def test_loading_the_twin_build_again_writes_nothing(kb, twins, tmp_path):
+    before = last_audit_id(kb)
+    assert load(kb, write_corpus(tmp_path / "again", chunks=CHUNKS + [TWIN]))["loaded"] == []
+    assert audit_rows_since(kb, before) == []
+
+
+def test_a_translation_marked_reviewed_reloads_its_document(kb, twins, tmp_path):
+    reviewed = {**TWIN, "verified": True}
+    assert load(kb, write_corpus(tmp_path / "reviewed", chunks=CHUNKS + [reviewed]))["loaded"] == [
+        "ur-wheat-plan"]
+    assert _kb_rows(kb, "ur-wheat-plan")["ur-wheat-plan:0001~en"].verified is True
+
+
+def test_twins_are_not_counted_as_passages_of_a_document(client, twins):
+    body = client.get(f"{API}/kb/documents").json()
+    assert body["chunks"] == len(CHUNKS)
+
+
+def test_without_the_flag_twins_are_never_searched(client, twins, monkeypatch):
+    monkeypatch.delenv("ASSISTANT_USE_TWINS", raising=False)
+    for mode in ("text", "vector", "hybrid"):
+        body = search(client, query="first fifteen days of November", mode=mode)
+        ids = [r["id"] for r in body["results"]]
+        assert not any(i.endswith("~en") for i in ids), (mode, ids)
+    # Words only in the translation do not find the Urdu passage.
+    text_ids = [r["id"] for r in search(client, query="fifteen days", mode="text")["results"]]
+    assert "ur-wheat-plan:0001" not in text_ids
+
+
+def test_with_twins_an_english_question_finds_the_urdu_passage_through_its_twin(kb, twins):
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "fifteen days", mode="text", twins=True)
+    assert [r["id"] for r in body["results"]] == ["ur-wheat-plan:0001"]
+    hit = body["results"][0]
+    assert hit["lang"] == "ur" and hit["content"] == CHUNKS[3]["content"]
+    assert hit["citation"]["document"] == "ur-wheat-plan" and hit["citation"]["page_start"] == 1
+    assert {k: hit[k] for k in ("twin_group_id", "doc_id", "page", "authority", "topics",
+                                "urdu_text", "english_text")} == {
+        "twin_group_id": "ur-wheat-plan:0001", "doc_id": "ur-wheat-plan", "page": 1, "authority": "PK",
+        "topics": ["sowing_time"], "urdu_text": CHUNKS[3]["content"], "english_text": TWIN_TEXT}
+    assert hit["match"]["text_rank"] == 1
+
+
+def test_with_twins_a_group_found_by_both_rows_appears_once(kb, twins):
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "wheat sowing November", rewrites=["گندم کی کاشت نومبر"], twins=True)
+    ids = [r["id"] for r in body["results"]]
+    assert ids.count("ur-wheat-plan:0001") == 1 and not any(i.endswith("~en") for i in ids)
+    assert len(ids) == len(set(ids))
+    hit = next(r for r in body["results"] if r["id"] == "ur-wheat-plan:0001")
+    assert hit["english_text"] == TWIN_TEXT and hit["match"]["text_rank"] is not None
+
+
+def test_the_flag_turns_twin_search_on_through_the_api(client, twins, monkeypatch):
+    monkeypatch.setenv("ASSISTANT_USE_TWINS", "1")
+    body = search(client, query="fifteen days", mode="text")
+    assert [r["id"] for r in body["results"]] == ["ur-wheat-plan:0001"]
+    assert body["results"][0]["english_text"] == TWIN_TEXT
+    assert body["results"][0]["authority"] == "PK"
+
+
+def test_with_twins_foreign_guidance_is_still_flagged(kb, twins):
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "wheat aphid spray", countries=["PK", "IN"], mode="text", twins=True)
+    hit = next(r for r in body["results"] if r["citation"]["document"] == "in-wheat-manual")
+    assert hit["authority"] == "foreign" and hit["urdu_text"] is None and hit["english_text"]
+    assert any(w.startswith("Results from IN are foreign guidance") for w in body["warnings"])
 
 
 # --------------------------------------------------------------------------- #

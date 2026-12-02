@@ -4,10 +4,14 @@ Source: data/knowledge_base/documents.json and chunks.jsonl, built from the PDFs
 the pest-control table by ml/knowledge/build_kb_corpus.py (see COVERAGE.md beside them
 for what could and could not be read).
 
+A Urdu passage may be followed by its English twin (id "<original id>~en",
+is_translation true, twin_group_id = the original's id); the build is refused if a twin
+names no original of its own document, or an original's twin_group_id is not its own id.
+
 The rows are derived data, rebuilt from files kept in git, so a document whose build
-changed - its file, or any passage's text - has all its passages replaced in one
-transaction, and a document no longer in the build is removed. Each such change
-appends a kb_loads row (action 'import' or 'delete', the document slug) with the
+changed - its file, any passage's text, crop tags, topics or twin fields - has all
+its passages replaced in one transaction, and a document no longer in the build is
+removed. Each such change appends a kb_loads row (action 'import' or 'delete', the document slug) with the
 before and after passage counts and file hash.
 
 Idempotent: an unchanged document is left alone and writes nothing, so this runs on
@@ -51,7 +55,8 @@ DOC_COLUMNS = ("title", "title_ur", "publisher", "country", "region", "language"
                "doc_type", "crops", "metadata_from", "source_file", "sha256", "pages_total",
                "pages_indexed", "pages_missing", "skip_reason")
 CHUNK_COLUMNS = ("id", "seq", "page_start", "page_end", "section", "lang", "crops", "content",
-                 "content_hash", "meta")
+                 "content_hash", "meta", "twin_group_id", "is_translation", "translation_model",
+                 "verified", "topics")
 EMBED_BATCH = 256
 EMBEDDINGS_FILE = "embeddings.npz"
 
@@ -76,14 +81,50 @@ def read_corpus(data_dir: Path) -> tuple[list[dict], dict[str, list[dict]]]:
             if row["id"] in seen:
                 raise CorpusError(f"chunks.jsonl line {n}: duplicate id {row['id']!r}")
             seen.add(row["id"])
-            chunks[row["document"]].append(row)
+            chunks[row["document"]].append(_with_twin_defaults(row))
+    for slug, rows in chunks.items():
+        check_twins(slug, rows)
     return documents, chunks
+
+
+def _with_twin_defaults(row: dict) -> dict:
+    """A build from before English twins has no twin fields: every passage is its own original."""
+    return {**row, "twin_group_id": row.get("twin_group_id") or row["id"],
+            "is_translation": bool(row.get("is_translation")),
+            "translation_model": row.get("translation_model"),
+            "verified": bool(row.get("verified")), "topics": list(row.get("topics") or [])}
+
+
+def check_twins(slug: str, rows: list[dict]) -> None:
+    """An original is its own twin group; a twin (an English translation) names an original of
+    the same document, at most one twin per original, and shares its seq."""
+    originals = {r["id"]: r for r in rows if not r["is_translation"]}
+    twinned: set[str] = set()
+    for r in rows:
+        group = r["twin_group_id"]
+        if not r["is_translation"]:
+            if group != r["id"]:
+                raise CorpusError(f"{r['id']}: an original passage's twin_group_id must be its own id, "
+                                  f"not {group!r}")
+            continue
+        original = originals.get(group)
+        if original is None:
+            raise CorpusError(f"{r['id']}: twin of {group!r}, which is not an original passage of {slug}")
+        if group in twinned:
+            raise CorpusError(f"{r['id']}: {group!r} already has a twin")
+        if r["seq"] != original["seq"]:
+            raise CorpusError(f"{r['id']}: seq {r['seq']} differs from its original's {original['seq']}")
+        twinned.add(group)
 
 
 def _fingerprint(sha256: str, rows) -> tuple:
     # Crop tags count: a rebuild that only retags passages must still reach the table,
-    # or the crop filter and the crop boost search with the old tags.
-    return sha256, sorted((r["id"], r["content_hash"], tuple(sorted(r["crops"]))) for r in rows)
+    # or the crop filter and the crop boost search with the old tags. So do the twin fields
+    # and topics: a translation reviewed or retagged must reach the table too.
+    return sha256, sorted((r["id"], r["content_hash"], tuple(sorted(r["crops"])),
+                           r["twin_group_id"] or r["id"], bool(r["is_translation"]),
+                           r["translation_model"], bool(r["verified"]), tuple(sorted(r["topics"] or [])))
+                          for r in rows)
 
 
 def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool = True) -> dict:
@@ -104,10 +145,15 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
 
         stored = {r.slug: r for r in conn.execute(select(t.kb_documents.c.slug, t.kb_documents.c.sha256))}
         stored_chunks: dict[str, list] = {}
-        for r in conn.execute(select(t.kb_chunks.c.document_slug, t.kb_chunks.c.id,
-                                     t.kb_chunks.c.content_hash, t.kb_chunks.c.crops)):
+        kc = t.kb_chunks.c
+        for r in conn.execute(select(kc.document_slug, kc.id, kc.content_hash, kc.crops,
+                                     kc.twin_group_id, kc.is_translation, kc.translation_model,
+                                     kc.verified, kc.topics)):
             stored_chunks.setdefault(r.document_slug, []).append(
-                {"id": r.id, "content_hash": r.content_hash, "crops": r.crops or []})
+                {"id": r.id, "content_hash": r.content_hash, "crops": r.crops or [],
+                 "twin_group_id": r.twin_group_id, "is_translation": r.is_translation,
+                 "translation_model": r.translation_model, "verified": r.verified,
+                 "topics": r.topics or []})
 
         for doc in documents:
             slug, rows = doc["slug"], chunks[doc["slug"]]
@@ -130,7 +176,7 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
                 conn.execute(delete(t.kb_chunks).where(t.kb_chunks.c.document_slug == slug))
             if rows:
                 conn.execute(insert(t.kb_chunks), [
-                    {**{c: r.get(c) for c in CHUNK_COLUMNS}, "document_slug": slug,
+                    {**{col: r.get(col) for col in CHUNK_COLUMNS}, "document_slug": slug,
                      "crops": r.get("crops") or [], "meta": r.get("meta") or {}} for r in rows])
             conn.execute(insert(t.kb_loads).values(
                 action="import", document_slug=slug,

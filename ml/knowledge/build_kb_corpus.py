@@ -23,6 +23,14 @@ A page is never guessed at. The search can only cite what this file put in.
 Every chunk carries its document slug and page range, so an answer can say where it came
 from. Chunk ids are "<slug>:<seq>"; content_hash changes when the text does.
 
+English twins (docs/assistant-contracts.md sections 3-4): a Urdu passage translated
+offline (ml/assistant-service/scripts/translate_kb.py writes
+ml/assistant-service/data/translations/<slug>.jsonl) gets a second record right after it,
+id "<slug>:<seq>~en", lang "en", with the original's document, seq, pages and crops - a
+citation of a twin is a citation of the original page. Every record carries
+twin_group_id (the original's id), is_translation, translation_model, verified and topics.
+A translation whose numbers do not match the Urdu is held back until a person reviews it.
+
 Pest-control rows keep their chemical status in the text itself: a chemical the source
 names but nobody has checked against Pakistan's registrations is said to be unchecked,
 and a blocked one is said to be blocked - so an LLM reading the passage cannot lift a
@@ -62,6 +70,9 @@ OUT_DIR = ROOT / "ml" / "assistant-service" / "data" / "knowledge_base"
 CROPS_PATH = ROOT / "ml" / "assistant-service" / "data" / "crops.json"
 # The agro service's reference data, copied in as passages (kb_sources.json "datasets").
 AGRO_DIR = ROOT / "cropsify-agro-service" / "data"
+# English translations of Urdu passages (contract section 3); absent = no twins.
+TRANSLATIONS_DIR = ROOT / "ml" / "assistant-service" / "data" / "translations"
+TWIN_SUFFIX = "~en"
 
 TARGET_CHARS = 1100      # a chunk is flushed once it reaches this ...
 MAX_CHARS = 1800         # ... and a paragraph longer than this is split at sentences
@@ -599,6 +610,97 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def content_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def read_translations(folder: Path) -> dict[str, dict]:
+    """Urdu passage id -> its translation record, from every *.jsonl in the folder (none if absent)."""
+    found: dict[str, dict] = {}
+    if not folder.is_dir():
+        return found
+    for path in sorted(folder.glob("*.jsonl")):
+        with path.open(encoding="utf-8") as fh:
+            for n, line in enumerate(fh, start=1):
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                pid = rec.get("urdu_passage_id")
+                if not pid:
+                    sys.exit(f"{path.name} line {n}: no urdu_passage_id")
+                if pid in found:
+                    sys.exit(f"{path.name} line {n}: a second translation of {pid}")
+                found[pid] = rec
+    return found
+
+
+def twin_section(rec: dict, original: dict) -> str | None:
+    """The twin's heading: an English one from the record if it has one, else the original's
+    heading when that is English already; a Urdu heading is not copied into an English row."""
+    if rec.get("section_en"):
+        return rec["section_en"].strip()
+    section = original["section"]
+    return section if section and language_of(section) == "en" else None
+
+
+def with_twins(records: list[dict], translations: dict[str, dict]) -> tuple[list[dict], dict]:
+    """The records with the twin fields, each translated Urdu passage followed by its English twin.
+
+    Held back (and counted): a translation whose numbers do not match the Urdu and that no
+    person has reviewed (`numbers_match` false and `reviewed` not true) - a wrong dose or
+    date in English is worse than no English; one whose passage is gone, is not Urdu, is in
+    another document, or (when the record carries the Urdu text's content_hash) has changed
+    since it was translated; and an empty one.
+    """
+    stats = {"twins": 0, "reviewed": 0, "numbers_held": 0, "stale": [], "urdu": 0}
+    by_id = {r["id"]: r for r in records}
+    for pid, rec in translations.items():
+        original = by_id.get(pid)
+        if (original is None or original["lang"] != "ur" or rec.get("doc_id") != original["document"]
+                or ("content_hash" in rec and rec["content_hash"] != original["content_hash"])):
+            stats["stale"].append(pid)
+    stale = set(stats["stale"])
+    out = []
+    for r in records:
+        out.append({**r, "twin_group_id": r["id"], "is_translation": False, "translation_model": None,
+                    "verified": False, "topics": []})
+        if r["lang"] == "ur":
+            stats["urdu"] += 1
+        rec = translations.get(r["id"])
+        if rec is None or r["id"] in stale:
+            continue
+        english = (rec.get("english_text") or "").strip()
+        reviewed = rec.get("reviewed") is True
+        if not english:
+            stats["stale"].append(r["id"])
+            continue
+        if rec.get("numbers_match") is not True and not reviewed:
+            stats["numbers_held"] += 1
+            continue
+        out.append({
+            "id": r["id"] + TWIN_SUFFIX,
+            "document": r["document"],
+            "seq": r["seq"],
+            "page_start": r["page_start"],
+            "page_end": r["page_end"],
+            "section": twin_section(rec, r),
+            "lang": "en",
+            "crops": r["crops"],
+            "content": english,
+            "content_hash": content_hash(english),
+            "meta": dict(r["meta"]),
+            "twin_group_id": r["id"],
+            "is_translation": True,
+            "translation_model": rec.get("model"),
+            "verified": reviewed,
+            "topics": [],
+        })
+        stats["twins"] += 1
+        stats["reviewed"] += reviewed
+    stats["stale"].sort()
+    return out, stats
+
+
 DOC_FIELDS = ("slug", "title", "title_ur", "publisher", "country", "region", "language",
               "edition", "doc_type", "crops", "metadata_from", "skip_reason")
 
@@ -606,7 +708,7 @@ DOC_FIELDS = ("slug", "title", "title_ur", "publisher", "country", "region", "la
 REASONS = ("image", "garbled", "excluded")
 
 
-def build(src_dir: Path, out_dir: Path) -> None:
+def build(src_dir: Path, out_dir: Path, translations_dir: Path = TRANSLATIONS_DIR) -> None:
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     patterns = crop_patterns()
     entries = sources["documents"] + sources["tables"] + sources.get("datasets", [])
@@ -659,7 +761,7 @@ def build(src_dir: Path, out_dir: Path) -> None:
                 "lang": language_of(text),
                 "crops": crops,
                 "content": text,
-                "content_hash": hashlib.sha256(text.encode("utf-8")).hexdigest()[:16],
+                "content_hash": content_hash(text),
                 "meta": ch.extra,
             })
 
@@ -677,6 +779,9 @@ def build(src_dir: Path, out_dir: Path) -> None:
         })
         report.append((entry, total, indexed, skipped, len(chunks)))
 
+    originals = records
+    records, twins = with_twins(records, read_translations(translations_dir))
+
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "documents.json").write_text(json.dumps(
         {"generated_by": "ml/knowledge/build_kb_corpus.py", "documents": documents},
@@ -684,15 +789,15 @@ def build(src_dir: Path, out_dir: Path) -> None:
     with (out_dir / "chunks.jsonl").open("w", encoding="utf-8", newline="\n") as fh:
         for r in records:
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
-    (out_dir / "COVERAGE.md").write_text(coverage(report, records), encoding="utf-8", newline="\n")
+    (out_dir / "COVERAGE.md").write_text(coverage(report, originals, twins), encoding="utf-8", newline="\n")
 
     pages = sum(r[1] or 0 for r in report)
     got = sum(r[2] or 0 for r in report)
-    print(f"{len(documents)} sources, {len(records)} chunks; "
+    print(f"{len(documents)} sources, {len(originals)} chunks + {twins['twins']} English twins; "
           f"{got}/{pages} PDF pages indexed ({got / pages:.0%}) -> {out_dir}")
 
 
-def coverage(report, records) -> str:
+def coverage(report, records, twins: dict | None = None) -> str:
     lines = [
         "# Knowledge base coverage",
         "",
@@ -724,6 +829,18 @@ def coverage(report, records) -> str:
     by_lang = Counter(r["lang"] for r in records)
     lines += ["", f"**PDF pages indexed: {pages_in} of {pages_total} ({pages_in / pages_total:.0%}).** "
               f"Chunks: {len(records)} ({', '.join(f'{k} {v}' for k, v in sorted(by_lang.items()))}).", ""]
+    if twins is not None:
+        held = []
+        if twins["numbers_held"]:
+            held.append(f"{twins['numbers_held']} held back because their numbers do not match the Urdu "
+                        "(emitted once a person marks them reviewed)")
+        if twins["stale"]:
+            held.append(f"{len(twins['stale'])} ignored because their passage changed or is gone: "
+                        + ", ".join(f"`{i}`" for i in twins["stale"][:10])
+                        + (" ..." if len(twins["stale"]) > 10 else ""))
+        lines += [f"**English twins:** {twins['twins']} of {twins['urdu']} Urdu passages have an English "
+                  f"translation in the build ({twins['reviewed']} reviewed by a person)"
+                  + (f"; {'; '.join(held)}" if held else "") + ".", ""]
     return "\n".join(lines)
 
 
@@ -731,10 +848,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--src", type=Path, default=SRC_DIR, help="folder holding the source files")
     ap.add_argument("--out", type=Path, default=OUT_DIR, help="output folder")
+    ap.add_argument("--translations", type=Path, default=TRANSLATIONS_DIR,
+                    help="folder of English translation records (*.jsonl); missing = no twins")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     pymupdf.TOOLS.mupdf_display_errors(False)
-    build(args.src, args.out)
+    build(args.src, args.out, args.translations)
 
 
 if __name__ == "__main__":
