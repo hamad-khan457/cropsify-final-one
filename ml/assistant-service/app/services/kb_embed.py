@@ -12,16 +12,22 @@ vector in kb_chunks.embedding together with the model's name; this module holds 
 all in memory as one matrix (a few thousand x 384 floats, a few MB) and reloads it when
 the stored set changes. No pgvector: brute force is instant at this size.
 
+A passage is embedded as its index text (index_text: document title, crop names and
+heading in front of the content, Urdu normalised), and a question normalised the same way.
+
 The model is optional at run time. If sentence-transformers or the model files are
 missing, `EmbeddingsUnavailable` is raised and search falls back to full text, saying so
 in its response. Tests install a small deterministic encoder with `use_encoder`.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import threading
 import time
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Callable, Sequence
 
 import numpy as np
@@ -30,6 +36,8 @@ from sqlalchemy.engine import Connection
 
 from app import config
 from app import tables as t
+from app.crops import CROPS_PATH
+from app.text_tools import normalize_urdu
 
 log = logging.getLogger(__name__)
 
@@ -123,9 +131,43 @@ def use_encoder(enc: Encoder | None) -> None:
         _encoder, _failed_at, _index = enc, None, None
 
 
-def passage_text(section: str | None, content: str) -> str:
-    """What is embedded for a passage: its heading carries meaning the body may not repeat."""
-    return f"{section}\n{content}" if section else content
+# --------------------------------------------------------------------------- #
+# The indexed text of a passage (docs/assistant-contracts.md section 4)
+# --------------------------------------------------------------------------- #
+
+@lru_cache(maxsize=1)
+def _crops() -> dict[str, dict]:
+    return {c["id"]: c for c in json.loads(CROPS_PATH.read_text(encoding="utf-8"))["crops"]}
+
+
+def index_heading(lang: str, section: str | None) -> str | None:
+    """The section heading as full text indexes it (weighted above the rest)."""
+    return normalize_urdu(section) if section and lang == "ur" else section
+
+
+def index_text(doc: dict, row: dict) -> str:
+    """What a passage is searched by, in full text and in the embedding:
+    "<document title> | <crop names> | <section heading>", then the content.
+
+    A passage often leaves out what its document is about ("sow from 1 to 20 November");
+    the header says it. Title and crop names are in the passage's language (the Urdu title
+    and names for a Urdu passage, from data/crops.json); a Urdu passage goes through
+    normalize_urdu, as every question does. `content` itself is stored, read by the model
+    and cited unchanged."""
+    urdu = row["lang"] == "ur"
+    crops = _crops()
+    names = ", ".join(crops[c]["name_ur" if urdu else "name_en"] for c in row.get("crops") or () if c in crops)
+    title = (doc.get("title_ur") if urdu else None) or doc["title"]
+    header = " | ".join(part for part in (title, names, row.get("section")) if part)
+    indexed = f"{header}\n{row['content']}"
+    return normalize_urdu(indexed) if urdu else indexed
+
+
+def index_hash(indexed: str) -> str:
+    """Names the exact text a vector is made from. The loader takes a shipped vector only
+    where this matches, so one made from other text (an older header, a renamed document, a
+    retagged crop, plain content before headers) is never used for this passage."""
+    return hashlib.sha256(indexed.encode("utf-8")).hexdigest()[:16]
 
 
 # --------------------------------------------------------------------------- #
@@ -185,7 +227,7 @@ def ranked(conn: Connection, query: str, candidate_ids: Sequence[str], k: int,
     rows = [idx.position[i] for i in candidate_ids if i in idx.position]
     if not rows:
         return []
-    q = enc.queries([query])[0]
+    q = enc.queries([normalize_urdu(query)])[0]     # Urdu passages are embedded normalised
     scores = idx.matrix[rows] @ q
     order = np.argsort(-scores, kind="stable")[:k]
     return [(idx.ids[rows[n]], float(scores[n])) for n in order if scores[n] >= floor]

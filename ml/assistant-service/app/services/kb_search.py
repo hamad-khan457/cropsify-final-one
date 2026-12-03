@@ -34,8 +34,13 @@ passage may have an English translation stored as its own row, its twin; the two
 twin group named by the original's id. With the flag on, every ranking counts a group
 once, at its best place, and RRF runs over groups. The lists are: English full text and
 the meaning comparison on the English phrasings (the gateway's English rewrite), Urdu full
-text as a backup on the Urdu phrasings (the original question when it is Urdu), and the
-crop-restricted meaning ranking as before. The per-document cap depends on the source: up
+text as a backup on the Urdu phrasings (the original question when it is Urdu) and on the
+glossary's Urdu names for the topics and crop the question names (urdu_keywords), and the
+crop-restricted meaning ranking as before.
+
+Every passage is indexed by its index text (kb_embed.index_text): the document's title,
+the crop names and the heading in front of the content, a Urdu passage through
+normalize_urdu - and every question is normalised the same way (query_terms, kb_embed). The per-document cap depends on the source: up
 to 4 passages from a Pakistani production plan or crop guide of the crop asked, 1 from a
 foreign source, 2 from any other. A result is the original passage (its id, text and
 citation) with its twin's English text beside it. With the flag off, twins are left out
@@ -52,7 +57,8 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app import tables as t
-from app.services import kb_crops, kb_embed
+from app.services import kb_crops, kb_embed, kb_topics
+from app.text_tools import load_glossary, normalize_urdu
 
 MAX_TERMS = 16
 MODES = ("text", "vector", "hybrid")
@@ -70,10 +76,13 @@ ENGLISH_STOPWORDS = frozenset(
     "a an the of in on at to for from by with and or is are was were be been do does did how "
     "what which when where who why can could should would will my our your i we you it this "
     "that these those much many per about".split())
-URDU_STOPWORDS = frozenset(
+URDU_STOPWORDS = frozenset(normalize_urdu(
     "کا کی کے میں سے کو اور ہے ہیں پر یہ وہ کیا کر کرنے کریں کرے ایک بھی تو نہیں ہو جو کہ "
     "لیے لئے ساتھ کب کیسے کون کتنا کتنی کتنے چاہیے چاہئے ہوتا ہوتی ہوتے والا والی والے اس ان "
-    "مجھے میرا میری میرے ہم آپ گا گی گے تھا تھی تھے".split())
+    "مجھے میرا میری میرے ہم آپ گا گی گے تھا تھی تھے").split())
+# Urdu glossary words that match far more than they mean: جو is barley but also "which",
+# پنجاب is in nearly every Punjab plan passage. Used as keywords only within a crop's passages.
+AMBIGUOUS_URDU = frozenset({"جو", "پنجاب"})
 # "ZZ" (an ISO 3166 user-assigned code) marks international guides - FAO, WHO - written for no
 # one country: searched by default, but not as authoritative as a Punjab production plan.
 INTERNATIONAL = "ZZ"
@@ -108,8 +117,10 @@ class EmptyQuery(ValueError):
 
 
 def query_terms(query: str) -> list[str]:
+    """The words searched for: normalised (normalize_urdu, as Urdu passages are indexed),
+    filler words dropped, each once, at most MAX_TERMS."""
     seen: list[str] = []
-    for word in WORD.findall(query.lower()):
+    for word in WORD.findall(normalize_urdu(query).lower()):
         if word in URDU_STOPWORDS or word in ENGLISH_STOPWORDS or (word.isascii() and len(word) < 2):
             continue
         if word not in seen:
@@ -257,11 +268,37 @@ def is_urdu_script(s: str) -> bool:
     return bool(letters) and sum("\u0600" <= ch <= "\u06ff" for ch in letters) / len(letters) > 0.3
 
 
-def urdu_keywords(queries: Sequence[str]) -> list[str]:
-    """Urdu words for the backup full-text search over Urdu passages, beyond the Urdu
-    phrasings themselves. The hook for the glossary (contract section 2: crop, topic and
-    term names in Urdu, from code, never from the model); none yet."""
-    return []
+def urdu_keywords(crops: Sequence[str], topics: Sequence[str]) -> list[str]:
+    """Urdu keywords for the backup full-text search over Urdu passages, from the glossary
+    (contracts sections 2 and 5: code, never the model): the Urdu names of the topics found
+    in the question, then of its crops. None without a topic - a crop name alone ranks every
+    passage of the crop alike. An ambiguous word (AMBIGUOUS_URDU) only with a crop, since
+    the keyword search is then kept to that crop's passages."""
+    glossary = load_glossary()
+    topics = [t for t in topics if t in glossary.topics and t != kb_topics.GENERAL]
+    if not topics:
+        return []
+    forms = [*(f for t in topics for f in glossary.topics[t].get("ur", ())),
+             *(f for c in crops for f in glossary.crops.get(c, {}).get("ur", ()))]
+    out: list[str] = []
+    for form in forms:
+        form = " ".join(kb_topics.words_of(form))
+        if form and form not in out and (crops or form not in AMBIGUOUS_URDU):
+            out.append(form)
+    return out
+
+
+def keyword_query(keywords: Sequence[str]) -> list[str]:
+    """Keywords as to_tsquery terms: a word as itself, a phrase as its words in a row
+    ("وقت <-> کاشت"), so "سفارش کردہ اقسام" does not match every "سفارش" in the corpus.
+    Letters and digits only (WORD), so the terms are valid tsquery syntax."""
+    terms: list[str] = []
+    for keyword in keywords:
+        words = WORD.findall(normalize_urdu(keyword).lower())
+        term = " <-> ".join(words)
+        if term and term not in terms:
+            terms.append(term)
+    return terms[:MAX_TERMS]
 
 
 def authority(country: str) -> str:
@@ -362,9 +399,13 @@ def _grouped(conn: Connection, queries: list[str], where: str, params: dict, nam
                     for ws in (query_terms(q) for q in english) if ws]
         textual += [_text_ranked(conn, ws, ur_where, params, CANDIDATES)
                     for ws in (query_terms(q) for q in urdu) if ws]
-        backup = query_terms(" ".join(urdu_keywords(queries)))
+        # The glossary's Urdu for the topics and crops the question names, within the crop's
+        # passages when it names one: this reaches the Urdu plans from an English question.
+        topics = _unique(t for q in queries for t in kb_topics.topics_in(q))
+        backup = keyword_query(urdu_keywords(asked, topics))
         if backup:
-            textual.append(_text_ranked(conn, backup, ur_where, params, CANDIDATES))
+            kw_where = f"{ur_where} AND c.crops && CAST(:asked AS text[])" if asked else ur_where
+            textual.append(_text_ranked(conn, backup, kw_where, {**params, "asked": asked}, CANDIDATES))
 
     rankings = {"text": textual, "vector": vector, "hybrid": textual + vector + by_crop}[used]
     rankings = [r for r in rankings if r]
@@ -462,8 +503,8 @@ def _fuse(*rankings: list[str]) -> list[tuple[str, float]]:
 
 def _text_ranked(conn: Connection, terms: list[str], where: str, params: dict,
                  k: int) -> list[tuple[str, float]]:
-    # Terms are letters and digits only (WORD), so joining them with | is valid
-    # to_tsquery syntax; they still travel as a bound parameter.
+    # Terms are letters and digits only (WORD), or such words joined by <-> (keyword_query),
+    # so joining them with | is valid to_tsquery syntax; they still travel as a bound parameter.
     rows = conn.execute(text(f"""
         WITH q AS (SELECT to_tsquery('english', :expr) || to_tsquery('simple', :expr) AS query)
         SELECT c.id, ts_rank(c.tsv, q.query, 1) AS score

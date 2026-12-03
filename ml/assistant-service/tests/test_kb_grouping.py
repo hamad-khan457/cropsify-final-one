@@ -180,10 +180,6 @@ def test_the_flag_is_off_unless_set_to_one(monkeypatch):
     assert twins_enabled() is True
 
 
-def test_the_glossary_hook_adds_no_urdu_keywords_yet():
-    assert kb_search.urdu_keywords(["wheat sowing time", "گندم کی کاشت"]) == []
-
-
 # --------------------------------------------------------------------------- #
 # The loader's twin checks (read_corpus, no database)
 # --------------------------------------------------------------------------- #

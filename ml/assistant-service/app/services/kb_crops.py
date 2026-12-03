@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import re
 
+from app.text_tools import normalize_urdu
+
 ALIASES: dict[str, tuple[str, ...]] = {
     "wheat": ("wheat", "gandum", "gundum", "گندم"),
     "rice_basmati": ("rice", "paddy", "basmati", "chawal", "chaawal", "dhaan", "dhan", "munji",
@@ -50,7 +52,7 @@ _PHRASES: list[tuple[tuple[str, ...], str]] = sorted(
 
 def detect(query: str) -> list[str]:
     """Crop ids named in the question, in the order they first appear."""
-    words = _WORD.findall(query.lower())
+    words = _WORD.findall(normalize_urdu(query).lower())
     taken = [False] * len(words)
     found: list[tuple[int, str]] = []
     for phrase, crop in _PHRASES:

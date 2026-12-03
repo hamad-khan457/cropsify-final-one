@@ -31,6 +31,10 @@ citation of a twin is a citation of the original page. Every record carries
 twin_group_id (the original's id), is_translation, translation_model, verified and topics.
 A translation whose numbers do not match the Urdu is held back until a person reviews it.
 
+Topics (contracts section 6) are tagged by keyword rules on each passage's headings, or
+its first lines where they name none (ml/assistant-service/app/services/kb_topics.py);
+a twin gets its original's. --topic-table prints the crop x topic passage counts.
+
 Pest-control rows keep their chemical status in the text itself: a chemical the source
 names but nobody has checked against Pakistan's registrations is said to be unchecked,
 and a blocked one is said to be blocked - so an LLM reading the passage cannot lift a
@@ -60,6 +64,10 @@ import pymupdf
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
+# Topic tags come from the assistant's own rules (app/services/kb_topics.py, pure Python over
+# data/glossary.json), so the build and the search tag alike.
+sys.path.insert(0, str(ROOT / "ml" / "assistant-service"))
+from app.services import kb_topics  # noqa: E402
 SOURCES = HERE / "kb_sources.json"
 SRC_DIR = ROOT / "ml" / "agentic Ai" / "knowledge"
 # Sources with no readable page (scans, glyph-coded Urdu) are kept apart in this subfolder
@@ -649,21 +657,25 @@ def with_twins(records: list[dict], translations: dict[str, dict]) -> tuple[list
     Held back (and counted): a translation whose numbers do not match the Urdu and that no
     person has reviewed (`numbers_match` false and `reviewed` not true) - a wrong dose or
     date in English is worse than no English; one whose passage is gone, is not Urdu, is in
-    another document, or (when the record carries the Urdu text's content_hash) has changed
-    since it was translated; and an empty one.
+    another document, or whose content_hash (required) is not the Urdu text's any more; and
+    an empty one.
+
+    Every passage gets its topics (kb_topics.passage_topics, from its headings); a twin
+    gets its original's, so the two rows of a group always agree.
     """
     stats = {"twins": 0, "reviewed": 0, "numbers_held": 0, "stale": [], "urdu": 0}
     by_id = {r["id"]: r for r in records}
     for pid, rec in translations.items():
         original = by_id.get(pid)
         if (original is None or original["lang"] != "ur" or rec.get("doc_id") != original["document"]
-                or ("content_hash" in rec and rec["content_hash"] != original["content_hash"])):
+                or rec.get("content_hash") != original["content_hash"]):
             stats["stale"].append(pid)
     stale = set(stats["stale"])
     out = []
     for r in records:
+        topics = kb_topics.passage_topics(r["section"], r["content"])
         out.append({**r, "twin_group_id": r["id"], "is_translation": False, "translation_model": None,
-                    "verified": False, "topics": []})
+                    "verified": False, "topics": topics})
         if r["lang"] == "ur":
             stats["urdu"] += 1
         rec = translations.get(r["id"])
@@ -693,7 +705,7 @@ def with_twins(records: list[dict], translations: dict[str, dict]) -> tuple[list
             "is_translation": True,
             "translation_model": rec.get("model"),
             "verified": reviewed,
-            "topics": [],
+            "topics": topics,
         })
         stats["twins"] += 1
         stats["reviewed"] += reviewed
@@ -708,7 +720,8 @@ DOC_FIELDS = ("slug", "title", "title_ur", "publisher", "country", "region", "la
 REASONS = ("image", "garbled", "excluded")
 
 
-def build(src_dir: Path, out_dir: Path, translations_dir: Path = TRANSLATIONS_DIR) -> None:
+def build(src_dir: Path, out_dir: Path,
+          translations_dir: Path = TRANSLATIONS_DIR) -> tuple[list[dict], list[dict]]:
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     patterns = crop_patterns()
     entries = sources["documents"] + sources["tables"] + sources.get("datasets", [])
@@ -795,6 +808,7 @@ def build(src_dir: Path, out_dir: Path, translations_dir: Path = TRANSLATIONS_DI
     got = sum(r[2] or 0 for r in report)
     print(f"{len(documents)} sources, {len(originals)} chunks + {twins['twins']} English twins; "
           f"{got}/{pages} PDF pages indexed ({got / pages:.0%}) -> {out_dir}")
+    return documents, records
 
 
 def coverage(report, records, twins: dict | None = None) -> str:
@@ -844,16 +858,43 @@ def coverage(report, records, twins: dict | None = None) -> str:
     return "\n".join(lines)
 
 
+def topic_table(records: list[dict], documents: list[dict], countries=("PK", "ZZ")) -> str:
+    """Markdown: for each crop, how many passages carry each topic - original passages of the
+    sources searched by default (Pakistani and international), one count per crop tag. A
+    passage tagged with two crops or two topics counts in each cell; "passages" is the row's
+    distinct passage count. Shows where a crop's guidance has no passage on a topic."""
+    country = {d["slug"]: d["country"] for d in documents}
+    topics = list(kb_topics._phrases()) + [kb_topics.GENERAL]
+    cells: dict[str, Counter] = {}
+    for r in records:
+        if r["is_translation"] or country.get(r["document"]) not in countries:
+            continue
+        for crop in r["crops"]:
+            row = cells.setdefault(crop, Counter())
+            row["passages"] += 1
+            row.update(r["topics"])
+    lines = ["| crop | passages | " + " | ".join(topics) + " |",
+             "|---|---:|" + "---:|" * len(topics)]
+    for crop in sorted(cells, key=lambda c: (-cells[c]["passages"], c)):
+        row = cells[crop]
+        lines.append(f"| {crop} | {row['passages']} | " + " | ".join(str(row[t]) for t in topics) + " |")
+    return "\n".join(lines) + "\n"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--src", type=Path, default=SRC_DIR, help="folder holding the source files")
     ap.add_argument("--out", type=Path, default=OUT_DIR, help="output folder")
     ap.add_argument("--translations", type=Path, default=TRANSLATIONS_DIR,
                     help="folder of English translation records (*.jsonl); missing = no twins")
+    ap.add_argument("--topic-table", action="store_true",
+                    help="after building, print the crop x topic passage counts (Markdown)")
     args = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     pymupdf.TOOLS.mupdf_display_errors(False)
-    build(args.src, args.out, args.translations)
+    documents, records = build(args.src, args.out, args.translations)
+    if args.topic_table:
+        print(topic_table(records, documents))
 
 
 if __name__ == "__main__":
