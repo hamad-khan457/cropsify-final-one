@@ -222,7 +222,15 @@ search(conn, query, *, rewrites=None, crops=None, ...,   # crops stays a HARD fi
   logged. Citation markers [n] and list numbering are not numbers.
 - All models failed (C5): `done` carries the top passages as short cited extracts and a `warnings` entry, not an
   `error` event. The SSE event names and `KnowledgeAnswer` fields stay; fields may only be added.
-- `LlmError` gains `status: int | None` (the provider's HTTP status), so scripts need not parse log lines.
+- `LlmError` gains `provider_status: int | None` (the provider's HTTP status), `detail` and `link`, so scripts need
+  not parse log lines. (`status` already means the status the API answers with - the router's HTTP code and the SSE
+  `error` event's `status` - so it keeps that meaning.)
+
+As built (C3-C5, merged at 3ba7f48): `v2_search_kwargs` leaves `is_broad` out when false and passes `hypothetical`
+only when `ASSISTANT_USE_HYDE=1`; topics and is_broad still go with a photo scan's hard `crops`. The number check is
+answer-level: a number counts as supported when any cited passage (Urdu or English text, or its citation label) has
+it, not necessarily the passage cited next to it. The "no pesticide advice for a healthy photo" rule is prompt-only.
+`Citation` gains `translated: bool`, an added field the Node API may show. Broad answers get 1,800 tokens / 450 words.
 
 As built (B5-B7, merged at 5abcc84): `search` itself adds the crops named in the question and its rewrites to
 `prefer_crops` (with `kb_crops.ALSO`), so no caller can reintroduce the Gate 1 regression; `decomposition=` and

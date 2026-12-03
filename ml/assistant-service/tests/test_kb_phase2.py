@@ -320,8 +320,10 @@ def test_v2_kwargs_come_from_the_service_when_it_has_them(monkeypatch):
     monkeypatch.setattr(answer, "v2_search_kwargs",
                         lambda u, question, scan: {"prefer_crops": ["x"], "rewrites": [u["en"], "extra"]},
                         raising=False)
+    # is_broad and the hypothetical are always passed: --hyde switches HyDE per run.
     assert ev.v2_kwargs("q", {"en": "E", "crop": None, "topics": [], "is_broad": False}) == {
-        "prefer_crops": ["x"], "rewrites": ["E", "extra"]}
+        "prefer_crops": ["x"], "rewrites": ["E", "extra"], "is_broad": False, "hypothetical": None}
+    assert ev.v2_kwargs("q", {"en": "E", "crop": None, "topics": [], "is_broad": True}, "hyp")["hypothetical"] == "hyp"
 
 
 def test_topic_coverage_counts_topics_with_a_gold_passage_in_the_first_eight():

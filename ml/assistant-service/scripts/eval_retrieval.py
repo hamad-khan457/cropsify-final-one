@@ -212,6 +212,11 @@ def v2_kwargs(question: str, understood: dict, hypothetical: str = "") -> dict:
     u = {**understood, "hypothetical": hypothetical or ""}
     if hasattr(answer, "v2_search_kwargs"):
         kwargs = dict(answer.v2_search_kwargs(u, question, None))
+        # The service leaves out is_broad when false and passes the hypothetical only when
+        # ASSISTANT_USE_HYDE is on in its own environment; the evaluation switches HyDE per
+        # run (--hyde), and search() uses the passage only when HyDE is on, so pass it always.
+        kwargs.setdefault("is_broad", bool(u.get("is_broad")))
+        kwargs["hypothetical"] = u["hypothetical"] or None
     else:
         crop = u.get("crop")
         prefer = kb_search.preferred_crops([crop] if crop else [], [question, u["en"]])
