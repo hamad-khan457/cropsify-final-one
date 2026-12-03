@@ -112,6 +112,135 @@ def twins_enabled() -> bool:
     return os.getenv(TWINS_FLAG, "0").strip() == "1"
 
 
+# Phase 2 (contracts section 12): decomposition of broad questions, HyDE.
+DECOMPOSITION_FLAG = "ASSISTANT_USE_DECOMPOSITION"
+HYDE_FLAG = "ASSISTANT_USE_HYDE"
+FULL_GUIDE = ("varieties", "sowing_time", "seed_rate", "land_preparation", "fertilizer", "irrigation",
+              "weeds", "pests", "diseases", "harvest")
+MAX_BROAD = 8         # results of a decomposed broad question, one per topic
+SUB_LIMIT = 6         # how deep each topic's sub-search looks for its best passage
+
+
+def decomposition_enabled() -> bool:
+    return os.getenv(DECOMPOSITION_FLAG, "0").strip() == "1"
+
+
+def hyde_enabled() -> bool:
+    return os.getenv(HYDE_FLAG, "0").strip() == "1"
+
+
+@dataclass(frozen=True)
+class Boost:
+    """The extra rankings of section 12: topic-tagged passages (of the crops in play), and
+    the HyDE passage's meaning ranking. Empty fields add nothing."""
+    topics: list[str]
+    crops: list[str]
+    hypothetical: str = ""
+
+
+def preferred_crops(prefer: Sequence[str], queries: Sequence[str]) -> list[str]:
+    """The soft crop preference: the crops given (the model's crop) together with the crops
+    the question and its rewrites name, each with the crops that share its guides (rice).
+    The model's crop alone never narrows the search: "What crop should I sow after rice?"
+    understood as crop = wheat still keeps rice's passages (the Gate 1 regression)."""
+    out: list[str] = []
+    for crop in [*prefer, *(c for q in queries for c in kb_crops.detect(q))]:
+        for c in (crop, *kb_crops.ALSO.get(crop, ())):
+            if c not in out:
+                out.append(c)
+    return out
+
+
+def boost_topics(topics: Sequence[str] | None) -> list[str]:
+    """The topic ids worth a ranking: known ones (section 6), not "general"."""
+    known = load_glossary().topics
+    return _unique(t for t in topics or () if t in known and t != kb_topics.GENERAL)
+
+
+def topic_query(topic: str, crops: Sequence[str]) -> str:
+    """The English phrasing of one topic of a broad question: "wheat sowing time"."""
+    glossary = load_glossary()
+    children = {x for p in crops if p in kb_crops.ALSO for x in kb_crops.ALSO[p]}
+    names = _unique(kb_crops.ALIASES[c][0] if c in kb_crops.ALIASES
+                    else (glossary.crops.get(c, {}).get("en") or [c.replace("_", " ")])[0]
+                    for c in crops if c not in children)
+    topic_en = (glossary.topics.get(topic, {}).get("en") or [topic.replace("_", " ")])[0]
+    return " ".join([*names, topic_en])
+
+
+def merge_topic_results(per_topic: Sequence[tuple[str, dict]], max_results: int = MAX_BROAD) -> list[dict]:
+    """A broad question's results: in the order of the topics, the best result of each
+    topic's sub-search that is tagged with that topic and not already taken, with its
+    `topic`; a topic with no such result is left out. At most max_results."""
+    results: list[dict] = []
+    seen: set[str] = set()
+    for topic, sub in per_topic:
+        if len(results) >= max_results:
+            break
+        for r in sub.get("results") or []:
+            if r["id"] not in seen and topic in (r.get("topics") or []):
+                results.append({**r, "topic": topic})
+                seen.add(r["id"])
+                break
+    return results
+
+
+def _boost_rankings(conn: Connection, queries: Sequence[str], where: str, params: dict, used: str,
+                    boost: Boost | None) -> tuple[str, list[list[tuple[str, float]]]]:
+    """The extra rankings for `boost`. The topic ranking is the question's meaning within
+    the topic-tagged passages of the crops in play (in text mode, its words there); HyDE
+    compares the hypothetical passage with every allowed passage, in memory."""
+    if boost is None or not (boost.topics or boost.hypothetical):
+        return used, []
+    extra: list[list[tuple[str, float]]] = []
+    tparams = {**params, "boost_topics": boost.topics, "boost_crops": boost.crops}
+    twhere = f"{where} AND c.topics && CAST(:boost_topics AS text[])"
+    if boost.crops:
+        twhere += " AND c.crops && CAST(:boost_crops AS text[])"
+    if used != "text":
+        try:
+            if boost.topics:
+                tagged = _candidate_ids(conn, twhere, tparams)
+                if tagged:
+                    extra.append(kb_embed.ranked(conn, queries[0], tagged, CANDIDATES, min_similarity=-1.0))
+            if boost.hypothetical:
+                extra.append(kb_embed.ranked(conn, boost.hypothetical, _candidate_ids(conn, where, params),
+                                             CANDIDATES))
+            return used, extra
+        except kb_embed.EmbeddingsUnavailable:
+            used, extra = "text", []
+    if boost.topics:
+        words = _unique(w for q in queries for w in query_terms(q))[:MAX_TERMS]
+        if words:
+            extra.append(_text_ranked(conn, words, twhere, tparams, CANDIDATES))
+    return used, extra
+
+
+def _decomposed(conn: Connection, query: str, queries: list[str], terms: list[str],
+                topics: Sequence[str] | None, *, crops, lang, doc_types, countries, mode, twins,
+                prefer_crops, hypothetical, hyde) -> dict:
+    """A broad question as one sub-search per topic (B6): the given topics, else the
+    full-guide order; each sub-search adds "<crop> <topic>" as a phrasing and boosts the
+    topic's passages; merge_topic_results keeps the best of each."""
+    order = boost_topics(topics) or list(FULL_GUIDE)
+    in_play = list(crops or preferred_crops(prefer_crops or [], queries))
+    per_topic = []
+    for topic in order:
+        sub = search(conn, query, rewrites=[*queries[1:], topic_query(topic, in_play)], crops=crops,
+                     lang=lang, doc_types=doc_types, countries=countries, mode=mode, limit=SUB_LIMIT,
+                     twins=twins, prefer_crops=prefer_crops, topics=[topic], is_broad=False,
+                     hypothetical=hypothetical, hyde=hyde)
+        per_topic.append((topic, sub))
+    results = merge_topic_results(per_topic)
+    warnings = _unique(w for _, sub in per_topic for w in sub["warnings"] if w != NO_MATCH_WARNING)
+    if not results:
+        warnings.insert(0, NO_MATCH_WARNING)
+    first = per_topic[0][1] if per_topic else {}
+    return {"query": query, "rewrites": queries[1:], "terms": terms,
+            "crops_named": first.get("crops_named", []), "mode": first.get("mode", mode),
+            "results": results, "warnings": warnings}
+
+
 class EmptyQuery(ValueError):
     """The question has no searchable word left once filler words are dropped."""
 
@@ -146,10 +275,23 @@ def _filters(crops, lang, doc_types, countries) -> tuple[str, dict]:
 def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
            crops: list[str] | None = None, lang: str | None = None,
            doc_types: list[str] | None = None, countries: list[str] = DEFAULT_COUNTRIES,
-           mode: str = "hybrid", limit: int = 6, twins: bool | None = None) -> dict:
+           mode: str = "hybrid", limit: int = 6, twins: bool | None = None,
+           prefer_crops: list[str] | None = None, topics: list[str] | None = None,
+           is_broad: bool = False, hypothetical: str | None = None,
+           decomposition: bool | None = None, hyde: bool | None = None) -> dict:
     """Passages for the question. `rewrites` are other phrasings of it (the gateway's
     English and Urdu rewrite): each is searched like the question and every ranking fused.
-    `twins` overrides the ASSISTANT_USE_TWINS flag (None: the flag decides)."""
+    `twins`, `decomposition` and `hyde` override their flags (None: the flag decides).
+
+    Contracts section 12, all optional; without them the search is what it was:
+    - `crops` stays a hard filter. `prefer_crops` is soft: the passages of those crops, of
+      the crops the question itself names, and passages with no crop tag (preferred_crops).
+    - `topics` adds a ranking of the passages tagged with them (not for a broad question).
+    - `is_broad` with ASSISTANT_USE_DECOMPOSITION: one sub-search per topic, the best
+      passage of each, in the full-guide order, at most MAX_BROAD, each with its `topic`.
+    - `hypothetical` (HyDE) with ASSISTANT_USE_HYDE: one more meaning ranking, made from
+      the model's hypothetical passage. It is compared in memory only: never in a query
+      sent to the database, never in the response."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     queries = _unique([query, *(r.strip() for r in rewrites or [] if r.strip())])
@@ -157,13 +299,25 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
     terms = _unique(w for ws in query_words for w in ws)[:MAX_TERMS]
     if not terms:
         raise EmptyQuery("the question has no searchable words")
+    if is_broad and (decomposition_enabled() if decomposition is None else decomposition):
+        return _decomposed(conn, query, queries, terms, topics, crops=crops, lang=lang, doc_types=doc_types,
+                           countries=countries, mode=mode, twins=twins, prefer_crops=prefer_crops,
+                           hypothetical=hypothetical, hyde=hyde)
     where, params = _filters(crops, lang, doc_types, list(countries))
 
     # Crops the question names, when the caller did not filter by crop: hybrid adds a
     # ranking of the question's meaning within those crops' passages only.
     named = [] if crops else _unique(c for q in queries for c in kb_crops.detect(q))
+    if prefer_crops is not None and not crops:
+        named = preferred_crops(prefer_crops, queries)
+        if named:
+            where += " AND (c.crops && CAST(:prefer AS text[]) OR cardinality(c.crops) = 0)"
+            params = {**params, "prefer": named}
+    boost = Boost(topics=[] if is_broad else boost_topics(topics), crops=list(crops or named),
+                  hypothetical=(hypothetical or "").strip()
+                  if (hyde_enabled() if hyde is None else hyde) else "")
     if twins_enabled() if twins is None else twins:
-        found = _grouped(conn, queries, where, params, named, list(crops or named), mode, limit)
+        found = _grouped(conn, queries, where, params, named, list(crops or named), mode, limit, boost)
         return _response(conn, query, queries, terms, named, crops, countries, *found)
     # Without twins, search exactly as before they existed: translations are not searched.
     where += " AND NOT c.is_translation"
@@ -188,7 +342,8 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
                if used != "vector" else [])
 
     rankings = {"text": textual, "vector": vector, "hybrid": textual + vector + by_crop}[used]
-    rankings = [r for r in rankings if r]
+    used, extra = _boost_rankings(conn, queries, where, params, used, boost)
+    rankings = [r for r in rankings + extra if r]
     if len(rankings) == 1:
         order = rankings[0]                       # one list: keep its own score
     else:
@@ -371,7 +526,7 @@ def _best_similarity(rankings: Sequence[Sequence[tuple[str, float]]]) -> dict[st
 
 
 def _grouped(conn: Connection, queries: list[str], where: str, params: dict, named: list[str],
-             asked: list[str], mode: str, limit: int) -> tuple:
+             asked: list[str], mode: str, limit: int, boost: "Boost | None" = None) -> tuple:
     """Search with twin groups. Returns what _response takes after `countries`."""
     english = [q for q in queries if not is_urdu_script(q)]
     urdu = [q for q in queries if is_urdu_script(q)]
@@ -408,7 +563,8 @@ def _grouped(conn: Connection, queries: list[str], where: str, params: dict, nam
             textual.append(_text_ranked(conn, backup, kw_where, {**params, "asked": asked}, CANDIDATES))
 
     rankings = {"text": textual, "vector": vector, "hybrid": textual + vector + by_crop}[used]
-    rankings = [r for r in rankings if r]
+    used, extra = _boost_rankings(conn, english or queries, where, params, used, boost)
+    rankings = [r for r in rankings + extra if r]
     group_of, docs = _group_info(conn, {i for r in rankings for i, _ in r})
     order = cap_per_document(fuse_groups(rankings, group_of), docs, asked, limit)
     originals, twins = _group_rows(conn, [g for g, _ in order])

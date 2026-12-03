@@ -644,6 +644,81 @@ def test_vectors_made_from_other_text_are_never_taken(kb, corpus, encoder, tmp_p
 
 
 # --------------------------------------------------------------------------- #
+# Phase 2 (contracts section 12): crop preference, topics, decomposition, HyDE
+# --------------------------------------------------------------------------- #
+
+ROTATION_DOC = _doc("pk-agro-rotation", doc_type="rotation_rules")
+ROTATION = _chunk("pk-agro-rotation", 1, "Crop rotation after rice: follow with berseem or a pulse; "
+                  "do not follow with rice again.", section="Rice: crop rotation",
+                  crops=["rice_basmati", "rice_coarse", "berseem"])
+TAGGED = [{**c, "topics": {"pk-wheat-guide:0001": ["pests"], "pk-wheat-guide:0002": ["sowing_time"],
+                           "ur-wheat-plan:0001": ["sowing_time"]}.get(c["id"], [])} for c in CHUNKS]
+
+
+@pytest.fixture()
+def phase2(kb, corpus, tmp_path):
+    """The corpus with topic tags and a rice rotation passage (not tagged wheat); the plain corpus after."""
+    load(kb, write_corpus(tmp_path / "phase2", docs=DOCS + [ROTATION_DOC], chunks=TAGGED + [ROTATION]))
+    try:
+        yield
+    finally:
+        load(kb, corpus)
+
+
+@pytest.mark.parametrize("twins", [False, True])
+def test_the_models_crop_does_not_hide_the_crop_the_question_names(kb, phase2, twins):
+    # Gate 1 regression: "What crop should I sow after rice?" understood as crop = wheat.
+    question = "What crop should I sow after rice?"
+    with kb.connect() as conn:
+        soft = kb_search.search(conn, question, prefer_crops=["wheat"], mode="text", twins=twins)
+        hard = kb_search.search(conn, question, crops=["wheat"], mode="text", twins=twins)
+    assert "pk-agro-rotation:0001" in [r["id"] for r in soft["results"]]
+    assert "pk-agro-rotation:0001" not in [r["id"] for r in hard["results"]]     # what the hard filter did
+
+
+def test_the_crop_preference_keeps_untagged_passages_and_drops_other_crops(kb, phase2):
+    with kb.connect() as conn:
+        plain = [r["id"] for r in kb_search.search(conn, "compost heap aphids", mode="text")["results"]]
+        cotton = [r["id"] for r in kb_search.search(conn, "compost heap aphids", mode="text",
+                                                    prefer_crops=["cotton"])["results"]]
+    assert "pk-wheat-guide:0001" in plain and "pk-wheat-guide:0001" not in cotton
+    assert "zz-compost-guide:0001" in cotton                     # no crop tag: always eligible
+
+
+def test_topics_lift_the_passages_tagged_with_them(kb, phase2):
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "wheat", mode="text", prefer_crops=["wheat"], topics=["sowing_time"])
+    assert body["results"][0]["id"] == "pk-wheat-guide:0002"
+    assert body["results"][0]["topics"] == ["sowing_time"]
+
+
+def test_a_broad_question_returns_one_passage_per_topic_in_guide_order(kb, phase2):
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "complete guide to growing wheat", prefer_crops=["wheat"],
+                                is_broad=True, decomposition=True, mode="text")
+    assert [(r["id"], r["topic"]) for r in body["results"]] == [
+        ("pk-wheat-guide:0002", "sowing_time"), ("pk-wheat-guide:0001", "pests")]
+    with kb.connect() as conn:
+        flat = kb_search.search(conn, "complete guide to growing wheat", prefer_crops=["wheat"],
+                                is_broad=True, decomposition=False, mode="text")
+    assert all("topic" not in r for r in flat["results"])
+
+
+def test_the_hypothetical_passage_is_never_stored_or_returned(kb, phase2):
+    secret = "HYPOTHETICAL-9d2e: wheat in Punjab is sown from 1 to 20 November"
+    before = last_audit_id(kb)
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "When should wheat be sown?", prefer_crops=["wheat"],
+                                hypothetical=secret, hyde=True, twins=True)
+    assert body["results"] and secret not in json.dumps(body, ensure_ascii=False)
+    assert audit_rows_since(kb, before) == []
+    with kb.connect() as conn:
+        stored = conn.scalar(select(func.count()).select_from(t.kb_chunks)
+                             .where(t.kb_chunks.c.content.contains("HYPOTHETICAL-9d2e")))
+    assert stored == 0
+
+
+# --------------------------------------------------------------------------- #
 # The real build - no database
 # --------------------------------------------------------------------------- #
 

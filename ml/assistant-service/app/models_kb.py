@@ -76,6 +76,8 @@ class KbHit(BaseModel):
     urdu_text: str | None = Field(None, description="The passage in Urdu, when the original is Urdu.")
     english_text: str | None = Field(None, description=(
         "The passage in English: the original's text, or its twin's translation; null if neither."))
+    topic: str | None = Field(None, description=(
+        "For a broad question searched topic by topic: the topic this passage answers."))
 
 
 class KbSearchResponse(BaseModel):

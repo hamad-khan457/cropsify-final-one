@@ -33,6 +33,17 @@ run asks again. A question with no understanding yet is searched as asked, and c
 
 --twins on|off passes search(twins=...) explicitly (English twins, contracts section 7);
 without it the ASSISTANT_USE_TWINS flag decides, and the report says which applied.
+--decomposition on|off and --hyde on|off do the same for ASSISTANT_USE_DECOMPOSITION and
+ASSISTANT_USE_HYDE (contracts section 12). With --live-rewrites-v2 each question is searched
+with the section 12 arguments (v2_kwargs: answer.v2_search_kwargs once the service has it):
+prefer_crops, topics, is_broad and, with --hyde on, the hypothetical passage - kept in its
+own file beside the cache (CACHE stem + .hyde.jsonl), never in the cache. The cache keeps
+the model that wrote each rewrite.
+
+Broad questions ("broad": true in questions.jsonl) carry "topic_gold": topic -> passage ids.
+Their topic coverage - the share of those topics with a gold passage in the first 8 results -
+is reported apart ("broad"). Without a v2 understanding, a broad question's label stands in
+for the model's is_broad.
 
 --only PREFIX... keeps the answerable questions whose id starts with one of the prefixes
 (Gate 1: --only wheat rice agro-wheat agro-after-rice); off-topic questions always run.
@@ -46,7 +57,8 @@ whether the passage was reached through its Urdu text or through its English twi
 --compare OLD NEW reads two --out files and lists, per mode and question, what changed:
 the strict and lenient rank and the top 5 ids. It needs no database.
 
-    python scripts/eval_retrieval.py [--modes text vector hybrid] [--twins on|off] [--only P ...]
+    python scripts/eval_retrieval.py [--modes text vector hybrid] [--twins on|off]
+        [--decomposition on|off] [--hyde on|off] [--only P ...]
         [--rewrites FILE | --live-rewrites CACHE | --live-rewrites-v2 CACHE] [--gold FILE] [--out FILE]
     python scripts/eval_retrieval.py --compare OLD.json NEW.json
 """
@@ -67,7 +79,8 @@ from app.services import kb_embed, kb_search  # noqa: E402
 
 QUESTIONS = ROOT / "data" / "eval" / "questions.jsonl"
 K_RECALL, K_MRR = 5, 10
-V2_FIELDS = ("en", "crop", "topics", "is_broad")     # never `hypothetical`
+V2_FIELDS = ("en", "crop", "topics", "is_broad", "model")   # never `hypothetical`
+BROAD_K = 8           # a broad question's topic coverage is measured in its first 8 results (MAX_BROAD)
 
 
 def read_questions(path: Path) -> list[dict]:
@@ -120,20 +133,35 @@ def live_rewrites(questions: list[dict], cache: Path) -> dict[str, list[str] | N
 
 
 def cacheable_v2(understood: dict) -> dict:
-    """What the v2 cache keeps of an understanding: never the hypothetical passage."""
+    """What the v2 cache keeps of an understanding (with the model that wrote it): never
+    the hypothetical passage."""
     return {k: understood[k] for k in V2_FIELDS if k in understood}
 
 
-def live_rewrites_v2(questions: list[dict], cache: Path, understand=None) -> dict[str, dict]:
-    """Rewrite v2 for each question, cached in `cache`: {id: understanding}. A failed call
-    (LlmError: stop here; None, unusable JSON: go on) is not written, so it is asked again."""
+def hypotheticals_file(cache: Path) -> Path:
+    """Where --hyde on keeps the hypothetical passages: beside the cache, never in it."""
+    return cache.with_name(cache.stem + ".hyde.jsonl")
+
+
+def live_rewrites_v2(questions: list[dict], cache: Path, understand=None,
+                     keep_hypothetical: bool = False) -> tuple[dict[str, dict], dict[str, str]]:
+    """Rewrite v2 for each question, cached in `cache`: ({id: understanding}, {id: hypothetical}).
+
+    A failed call (LlmError: stop here; None, unusable JSON: go on) is not written, so it is
+    asked again. The hypothetical passages are kept only with keep_hypothetical (--hyde on),
+    in their own file (hypotheticals_file); a question cached before without one is asked
+    again for it."""
     from app.services import answer, llm
     understand = understand or answer.understand_or_raise
     done = {r["id"]: r["understood"] for r in read_questions(cache)} if cache.exists() else {}
+    side = hypotheticals_file(cache)
+    hyps = ({r["id"]: r["hypothetical"] for r in read_questions(side)}
+            if keep_hypothetical and side.exists() else {})
     unusable = []
-    with cache.open("a", encoding="utf-8") as fh:
+    with cache.open("a", encoding="utf-8") as fh, \
+            (side.open("a", encoding="utf-8") if keep_hypothetical else _Null()) as hfh:
         for q in questions:
-            if q["id"] in done:
+            if q["id"] in done and (not keep_hypothetical or q["id"] in hyps):
                 continue
             try:
                 understood = understand(q["question"], [], None)
@@ -143,39 +171,86 @@ def live_rewrites_v2(questions: list[dict], cache: Path, understand=None) -> dic
             if not understood:
                 unusable.append(q["id"])
                 continue
-            done[q["id"]] = cacheable_v2(understood)
-            fh.write(json.dumps({"id": q["id"], "understood": done[q["id"]]}, ensure_ascii=False) + "\n")
-            fh.flush()
+            if q["id"] not in done:
+                done[q["id"]] = cacheable_v2(understood)
+                fh.write(json.dumps({"id": q["id"], "understood": done[q["id"]]}, ensure_ascii=False) + "\n")
+                fh.flush()
+            if keep_hypothetical:
+                hyps[q["id"]] = understood.get("hypothetical") or ""
+                hfh.write(json.dumps({"id": q["id"], "hypothetical": hyps[q["id"]]}, ensure_ascii=False) + "\n")
+                hfh.flush()
     if unusable:
         print(f"rewrite v2 gave no usable JSON for {', '.join(unusable)} (not cached)", file=sys.stderr)
     missing = [q["id"] for q in questions if q["id"] not in done]
     if missing:
         print(f"{len(missing)} questions have no v2 rewrite yet and are searched as asked "
               "(run again later)", file=sys.stderr)
-    return done
+    return done, hyps
 
 
-def v2_arguments(understood: dict[str, dict]) -> tuple[dict[str, list[str]], dict[str, list[str] | None]]:
-    """Per question: search's rewrites and crops filter, exactly as the service makes them."""
+class _Null:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def write(self, _):
+        pass
+
+    def flush(self):
+        pass
+
+
+def v2_kwargs(question: str, understood: dict, hypothetical: str = "") -> dict:
+    """search()'s arguments for one understood question, as the service makes them
+    (contracts section 12): answer.v2_search_kwargs when it exists, else the same built here -
+    the English query as a rewrite; prefer_crops = the model's crop (with the crops sharing its
+    guides) and the crops the question and the English query name; topics; is_broad;
+    hypothetical."""
     from app.services import answer
-    rewrites, crops = {}, {}
-    for qid, u in understood.items():
-        rewrites[qid], crops[qid] = answer.v2_search_args(u)
-    return rewrites, crops
+    u = {**understood, "hypothetical": hypothetical or ""}
+    if hasattr(answer, "v2_search_kwargs"):
+        kwargs = dict(answer.v2_search_kwargs(u, question, None))
+    else:
+        crop = u.get("crop")
+        prefer = kb_search.preferred_crops([crop] if crop else [], [question, u["en"]])
+        kwargs = {"prefer_crops": prefer, "topics": list(u.get("topics") or []),
+                  "is_broad": bool(u.get("is_broad")), "hypothetical": u["hypothetical"] or None}
+    kwargs.setdefault("rewrites", [u["en"]])
+    return kwargs
+
+
+def v2_arguments(understood: dict[str, dict], questions: list[dict],
+                 hypotheticals: dict[str, str] | None = None) -> dict[str, dict]:
+    """Per question id: search's keyword arguments from its v2 understanding."""
+    text = {q["id"]: q["question"] for q in questions}
+    return {qid: v2_kwargs(text[qid], u, (hypotheticals or {}).get(qid, ""))
+            for qid, u in understood.items() if qid in text}
+
+
+def topic_coverage(results: list[dict], topic_gold: dict[str, list[str]], k: int = BROAD_K) -> float:
+    """Share of a broad question's topics with a gold passage among the first k results."""
+    ids = {r["id"] for r in results[:k]}
+    return round(sum(1 for gold in topic_gold.values() if ids & set(gold)) / len(topic_gold), 3)
 
 
 def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] | None = None,
         gold: dict[str, list[str]] | None = None, crops: dict[str, list[str] | None] | None = None,
-        twins: bool | None = None) -> dict:
+        twins: bool | None = None, kwargs: dict[str, dict] | None = None,
+        decomposition: bool | None = None, hyde: bool | None = None) -> dict:
     rows = []
     for q in questions:
+        args = {"rewrites": (rewrites or {}).get(q["id"]), "crops": (crops or {}).get(q["id"]) or None}
+        if kwargs is not None and q["id"] in kwargs:
+            args.update(kwargs[q["id"]])
+        elif q.get("broad"):
+            args["is_broad"] = True          # no understanding: the question's label stands in for it
         started = time.perf_counter()
         try:
             body = kb_search.search(conn, q["question"], mode=mode, limit=K_MRR,
-                                    rewrites=(rewrites or {}).get(q["id"]),
-                                    crops=(crops or {}).get(q["id"]) or None,
                                     countries=q.get("countries", list(kb_search.DEFAULT_COUNTRIES)),
-                                    twins=twins)
+                                    twins=twins, decomposition=decomposition, hyde=hyde, **args)
             results, used = body["results"], body["mode"]
         except kb_search.EmptyQuery:
             results, used = [], mode
@@ -185,12 +260,26 @@ def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] |
                "rank": rank, "found": len(results), "ms": ms, "mode_used": used,
                "top": [r["citation"]["document"] for r in results[:3]],
                "top_ids": [r["id"] for r in results[:5]]}
-        if rewrites is not None:
-            row["rewritten"] = q["id"] in rewrites
+        if rewrites is not None or kwargs is not None:
+            row["rewritten"] = q["id"] in (kwargs if kwargs is not None else rewrites)
         if gold is not None and q["id"] in gold:
             row["strict_rank"] = first_gold(results, set(gold[q["id"]]))
+        if q.get("topic_gold"):
+            row["topic_coverage"] = topic_coverage(results, q["topic_gold"])
+            row["topics_found"] = [r.get("topic") for r in results[:BROAD_K]]
         rows.append(row)
-    return {"mode": mode, "rows": rows, "summary": summarise(rows), "refusal": refusal(rows)}
+    return {"mode": mode, "rows": rows, "summary": summarise(rows), "refusal": refusal(rows),
+            "coverage": coverage(rows)}
+
+
+def coverage(rows: list[dict]) -> dict:
+    """Broad questions: mean topic coverage, and each question's."""
+    broad = [r for r in rows if "topic_coverage" in r]
+    if not broad:
+        return {"questions": 0}
+    return {"questions": len(broad),
+            "topic_coverage": round(sum(r["topic_coverage"] for r in broad) / len(broad), 3),
+            "by_question": {r["id"]: r["topic_coverage"] for r in broad}}
 
 
 def summarise(rows: list[dict]) -> dict:
@@ -270,6 +359,8 @@ def compare(old: dict, new: dict) -> list[str]:
                     verdict = ("gained @5" if _at5(b) and not _at5(a) else
                                "LOST @5" if _at5(a) and not _at5(b) else "moved")
                     notes.append(f"{label} {a or '-'} -> {b or '-'} ({verdict})")
+            if o.get("topic_coverage") != r.get("topic_coverage") and "topic_coverage" in r:
+                notes.append(f"topic coverage {o.get('topic_coverage', '-')} -> {r['topic_coverage']}")
             if not r["answerable"] and bool(o["found"]) != bool(r["found"]):
                 notes.append("now declined" if not r["found"] else "no longer declined")
             if o.get("top_ids") != r.get("top_ids"):
@@ -301,6 +392,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="run rewrite v2 (contracts section 5), caching it in this JSONL file")
     parser.add_argument("--twins", choices=("on", "off"),
                         help="search with or without English twins (default: ASSISTANT_USE_TWINS)")
+    parser.add_argument("--decomposition", choices=("on", "off"),
+                        help="broad questions topic by topic (default: ASSISTANT_USE_DECOMPOSITION)")
+    parser.add_argument("--hyde", choices=("on", "off"),
+                        help="add the v2 hypothetical passage as a meaning ranking (default: ASSISTANT_USE_HYDE)")
     parser.add_argument("--only", nargs="+", metavar="PREFIX",
                         help="only answerable questions whose id starts with one of these")
     parser.add_argument("--gold", type=Path, help="JSON {question id: [passage ids]} for the strict metric")
@@ -317,21 +412,34 @@ def main(argv: list[str] | None = None) -> int:
 
     questions = select_questions(read_questions(args.questions), args.only)
     twins = None if args.twins is None else args.twins == "on"
-    crops = None
+    decomposition = None if args.decomposition is None else args.decomposition == "on"
+    hyde = None if args.hyde is None else args.hyde == "on"
+    hyde_on = kb_search.hyde_enabled() if hyde is None else hyde
+    crops = kwargs = None
     rewrites = ({r["id"]: [r["en"], r["ur"]] for r in read_questions(args.rewrites)}
                 if args.rewrites else None)
     if args.live_rewrites:
         rewrites = live_rewrites(questions, args.live_rewrites)
     if args.live_rewrites_v2:
-        rewrites, crops = v2_arguments(live_rewrites_v2(questions, args.live_rewrites_v2))
+        understood, hypotheticals = live_rewrites_v2(questions, args.live_rewrites_v2,
+                                                     keep_hypothetical=hyde_on)
+        kwargs = v2_arguments(understood, questions, hypotheticals)
+    elif hyde_on:
+        print("--hyde has no effect without --live-rewrites-v2: only rewrite v2 writes a hypothetical",
+              file=sys.stderr)
     gold = json.loads(args.gold.read_text(encoding="utf-8")) if args.gold else None
     report: dict = {"questions": len(questions), "only": args.only,
                     "rewrites": str(args.rewrites or args.live_rewrites or args.live_rewrites_v2 or "") or None,
                     "rewrite_version": "v2" if args.live_rewrites_v2 else ("v1" if rewrites is not None else None),
                     "twins": kb_search.twins_enabled() if twins is None else twins,
                     "twins_from": "flag" if twins is None else "--twins",
+                    "decomposition": kb_search.decomposition_enabled() if decomposition is None else decomposition,
+                    "hyde": hyde_on,
+                    "rewrite_models": sorted({u.get("model") or "?" for u in understood.values()})
+                    if args.live_rewrites_v2 else None,
                     "gold": str(args.gold) if args.gold else None, "modes": {}}
-    print(f"{len(questions)} questions; twins {'on' if report['twins'] else 'off'} ({report['twins_from']})"
+    print(f"{len(questions)} questions; twins {'on' if report['twins'] else 'off'} ({report['twins_from']}); "
+          f"decomposition {'on' if report['decomposition'] else 'off'}; hyde {'on' if hyde_on else 'off'}"
           + (f"; rewrites {report['rewrite_version']}" if report["rewrite_version"] else ""))
     with get_engine().connect() as conn:
         if args.sweep:
@@ -342,7 +450,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{row['floor']:.2f}   {row['recall@5']:.3f}     {row['rejected']:.3f}")
             print()
         for mode in args.modes:
-            result = run(conn, questions, mode, rewrites, gold, crops, twins)
+            result = run(conn, questions, mode, rewrites, gold, crops, twins, kwargs, decomposition, hyde)
             report["modes"][mode] = result
             used = {r["mode_used"] for r in result["rows"]}
             print(f"== {mode}" + (f" (ran as {', '.join(sorted(used))})" if used != {mode} else ""))
@@ -353,6 +461,10 @@ def main(argv: list[str] | None = None) -> int:
             if ref["questions"]:
                 print(f"  refusal   declined {ref['declined']}/{ref['questions']}"
                       + (f" (found passages: {', '.join(ref['answered'])})" if ref["answered"] else ""))
+            cov = result["coverage"]
+            if cov["questions"]:
+                print(f"  broad     topic coverage {cov['topic_coverage']} over {cov['questions']} questions: "
+                      + ", ".join(f"{k} {v}" for k, v in cov["by_question"].items()))
             if args.show_misses:
                 for r in result["rows"]:
                     if r["answerable"] and not (r["rank"] and r["rank"] <= K_RECALL):
