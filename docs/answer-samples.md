@@ -557,3 +557,18 @@ Agar aapko mazeed maloomat chahiye ya koi aur sawal ho toh apne ilaqay ke agricu
 
 Sources: [1] Production plan for wheat 2023-24, p. 3 (translated from Urdu); [2] Production plan for wheat 2023-24, p. 10 (translated from Urdu); [3] Production plan for wheat 2023-24, p. 7 (translated from Urdu)
 
+
+## Re-run after the Gate 2 fixes (commit 39aec8a)
+
+Same 32 questions, with the fixes (crop preference as a boost, the question's own crop wins, number check never
+empties an answer) and Gemini first for the rewrite as in production. **28 good, 4 partial, 0 failed.**
+
+| # | Before | After |
+|---|---|---|
+| 10 healthy-wheat photo | FAILED (introduction only) | **good**: "no spray needed" and the wheat plan's care (land, seed rate, irrigation) |
+| 17 کماد کی کاشت کب کریں | FAILED (read as maize, declined) | **good**: spring planting 15 February - 31 March |
+| 15 دھان کی پنیری کب منتقل کریں | partial (Sindh/KP only) | **good**: coarse varieties 20 June - 7 July, nursery 25-35 days old (Punjab plan) |
+| 14, 21, 31 | rewrite said "pink sandfly", "scorching", "sorghum" | rewrite says "pink bollworm", "gram blight", "pearl millet" |
+| 11 saline soil | FAILED (filtered out) | partial: the barley passage is reachable now, but the answer hedges (an FAO-based source) |
+| 31 bajra | good | partial: correct, but Gemini's stream stopped mid-sentence |
+| 7, 27 | partial | partial (rotation data is thin; the sugarcane timing answer stays vague in Roman Urdu) |
