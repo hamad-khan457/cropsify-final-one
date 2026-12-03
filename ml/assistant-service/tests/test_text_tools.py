@@ -274,6 +274,16 @@ def test_numbers_match_fails(source, translation, missing, extra):
     assert bool(details["extra"]) == extra, details
 
 
+def test_numbers_match_catches_a_dropped_single_bag():
+    """ایک بوری is a dose: it may be "1 bag", "one bag" or "a bag", but not left out."""
+    source = "ایک بوری ڈی اے پی + آدھی بوری ایس او پی"
+    for one in ("1 bag", "one bag", "a bag"):
+        assert numbers_match(source, f"{one} DAP + half a bag SOP")[0], one
+    ok, details = numbers_match(source, "DAP + half a bag SOP")
+    assert not ok and details["missing"] == ["1 bag (ایک بوری)"]
+    assert numbers_match("بوری", "a bag")[0]        # an article is never an extra number
+
+
 # ── glossary ──────────────────────────────────────────────────────────────────
 
 def test_glossary_crop_ids_equal_the_crop_list():

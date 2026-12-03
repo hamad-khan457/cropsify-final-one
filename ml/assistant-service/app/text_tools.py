@@ -108,6 +108,8 @@ _PART = {"چوتھائی": 0.25, "تہائی": 1 / 3, "quarter": 0.25, "quarters
 _TIMES = {"once": 1, "twice": 2, "thrice": 3}
 _NOT_HUNDRED_AFTER = {"کر", "جاتی", "جاتے", "جاتا", "جائیں", "گئے", "گیا", "گئی"}   # سو کر = having slept
 _SOFT_WORDS = {"ایک", "one", "once"}   # "a/an": a lone one of these is not a quantity
+# ... unless it counts one of these: ایک بوری یوریا is a dose, and dropping it must be caught.
+_QUANTITY_UNITS = {"kg", "g", "mg", "bag", "maund", "ton", "ml", "l", "inch", "ft", "cm", "mm", "ppm", "%", "rs"}
 
 _UR_MONTHS = {"جنوری": 1, "فروری": 2, "مارچ": 3, "اپریل": 4, "مئی": 5, "مئ": 5, "جون": 6,
               "جولائی": 7, "جولائ": 7, "اگست": 8, "ستمبر": 9, "اکتوبر": 10, "نومبر": 11, "دسمبر": 12}
@@ -210,6 +212,7 @@ class _Num:
     unit: str | None = None
     high: float | None = None   # set for a range
     ordinal_hi: bool = False
+    article: bool = False       # "a bag": may stand for "1 bag", is never a number of its own
 
 
 @dataclass
@@ -522,7 +525,7 @@ def _unit_at(toks: list[_Tok], j: int, value: float) -> tuple[str | None, int]:
 def _attach(toks: list[_Tok], seq: list) -> None:
     """Give each number its date (a month next to it) or its unit."""
     for idx, item in enumerate(seq):
-        if not isinstance(item, _Num):
+        if not isinstance(item, _Num) or item.article:
             continue
         day_like = item.scale == 1.0 and item.value == int(item.value) and 1 <= item.value <= 31
         nxt = seq[idx + 1] if idx + 1 < len(seq) else None
@@ -571,7 +574,8 @@ def _ranges(seq: list) -> list:
     while k < len(seq):
         a = seq[k]
         b = seq[k + 2] if k + 2 < len(seq) else None
-        if not (isinstance(a, _Num) and isinstance(b, _Num) and _is_connector(seq, k + 1, a)):
+        if not (isinstance(a, _Num) and isinstance(b, _Num) and not a.article and not b.article
+                and _is_connector(seq, k + 1, a)):
             out.append(a)
             k += 1
             continue
@@ -619,7 +623,8 @@ def _text_of(text: str, toks: list[_Tok], start: int, end: int) -> str:
     return text[toks[start].start:toks[end - 1].end]
 
 
-def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, bool]]:
+def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, bool, bool]]:
+    """(span, soft, article) in text order. Soft: may be on one side only. Article: "a bag"."""
     if lang not in ("en", "ur"):
         raise ValueError(f"lang must be 'en' or 'ur', not {lang!r}")
     norm = normalize_urdu(text)
@@ -642,6 +647,15 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
                             unit="times", word_only=t.low == "once"))
             i += 1
             continue
+        # not in "half a bag", "three quarters of a bag": that "a" belongs to the fraction
+        of = bool(seq) and isinstance(seq[-1], _Tok) and seq[-1].low == "of"
+        after_number = bool(seq) and isinstance(seq[-2 if of and len(seq) > 1 else -1], _Num)
+        if t.kind == "word" and t.low in ("a", "an") and not after_number:
+            unit, after = _unit_at(toks, i + 1, 1.0)
+            if unit in _QUANTITY_UNITS:
+                seq.append(_Num(value=1.0, start=i, end=after, count=1.0, unit=unit, article=True))
+                i = after
+                continue
         num = _read_number(toks, i)
         if num is not None:
             seq.append(num)
@@ -663,23 +677,23 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
            and not (isinstance(item, _Month) and item.used)]
     seq = _ranges(seq)
 
-    out: list[tuple[NumberSpan, bool]] = []
+    out: list[tuple[int, NumberSpan, bool, bool]] = []
     for item in seq:
         if isinstance(item, _Month) and not item.used:
-            out.append((item.start, NumberSpan(0.0, 0.0, f"month:{item.month}", toks[item.start].text), False))
+            out.append((item.start, NumberSpan(0.0, 0.0, f"month:{item.month}", toks[item.start].text), False, False))
         if not isinstance(item, _Num):
             continue
         is_date = bool(item.unit and item.unit.startswith("month:"))
         if (item.ordinal or item.ordinal_hi) and not is_date:
             continue                               # "1st irrigation": an ordinal, not a quantity
         high = item.value if item.high is None else item.high
-        soft = item.word_only and item.high is None and item.value == 1 and not is_date \
-            and toks[item.start].low in _SOFT_WORDS
+        soft = item.article or (item.word_only and item.high is None and item.value == 1 and not is_date
+                                and item.unit not in _QUANTITY_UNITS and toks[item.start].low in _SOFT_WORDS)
         span = NumberSpan(round(item.value, 6), round(high, 6), item.unit,
                           _text_of(norm, toks, item.start, item.end))
-        out.append((item.start, span, soft))
+        out.append((item.start, span, soft, item.article))
     out.sort(key=lambda r: r[0])
-    return [(span, soft) for _, span, soft in out]
+    return [(span, soft, article) for _, span, soft, article in out]
 
 
 def extract_numbers(text: str, lang: str, *, skip_names: bool = True) -> list[NumberSpan]:
@@ -689,7 +703,7 @@ def extract_numbers(text: str, lang: str, *, skip_names: bool = True) -> list[Nu
     ("1st irrigation"), and with skip_names the number in a variety name (عروج-22, Urooj-22,
     Faisalabad 2008 - from the glossary and any Word-NN label).
     """
-    return [span for span, _ in _spans(text, lang, skip_names)]
+    return [span for span, _, article in _spans(text, lang, skip_names) if not article]
 
 
 def _close(a: float, b: float) -> bool:
@@ -733,14 +747,15 @@ def numbers_match(source_text: str, translated_text: str) -> tuple[bool, dict]:
     True when every number of the source is in the translation (same value or range; the unit is
     compared when both sides have one) and the translation adds no number the source lacks. A range
     may be written as its two ends ("1 November to 20 November" = "1-20 November"). A lone "one" /
-    ایک / "once" may appear on one side only ("an important crop" for ایک اہم فصل).
+    ایک / "once" may appear on one side only ("an important crop" for ایک اہم فصل) unless it counts a
+    quantity: ایک بوری must be "1 bag", "one bag" or "a bag".
     details = {"missing": [...], "extra": [...], "matched": n}.
     """
     source = _spans(source_text, "ur", True)
     target = _spans(translated_text, "en", True)
-    src = [s for s, _ in source]
-    tgt = [t for t, _ in target]
-    missing = [_describe(s) for s, soft in source if not soft and not _covered(s, tgt)]
-    extra = [_describe(t) for t, soft in target if not soft and not _covered(t, src)]
+    src = [s for s, _, _ in source]
+    tgt = [t for t, _, _ in target]
+    missing = [_describe(s) for s, soft, _ in source if not soft and not _covered(s, tgt)]
+    extra = [_describe(t) for t, soft, _ in target if not soft and not _covered(t, src)]
     matched = sum(1 for s in src if _covered(s, tgt))
     return (not missing and not extra), {"missing": missing, "extra": extra, "matched": matched}
