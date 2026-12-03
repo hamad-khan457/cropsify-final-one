@@ -338,7 +338,8 @@ def test_v2_the_models_crop_never_narrows_the_search_alone(bare_client, v2):
                                                   topics=["general"]))
     ask(bare_client, question="What crop should I sow after rice?")
     assert v2["crops"] == [[]]
-    assert v2["kwargs"] == [{"prefer_crops": ["rice_basmati", "rice_coarse", "wheat"]}]
+    # Gate 2: the crop the question names wins over the model's (rice, not wheat).
+    assert v2["kwargs"] == [{"prefer_crops": ["rice_basmati", "rice_coarse"]}]
 
 
 def test_v2_never_lets_the_hypothetical_passage_out(bare_client, v2, monkeypatch):
@@ -576,11 +577,22 @@ def test_a_wrong_number_is_regenerated_with_a_stricter_instruction(bare_client, 
 
 
 def test_a_number_still_wrong_is_dropped_with_a_warning(bare_client, checked):
-    answers(checked, "Use certified seed [1]. Sow 60 kg per acre [1].")
+    keep = ("Use certified seed of a recommended variety, bought from a registered dealer, and clean and "
+            "grade it well before sowing [1].")
+    answers(checked, keep + " Sow 60 kg per acre [1].")
     done = ask_checked(bare_client)
     assert len(checked["llm"]) == 2
-    assert done["content"] == "Use certified seed [1]."
+    assert done["content"] == keep
     assert prompts.NUMBERS_REMOVED_WARNING in done["warnings"]
+
+
+def test_dropping_most_of_an_answer_keeps_it_with_a_visible_warning(bare_client, checked):
+    # Gate 2: the healthy-photo answer was cut down to its introduction.
+    text = "Here is the care [1]: sow 60 kg per acre, irrigate after 25 days and add 3 bags of urea [1]."
+    answers(checked, text)
+    done = ask_checked(bare_client)
+    assert done["content"] == text
+    assert prompts.NUMBERS_UNCHECKED_WARNING in done["warnings"]
 
 
 def test_an_answer_that_is_all_wrong_numbers_is_kept_with_a_visible_warning(bare_client, checked):
@@ -629,3 +641,21 @@ def test_when_every_model_fails_and_nothing_was_found_the_helpline_is_given(bare
     done = sse(bare_client.post(KNOWLEDGE, headers=AUTH, json={"question": "x?", "lang": "roman_ur"}))[-1][1]
     assert done["content"] == prompts.NO_EXTRACTS["roman_ur"] and done["citations"] == []
     assert prompts.MODELS_FAILED_WARNING in done["warnings"]
+
+
+def test_an_answer_that_cites_nothing_is_checked_against_every_passage_shown(bare_client, checked):
+    # Gate 2: an uncited answer had an empty source, so every number counted as made up.
+    answers(checked, "Keep the wheat seed rate at 50 kg per acre.")
+    done = ask_checked(bare_client)
+    assert done["content"] == "Keep the wheat seed rate at 50 kg per acre."
+    assert prompts.NUMBERS_REMOVED_WARNING not in done["warnings"]
+    assert prompts.NUMBERS_UNCHECKED_WARNING not in done["warnings"]
+
+
+def test_v2_the_crop_the_question_names_beats_the_models_reading(bare_client, v2):
+    # Gate 2: the model read کماد (sugarcane) as maize.
+    respond(v2, "Answer [1].", rewrite=understood(en="maize sowing time", crop="maize", topics=["sowing_time"]))
+    ask(bare_client, question="کماد کی کاشت کب کریں؟", lang="ur")
+    assert v2["kwargs"][0]["prefer_crops"] == ["sugarcane"]
+    rewrite_system = v2["llm"][0][0][0]["content"]
+    assert "names the crop sugarcane" in rewrite_system

@@ -328,7 +328,7 @@ _URDU_SCRIPT = re.compile("[" + "".join(f"{chr(a)}-{chr(b)}" for a, b in (
     (0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))) + "]")
 
 
-def rewrite_prompt_v2(*, crop_ids, crop_hint: str | None = None) -> str:
+def rewrite_prompt_v2(*, crop_ids, crop_hint: str | None = None, named_crop: str | None = None) -> str:
     """The system prompt of the v2 rewrite. `crop_ids` are the ids of data/crops.json."""
     lines = [
         "You read a Pakistani farmer's latest message so an agriculture knowledge base can be searched. "
@@ -348,7 +348,12 @@ def rewrite_prompt_v2(*, crop_ids, crop_hint: str | None = None) -> str:
         'Use the earlier messages to resolve references ("and its fertilizer?" after a wheat question is about '
         "wheat fertilizer). Do not answer the question.",
     ]
-    if crop_hint:
+    if named_crop:
+        # The glossary found the crop in the message itself (کماد is sugarcane): the model has
+        # read Urdu crop names wrongly before (Gate 2: کماد as "maize", باجرہ as "sorghum").
+        lines.append(f"The farmer's message names the crop {named_crop}: crop must be {named_crop}, and en must "
+                     f"be about {named_crop.replace('_', ' ')}.")
+    elif crop_hint:
         lines.append(f"The conversation's crop so far is {crop_hint}: use it only when neither the message nor "
                      "the earlier messages name a crop.")
     return "\n".join(lines)

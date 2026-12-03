@@ -103,21 +103,22 @@ def db(monkeypatch):
 # B5: the soft crop preference
 # --------------------------------------------------------------------------- #
 
-def test_the_models_crop_alone_never_narrows_the_search():
-    # Gate 1: "What crop should I sow after rice?" understood as crop = wheat dropped the rice
-    # rotation passage under a hard filter. The preference keeps the crops the question names.
-    prefer = kb_search.preferred_crops(["wheat"], ["What crop should I sow after rice?", "crop after rice"])
-    assert set(prefer) == {"wheat", "rice_basmati", "rice_coarse"}
-    assert kb_search.preferred_crops(["rice_basmati"], ["nursery"]) == ["rice_basmati", "rice_coarse"]
+def test_the_crop_the_question_names_wins_over_the_models():
+    # Gate 1: "What crop should I sow after rice?" understood as crop = wheat. Gate 2: کماد
+    # (sugarcane) understood as maize. The farmer's own words decide when they name a crop.
+    assert kb_search.preferred_crops(["wheat"], ["What crop should I sow after rice?", "crop after wheat"]) ==         ["rice_basmati", "rice_coarse"]
+    assert kb_search.preferred_crops(["maize"], ["کماد کی کاشت کب کریں؟", "maize sowing time"]) == ["sugarcane"]
+    assert kb_search.preferred_crops(["sorghum"], ["bajra kab kasht karna chahiye", "sorghum"]) == ["pearl_millet"]
+    # A question that names no crop: the model's crop and the rewrites' crops.
+    assert kb_search.preferred_crops(["rice_basmati"], ["nursery", "wheat nursery"]) ==         ["rice_basmati", "rice_coarse", "wheat"]
     assert kb_search.preferred_crops([], ["compost heap"]) == []
 
 
 def test_the_rice_rotation_question_keeps_rice_passages_with_crop_wheat(db):
     body = kb_search.search(NoDatabase(), "What crop should I sow after rice?",
                             rewrites=["crop to sow after rice"], prefer_crops=["wheat"], twins=True)
-    sent = [p for _, w, p in db.sql if "prefer" in p]
-    assert sent and all(set(p["prefer"]) >= {"wheat", "rice_basmati", "rice_coarse"} for p in sent)
-    assert any("c.crops && CAST(:prefer AS text[]) OR cardinality(c.crops) = 0" in w for w in db.wheres())
+    # A boost, never a filter (Gate 2: the saline-soil question lost barley to a filter).
+    assert not any(":prefer" in w or "cardinality(c.crops)" in w for w in db.wheres())
     assert "rot:0001" in [r["id"] for r in body["results"]]
 
 
@@ -311,7 +312,7 @@ def test_v2_kwargs_prefer_the_crops_the_question_names_too():
     kwargs = ev.v2_kwargs("What crop should I sow after rice?",
                           {"en": "crop to sow after rice", "crop": "wheat", "topics": [], "is_broad": False},
                           "hyp")
-    assert set(kwargs["prefer_crops"]) == {"wheat", "rice_basmati", "rice_coarse"}
+    assert set(kwargs["prefer_crops"]) == {"rice_basmati", "rice_coarse"}   # the question's crop wins (Gate 2)
     assert kwargs["rewrites"] == ["crop to sow after rice"] and kwargs["hypothetical"] == "hyp"
 
 

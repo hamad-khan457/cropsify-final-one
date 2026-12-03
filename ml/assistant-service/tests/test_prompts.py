@@ -189,3 +189,9 @@ def test_the_v2_prompt_lists_the_ids_and_forbids_urdu():
     assert "never Urdu script" in text and "crop so far is cotton" in text
     assert "crop so far" not in p.rewrite_prompt_v2(crop_ids=CROPS)
     assert set(p.FULL_GUIDE_ORDER) <= set(p.TOPICS)
+
+
+def test_the_v2_rewrite_is_told_the_crop_the_message_names():
+    text = p.rewrite_prompt_v2(crop_ids=["wheat", "sugarcane"], crop_hint="wheat", named_crop="sugarcane")
+    assert "crop must be sugarcane" in text and "en must be about sugarcane" in text
+    assert "crop so far is wheat" not in text            # the named crop replaces the hint

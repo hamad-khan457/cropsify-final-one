@@ -676,13 +676,15 @@ def test_the_models_crop_does_not_hide_the_crop_the_question_names(kb, phase2, t
     assert "pk-agro-rotation:0001" not in [r["id"] for r in hard["results"]]     # what the hard filter did
 
 
-def test_the_crop_preference_keeps_untagged_passages_and_drops_other_crops(kb, phase2):
+def test_the_crop_preference_leans_but_never_drops_other_crops(kb, phase2):
+    # Gate 2: as a filter it dropped the barley passage that answers "a crop for saline soil
+    # where wheat fails". A preference may reorder; every passage stays eligible.
     with kb.connect() as conn:
         plain = [r["id"] for r in kb_search.search(conn, "compost heap aphids", mode="text")["results"]]
         cotton = [r["id"] for r in kb_search.search(conn, "compost heap aphids", mode="text",
                                                     prefer_crops=["cotton"])["results"]]
-    assert "pk-wheat-guide:0001" in plain and "pk-wheat-guide:0001" not in cotton
-    assert "zz-compost-guide:0001" in cotton                     # no crop tag: always eligible
+    assert "pk-wheat-guide:0001" in plain and "pk-wheat-guide:0001" in cotton
+    assert "zz-compost-guide:0001" in cotton
 
 
 def test_topics_lift_the_passages_tagged_with_them(kb, phase2):

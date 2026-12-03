@@ -36,6 +36,7 @@ PASSAGES = 6
 BROAD_PASSAGES = 8         # a broad question: the best passage of each topic (contracts section 12)
 ANSWER_MAX_TOKENS = 1200   # a full step-by-step guide runs past the default 700
 BROAD_MAX_TOKENS = 1800
+KEEP_AFTER_DROP = 0.5      # the number check drops sentences only while at least half the answer stays
 REWRITE_HISTORY = 4
 REWRITE_V2_MAX_TOKENS = 400   # the query, ids and a two- or three-sentence hypothetical passage
 
@@ -67,7 +68,8 @@ def _rewrite_messages(system: str, question: str, history: list[dict]) -> list[d
             {"role": "user", "content": question}]
 
 
-def understand_or_raise(question: str, history: list[dict], crop_hint: str | None) -> dict | None:
+def understand_or_raise(question: str, history: list[dict], crop_hint: str | None,
+                        named_crop: str | None = None) -> dict | None:
     """Rewrite v2: {"en", "crop", "topics", "is_broad", "hypothetical"} for this turn, validated
     (prompts.parse_rewrite_v2). Unusable JSON is asked for once more, then None (search the
     question as asked); a model that cannot be reached raises llm.LlmError.
@@ -76,7 +78,8 @@ def understand_or_raise(question: str, history: list[dict], crop_hint: str | Non
     prompt, the response or anything the Node API stores. `model` is the provider:model
     that understood it (for the evaluation cache; the search does not use it)."""
     ids = crop_ids()
-    messages = _rewrite_messages(prompts.rewrite_prompt_v2(crop_ids=ids, crop_hint=crop_hint), question, history)
+    messages = _rewrite_messages(prompts.rewrite_prompt_v2(crop_ids=ids, crop_hint=crop_hint, named_crop=named_crop),
+                                 question, history)
     for attempt in (1, 2):
         out = llm.chat(messages, purpose="rewrite", as_json=True, max_tokens=REWRITE_V2_MAX_TOKENS,
                        temperature=0)
@@ -89,10 +92,11 @@ def understand_or_raise(question: str, history: list[dict], crop_hint: str | Non
     return None
 
 
-def understand(question: str, history: list[dict], crop_hint: str | None) -> dict | None:
+def understand(question: str, history: list[dict], crop_hint: str | None,
+               named_crop: str | None = None) -> dict | None:
     """Rewrite v2, or None if the call fails or its JSON stays unusable."""
     try:
-        return understand_or_raise(question, history, crop_hint)
+        return understand_or_raise(question, history, crop_hint, named_crop)
     except llm.LlmError as err:
         log.error("rewrite v2 failed, searching the question as asked: %s", err)
         return None
@@ -103,9 +107,9 @@ def v2_search_kwargs(understood: dict, question: str, scan_crops: list[str] | No
 
     - rewrites: the English query (the search adds the glossary's Urdu keywords itself);
     - a photo scan's crops: the hard `crops` filter;
-    - otherwise prefer_crops, a soft preference: the crops named in the question or its
-      English rewrite, and the model's crop with those sharing its guides (rice) - the
-      model's crop alone never narrows the search ("what to sow after rice?" -> wheat);
+    - otherwise prefer_crops, a ranking preference (kb_search.preferred_crops): the crops the
+      farmer's question names win; when it names none, the model's crop and the crops its
+      English rewrite names, with those sharing its guides (rice);
     - topics (not "general"), is_broad, and the hypothetical passage only with
       ASSISTANT_USE_HYDE=1."""
     kwargs: dict = {"rewrites": [understood["en"]]}
@@ -113,9 +117,7 @@ def v2_search_kwargs(understood: dict, question: str, scan_crops: list[str] | No
         kwargs["crops"] = list(scan_crops)
     else:
         crop = understood.get("crop")
-        named = [*kb_crops.detect(question), *kb_crops.detect(understood["en"]),
-                 *([crop, *kb_crops.ALSO.get(crop, ())] if crop else [])]
-        prefer = list(dict.fromkeys(named))
+        prefer = kb_search.preferred_crops([crop] if crop else [], [question, understood["en"]])
         if prefer:
             kwargs["prefer_crops"] = prefer
     topics = [t for t in understood.get("topics") or [] if t != prompts.GENERAL_TOPIC]
@@ -205,11 +207,16 @@ class KnowledgeTurn:
 
     def _understand(self, query: str, history: list[dict], hint: str | None,
                     scan_crops: list[str]) -> tuple[list[str] | None, list[str], dict]:
-        understood = understand(query, history, hint)
+        # A crop the farmer's own words name (the glossary reads کماد, gandum, bajra) beats the
+        # model's reading of them; a photo's crop beats both.
+        named = kb_crops.detect(self.req.question)
+        understood = understand(query, history, hint, None if scan_crops else (named[0] if named else None))
         if not understood:
             return None, scan_crops, {}
         if scan_crops:                       # the photo decides the crop; crop_hint only hints
             understood["crop"] = scan_crops[0]
+        elif named and understood.get("crop") not in named:
+            understood["crop"] = named[0]
         kwargs = v2_search_kwargs(understood, self.req.question, scan_crops)
         self._hypothetical = understood.pop("hypothetical", "")
         self.understanding = understood
@@ -268,8 +275,14 @@ class KnowledgeTurn:
 
     def _unsupported(self, text: str) -> list[number_check.Unsupported]:
         cited = prompts.cited_numbers(text, len(self.hits))
-        # The farmer's own numbers ("my 5 acres") are not the model's claims either.
-        source = number_check.source_text([self.hits[n - 1] for n in cited]) + "\n\n" + self.req.question
+        # An answer that cites nothing is checked against everything the model was shown:
+        # with an empty source every number would count as made up (Gate 2, the healthy-photo
+        # answer). The labels of every shown passage go in too, so naming a plan's season
+        # ("2023-24") read from a passage it did not cite is not a false alarm. The farmer's
+        # own numbers ("my 5 acres") are not the model's claims either.
+        checked = [self.hits[n - 1] for n in cited] or self.hits
+        source = "\n\n".join([number_check.source_text(checked),
+                              *(prompts.citation_label(h) for h in self.hits), self.req.question])
         return number_check.unsupported(text, source)
 
     def _checked(self, max_tokens: int) -> tuple[llm.Completion, list[str]]:
@@ -298,7 +311,9 @@ class KnowledgeTurn:
         else:
             final = first
         kept = number_check.drop(final.text, bad)
-        if number_check.has_words(kept):
+        # Dropping is for the odd sentence. When it would take most of the answer, what is left
+        # is an introduction with nothing after it (Gate 2): keep the answer, say it is unchecked.
+        if number_check.has_words(kept) and len(kept) >= KEEP_AFTER_DROP * len(final.text):
             final.text = kept
             return final, [prompts.NUMBERS_REMOVED_WARNING]
         return final, [prompts.NUMBERS_UNCHECKED_WARNING]

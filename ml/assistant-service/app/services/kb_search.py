@@ -139,12 +139,17 @@ class Boost:
 
 
 def preferred_crops(prefer: Sequence[str], queries: Sequence[str]) -> list[str]:
-    """The soft crop preference: the crops given (the model's crop) together with the crops
-    the question and its rewrites name, each with the crops that share its guides (rice).
-    The model's crop alone never narrows the search: "What crop should I sow after rice?"
-    understood as crop = wheat still keeps rice's passages (the Gate 1 regression)."""
+    """The crops the search leans towards, each with the crops that share its guides (rice).
+    `queries[0]` is the farmer's own question: when it names a crop, those crops win over
+    the model's crop and the rewrites' - the model has read کماد (sugarcane) as "maize"
+    (Gate 2). Otherwise the model's crop together with the crops the rewrites name. It is a
+    ranking boost, never a filter (search): "What crop should I sow after rice?" read as
+    crop = wheat still finds rice's passages (Gate 1), and "a crop for saline soil where
+    wheat fails" still finds barley's (Gate 2)."""
     out: list[str] = []
-    for crop in [*prefer, *(c for q in queries for c in kb_crops.detect(q))]:
+    in_question = kb_crops.detect(queries[0]) if queries else []
+    chosen = in_question or [*prefer, *(c for q in queries[1:] for c in kb_crops.detect(q))]
+    for crop in chosen:
         for c in (crop, *kb_crops.ALSO.get(crop, ())):
             if c not in out:
                 out.append(c)
@@ -309,10 +314,9 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
     # ranking of the question's meaning within those crops' passages only.
     named = [] if crops else _unique(c for q in queries for c in kb_crops.detect(q))
     if prefer_crops is not None and not crops:
+        # A boost (the crop-restricted ranking and Boost.crops below), not a filter: a filter
+        # dropped the barley passage that answers "a crop for saline soil where wheat fails".
         named = preferred_crops(prefer_crops, queries)
-        if named:
-            where += " AND (c.crops && CAST(:prefer AS text[]) OR cardinality(c.crops) = 0)"
-            params = {**params, "prefer": named}
     boost = Boost(topics=[] if is_broad else boost_topics(topics), crops=list(crops or named),
                   hypothetical=(hypothetical or "").strip()
                   if (hyde_enabled() if hyde is None else hyde) else "")
