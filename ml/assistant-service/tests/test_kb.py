@@ -46,8 +46,10 @@ def _chunk(doc, seq, content, *, section=None, lang="en", crops=(), meta=None):
 DOCS = [
     _doc("pk-wheat-guide", crops=["wheat"]),
     _doc("in-wheat-manual", country="IN", region="Punjab (India)", doc_type="package_of_practices"),
+    # A Urdu passage is indexed under the Urdu title (kb_embed.index_text), so the English
+    # title's "wheat" does not reach Urdu text.
     _doc("ur-wheat-plan", language="ur", crops=["wheat"], pages_total=5, pages_indexed=1,
-         pages_missing={"image": "2-5"}),
+         pages_missing={"image": "2-5"}, title_ur="گندم کا منصوبہ"),
     _doc("pk-cotton-plan", crops=["cotton"], pages_total=10, pages_indexed=0,
          pages_missing={"garbled": "1-10"}),
     _doc("zz-compost-guide", country="ZZ", region=None, doc_type="soil_guide"),
@@ -177,7 +179,8 @@ def test_shipped_vectors_are_used_and_only_stale_ones_recomputed(kb, corpus, enc
         load(kb, corpus)                            # now no passage has an encoder.name vector
         kb_embed.use_encoder(counting)
         assert load(kb, folder)["embedded"] == len(CHUNKS)
-        assert seen == [kb_embed.PASSAGE_PREFIX + "Sowing time\nWheat is sown from 5 to 20 November."]
+        assert seen == [kb_embed.PASSAGE_PREFIX
+                        + "Pk Wheat Guide | Wheat | Sowing time\nWheat is sown from 5 to 20 November."]
         assert set(_embedding_models(kb).values()) == {encoder.name}
     finally:
         kb_embed.use_encoder(encoder)
@@ -187,7 +190,8 @@ def test_shipped_vectors_are_used_and_only_stale_ones_recomputed(kb, corpus, enc
 def test_the_shipped_vectors_cover_the_committed_build():
     documents, chunks = read_corpus(DATA_DIR)
     shipped = read_precomputed(DATA_DIR, "intfloat/multilingual-e5-small")
-    current = {(r["id"], r["content_hash"]) for rows in chunks.values() for r in rows}
+    # Keyed by the index hash: a vector counts only if it was made from the text indexed now.
+    current = {(r["id"], r["index_hash"]) for rows in chunks.values() for r in rows}
     missing = current - set(shipped)
     assert not missing, (f"{len(missing)} passages have no shipped vector: run "
                          "scripts/load_knowledge_base.py --export-embeddings")
@@ -427,13 +431,14 @@ def test_the_real_model_matches_an_urdu_question_to_english_text(kb, client, cor
             pytest.skip(f"embedding model not available: {exc}")
         load(kb, corpus)
         # "When should I spray if aphids attack wheat?" Alone, e5-small links the Urdu
-        # question to the English wheat passages (above the floor) but ranks them weakly:
-        # aphid 0.807 against compost 0.813. That is why the gateway sends an English
-        # rewrite too, and with it the aphid passage comes first.
+        # question to the English aphid passage (above the floor) but ranks it weakly. With the
+        # index header ("Pk Wheat Guide | Wheat | Aphid control"): aphid 0.811, sowing 0.791
+        # (below the 0.80 floor), compost 0.792; before headers 0.807, 0.814, 0.813. That is
+        # why the gateway sends an English rewrite too, and with it the aphid passage comes first.
         question = "گندم پر سست تیلے کا حملہ ہو تو سپرے کب کریں"
         alone = search(client, query=question, mode="vector", lang="en")
         assert alone["mode"] == "vector"
-        assert {"pk-wheat-guide:0001", "pk-wheat-guide:0002"} <= {r["id"] for r in alone["results"]}
+        assert "pk-wheat-guide:0001" in {r["id"] for r in alone["results"]}
         rewritten = search(client, query=question, rewrites=["when to spray aphids in wheat"])
         assert rewritten["results"][0]["id"] == "pk-wheat-guide:0001", [
             (r["id"], r["match"]) for r in rewritten["results"]]
@@ -558,6 +563,84 @@ def test_with_twins_foreign_guidance_is_still_flagged(kb, twins):
     hit = next(r for r in body["results"] if r["citation"]["document"] == "in-wheat-manual")
     assert hit["authority"] == "foreign" and hit["urdu_text"] is None and hit["english_text"]
     assert any(w.startswith("Results from IN are foreign guidance") for w in body["warnings"])
+
+
+# --------------------------------------------------------------------------- #
+# Indexed text (migration 0003) and the glossary's Urdu keywords
+# --------------------------------------------------------------------------- #
+
+def _indexed_row(kb, chunk_id):
+    c = t.kb_chunks.c
+    with kb.connect() as conn:
+        return conn.execute(select(c.content, c.index_heading, c.index_text, c.index_hash)
+                            .where(c.id == chunk_id)).one()
+
+
+def test_a_passage_is_indexed_with_its_documents_title_crops_and_heading(kb, corpus):
+    english = _indexed_row(kb, "pk-wheat-guide:0001")
+    assert english.content == CHUNKS[0]["content"]                  # stored and cited unchanged
+    assert english.index_text == f"Pk Wheat Guide | Wheat | Aphid control\n{CHUNKS[0]['content']}"
+    assert english.index_heading == "Aphid control"
+    assert english.index_hash == kb_embed.index_hash(english.index_text)
+    urdu = _indexed_row(kb, "ur-wheat-plan:0001")                     # Urdu title and crop name
+    assert urdu.index_text == f"گندم کا منصوبہ | گندم\n{CHUNKS[3]['content']}"
+    assert urdu.content == CHUNKS[3]["content"]
+
+
+def test_a_word_only_in_the_header_finds_the_passage(client, corpus):
+    # The aphid passage never says "wheat"; its document and crop tag do.
+    assert "wheat" not in CHUNKS[0]["content"].lower()
+    ids = [r["id"] for r in search(client, query="wheat", mode="text")["results"]]
+    assert "pk-wheat-guide:0001" in ids
+
+
+def test_urdu_typed_with_arabic_letters_finds_urdu_text(client, corpus):
+    body = search(client, query="كاشت", mode="text")              # Arabic kaf, as some keyboards type it
+    assert body["terms"] == ["کاشت"]
+    assert [r["id"] for r in body["results"]] == ["ur-wheat-plan:0001"]
+
+
+def test_with_twins_an_english_question_reaches_the_urdu_plan_through_glossary_keywords(kb, corpus):
+    question = "When should wheat be sown?"
+    with kb.connect() as conn:
+        without = kb_search.search(conn, question, mode="text", twins=False)
+        grouped = kb_search.search(conn, question, mode="text", twins=True)
+    assert "ur-wheat-plan:0001" not in [r["id"] for r in without["results"]]
+    hit = next(r for r in grouped["results"] if r["id"] == "ur-wheat-plan:0001")
+    assert hit["match"]["text_rank"] is not None
+
+
+def test_a_renamed_document_is_indexed_and_embedded_again(kb, corpus, tmp_path):
+    renamed = [{**d, "title": "Wheat Guide For Punjab"} if d["slug"] == "pk-wheat-guide" else d for d in DOCS]
+    try:
+        result = load(kb, write_corpus(tmp_path / "renamed", docs=renamed))
+        assert result["loaded"] == ["pk-wheat-guide"] and result["embedded"] == 2
+        assert _indexed_row(kb, "pk-wheat-guide:0002").index_text.startswith("Wheat Guide For Punjab | Wheat")
+    finally:
+        load(kb, corpus)
+
+
+def test_vectors_made_from_other_text_are_never_taken(kb, corpus, encoder, tmp_path):
+    # A file from before index headers holds content hashes: it must match no passage.
+    folder = write_corpus(tmp_path / "old-vectors")
+    assert export_embeddings(kb, folder, encoder.name) == len(CHUNKS)
+    with np.load(folder / EMBEDDINGS_FILE, allow_pickle=False) as f:
+        ids, vectors = f["ids"], f["vectors"]
+    content_hash = {c["id"]: c["content_hash"] for c in CHUNKS}
+    np.savez_compressed(folder / EMBEDDINGS_FILE, model=np.array(encoder.name), ids=ids,
+                        hashes=np.array([content_hash[i] for i in ids.tolist()]), vectors=vectors)
+    seen: list[str] = []
+    counting = kb_embed.Encoder(name=encoder.name, min_similarity=encoder.min_similarity,
+                                encode=lambda texts: (seen.extend(texts), encoder.encode(texts))[1])
+    try:
+        kb_embed.use_encoder(fake_encoder("test:another-model"))
+        load(kb, corpus)
+        kb_embed.use_encoder(counting)
+        assert load(kb, folder)["embedded"] == len(CHUNKS)
+        assert len(seen) == len(CHUNKS)                 # every vector from the model, none from the file
+    finally:
+        kb_embed.use_encoder(encoder)
+        load(kb, corpus)
 
 
 # --------------------------------------------------------------------------- #

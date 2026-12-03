@@ -24,10 +24,13 @@ is already audited, so they get no audit row. Without the model the text still l
 search stays full-text, and the next run fills the vectors in.
 
 Embedding all ~4,500 passages takes a CPU a quarter of an hour, so the vectors ship with
-the build: data/knowledge_base/embeddings.npz (ids, content hashes, model, float16
-vectors). A passage whose id and content hash match is taken from it; only the rest
-are embedded. After rebuilding the corpus, refresh the file with --export-embeddings;
-a stale entry is never used, because its hash no longer matches.
+the build: data/knowledge_base/embeddings.npz (ids, index hashes, model, float16
+vectors). What is embedded, and indexed for full text, is a passage's index text
+(kb_embed.index_text: the document title, crop names and heading, then the content), and
+the hash in the file is of that text (index_hash), so a vector made from any other text -
+an older header, a renamed document, plain content as before headers existed - is never
+used. A passage whose id and index hash match is taken from it; only the rest are
+embedded. After rebuilding the corpus, refresh the file with --export-embeddings.
 
     python scripts/load_knowledge_base.py [--dry-run] [--no-embed] [--export-embeddings]
 """
@@ -56,7 +59,7 @@ DOC_COLUMNS = ("title", "title_ur", "publisher", "country", "region", "language"
                "pages_indexed", "pages_missing", "skip_reason")
 CHUNK_COLUMNS = ("id", "seq", "page_start", "page_end", "section", "lang", "crops", "content",
                  "content_hash", "meta", "twin_group_id", "is_translation", "translation_model",
-                 "verified", "topics")
+                 "verified", "topics", "index_heading", "index_text", "index_hash")
 EMBED_BATCH = 256
 EMBEDDINGS_FILE = "embeddings.npz"
 
@@ -82,9 +85,18 @@ def read_corpus(data_dir: Path) -> tuple[list[dict], dict[str, list[dict]]]:
                 raise CorpusError(f"chunks.jsonl line {n}: duplicate id {row['id']!r}")
             seen.add(row["id"])
             chunks[row["document"]].append(_with_twin_defaults(row))
-    for slug, rows in chunks.items():
-        check_twins(slug, rows)
+    for doc in documents:
+        rows = chunks[doc["slug"]]
+        check_twins(doc["slug"], rows)
+        chunks[doc["slug"]] = [_indexed(doc, row) for row in rows]
     return documents, chunks
+
+
+def _indexed(doc: dict, row: dict) -> dict:
+    """The passage with the text it is searched and embedded by, and that text's hash."""
+    text = kb_embed.index_text(doc, row)
+    return {**row, "index_heading": kb_embed.index_heading(row["lang"], row.get("section")),
+            "index_text": text, "index_hash": kb_embed.index_hash(text)}
 
 
 def _with_twin_defaults(row: dict) -> dict:
@@ -120,10 +132,13 @@ def check_twins(slug: str, rows: list[dict]) -> None:
 def _fingerprint(sha256: str, rows) -> tuple:
     # Crop tags count: a rebuild that only retags passages must still reach the table,
     # or the crop filter and the crop boost search with the old tags. So do the twin fields
-    # and topics: a translation reviewed or retagged must reach the table too.
+    # and topics: a translation reviewed or retagged must reach the table too. And the index
+    # hash: a new header (a renamed document, a new title format) must replace the indexed
+    # text and the vector made from it.
     return sha256, sorted((r["id"], r["content_hash"], tuple(sorted(r["crops"])),
                            r["twin_group_id"] or r["id"], bool(r["is_translation"]),
-                           r["translation_model"], bool(r["verified"]), tuple(sorted(r["topics"] or [])))
+                           r["translation_model"], bool(r["verified"]), tuple(sorted(r["topics"] or [])),
+                           r.get("index_hash") or "")
                           for r in rows)
 
 
@@ -148,12 +163,12 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
         kc = t.kb_chunks.c
         for r in conn.execute(select(kc.document_slug, kc.id, kc.content_hash, kc.crops,
                                      kc.twin_group_id, kc.is_translation, kc.translation_model,
-                                     kc.verified, kc.topics)):
+                                     kc.verified, kc.topics, kc.index_hash)):
             stored_chunks.setdefault(r.document_slug, []).append(
                 {"id": r.id, "content_hash": r.content_hash, "crops": r.crops or [],
                  "twin_group_id": r.twin_group_id, "is_translation": r.is_translation,
                  "translation_model": r.translation_model, "verified": r.verified,
-                 "topics": r.topics or []})
+                 "topics": r.topics or [], "index_hash": r.index_hash})
 
         for doc in documents:
             slug, rows = doc["slug"], chunks[doc["slug"]]
@@ -204,7 +219,7 @@ def load(engine, data_dir: Path = DATA_DIR, dry_run: bool = False, embed: bool =
 
 
 def read_precomputed(data_dir: Path, model: str) -> dict[tuple[str, str], np.ndarray]:
-    """(chunk id, content hash) -> unit vector, from the build's embeddings file for this model."""
+    """(chunk id, index hash) -> unit vector, from the build's embeddings file for this model."""
     path = data_dir / EMBEDDINGS_FILE
     if not path.exists():
         return {}
@@ -219,23 +234,24 @@ def read_precomputed(data_dir: Path, model: str) -> dict[tuple[str, str], np.nda
 def embed_missing(conn, enc: "kb_embed.Encoder",
                   precomputed: dict[tuple[str, str], np.ndarray] | None = None) -> int:
     """Give every passage whose vector is missing or from another model one: from the
-    precomputed file where id and content hash match, else from the model. Returns how many."""
+    precomputed file where id and index hash match, else from the model, embedding the
+    passage's index text. Returns how many."""
     c = t.kb_chunks
-    todo = conn.execute(select(c.c.id, c.c.section, c.c.content, c.c.content_hash)
+    todo = conn.execute(select(c.c.id, c.c.index_text, c.c.index_hash, c.c.content)
                         .where(or_(c.c.embedding_model.is_(None), c.c.embedding_model != enc.name))
                         .order_by(c.c.id)).all()
     stmt = (update(c).where(c.c.id == bindparam("chunk_id"))
             .values(embedding=bindparam("vector"), embedding_model=enc.name))
     precomputed = precomputed or {}
-    stored = [(r, precomputed[(r.id, r.content_hash)]) for r in todo
-              if (r.id, r.content_hash) in precomputed]
+    stored = [(r, precomputed[(r.id, r.index_hash)]) for r in todo
+              if r.index_hash and (r.id, r.index_hash) in precomputed]
     for start in range(0, len(stored), EMBED_BATCH * 4):
         conn.execute(stmt, [{"chunk_id": r.id, "vector": v.tolist()}
                             for r, v in stored[start:start + EMBED_BATCH * 4]])
-    fresh = [r for r in todo if (r.id, r.content_hash) not in precomputed]
+    fresh = [r for r in todo if not (r.index_hash and (r.id, r.index_hash) in precomputed)]
     for start in range(0, len(fresh), EMBED_BATCH):
         batch = fresh[start:start + EMBED_BATCH]
-        vectors = enc.passages([kb_embed.passage_text(r.section, r.content) for r in batch])
+        vectors = enc.passages([r.index_text or r.content for r in batch])
         conn.execute(stmt, [{"chunk_id": r.id, "vector": v.tolist()} for r, v in zip(batch, vectors)])
         if len(fresh) > EMBED_BATCH:
             print(f"  embedded {min(start + EMBED_BATCH, len(fresh))}/{len(fresh)}", file=sys.stderr)
@@ -246,13 +262,14 @@ def export_embeddings(engine, data_dir: Path, model: str) -> int:
     """Write the stored vectors of this model to the build's embeddings file. Returns how many."""
     c = t.kb_chunks
     with engine.connect() as conn:
-        rows = conn.execute(select(c.c.id, c.c.content_hash, c.c.embedding)
-                            .where(c.c.embedding_model == model).order_by(c.c.id)).all()
+        rows = conn.execute(select(c.c.id, c.c.index_hash, c.c.embedding)
+                            .where(c.c.embedding_model == model, c.c.index_hash.is_not(None))
+                            .order_by(c.c.id)).all()
     if not rows:
         return 0
     np.savez_compressed(data_dir / EMBEDDINGS_FILE, model=np.array(model),
                         ids=np.array([r.id for r in rows]),
-                        hashes=np.array([r.content_hash for r in rows]),
+                        hashes=np.array([r.index_hash for r in rows]),
                         vectors=np.asarray([r.embedding for r in rows], dtype=np.float16))
     return len(rows)
 

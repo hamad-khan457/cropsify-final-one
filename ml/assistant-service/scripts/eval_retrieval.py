@@ -4,11 +4,13 @@ data/eval/questions.jsonl holds questions in English, Urdu and Roman Urdu, each 
 the documents that answer it ("expected", a passage from any of them is a hit) and,
 for off-topic questions, an empty list - those should find nothing at all.
 
-Reported per mode, overall and per language:
-  recall@5   share of answerable questions with a passage from an expected document in the top 5
+Reported per mode, overall and per language, over the answerable questions:
+  recall@5   share with a passage from an expected document in the top 5
   MRR@10     mean of 1 / rank of the first such passage (0 if none in the top 10)
-  rejected   share of off-topic questions that returned no passage
   ms         mean search time
+and, apart from them, the off-topic questions as a refusal test: "declined x/5" counts
+those that returned no passage at all (the classifier is what turns most of them away;
+full text matches some word of almost any question).
 
 --sweep prints, for the vector ranking alone, recall@5 and rejection at a range of
 similarity floors, which is how kb_embed.MIN_SIMILARITY was chosen.
@@ -22,11 +24,31 @@ LLM step can add, not a measurement of it.
 question instead, and keeps its output in CACHE (JSONL) so a rerun never calls the model
 twice; with a free tier of 50 calls a day it resumes where it stopped.
 
+--live-rewrites-v2 CACHE does the same with rewrite v2 (answer.understand_or_raise:
+English query, crop, topics) and searches as the service does with it
+(answer.v2_search_args: the English query as a rewrite, the crop as a filter). The cache
+holds the understanding without `hypothetical`, in its own file; a failed call - the
+model unreachable, or JSON still unusable after the retry - is never cached, so the next
+run asks again. A question with no understanding yet is searched as asked, and counted.
+
+--twins on|off passes search(twins=...) explicitly (English twins, contracts section 7);
+without it the ASSISTANT_USE_TWINS flag decides, and the report says which applied.
+
+--only PREFIX... keeps the answerable questions whose id starts with one of the prefixes
+(Gate 1: --only wheat rice agro-wheat agro-after-rice); off-topic questions always run.
+
 --gold FILE adds the strict metric: FILE maps question id -> the passage ids that contain
 the answer (not just any passage of the right document). Reported as strict@5 and
-strict_mrr@10 next to the lenient numbers.
+strict_mrr@10 next to the lenient numbers. gold.json holds ORIGINAL passage ids and a
+search result always carries its original's id, so a strict hit is found the same way
+whether the passage was reached through its Urdu text or through its English twin.
 
-    python scripts/eval_retrieval.py [--modes text vector hybrid] [--sweep] [--rewrites FILE] [--out FILE]
+--compare OLD NEW reads two --out files and lists, per mode and question, what changed:
+the strict and lenient rank and the top 5 ids. It needs no database.
+
+    python scripts/eval_retrieval.py [--modes text vector hybrid] [--twins on|off] [--only P ...]
+        [--rewrites FILE | --live-rewrites CACHE | --live-rewrites-v2 CACHE] [--gold FILE] [--out FILE]
+    python scripts/eval_retrieval.py --compare OLD.json NEW.json
 """
 from __future__ import annotations
 
@@ -45,10 +67,18 @@ from app.services import kb_embed, kb_search  # noqa: E402
 
 QUESTIONS = ROOT / "data" / "eval" / "questions.jsonl"
 K_RECALL, K_MRR = 5, 10
+V2_FIELDS = ("en", "crop", "topics", "is_broad")     # never `hypothetical`
 
 
 def read_questions(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def select_questions(questions: list[dict], only: list[str] | None) -> list[dict]:
+    """The answerable questions whose id starts with one of `only`, and every off-topic one."""
+    if not only:
+        return questions
+    return [q for q in questions if not q["expected"] or any(q["id"].startswith(p) for p in only)]
 
 
 def first_relevant(results: list[dict], expected: set[str]) -> int | None:
@@ -59,6 +89,8 @@ def first_relevant(results: list[dict], expected: set[str]) -> int | None:
 
 
 def first_gold(results: list[dict], gold: set[str]) -> int | None:
+    # Results carry the original passage's id even when its English twin matched (contracts
+    # section 7), and gold.json lists original ids: one comparison covers both ways in.
     for rank, r in enumerate(results, start=1):
         if r["id"] in gold:
             return rank
@@ -87,15 +119,63 @@ def live_rewrites(questions: list[dict], cache: Path) -> dict[str, list[str] | N
     return {k: v["rewrites"] for k, v in done.items()}
 
 
+def cacheable_v2(understood: dict) -> dict:
+    """What the v2 cache keeps of an understanding: never the hypothetical passage."""
+    return {k: understood[k] for k in V2_FIELDS if k in understood}
+
+
+def live_rewrites_v2(questions: list[dict], cache: Path, understand=None) -> dict[str, dict]:
+    """Rewrite v2 for each question, cached in `cache`: {id: understanding}. A failed call
+    (LlmError: stop here; None, unusable JSON: go on) is not written, so it is asked again."""
+    from app.services import answer, llm
+    understand = understand or answer.understand_or_raise
+    done = {r["id"]: r["understood"] for r in read_questions(cache)} if cache.exists() else {}
+    unusable = []
+    with cache.open("a", encoding="utf-8") as fh:
+        for q in questions:
+            if q["id"] in done:
+                continue
+            try:
+                understood = understand(q["question"], [], None)
+            except llm.LlmError as err:
+                print(f"rewrite v2 stopped at {q['id']}: {err}", file=sys.stderr)
+                break
+            if not understood:
+                unusable.append(q["id"])
+                continue
+            done[q["id"]] = cacheable_v2(understood)
+            fh.write(json.dumps({"id": q["id"], "understood": done[q["id"]]}, ensure_ascii=False) + "\n")
+            fh.flush()
+    if unusable:
+        print(f"rewrite v2 gave no usable JSON for {', '.join(unusable)} (not cached)", file=sys.stderr)
+    missing = [q["id"] for q in questions if q["id"] not in done]
+    if missing:
+        print(f"{len(missing)} questions have no v2 rewrite yet and are searched as asked "
+              "(run again later)", file=sys.stderr)
+    return done
+
+
+def v2_arguments(understood: dict[str, dict]) -> tuple[dict[str, list[str]], dict[str, list[str] | None]]:
+    """Per question: search's rewrites and crops filter, exactly as the service makes them."""
+    from app.services import answer
+    rewrites, crops = {}, {}
+    for qid, u in understood.items():
+        rewrites[qid], crops[qid] = answer.v2_search_args(u)
+    return rewrites, crops
+
+
 def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] | None = None,
-        gold: dict[str, list[str]] | None = None) -> dict:
+        gold: dict[str, list[str]] | None = None, crops: dict[str, list[str] | None] | None = None,
+        twins: bool | None = None) -> dict:
     rows = []
     for q in questions:
         started = time.perf_counter()
         try:
             body = kb_search.search(conn, q["question"], mode=mode, limit=K_MRR,
                                     rewrites=(rewrites or {}).get(q["id"]),
-                                    countries=q.get("countries", list(kb_search.DEFAULT_COUNTRIES)))
+                                    crops=(crops or {}).get(q["id"]) or None,
+                                    countries=q.get("countries", list(kb_search.DEFAULT_COUNTRIES)),
+                                    twins=twins)
             results, used = body["results"], body["mode"]
         except kb_search.EmptyQuery:
             results, used = [], mode
@@ -105,36 +185,44 @@ def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] |
                "rank": rank, "found": len(results), "ms": ms, "mode_used": used,
                "top": [r["citation"]["document"] for r in results[:3]],
                "top_ids": [r["id"] for r in results[:5]]}
+        if rewrites is not None:
+            row["rewritten"] = q["id"] in rewrites
         if gold is not None and q["id"] in gold:
             row["strict_rank"] = first_gold(results, set(gold[q["id"]]))
         rows.append(row)
-    return {"mode": mode, "rows": rows, "summary": summarise(rows)}
+    return {"mode": mode, "rows": rows, "summary": summarise(rows), "refusal": refusal(rows)}
 
 
 def summarise(rows: list[dict]) -> dict:
+    """recall@5, MRR@10 and the strict pair, overall and per language, over answerable questions."""
     def block(subset):
-        answerable = [r for r in subset if r["answerable"]]
-        offtopic = [r for r in subset if not r["answerable"]]
         out = {"questions": len(subset)}
-        if answerable:
-            out["recall@5"] = round(sum(1 for r in answerable if r["rank"] and r["rank"] <= K_RECALL)
-                                    / len(answerable), 3)
-            out["mrr@10"] = round(sum(1 / r["rank"] for r in answerable if r["rank"]) / len(answerable), 3)
-            graded = [r for r in answerable if "strict_rank" in r]
+        if subset:
+            out["recall@5"] = round(sum(1 for r in subset if r["rank"] and r["rank"] <= K_RECALL)
+                                    / len(subset), 3)
+            out["mrr@10"] = round(sum(1 / r["rank"] for r in subset if r["rank"]) / len(subset), 3)
+            graded = [r for r in subset if "strict_rank" in r]
             if graded:
                 out["strict@5"] = round(sum(1 for r in graded if r["strict_rank"] and r["strict_rank"] <= K_RECALL)
                                         / len(graded), 3)
                 out["strict_mrr@10"] = round(sum(1 / r["strict_rank"] for r in graded if r["strict_rank"])
                                              / len(graded), 3)
-        if offtopic:
-            out["rejected"] = round(sum(1 for r in offtopic if r["found"] == 0) / len(offtopic), 3)
-        out["ms"] = round(sum(r["ms"] for r in subset) / len(subset), 1)
+            out["ms"] = round(sum(r["ms"] for r in subset) / len(subset), 1)
         return out
-    langs = sorted({r["lang"] for r in rows})
-    return {"all": block(rows), **{lang: block([r for r in rows if r["lang"] == lang]) for lang in langs}}
+    answerable = [r for r in rows if r["answerable"]]
+    langs = sorted({r["lang"] for r in answerable})
+    return {"all": block(answerable), **{lang: block([r for r in answerable if r["lang"] == lang])
+                                         for lang in langs}}
 
 
-def sweep(conn, questions: list[dict], floors: list[float]) -> list[dict]:
+def refusal(rows: list[dict]) -> dict:
+    """The off-topic questions: how many found nothing (declined), and which found something."""
+    offtopic = [r for r in rows if not r["answerable"]]
+    return {"declined": sum(1 for r in offtopic if r["found"] == 0), "questions": len(offtopic),
+            "answered": [r["id"] for r in offtopic if r["found"]]}
+
+
+def sweep(conn, questions: list[dict], floors: list[float], twins: bool | None = None) -> list[dict]:
     """Vector ranking with no floor, then recall@5 and rejection as if each floor applied."""
     enc = kb_embed.encoder()
     kb_embed.use_encoder(replace(enc, min_similarity=-1.0))
@@ -142,7 +230,8 @@ def sweep(conn, questions: list[dict], floors: list[float]) -> list[dict]:
         scored = []
         for q in questions:
             body = kb_search.search(conn, q["question"], mode="vector", limit=K_RECALL,
-                                    countries=q.get("countries", list(kb_search.DEFAULT_COUNTRIES)))
+                                    countries=q.get("countries", list(kb_search.DEFAULT_COUNTRIES)),
+                                    twins=twins)
             scored.append((q, [(r["citation"]["document"], r["match"]["similarity"])
                                for r in body["results"]]))
     finally:
@@ -153,9 +242,50 @@ def sweep(conn, questions: list[dict], floors: list[float]) -> list[dict]:
         offtopic = [(q, hits) for q, hits in scored if not q["expected"]]
         recall = sum(1 for q, hits in answerable
                      if any(doc in q["expected"] and sim >= floor for doc, sim in hits)) / len(answerable)
-        rejected = sum(1 for _, hits in offtopic if not any(sim >= floor for _, sim in hits)) / len(offtopic)
+        rejected = (sum(1 for _, hits in offtopic if not any(sim >= floor for _, sim in hits)) / len(offtopic)
+                    if offtopic else 0.0)
         out.append({"floor": floor, "recall@5": round(recall, 3), "rejected": round(rejected, 3)})
     return out
+
+
+def _at5(rank: int | None) -> bool:
+    return bool(rank) and rank <= K_RECALL
+
+
+def compare(old: dict, new: dict) -> list[str]:
+    """Lines saying, per mode and question, what changed between two --out reports."""
+    lines = []
+    for mode in [m for m in new.get("modes", {}) if m in old.get("modes", {})]:
+        before = {r["id"]: r for r in old["modes"][mode]["rows"]}
+        changed = []
+        for r in new["modes"][mode]["rows"]:
+            o = before.get(r["id"])
+            if o is None:
+                changed.append(f"  {r['id']}: new question")
+                continue
+            notes = []
+            for key, label in (("strict_rank", "strict"), ("rank", "doc")):
+                if o.get(key) != r.get(key) and (key in o or key in r):
+                    a, b = o.get(key), r.get(key)
+                    verdict = ("gained @5" if _at5(b) and not _at5(a) else
+                               "LOST @5" if _at5(a) and not _at5(b) else "moved")
+                    notes.append(f"{label} {a or '-'} -> {b or '-'} ({verdict})")
+            if not r["answerable"] and bool(o["found"]) != bool(r["found"]):
+                notes.append("now declined" if not r["found"] else "no longer declined")
+            if o.get("top_ids") != r.get("top_ids"):
+                gone = [i for i in o.get("top_ids", []) if i not in r.get("top_ids", [])]
+                came = [i for i in r.get("top_ids", []) if i not in o.get("top_ids", [])]
+                if gone or came:
+                    notes.append(f"top5 -{gone} +{came}")
+            if notes:
+                changed.append(f"  {r['id']}: " + "; ".join(notes))
+        gone_ids = sorted(set(before) - {r["id"] for r in new["modes"][mode]["rows"]})
+        changed += [f"  {i}: not in the new run" for i in gone_ids]
+        so, sn = old["modes"][mode].get("summary", {}).get("all", {}), new["modes"][mode]["summary"]["all"]
+        head = "  ".join(f"{k} {so.get(k, '-')} -> {sn[k]}" for k in sn if k not in ("ms", "questions"))
+        lines.append(f"== {mode}: {head}")
+        lines += changed or ["  no question changed"]
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -167,37 +297,62 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rewrites", type=Path, help="JSONL of {id, en, ur} rewrites to send too")
     parser.add_argument("--live-rewrites", type=Path, metavar="CACHE",
                         help="run the real rewrite model, caching its output in this JSONL file")
+    parser.add_argument("--live-rewrites-v2", type=Path, metavar="CACHE",
+                        help="run rewrite v2 (contracts section 5), caching it in this JSONL file")
+    parser.add_argument("--twins", choices=("on", "off"),
+                        help="search with or without English twins (default: ASSISTANT_USE_TWINS)")
+    parser.add_argument("--only", nargs="+", metavar="PREFIX",
+                        help="only answerable questions whose id starts with one of these")
     parser.add_argument("--gold", type=Path, help="JSON {question id: [passage ids]} for the strict metric")
     parser.add_argument("--show-misses", action="store_true", help="list answerable questions missed at 5")
+    parser.add_argument("--compare", nargs=2, type=Path, metavar=("OLD", "NEW"),
+                        help="list what changed between two --out files, then stop")
     args = parser.parse_args(argv)
-    if args.rewrites and args.live_rewrites:
-        parser.error("--rewrites and --live-rewrites are alternatives")
+    if args.compare:
+        old, new = (json.loads(p.read_text(encoding="utf-8")) for p in args.compare)
+        print("\n".join(compare(old, new)))
+        return 0
+    if sum(bool(x) for x in (args.rewrites, args.live_rewrites, args.live_rewrites_v2)) > 1:
+        parser.error("--rewrites, --live-rewrites and --live-rewrites-v2 are alternatives")
 
-    questions = read_questions(args.questions)
+    questions = select_questions(read_questions(args.questions), args.only)
+    twins = None if args.twins is None else args.twins == "on"
+    crops = None
     rewrites = ({r["id"]: [r["en"], r["ur"]] for r in read_questions(args.rewrites)}
                 if args.rewrites else None)
     if args.live_rewrites:
         rewrites = live_rewrites(questions, args.live_rewrites)
+    if args.live_rewrites_v2:
+        rewrites, crops = v2_arguments(live_rewrites_v2(questions, args.live_rewrites_v2))
     gold = json.loads(args.gold.read_text(encoding="utf-8")) if args.gold else None
-    report: dict = {"questions": len(questions),
-                    "rewrites": str(args.rewrites or args.live_rewrites or "") or None,
+    report: dict = {"questions": len(questions), "only": args.only,
+                    "rewrites": str(args.rewrites or args.live_rewrites or args.live_rewrites_v2 or "") or None,
+                    "rewrite_version": "v2" if args.live_rewrites_v2 else ("v1" if rewrites is not None else None),
+                    "twins": kb_search.twins_enabled() if twins is None else twins,
+                    "twins_from": "flag" if twins is None else "--twins",
                     "gold": str(args.gold) if args.gold else None, "modes": {}}
+    print(f"{len(questions)} questions; twins {'on' if report['twins'] else 'off'} ({report['twins_from']})"
+          + (f"; rewrites {report['rewrite_version']}" if report["rewrite_version"] else ""))
     with get_engine().connect() as conn:
         if args.sweep:
             floors = [round(0.70 + 0.01 * n, 2) for n in range(19)]
-            report["sweep"] = sweep(conn, questions, floors)
+            report["sweep"] = sweep(conn, questions, floors, twins)
             print("floor  recall@5  rejected")
             for row in report["sweep"]:
                 print(f"{row['floor']:.2f}   {row['recall@5']:.3f}     {row['rejected']:.3f}")
             print()
         for mode in args.modes:
-            result = run(conn, questions, mode, rewrites, gold)
+            result = run(conn, questions, mode, rewrites, gold, crops, twins)
             report["modes"][mode] = result
             used = {r["mode_used"] for r in result["rows"]}
             print(f"== {mode}" + (f" (ran as {', '.join(sorted(used))})" if used != {mode} else ""))
             for lang, s in result["summary"].items():
                 cells = "  ".join(f"{k} {v}" for k, v in s.items())
                 print(f"  {lang:9} {cells}")
+            ref = result["refusal"]
+            if ref["questions"]:
+                print(f"  refusal   declined {ref['declined']}/{ref['questions']}"
+                      + (f" (found passages: {', '.join(ref['answered'])})" if ref["answered"] else ""))
             if args.show_misses:
                 for r in result["rows"]:
                     if r["answerable"] and not (r["rank"] and r["rank"] <= K_RECALL):

@@ -21,13 +21,14 @@ metadata = MetaData(naming_convention={
 KB_LANGUAGES = ("en", "ur")
 
 # English passages are stemmed ("aphids" finds "aphid"); Urdu has no stemmer in
-# PostgreSQL, so its words are indexed as written. The section heading weighs more
-# than the body. Must stay identical to migration 0001.
+# PostgreSQL, so its words are indexed as written, after normalize_urdu. What is indexed
+# is index_text (kb_embed.index_text: document title | crop names | heading, then the
+# content); the heading weighs more than the rest. Must stay identical to migration 0003.
 KB_TSV_EXPRESSION = (
     "setweight(to_tsvector(CASE lang WHEN 'en' THEN 'english'::regconfig ELSE 'simple'::regconfig END, "
-    "coalesce(section, '')), 'A') || "
+    "coalesce(index_heading, section, '')), 'A') || "
     "setweight(to_tsvector(CASE lang WHEN 'en' THEN 'english'::regconfig ELSE 'simple'::regconfig END, "
-    "content), 'B')"
+    "coalesce(index_text, content)), 'B')"
 )
 
 kb_documents = Table(
@@ -68,6 +69,11 @@ kb_chunks = Table(
     Column("content", Text, nullable=False),
     Column("content_hash", Text, nullable=False),
     Column("meta", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
+    # What full text and the embedding are made from (migration 0003), written by the
+    # loader; index_hash names index_text, and a shipped vector is used only where it matches.
+    Column("index_heading", Text),
+    Column("index_text", Text),
+    Column("index_hash", Text),
     Column("tsv", TSVECTOR, Computed(KB_TSV_EXPRESSION, persisted=True)),
     # Unit-length multilingual vector (app/services/kb_embed.py) and the model that made it;
     # a different model re-embeds on the next load.
