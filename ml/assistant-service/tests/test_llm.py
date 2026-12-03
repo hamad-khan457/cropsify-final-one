@@ -21,8 +21,10 @@ KEYS = {"GEMINI_API_KEY": "gem-secret", "GROQ_API_KEY": "groq-secret", "OPENROUT
 HI = [{"role": "user", "content": "hi"}]
 
 
-def sse(*pieces: str, error: str | None = None) -> bytes:
+def sse(*pieces: str, error: str | None = None, tail: dict | None = None) -> bytes:
     events = [{"choices": [{"delta": {"content": p}}]} for p in pieces]
+    if tail:
+        events.append(tail)
     if error:
         events.append({"error": {"message": error}})
     body = "".join(f"data: {json.dumps(e)}\n\n" for e in events)
@@ -168,7 +170,7 @@ def test_groq_is_sent_a_user_agent_and_low_reasoning(chains):
     assert groq.headers["Authorization"] == "Bearer groq-secret"
     body = chains.body(1)
     assert body["reasoning_effort"] == "low" and "reasoning" not in body
-    assert "response_format" not in body                    # Groq's JSON mode does not stream
+    assert body["response_format"] == {"type": "json_object"}   # Groq's JSON mode streams
 
 
 def test_each_provider_gets_its_own_reasoning_parameter(chains):
@@ -178,6 +180,7 @@ def test_each_provider_gets_its_own_reasoning_parameter(chains):
     gemini, groq, openrouter = (chains.body(i) for i in range(3))
     assert "reasoning" not in gemini and "reasoning_effort" not in gemini    # "none" is a 400 there
     assert gemini["response_format"] == {"type": "json_object"}
+    assert gemini["stream_options"] == {"include_usage": True}               # else no token counts
     assert groq["reasoning_effort"] == "low"
     assert openrouter["reasoning"] == {"enabled": False} and "reasoning_effort" not in openrouter
     assert chains.seen[2].headers["Authorization"] == "Bearer or-secret"
@@ -269,3 +272,28 @@ def test_the_fake_wins_over_any_chain(chains, monkeypatch):
     monkeypatch.setattr(config, "LLM_PROVIDER", "fake")
     assert llm.chat(HI).model == "fake" and chains.seen == []
     assert llm.status()["provider"] == "fake" and llm.configured()
+
+
+def test_a_failed_call_carries_the_providers_status_and_link(chains):
+    for p, code in (("gemini", 429), ("groq", 503), ("openrouter", 404)):
+        chains.on(p, code)
+    with pytest.raises(llm.LlmError) as err:
+        llm.chat(HI)
+    e = err.value
+    assert (e.provider_status, e.link, e.detail) == (404, OPENROUTER, "status 404")
+    assert e.status == 502                                   # what the API answers is unchanged
+    chains.on("openrouter", httpx.ReadTimeout("slow"))
+    with pytest.raises(llm.LlmError) as err:
+        llm.chat(HI)
+    assert err.value.provider_status is None and err.value.status == 503 and err.value.link == OPENROUTER
+
+
+def test_token_counts_are_read_from_the_stream(chains):
+    counts = {"prompt_tokens": 11, "completion_tokens": 3}
+    openai_style = {"choices": [], "usage": counts}                       # Gemini, OpenRouter
+    groq_style = {"choices": [{"delta": {}}], "x_groq": {"usage": counts}}
+    chains.on("gemini", lambda r: httpx.Response(200, content=sse("ok", tail=openai_style)))
+    assert llm.chat(HI).usage == {"prompt": 11, "completion": 3}
+    chains.on("gemini", 503)
+    chains.on("groq", lambda r: httpx.Response(200, content=sse("ok", tail=groq_style)))
+    assert llm.chat(HI).usage == {"prompt": 11, "completion": 3}

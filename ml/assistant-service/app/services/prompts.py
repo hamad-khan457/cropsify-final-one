@@ -40,6 +40,10 @@ SAFETY_LINE = {
 
 UNCITED_WARNING = "This answer did not cite the knowledge base; treat it with care."
 FIGURES_WARNING = "The figures are shown as recorded, not rephrased."
+NUMBERS_REMOVED_WARNING = ("Some figures in this answer could not be found in its sources and were left out; "
+                           "check doses and dates with the sources or the helpline.")
+NUMBERS_UNCHECKED_WARNING = ("Some figures in this answer could not be found in its sources; check every dose "
+                             f"and date with the sources or the helpline {HELPLINE} before use.")
 
 
 def language_name(lang: str) -> str:
@@ -66,35 +70,67 @@ def redact_doses(text: str) -> str:
     return DOSE.sub(DOSE_REMOVED, text)
 
 
-def citation_label(hit: dict) -> str:
+TRANSLATED = "translated from Urdu"
+
+
+def passage_text(hit: dict, lang: str) -> tuple[str, bool]:
+    """The text of a passage the model reads when replying in `lang`, and whether it is a
+    translation. en / roman_ur: the group's English text when it has one (an Urdu
+    passage's English twin); ur: its Urdu text when it has one; otherwise the passage's
+    own text. A hit without the twin fields (twins off) is read as it is."""
+    english, urdu = hit.get("english_text"), hit.get("urdu_text")
+    if lang == "ur":
+        return (urdu or hit["content"]), False
+    if english:
+        return english, hit.get("lang") == "ur"
+    return hit["content"], False
+
+
+def citation_label(hit: dict, *, translated: bool = False) -> str:
+    """The source as the model sees it, "PK · <title> (<edition>), p. N · <section>": always
+    the original document and page. A translation is marked "(translated from Urdu)" and
+    loses the Urdu heading."""
     c = hit["citation"]
     pages = ""
     if c.get("page_start"):
         end = c.get("page_end")
         pages = f", p. {c['page_start']}" + (f"-{end}" if end and end != c["page_start"] else "")
     edition = f" ({c['edition']})" if c.get("edition") else ""
+    if translated:
+        return f"{c['country']} · {c['title']}{edition}{pages} ({TRANSLATED})"
     section = f" · {c['section']}" if c.get("section") else ""
     return f"{c['country']} · {c['title']}{edition}{pages}{section}"
 
 
-def format_passages(hits: list[dict]) -> str:
-    """The passages as the model sees them, numbered from 1. Non-Pakistani text is
-    redacted here; what is returned is exactly what is sent."""
+def model_text(hit: dict, lang: str) -> str:
+    """The passage text exactly as the model is shown it: chosen by reply language, and
+    with every dose removed when the source is not Pakistani."""
+    body, _ = passage_text(hit, lang)
+    return body if hit["citation"]["country"] == "PK" else redact_doses(body)
+
+
+def format_passages(hits: list[dict], lang: str = "en") -> str:
+    """The passages as the model sees them, numbered from 1, in the reply language's
+    text. Non-Pakistani text is redacted here; what is returned is exactly what is sent.
+    A broad question's passages carry the topic their sub-search answered."""
     out = []
     for i, hit in enumerate(hits, start=1):
-        body = hit["content"] if hit["citation"]["country"] == "PK" else redact_doses(hit["content"])
-        out.append(f"[{i}] ({citation_label(hit)})\n{body.strip()}")
+        _, translated = passage_text(hit, lang)
+        topic = f" (topic: {hit['topic']})" if hit.get("topic") else ""
+        out.append(f"[{i}] ({citation_label(hit, translated=translated)}){topic}\n{model_text(hit, lang).strip()}")
     return "\n\n".join(out)
 
 
-def citation_of(hit: dict, n: int) -> dict:
-    """The citation snapshot the Node API stores with an answer (its stored shape)."""
+def citation_of(hit: dict, n: int, lang: str | None = None) -> dict:
+    """The citation snapshot the Node API stores with an answer (its stored shape). Always
+    the original passage (`chunkId`) and page; `translated` when the model read its
+    English twin (reply language `lang`)."""
     c = hit["citation"]
     return {
         "n": n, "chunkId": hit["id"], "document": c["document"], "title": c["title"],
         "publisher": c.get("publisher"), "country": c["country"], "edition": c.get("edition"),
         "pageStart": c.get("page_start"), "pageEnd": c.get("page_end"), "section": c.get("section"),
-        "lang": hit.get("lang"),
+        "lang": hit.get("lang"), "translated": bool(lang) and passage_text(hit, lang)[1],
     }
 
 
@@ -118,18 +154,27 @@ def cited_numbers(answer: str, count: int) -> list[int]:
 # ---------------------------------------------------------------------------
 
 def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagnosis: bool = False,
-                     likely: str | None = None, scan: dict | None = None) -> str:
+                     likely: str | None = None, scan: dict | None = None, is_broad: bool = False) -> str:
+    length = ("The farmer asks for a full guide: go through the passages in the order given, one short "
+              "numbered section per topic, up to 450 words." if is_broad else
+              "Be short and practical: at most 150 words, numbered steps when there are steps. When the "
+              "farmer asks for a full guide or a step-by-step plan, up to 350 words.")
     rules = [
         "You are the Cropsify farm assistant for farmers in Pakistan.",
-        f"Reply in {language_name(lang)}. Be short and practical: at most 150 words, "
-        "numbered steps when there are steps. When the farmer asks for a full guide or a step-by-step "
-        "plan, up to 350 words.",
+        f"Reply in {language_name(lang)}. {length}",
         "Answer ONLY from the numbered passages below, and cite each fact with its number, like [2]. "
-        "If they do not answer the question, say so plainly and suggest the local agriculture extension "
-        f"office or the helpline {HELPLINE}. Never answer from general knowledge.",
+        "If they do not answer the question, say so plainly and give the agriculture helpline "
+        f"{HELPLINE} (or the local agriculture extension office). Never answer from general knowledge.",
         "Varieties, sowing dates, and fertilizer or pesticide doses may only come from passages marked PK. "
         "Passages marked ZZ (international) or IN (foreign) are for general principles only; their rates "
         "have been removed - never supply one yourself.",
+        "Copy every quantity, date and dose exactly as the passage writes it, in the passage's units. Never "
+        "convert units (bags to kilograms, maunds to kilograms, acres to hectares) unless a passage gives "
+        "the conversion, and never add up or work out a number yourself.",
+        "When you give a variety, a date or a dose, say which source and season or edition it is from "
+        "(the edition is in brackets after the title, for example 2023-24).",
+        f"Passages marked ({TRANSLATED}) are English translations of the original Urdu page; cite them "
+        "like any other passage.",
         "If a passage says NOT VERIFIED, repeat that warning with what it applies to.",
     ]
     if diagnosis:
@@ -149,11 +194,65 @@ def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagno
                      "cannot see a photo.")
         if scan.get("status") == "healthy":
             rules.append("The crop looks healthy: say so, and give the care the passages support (water, "
-                         "fertilizer, what to watch for) rather than a treatment.")
+                         "fertilizer, what to watch for) rather than a treatment. Do not recommend any "
+                         "pesticide, fungicide or spray: there is nothing to treat.")
     if warnings:
         rules.append(f"Notes from the search, which you must pass on in your answer: {' '.join(warnings)}")
-    passages = format_passages(hits) if hits else "(none found)"
+    passages = format_passages(hits, lang) if hits else "(none found)"
     return "\n".join(rules) + "\n\n## Passages\n\n" + passages
+
+
+def stricter_numbers(numbers: list[str]) -> str:
+    """Added to the system prompt when an answer stated numbers its cited passages lack (the
+    number check, ASSISTANT_NUMBER_CHECK)."""
+    listed = "; ".join(numbers[:12])
+    return ("\n\n## Correction\n\nYour previous answer stated numbers that are not in the passages it cites: "
+            f"{listed}. Write the answer again. Every number you write - quantities, doses, dates, days, "
+            "percentages - must be copied exactly from a passage you cite in the same sentence, in the "
+            "passage's units. Leave out anything the passages do not give a number for; never estimate, "
+            "convert or calculate.")
+
+
+# ---------------------------------------------------------------------------
+# When no model can answer (C5): the passages themselves, cited
+# ---------------------------------------------------------------------------
+
+MODELS_FAILED_WARNING = ("The assistant's language model is unavailable: these are extracts from the sources, "
+                         "not a written answer.")
+EXTRACTS_INTRO = {
+    "en": "The assistant could not write an answer just now. The most relevant passages from the sources:",
+    "ur": "اسسٹنٹ اس وقت جواب نہیں لکھ سکا۔ ذرائع کے سب سے متعلقہ اقتباسات:",
+    "roman_ur": "Assistant is waqt jawab nahin likh saka. Zaraye ke sab se mutaliqa iqtibasat:",
+}
+NO_EXTRACTS = {
+    "en": f"The assistant could not answer just now. Please try again shortly, or call the agriculture "
+          f"helpline {HELPLINE}.",
+    "ur": f"اسسٹنٹ اس وقت جواب نہیں دے سکا۔ کچھ دیر بعد دوبارہ کوشش کریں یا زرعی ہیلپ لائن {HELPLINE} پر رابطہ کریں۔",
+    "roman_ur": f"Assistant is waqt jawab nahin de saka. Thori dair baad dobara koshish karen ya zarai helpline "
+                f"{HELPLINE} par rabta karen.",
+}
+EXTRACTS = 3
+EXTRACT_CHARS = 280
+
+
+def _extract(text: str, limit: int = EXTRACT_CHARS) -> str:
+    text = " ".join(text.split())
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    return (cut[:cut.rfind(" ")] if " " in cut[limit // 2:] else cut).rstrip(" ,;:،") + " …"
+
+
+def extracts_answer(hits: list[dict], lang: str, count: int = EXTRACTS) -> tuple[str, list[int]]:
+    """The answer when every model failed: the top passages as short extracts, each cited
+    [n] (in the reply language's text, doses removed from non-Pakistani ones), and the
+    passage numbers used."""
+    shown = hits[:count]
+    if not shown:
+        return NO_EXTRACTS.get(lang, NO_EXTRACTS["en"]), []
+    lines = [EXTRACTS_INTRO.get(lang, EXTRACTS_INTRO["en"])]
+    lines += [f"[{n}] {_extract(model_text(hit, lang))}" for n, hit in enumerate(shown, start=1)]
+    return "\n\n".join(lines), list(range(1, len(shown) + 1))
 
 
 def facts_prompt(*, lang: str, facts: list[str], topic: str) -> str:

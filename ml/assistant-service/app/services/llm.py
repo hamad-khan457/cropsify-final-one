@@ -47,12 +47,19 @@ _TRANSPORT: httpx.BaseTransport | None = None
 
 class LlmError(RuntimeError):
     """A failed call. `status` is what the API answers with; `retryable` whether another
-    model may be tried (nothing has been shown to the user yet)."""
+    model may be tried (nothing has been shown to the user yet).
+
+    For offline scripts, without parsing log lines: `provider_status` is the HTTP
+    status the provider answered (None for a timeout, a network error or an error event),
+    `detail` the start of its error body (never a key), `link` the "provider:model" that
+    failed - for the last link tried when a whole chain failed."""
 
     def __init__(self, message: str, *, status: int = 502, code: str = "LLM_FAILED",
-                 retryable: bool = False):
+                 retryable: bool = False, provider_status: int | None = None, detail: str = "",
+                 link: str | None = None):
         super().__init__(message)
         self.status, self.code, self.retryable = status, code, retryable
+        self.provider_status, self.detail, self.link = provider_status, detail, link
 
 
 @dataclass
@@ -254,14 +261,14 @@ def _body(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperatu
           as_json: bool) -> dict:
     body = {"model": attempt.model, "messages": messages, "max_tokens": max_tokens,
             "temperature": temperature, "stream": True}
-    # Groq's JSON mode does not stream; the prompts ask for JSON and the parsers find it
-    # in whatever text comes back.
-    if as_json and attempt.provider != "groq":
+    if as_json:
         body["response_format"] = {"type": "json_object"}
     if attempt.provider == "ollama":
         body["stream_options"] = {"include_usage": True}
     elif attempt.provider == "gemini":
-        pass    # no reasoning parameter: reasoning_effort "none" is an HTTP 400 on Gemini
+        # Gemini streams no token counts unless asked. No reasoning parameter: reasoning_effort
+        # "none" is an HTTP 400 there.
+        body["stream_options"] = {"include_usage": True}
     elif attempt.provider == "groq":
         if "gpt-oss" in attempt.model and not config.ASSISTANT_REASONING:
             body["reasoning_effort"] = "low"
@@ -292,9 +299,11 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
                     # A chain moves on to the next provider; the older single-provider
                     # setup stops, as it always did.
                     raise LlmError("The assistant is misconfigured (language model key rejected).",
-                                   retryable=attempt.chained)
+                                   retryable=attempt.chained, provider_status=res.status_code,
+                                   detail=detail, link=attempt.name)
                 log.error("%s %s for %s: %s", attempt.provider, res.status_code, attempt.model, detail)
-                raise LlmError("The assistant's language model failed.", retryable=True)
+                raise LlmError("The assistant's language model failed.", retryable=True,
+                               provider_status=res.status_code, detail=detail, link=attempt.name)
             usage = None
             for line in res.iter_lines():
                 line = line.strip()
@@ -309,19 +318,23 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
                     continue
                 if event.get("error"):
                     message = (event["error"] or {}).get("message", "error")
-                    raise LlmError(f"The assistant's language model failed: {message}", retryable=not streamed)
+                    raise LlmError(f"The assistant's language model failed: {message}", retryable=not streamed,
+                                   detail=str(message)[:300], link=attempt.name)
                 choices = event.get("choices") or [{}]
                 piece = ((choices[0] or {}).get("delta") or {}).get("content")
                 if piece:
                     streamed = True
                     out.text += piece
                     yield piece
-                if event.get("usage"):
-                    usage = event["usage"]
+                # Groq puts the counts of a stream under x_groq in its last chunk.
+                found = event.get("usage") or (event.get("x_groq") or {}).get("usage")
+                if found:
+                    usage = found
     except httpx.HTTPError as exc:          # network failure or timeout
         raise LlmError("The assistant's answer was cut off." if streamed
                        else "The assistant could not reach its language model.",
-                       status=502 if streamed else 503, retryable=not streamed) from exc
+                       status=502 if streamed else 503, retryable=not streamed,
+                       detail=type(exc).__name__, link=attempt.name) from exc
     out.model = attempt.name
     out.usage = {"prompt": (usage or {}).get("prompt_tokens"),
                  "completion": (usage or {}).get("completion_tokens")}

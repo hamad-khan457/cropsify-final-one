@@ -54,6 +54,8 @@ class Citation(BaseModel):
     pageEnd: int | None = None
     section: str | None = None
     lang: str | None = None
+    translated: bool = Field(False, description="The model read the passage's English translation; "
+                                                "chunkId and the page are still the Urdu original's.")
 
 
 class Usage(BaseModel):

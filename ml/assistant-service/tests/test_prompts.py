@@ -70,6 +70,65 @@ def test_the_rewrite_is_read_from_json_with_text_around_it():
     assert p.parse_rewrite("[1, 2]") is None
 
 
+def _twin_hit(country="PK", english="Sow 50 kg per acre.", urdu="50 کلو فی ایکڑ"):
+    return {"id": "pp:0007", "content": urdu, "lang": "ur", "urdu_text": urdu, "english_text": english,
+            "citation": {"document": "pp", "title": "Wheat plan", "country": country, "edition": "2023-24",
+                         "page_start": 6, "page_end": 6, "section": "شرح بیج"}}
+
+
+def test_the_passage_text_follows_the_reply_language():
+    twin = _twin_hit()
+    assert p.passage_text(twin, "en") == ("Sow 50 kg per acre.", True)
+    assert p.passage_text(twin, "roman_ur") == ("Sow 50 kg per acre.", True)
+    assert p.passage_text(twin, "ur") == ("50 کلو فی ایکڑ", False)
+    untranslated = {**twin, "english_text": None}
+    assert p.passage_text(untranslated, "en") == ("50 کلو فی ایکڑ", False)
+    english = {"content": "Sow early.", "lang": "en", "english_text": "Sow early.", "urdu_text": None}
+    assert p.passage_text(english, "en") == ("Sow early.", False)
+    assert p.passage_text(english, "ur") == ("Sow early.", False)
+    assert p.passage_text({"content": "old shape", "lang": "en"}, "en") == ("old shape", False)
+
+
+def test_a_translated_passage_is_cited_as_the_original_page():
+    twin = _twin_hit()
+    assert p.citation_label(twin) == "PK · Wheat plan (2023-24), p. 6 · شرح بیج"
+    assert p.citation_label(twin, translated=True) == "PK · Wheat plan (2023-24), p. 6 (translated from Urdu)"
+    c = p.citation_of(twin, 1, "en")
+    assert c["chunkId"] == "pp:0007" and c["translated"] is True and c["pageStart"] == 6
+    assert p.citation_of(twin, 1, "ur")["translated"] is False
+    assert p.citation_of(twin, 1)["translated"] is False
+
+
+def test_a_foreign_translation_still_has_its_doses_removed():
+    text = p.format_passages([_twin_hit("IN", english="Apply 40 g per acre.")], "en")
+    assert "40 g per acre" not in text and REMOVED in text and "(translated from Urdu)" in text
+
+
+def test_the_knowledge_prompt_has_the_answer_rules():
+    text = p.knowledge_prompt(lang="en", hits=[], warnings=[])
+    assert "Never convert units" in text and "season or edition" in text
+    assert f"helpline {p.HELPLINE}" in text and "at most 150 words" in text
+    broad = p.knowledge_prompt(lang="en", hits=[], warnings=[], is_broad=True)
+    assert "up to 450 words" in broad and "at most 150 words" not in broad
+    healthy = p.knowledge_prompt(lang="en", hits=[], warnings=[],
+                                 scan={"label": "healthy wheat", "status": "healthy", "confidence_pct": 94})
+    assert "Do not recommend any pesticide" in healthy
+    assert "Correction" in p.stricter_numbers(["60 kg (60 kg)"]) and "60 kg" in p.stricter_numbers(["60 kg"])
+
+
+def test_the_extracts_answer_cites_the_top_passages_briefly():
+    long = _twin_hit(english="Sow early. " * 60)
+    text, cited = p.extracts_answer([_twin_hit(), long, _twin_hit("IN", english="Apply 40 g per acre."),
+                                     _twin_hit()], "en")
+    assert cited == [1, 2, 3]
+    lines = text.split("\n\n")
+    assert lines[0] == p.EXTRACTS_INTRO["en"] and lines[1] == "[1] Sow 50 kg per acre."
+    assert lines[2].endswith(" …") and len(lines[2]) <= p.EXTRACT_CHARS + 10
+    assert "40 g" not in lines[3] and REMOVED in lines[3]
+    assert p.extracts_answer([_twin_hit()], "ur")[0].endswith("[1] 50 کلو فی ایکڑ")
+    assert p.extracts_answer([], "en") == (p.NO_EXTRACTS["en"], [])
+
+
 def test_the_knowledge_prompt_carries_the_rules_the_scan_and_the_search_notes():
     hits = [{"id": "d:0001", "content": "Spray 40 g per acre.", "lang": "en",
              "citation": {"country": "IN", "title": "Manual", "page_start": 3, "document": "d"}}]
