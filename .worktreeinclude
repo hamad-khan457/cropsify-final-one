@@ -1,0 +1,3 @@
+# Gitignored files copied into every agent worktree (Claude Code reads this).
+# The assistant service needs the provider keys to run the translation script.
+.env

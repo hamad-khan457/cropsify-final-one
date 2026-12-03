@@ -1,0 +1,175 @@
+# Assistant English-pivot: contracts (plan v2, Part C)
+
+The interfaces the three agents build against, so they can work in parallel. Written by the orchestrator;
+an agent that needs one changed says so in its report instead of changing it. Branch: `assistant-english-pivot`.
+
+All paths are under `ml/assistant-service/` unless they start with `ml/knowledge/` or `docs/`.
+
+## 0. Decisions this rests on (Gate 0, Hamad)
+
+- **Providers: Gemini AI Studio → Groq → OpenRouter** (each OpenAI-compatible). Keys in `.env`:
+  `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`. Verified on 2026-12-02:
+  - Gemini base `https://generativelanguage.googleapis.com/v1beta/openai`, model ids without the `models/` prefix.
+    `gemini-3.5-flash-lite` translated a real Urdu passage exactly (1.5 s), including fractions
+    (ڈیڑھ → 1.5, پونے دو → 1.75). `gemini-3.1-flash-lite` answered 503 "high demand" at the time;
+    `gemini-2.5-flash-lite` is 404 for new users; `gemini-3.5-flash` (not Lite) thinks, takes ~40 s and was cut off.
+    Do **not** send `reasoning_effort: "none"` to Gemini (HTTP 400); send nothing.
+  - Groq base `https://api.groq.com/openai/v1`. **Needs a `User-Agent` header** (Python's default is blocked by
+    Cloudflare: HTTP 403 "error code: 1010"); use `cropsify-assistant/1.0`. `openai/gpt-oss-120b` accepts
+    `reasoning_effort: "low"`. **Both Groq models tried mistranslated پونے دو بوری (1.75 bags) as "one and a half
+    bags"** - Groq output must pass the number check before it is used for translation.
+  - OpenRouter as today: `reasoning: {"enabled": false}`.
+- Agents run **unit tests only**, offline, in `cropsify-assistant-test:latest` (section 7). The orchestrator runs
+  database tests and the evaluation after each merge.
+- Gate 1 criterion: on wheat + rice questions, strict recall@5, **English ≥ the oracle level (~71%)** and Urdu not
+  lower than baseline.
+
+## 1. Text tools - `app/text_tools.py` (owner: data-agent)
+
+Pure Python, no I/O except the glossary file, importable from scripts (`sys.path` already includes the service root).
+
+```python
+def normalize_urdu(text: str) -> str
+    # ي→ی, ك→ک, ه→ہ (inside Urdu words), drop diacritics U+064B-U+0652 and U+0670, drop ZWNJ/ZWJ,
+    # Urdu digits ۰-۹ and Arabic-Indic ٠-٩ → 0-9. Idempotent. Leaves Latin text unchanged.
+
+@dataclass(frozen=True)
+class NumberSpan:
+    low: float            # a single value has low == high
+    high: float
+    unit: str | None      # normalised: "kg", "acre", "bag", "day", "%", "mm", "cm", "inch", "ppm", "c", "ml", "l", "g", "month:<1-12>", ...
+    text: str             # the source substring, for reports
+
+def extract_numbers(text: str, lang: str) -> list[NumberSpan]   # lang in {"en", "ur"}
+    # digits, decimals, ranges ("1 تا 20", "40-45", "40 to 45"), Urdu number words (ایک ... بیس ...),
+    # fractions (آدھا 0.5, ڈیڑھ 1.5, اڑھائی/ڈھائی 2.5, سوا N = N+0.25, پونے N = N-0.25),
+    # English number words, Urdu and English month names (as unit "month:N"), یکم = 1.
+
+def numbers_match(source_text: str, translated_text: str) -> tuple[bool, dict]
+    # True when every number in the Urdu source appears in the English translation (value and range; unit when
+    # both sides have one) and the translation adds no number the source lacks. details = {"missing": [...],
+    # "extra": [...], "matched": n}. Page/list numbering ("1.", "2)") is ignored on both sides.
+
+def load_glossary() -> Glossary   # reads data/glossary.json once
+```
+
+## 2. Glossary - `data/glossary.json` (owner: data-agent)
+
+```json
+{
+  "crops":   {"<crop id from data/crops.json>": {"en": ["wheat"], "ur": ["گندم"], "roman": ["gandum", "gehun"]}},
+  "topics":  {"<topic id, section 6>": {"en": ["sowing time", "planting time"], "ur": ["وقت کاشت", "کاشت کا وقت"], "roman": ["kasht ka waqt"]}},
+  "terms":   {"bakanae": {"en": ["bakanae", "foot rot"], "ur": ["بکائنی"], "roman": ["bakaini"]}, "...": {}},
+  "varieties": {"<crop id>": {"Urooj-22": ["عروج-22"], "Fakhar-e-Bhakkar-17": ["فخر بھکر-17", "فخر بھکّر-17"]}},
+  "units":   {"kg": ["کلوگرام", "کلو"], "bag": ["بوری", "بوریاں"], "acre": ["ایکڑ"], "...": []}
+}
+```
+Every variety name gets **one** English spelling, taken from the production plans. Crop ids must equal
+`data/crops.json` (`tests/test_crops.py` guards that file).
+
+## 3. Translation record - `data/translations/<document slug>.jsonl` (owner: data-agent)
+
+One JSON line per **Urdu** passage:
+
+```json
+{"urdu_passage_id": "pb-pp-wheat-2023-24:0007", "doc_id": "pb-pp-wheat-2023-24", "page": 6,
+ "english_text": "...", "model": "gemini:gemini-3.5-flash-lite", "numbers_match": true,
+ "number_details": {"missing": [], "extra": [], "matched": 9}, "glossary_ok": true,
+ "needs_review": true, "reviewed": false}
+```
+`needs_review` is true for tables and for passages on doses, seed rates, sowing dates and pesticides.
+Produced offline by `scripts/translate_kb.py`; the Docker build and the service **never** call an LLM to translate.
+
+## 4. Passages (owner: retrieval-agent)
+
+**English twins are emitted by the corpus build**, so the shipped data stays one file: `ml/knowledge/build_kb_corpus.py`
+reads `ml/assistant-service/data/translations/*.jsonl` and writes, after each Urdu passage that has a translation,
+a twin record in `chunks.jsonl`:
+
+```json
+{"id": "pb-pp-wheat-2023-24:0007~en", "document": "pb-pp-wheat-2023-24", "seq": 7, "page_start": 6, "page_end": 6,
+ "section": "<English heading>", "lang": "en", "crops": ["wheat"], "content": "<english_text>",
+ "content_hash": "...", "meta": {...},
+ "twin_group_id": "pb-pp-wheat-2023-24:0007", "is_translation": true,
+ "translation_model": "gemini:gemini-3.5-flash-lite", "verified": false, "topics": ["sowing_time", "seed_rate"]}
+```
+Original passages get `twin_group_id` = their own id, `is_translation` false, and `topics`.
+Migration (alembic, `assistant_kb`): `kb_chunks` gains `twin_group_id text`, `is_translation boolean NOT NULL
+DEFAULT false`, `translation_model text`, `verified boolean NOT NULL DEFAULT false`, `topics text[] NOT NULL
+DEFAULT '{}'`. `lang` exists already. A twin copies document, pages, crops and authority (the document's
+`country`) from its original - a citation of a twin **is** a citation of the original page.
+
+Indexing text (B2): `"<document title> | <crop names> | <section heading>\n<content>"` for the full-text vector
+and the embedding; `content` itself is stored unchanged (it is what the model reads and what is cited).
+Urdu rows are indexed through `normalize_urdu`.
+
+## 5. Rewrite ("understand the question") - owner: llm-agent
+
+Call 1 returns, validated against a schema:
+
+```json
+{"en": "wheat sowing time Punjab", "crop": "wheat", "topics": ["sowing_time"], "is_broad": false,
+ "hypothetical": "Wheat in irrigated Punjab is best sown ..."}
+```
+- `crop`: a crop id from `data/crops.json` or null; `topics`: ids from section 6. A photo scan's crop overrides `crop`.
+- The model **never writes Urdu**; it only translates Urdu / Roman Urdu into English. Urdu keywords for the
+  backup full-text search come from the glossary (code), not from the model.
+- Invalid JSON → retry once → fall back to the original question. The old rewrite stays behind a flag for comparison.
+- `hypothetical` is used only by HyDE (flag, default off); it never reaches the answer prompt, the database or the user.
+
+## 6. Topic ids
+
+`sowing_time, seed_rate, varieties, land_preparation, fertilizer, irrigation, weeds, pests, diseases, harvest, storage`
+(plus `general` when none applies). Full-guide default order for broad questions: `varieties, sowing_time,
+seed_rate, land_preparation, fertilizer, irrigation, weeds, pests, diseases, harvest`.
+
+## 7. Retrieval result - owner: retrieval-agent
+
+`kb_search.search(...)` keeps its current signature and response (the Node API and the evaluation use it) and,
+behind `ASSISTANT_USE_TWINS`, returns results **grouped by twin**: each result carries
+
+```json
+{"twin_group_id": "...", "doc_id": "...", "page": 6, "score": 0.03, "authority": "PK|ZZ|foreign",
+ "topics": ["sowing_time"], "urdu_text": "...", "english_text": "... or null", "id": "<id of the original>"}
+```
+A twin group counts once in each ranking, at its best rank; RRF (k = 60) runs on groups. Per-document cap:
+up to 4 from the Pakistani plan of the asked crop, 1 from foreign sources, 2 otherwise. `id` stays the
+original passage id, so `data/eval/gold.json` keeps working.
+
+## 8. Model client - owner: llm-agent
+
+Provider chains per purpose, from the environment (`provider:model`, comma-separated, tried in order on 429,
+timeout or 5xx; the provider that answered is logged and returned):
+
+```
+ASSISTANT_REWRITE_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,openrouter:openrouter/free
+ASSISTANT_ANSWER_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,openrouter:openrouter/free
+ASSISTANT_TRANSLATE_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b
+```
+Unset → today's behaviour (`ASSISTANT_MODEL` / `ASSISTANT_FALLBACK_MODEL` on OpenRouter), so nothing changes until
+the chain is configured. Reasoning per provider as in section 0. The client is importable by
+`scripts/translate_kb.py` (`from app.services import llm`).
+
+## 9. Feature flags (environment, default off until Gate 2)
+
+`ASSISTANT_USE_TWINS`, `ASSISTANT_USE_DECOMPOSITION`, `ASSISTANT_USE_HYDE`, `ASSISTANT_NUMBER_CHECK`
+(`1` = on). Every new behaviour can be switched off so the evaluation can compare with and without it.
+
+## 10. Unchanged contracts
+
+The SSE events and `models_answer.py` / `models_nlp.py` / `models_kb.py` shapes the Node API reads
+(`backend/src/utils/assistant.client.js`). New fields may be **added**; none removed or renamed. No user
+personal data goes to any LLM - only the question text, the earlier turns' text and passages.
+
+## 11. How agents test
+
+Unit tests only, offline (no database, no LLM, no network), from the agent's worktree:
+
+```bash
+W="$(cd ml/assistant-service && pwd -W)"
+MSYS_NO_PATHCONV=1 docker run --rm --network none \
+  -v "$W/app:/srv/app" -v "$W/tests:/srv/tests" -v "$W/scripts:/srv/scripts" -v "$W/data:/srv/data" \
+  -w /srv cropsify-assistant-test:latest python -m pytest -q tests/<files>
+```
+Tests that use the `kb` or `client` fixtures need the database and **error offline by design**
+("DATABASE_URL is not set"); write them, do not run them - the orchestrator runs them after the merge.
