@@ -184,3 +184,42 @@ MSYS_NO_PATHCONV=1 docker run --rm --network none \
 ```
 Tests that use the `kb` or `client` fixtures need the database and **error offline by design**
 ("DATABASE_URL is not set"); write them, do not run them - the orchestrator runs them after the merge.
+
+## 12. Phase 2 interfaces (after Gate 1)
+
+Gate 1 passed on 2026-12-03 (wheat + rice, strict@5 without the hand-written key facts: English 55-64% → 91-100%,
+Urdu 100% → 100%). One regression shaped B5: for "What crop should I sow after rice?" the v2 rewrite said
+crop = wheat, and the hard crop filter dropped the rice rotation passage.
+
+**Search (retrieval-agent, B5-B7).** `kb_search.search` gains keyword arguments, all optional:
+
+```python
+search(conn, query, *, rewrites=None, crops=None, ...,   # crops stays a HARD filter (API callers, photo scans)
+       prefer_crops: list[str] | None = None,            # soft: those crops' passages + passages with no crop tag
+       topics: list[str] | None = None,                  # boost passages tagged with these topics (not when is_broad)
+       is_broad: bool = False,                           # B6: one search per topic, best 1 per topic, max 8
+       hypothetical: str | None = None)                  # B7: one more vector list in the RRF, flag-gated
+```
+- `prefer_crops` is the union of the crops **named in the question text** (`kb_crops.detect` on the question and its
+  English rewrite) and the model's `crop` (with `kb_crops.ALSO`). The model's crop alone never narrows the search.
+- With `is_broad` and `ASSISTANT_USE_DECOMPOSITION=1`: topics default to the full-guide order (section 6); results
+  come back in that order, at most 8, each result carrying `topic` (the sub-search it answered).
+- `hypothetical` is used only with `ASSISTANT_USE_HYDE=1`, never stored, never returned.
+- Without the new arguments the search behaves exactly as today (the Node API and the evaluation depend on it).
+
+**Answer (llm-agent, C3-C5).**
+- `answer.v2_search_args` becomes `v2_search_kwargs(understood, question, scan_crops) -> dict` of the arguments
+  above: a photo scan's crops go to the hard `crops`; otherwise `prefer_crops`, `topics`, `is_broad`, `hypothetical`.
+  `answer.urdu_keywords` is removed: the search adds glossary keywords itself.
+- Passages the model reads, by reply language: `en` and `roman_ur` → `english_text` when the group has one, else
+  the passage's own text; `ur` → `urdu_text` when there is one. The citation always names the original document
+  and page; a translated passage is cited "<title>, p. N (translated from Urdu)" and the API citation keeps the
+  original passage id (`chunkId`).
+- `ASSISTANT_NUMBER_CHECK=1`: the whole answer is generated, checked (`app/services/number_check.py`, using
+  `text_tools.extract_numbers`) against the passages it cites (both the Urdu and the English text of a cited group),
+  and only then sent - as the same SSE events (`token` events, then `done`). On a failure: regenerate once with a
+  stricter instruction; if it still fails, drop the unsupported sentence or add a visible warning. Every failure is
+  logged. Citation markers [n] and list numbering are not numbers.
+- All models failed (C5): `done` carries the top passages as short cited extracts and a `warnings` entry, not an
+  `error` event. The SSE event names and `KnowledgeAnswer` fields stay; fields may only be added.
+- `LlmError` gains `status: int | None` (the provider's HTTP status), so scripts need not parse log lines.
