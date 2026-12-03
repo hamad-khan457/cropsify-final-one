@@ -179,6 +179,11 @@ def test_normalize_urdu_is_idempotent_and_leaves_latin_alone():
     ("1. Seed: use 40 kg", [(40, 40, "kg")]),
     ("Urooj-22, Faisalabad 2008 and Fakhar-e-Bhakkar-17 until 10 December.", [(10, 10, M["dec"])]),
     ("apply P2O5 and K2O", []),
+    ("0.25 bag urea", [(0.25, 0.25, "bag")]),
+    ("1 1/2 bags", [(1.5, 1.5, "bag")]),
+    ("one third of the nitrogen", [(0.333333, 0.333333, None)]),     # spans keep 6 decimals
+    ("22.88/0.6 = 38.13", [(22.88, 22.88, None), (0.6, 0.6, None), (38.13, 38.13, None)]),
+    ("on 1/4/2024", [(1, 1, None), (4, 4, None), (2024, 2024, None)]),
 ])
 def test_extract_numbers_english(text, expected):
     assert _triples(extract_numbers(text, "en")) == [(float(lo), float(hi), u) for lo, hi, u in expected]
@@ -272,6 +277,62 @@ def test_numbers_match_fails(source, translation, missing, extra):
     assert not ok
     assert bool(details["missing"]) == missing, details
     assert bool(details["extra"]) == extra, details
+
+
+def test_written_fractions_and_an_english_serial_column():
+    """Two checker faults found in the A3 bake-off (rice 0015 and 0004), not translation errors."""
+    assert _triples(extract_numbers("پونے دو بوری ڈی اے پی + 1/4 بوری یوریا", "ur")) == [
+        (1.75, 1.75, "bag"), (0.25, 0.25, "bag")]
+    assert numbers_match("نائٹروجنی کھاد کی 1/3 مقدار", "one third of the nitrogen")[0]
+    source = "| نمبر شمار | اقسام | شرح بیج | | --- | --- | --- | | 2 | باسمتی | | | | الخالد رائس | 4.5 تا 5 | | 3 | ہائبرڈ | 6 |"
+    english = ("| Serial Number | Varieties | Seed rate |\n| --- | --- | --- |\n| 2 | Basmati | |\n"
+               "| | Al-Khalid Rice | 4.5-5 |\n| 3 | Hybrid | 6 |")
+    ok, details = numbers_match(source, english)
+    assert ok, details
+
+
+@pytest.mark.parametrize("source,translation", [
+    # checker faults found in the A3b pilot (passage ids); each pair is the real Urdu and Gemini's English
+    ("فروری مارچ میں کھیت کی وٹوں پر سفارش کردہ زہر کا دھوڑا یا سپرے کریں",          # rice 0010
+     "In February-March, dust or spray the recommended poison on the bunds of the field"),
+    ("منتقلی کے ہفتہ عشرہ بعد پانی کی گہرائی بتدریج بڑھا دیں لیکن 3 انچ سے زیادہ نہ ہونے دیں",  # rice 0022
+     "A week to ten days after transplanting, gradually increase the water depth but do not let it exceed 3 inches"),
+    ("پروانے کا رنگ چمکدار اور دو دھے سفید ہوتا ہے۔",                                # rice 0037
+     "The moth is shiny and milky white."),
+    ("پروانے کے پرسہری /زردی مائل بھورے رنگ کے ہوتے ہیں اوران پر نیم ہجی میزجی لائیں ہوتی ہیں۔",  # rice 0038
+     "The wings of the moth are straw / yellowish brown in color and have half-moon shaped markings on them."),
+    ("شدید حملہ کی صورت میں پنیری دو بارہ کاشت کرنا پڑتی ہے۔",                       # rice 0041
+     "In case of a severe attack, the nursery has to be sown again."),
+    ("| 1 | مئی۔ اگست۔ ستمبر | تنے کی سنڈیاں |",                                 # rice 0055
+     "| 1 | May-August-September | stem borers |"),
+    ("کسان باسمتی کے سوا تمام منظور شدہ اقسام براہ راست کاشت کی جاسکتی ہیں۔",            # rice 0024
+     "All approved varieties except Kissan Basmati can be sown directly."),
+    ("کل آٹھ لاکھ پنتالیس ہزار دو سو پانچ تھیلے۔ پلاسٹک کی ایک بوری میں بیج ڈالیں",    # wheat 0009
+     "Total eight hundred forty-five thousand two hundred five bags. Put the seed in a plastic bag"),
+    ("| 5 | ڈائریکٹر زراعت (ایف ٹی اینڈ اے آر) کروڑ، لیہ | 0606 | 810713 |",          # wheat 0043
+     "| 5 | Director Agriculture (FT & AR) Karor, Layyah | 0606 | 810713 |"),
+])
+def test_pilot_checker_faults(source, translation):
+    ok, details = numbers_match(source, translation)
+    assert ok, details
+
+
+def test_the_pilot_fixes_keep_real_numbers():
+    assert _triples(extract_numbers("ایک کروڑ 60 لاکھ ایکڑ", "ur")) == [(16_000_000.0, 16_000_000.0, "acre")]
+    assert _triples(extract_numbers("سوا بوری یوریا", "ur")) == [(1.25, 1.25, "bag")]
+    assert _triples(extract_numbers("دو بوری", "ur")) == [(2.0, 2.0, "bag")]
+    assert _triples(extract_numbers("half a bag", "en")) == [(0.5, 0.5, "bag")]
+    assert not numbers_match("ایک بوری ڈی اے پی", "plastic DAP")[0]
+
+
+def test_numbers_match_catches_a_dropped_single_bag():
+    """ایک بوری is a dose: it may be "1 bag", "one bag" or "a bag", but not left out."""
+    source = "ایک بوری ڈی اے پی + آدھی بوری ایس او پی"
+    for one in ("1 bag", "one bag", "a bag"):
+        assert numbers_match(source, f"{one} DAP + half a bag SOP")[0], one
+    ok, details = numbers_match(source, "DAP + half a bag SOP")
+    assert not ok and details["missing"] == ["1 bag (ایک بوری)"]
+    assert numbers_match("بوری", "a bag")[0]        # an article is never an extra number
 
 
 # ── glossary ──────────────────────────────────────────────────────────────────
