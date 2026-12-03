@@ -223,3 +223,10 @@ search(conn, query, *, rewrites=None, crops=None, ...,   # crops stays a HARD fi
 - All models failed (C5): `done` carries the top passages as short cited extracts and a `warnings` entry, not an
   `error` event. The SSE event names and `KnowledgeAnswer` fields stay; fields may only be added.
 - `LlmError` gains `status: int | None` (the provider's HTTP status), so scripts need not parse log lines.
+
+As built (B5-B7, merged at 5abcc84): `search` itself adds the crops named in the question and its rewrites to
+`prefer_crops` (with `kb_crops.ALSO`), so no caller can reintroduce the Gate 1 regression; `decomposition=` and
+`hyde=` override their flags (None = the flag decides); results may carry `topic`. A topic with no tagged passage
+is left out of a decomposed answer, so a broad answer can return fewer than 8 results. For evaluating HyDE only,
+hypothetical passages are kept in a separate local file beside the v2 cache (`<cache>.hyde.jsonl`), never in the
+cache itself. `/kb/search` does not expose the new arguments: the answer pipeline calls the search in process.
