@@ -1683,8 +1683,8 @@ class AppState extends ChangeNotifier {
   /// Records a scan the device computed. Throws AppException if it cannot be
   /// saved — the caller decides whether that is worth interrupting the farmer
   /// for, since the diagnosis on screen is already valid without the server.
-  Future<ScanResultModel> recordScan(ScanResultModel result, {String? parcelId}) async {
-    final saved = await _scans.record(result, parcelId: parcelId);
+  Future<ScanResultModel> recordScan(ScanResultModel result, {String? parcelId, String? taskId}) async {
+    final saved = await _scans.record(result, parcelId: parcelId, taskId: taskId);
     (scanHistory ??= <ScanResultModel>[]).insert(0, saved);
     notifyListeners();
     return saved;

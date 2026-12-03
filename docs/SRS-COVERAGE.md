@@ -103,6 +103,8 @@ model that actually drew it; an unreachable service marks the parcel `retry` ins
 | FR3.5 | Risk Log | **Done** | Satellite risks file through `risk.service`; a persisting patch joins its open entry rather than raising a second task |
 | ER10 | U-Net confirmation | **Divergence** | No labelled dataset to train one. Statistical checks instead (contrast with the rest of the parcel, or a ≥ 20% drop since the last pass), with the reason stored — see [ARCHITECTURE.md](ARCHITECTURE.md#deliberate-divergences-from-the-srs) |
 | NFR-P3 | Retry failed parcels within 24 h | **Done** | `satellite_parcel_status`; retried after 6 h. A failed run is shown to the user as a limitation |
+| FE-3 (end) | Field photo → disease module | **Done** — 2026-12-03 | A satellite task's "Scan this zone for disease" (`manager_task_detail_screen.dart`) opens the scan with the task; `POST /scan/predict { taskId }` files the scan on it (`scans.task_id`) and writes what the model saw on the task's history (`zone_scanned`). A confident disease raises its own treatment task (ER27, below) |
+| FR3.5 (resolution) | Was the fix real? | **Done** — 2026-12-03 | Recovery agent (`agents.verify.js`, job `verify_satellite_recoveries`): a satellite risk resolved, or whose task was approved, is judged on the first clear pass after — `recovered` (patch NDVI ≥ 0.40, or within 0.05 of the rest of the field) closes it by the system; `not_recovered` tells the landowner and sends the manager back; `unreadable` with < 4 clear pixels or no crop on the calendar. One append-only verdict per risk (`satellite_verifications`) |
 | FE-4 | Navigate to the zone | **Done** — 2026-10-23 | The zone and its task carry a Google Maps **directions** link (`/maps/dir/?api=1&destination=…`, turn-by-turn from the phone); the map, the manager's task and the landowner's review open it in the Maps app via `url_launcher`, copying it only when no app can. A worker handed a job from the task gets the link too (`navigate_url` on `/tasks/subtasks/mine`, server-derived) and a "Get directions" button |
 
 **Verified on live data:** a 4.2 ha field near Faisalabad (31.42 N, 73.08 E) — three real passes
@@ -215,6 +217,7 @@ that would walk them.
 | 4 | Safety & IPM | **Partial** | Steps run cultural → biological → chemical; the chemical step carries the registered-products warning, application method and timing, and a Safety card gives PPE, re-entry and PHI. **Doses are sourced for 26 of 57 classes, PHI for 4 (rice), re-entry for none**: figures come from the Punjab Agriculture Dept production plans and AARI FAQs (`ml/knowledge/disease_data_to_research.csv` records the page for each); `build_treatments.py` drops any figure without a `dose_source_url` and any dose without a `dose_unit` (per acre, per litre of spray or dip, per kg of seed), and the app states the unit when it is not per acre. The rest say "follow the label": mango and citrus have no Punjab plan, and the plans name no product for several fungal diseases (FR6.4 partial) |
 | 5 | Detection & treatment history | **Done** | `scan_treatments` + `scan_followups` (migration 049, append-only at the DB). `POST /scan/:id/treatments`, `POST /scan/treatments/:id/follow-up` (1–5 rating, optional re-scan, opt-in photo), `GET /scan/history?parcelId=` returns the chain. A task raised from a scan is `source='disease'`; submitting it asks what was applied, and the daily `rescan_after_treatment` job raises a re-scan task 7–10 days on. `GET /scan/insights` gives "seen in 3 of the last 4 Rabi seasons" from stored scans. App: `scan_history_screen.dart`, parcel detail's Disease record |
 | 6 | Preventive recommendations | **Done** | `GET /scan/prevention`: the table's `prevention` steps for each disease seen on the parcel, plus the agro service's same-crop rotation rule when it recurs, each item with the history fact behind it. Empty history → nothing |
+| ER27 | High-severity diagnosis → urgent alert + treatment task | **Done** — 2026-12-03 | Disease response agent (`agents.disease.js`), run as the scan is saved: a `danger` scan on a parcel at or above the low-confidence threshold, with no crop mismatch, logs a `disease` risk, gives the manager a `Treat <disease>` task linked to the scan, and sends the landowner an urgent `disease_detected`. One open entry per disease per parcel; the scan screen hides its own "Create treatment task" once the agent has raised one. "Danger" is the phone's keyword rule (blight, rot, rust…), stated as such |
 | FR6.6, ER26 | Low-confidence handling | **Done** | Below 60% (`ScanResultModel.lowConfidenceBelow`) the result is labelled uncertain, treatment and the treatment task are withheld, and the screen offers a tap-to-call to the Punjab Agriculture helpline (0800-17000) |
 
 **Accuracy is stated, not hidden.** `label.json` reports 75.1% field accuracy across all 67 classes and
@@ -259,6 +262,7 @@ stale reading as stale, and has no sample-data fallback.
 | FE-2, FR8.3/8.8, ER29 | Extreme alerts, push, acknowledgement | **Done** | Alerts on a planted parcel lead with a **crop- and stage-specific** action (`protectionFor`), which is also the push body |
 | FE-3, FR8.6 | Two years of history + crop performance | **Done** | `weather_history_screen.dart`: 30 d / 3 m / 1 y / 2 y, monthly rain, *this season vs the last two* (% rain difference), each recorded season's rain and temperature beside its yield. Backfilled from the Open-Meteo archive (`backfill_weather_history`, `npm run weather:backfill`) |
 | FE-4, FR8.5, ER30 | Calendar sync | **Done** | `plan.jobs.rescheduleForWeather`; the weather screen lists every moved activity, old → new date, with the reason |
+| FE-5 ("sends") | Acting on the advisory unasked | **Done** — 2026-12-03 | Two daily agents. Irrigation (`agents.irrigation.js`): a shortfall ≤ 2 days out goes on the calendar as the manager's watering task through the same rules as the schedule button; never on a rainfed parcel; a wet satellite canopy on an "irrigate" day asks for a soil check instead. Disease early warning (`agents.watch.js`): weather favouring the crop's disease on 2 of the next 3 days gives the manager a scouting task, at most weekly |
 | FE-5, FR8.4/8.9 | Crop-stage advisory | **Done** | `weather.advisory.js`: 3–5 items, each with its basis. Irrigation from an FAO-56 water balance (ET0 × Kc for the stage vs p × soil water × root depth); heat/cold at the crop's own limits; disease-weather watch; planned spray/sowing/fertiliser/harvest checked against the forecast. General advice, labelled, without a plan |
 | FR8.10 | Spray windows | **Done — more accurate** | Rated from **hourly** wind and rain chance: best run of ≥ 2 calm, dry hours ("Best 06:00–11:00"), downgraded to caution when rain follows within 2 h. The daily max-wind rule (fallback) marked most days unsafe |
 | FR8.11 | Multi-parcel switching | **Done** | |
@@ -324,6 +328,24 @@ guidance, and unread sources on the topic). What is missing, per
 | 7 | Financial oversight | **Done** | `GET /admin/insights/finance` + `FinancialOversight.jsx`. Read-only by design — approval stays with the landowner |
 | 8 | Support & help | **Done** | `support` module + migration 030. App: Menu → Help & support — role-specific searchable FAQs (Urdu for workers), requests as a conversation with automatic phone diagnostics and an optional photo, call / email via `url_launcher`, rating once resolved. Panel: `Support.jsx` — queue by priority, reply (push + email copy), resolve, FAQ editor. Priority comes from the chosen topic, raised by urgent words (FR10.11 asked for keywords only). Announcements (FR10.14): migration 047, Announcements tab in `Support.jsx`, pushed through `notify()` when the window opens and shown as a banner on each role's home tab until dismissed; workers get the Urdu body |
 | 9 | Data export & scheduled reports | **Done** | `GET /admin/export` (users, finance, tasks, KPIs; CSV or PDF; range enforced in SQL; CNIC masked; every download audited) with export buttons on Dashboard, TaskInsights and FinancialOversight, and `ReportSchedules.jsx` + migration 048 for weekly/monthly email by the `send_scheduled_reports` job. The PDF uses `pdfkit` with Noto Naskh Arabic embedded (`backend/assets/fonts`, SIL OFL), so Urdu names print joined and right to left; cells mixing English and Urdu are split into one-script runs because pdfkit has no bidi. Naskh, not Nastaliq: fontkit crashes on Noto Nastaliq Urdu. Long cells are shortened in the PDF; the CSV has them in full |
+
+## Farm agents (migration 064) — 2026-12-03
+
+Four rule-based agents, each filing to the Risk Log and raising tasks with no landowner in the loop (BO-7,
+BO-10), each behind an admin switch (system settings, group *Agents*). No language model decides anything.
+
+| Agent | Trigger | SRS | Code |
+|---|---|---|---|
+| Disease response | scan saved | ER27, M3 FE-3 | `modules/agents/agents.disease.js` |
+| Irrigation | daily job `irrigation_agent` | M8 FE-5, M1 FE-9, BO-3 | `modules/agents/agents.irrigation.js` |
+| Disease early warning | daily job `disease_watch` | BO-6, M6 FE-6, M8 FE-5 | `modules/agents/agents.watch.js` |
+| Satellite recovery check | 6-hourly job `verify_satellite_recoveries` | FR3.5, BO-4, GOAL #1 | `modules/agents/agents.verify.js` |
+
+They chain: a disease watch's scouting walk ends in a scan the disease agent acts on; a satellite task's
+scan does the same; the recovery check judges whether the satellite task's fix held. Tests:
+`backend/tests/agents.test.js` (31). Limits: disease watch covers the 9 crops with a weather rule; the
+recovery check needs a clear pass and a crop on the calendar, so a cloudy month or a harvested field waits
+or is recorded `unreadable` rather than guessed.
 
 ## App wiring — corrected 2026-10-02
 

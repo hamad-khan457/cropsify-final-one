@@ -18,6 +18,14 @@ const submitScanValidator = [
   body('parcelId').optional().isUUID().withMessage('parcelId must be a valid UUID'),
 
   body('top5').optional().isArray().withMessage('top5 must be an array'),
+
+  // The task this scan answers — a satellite investigation's "scan this zone".
+  body('taskId').optional().isUUID().withMessage('taskId must be a valid task id'),
+
+  // The phone's crop-conditioning warning (ScanResultModel.openTopCrop): the
+  // disease agent raises nothing on its own off a result that may be wrong.
+  body('cropMismatch').optional().isBoolean().withMessage('cropMismatch must be true or false')
+    .toBoolean(),
 ];
 
 const METHODS = ['cultural', 'biological', 'chemical'];

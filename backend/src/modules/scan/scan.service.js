@@ -37,13 +37,24 @@ function invalid(message, field) {
 // Inference now runs on the phone (TFLite); this just records the result the
 // phone already computed so it shows up in scan history.
 async function submitScan(userId, parcelId, crop, result) {
-  const { disease, rawLabel, confidence, status, top5 } = result;
+  const { disease, rawLabel, confidence, status, top5, taskId, cropMismatch } = result;
 
   // parcelId is client-supplied, so it is checked like every other parcel-scoped
   // write. Without this a caller could file a scan against a stranger's land and
   // have it appear in that owner's parcel history. A scan needs no more than read
   // access — a view_only manager reporting disease is exactly the intended use.
   if (parcelId) await assertParcelAccess(userId, parcelId, 'read');
+
+  // The task this scan answers (a satellite task's "scan this zone"). It must be
+  // a task on the same parcel — never a way to write onto someone else's task.
+  let forTask = null;
+  if (taskId) {
+    if (!parcelId) throw invalid('A scan for a task needs the task\'s parcel', 'parcelId');
+    forTask = await require('../tasks/task.service').findTaskForScan(taskId);
+    if (!forTask || forTask.parcel_id !== parcelId) {
+      throw invalid('That task is not on this parcel', 'taskId');
+    }
+  }
 
   const saved = await repo.create({
     userId,
@@ -54,7 +65,18 @@ async function submitScan(userId, parcelId, crop, result) {
     confidence,
     status,
     top5,
+    taskId: forTask?.id,
   });
+
+  // Agent 1 (ER27): a confident danger result raises the risk, the treatment
+  // task and the landowner's alert. It never throws, and returns null when it
+  // did nothing. Required here, not at the top: the agent reaches the task
+  // service, which reaches back into this module.
+  const agent = await require('../agents/agents.disease').onScanRecorded(
+    { ...saved, user_id: userId, parcel_id: parcelId || null, disease, raw_label: rawLabel,
+      confidence, status, crop: crop || null, top5: top5 || [] },
+    { cropMismatch: cropMismatch === true, forTask },
+  );
 
   // Echo back the request's own numeric values rather than the persisted row —
   // pg returns DECIMAL columns as strings, and the mobile client expects a number.
@@ -66,6 +88,8 @@ async function submitScan(userId, parcelId, crop, result) {
     status,
     top5:       top5 || [],
     created_at: saved.created_at,
+    // What the disease agent did, so the phone does not offer a second task.
+    agent,
   };
 }
 

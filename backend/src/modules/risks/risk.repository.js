@@ -82,6 +82,21 @@ async function resolve(id, { status, userId, note }) {
   return rows[0] || null;
 }
 
+/**
+ * The newest still-open entry of this kind on the parcel. Agents ask before
+ * filing, so a disease seen twice in a week is one problem with one task.
+ */
+async function findOpen(parcelId, source, riskType) {
+  const { rows } = await query(
+    `SELECT ${RISK_COLUMNS} FROM risk_log
+     WHERE parcel_id = $1 AND source = $2 AND risk_type = $3
+       AND status IN ('open','assigned')
+     ORDER BY detected_at DESC LIMIT 1`,
+    [parcelId, source, riskType],
+  );
+  return rows[0] || null;
+}
+
 /** Link a risk to the task raised for it, once that task exists. */
 async function attachTask(id, taskId, assignedTo) {
   const { rows } = await query(
@@ -110,4 +125,4 @@ async function summary(parcelIds, { parcelId } = {}) {
   return rows[0];
 }
 
-module.exports = { record, findById, list, resolve, attachTask, summary, RISK_COLUMNS };
+module.exports = { record, findById, findOpen, list, resolve, attachTask, summary, RISK_COLUMNS };

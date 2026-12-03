@@ -76,8 +76,9 @@ Feeds the recommender's rotation check as "previous crops".
 ### Activity
 
 **`scans`** — one row per disease detection: `user_id`, `parcel_id`, `disease`, `raw_label`,
-`confidence`, `status` ∈ `healthy|warning|danger`, `top5 jsonb`. The phone runs the model; this only
-records the outcome.
+`confidence`, `status` ∈ `healthy|warning|danger`, `top5 jsonb`, `task_id` (migration 064: the task the
+scan was taken for — a satellite task's "scan this zone"; nullable, `ON DELETE SET NULL`). The phone runs
+the model; this only records the outcome.
 
 **`scan_treatments`** (migration 049) — what was applied against a scan: `scan_id`, `parcel_id` (copied
 from the scan by the server), `applied_by`, `applied_at` (server `NOW()`), `method` ∈
@@ -317,6 +318,19 @@ sending, so overlapping runs cannot mail twice), `last_sent_at`, `last_error`. S
   buyer, date): a crop cycle's actual revenue (M7 FE-4). `expenses.delivered_on_time` (null = not
   answered): vendor delivery (M7 FE-5).
 - **061** `admin_audit_log` accepts `user.recovery` (M10 FE-1).
+
+### Farm agents (migration 064)
+
+- `scans.task_id` — see `scans` above.
+- **`satellite_verifications`** — the recovery agent's verdict on a satellite risk someone closed as fixed:
+  `risk_id` (**UNIQUE** — one verdict per risk, which is also the agent's claim), `parcel_id`, `scene_id` /
+  `scene_date` (the first clear pass after the closing), `outcome` ∈ `recovered|not_recovered|unreadable`,
+  `reason` (the sentence with the figures), `baseline_ndvi` (the patch when flagged), `patch_ndvi` and
+  `rest_ndvi` (this pass), `patch_pixels`, `closed_at` (resolved, or task approved), `follow_up_risk_id` (the
+  open entry the problem continues under). **Append-only** at the database (trigger, same rule as 049).
+- The other agents need no schema: they write `risk_log` (`source` `disease`, `weather` or `agent`; new
+  `risk_type`s `<raw_label>`, `disease_watch`, `irrigation_check`, `not_recovered`), `tasks`,
+  `plan_activities` and `task_events` (`action = 'zone_scanned'`).
 
 ### AI assistant (migration 057)
 

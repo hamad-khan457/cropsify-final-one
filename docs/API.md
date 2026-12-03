@@ -205,9 +205,24 @@ follow-up, due 10 days after the treatment.
 envelope and `ScanRepository` reads `id` straight off the body. `backend/tests/wire-shape.test.js` pins
 that, because wrapping it would leave every scan without a server id and nothing else would notice.
 
-Body: `{ disease, rawLabel, confidence (0–100), status: healthy|warning|danger, crop?, parcelId?, top5[] }`,
-where each `top5` entry is `{ disease, raw_label, confidence, status }` — camelCase at the top level,
-snake_case inside the candidates. The asymmetry is real; see `scan.validators.js`.
+Body: `{ disease, rawLabel, confidence (0–100), status: healthy|warning|danger, crop?, parcelId?, top5[],
+taskId?, cropMismatch? }`, where each `top5` entry is `{ disease, raw_label, confidence, status }` —
+camelCase at the top level, snake_case inside the candidates. The asymmetry is real; see `scan.validators.js`.
+
+- `taskId` — the task this scan answers (a satellite task's "Scan this zone"). Needs `parcelId`
+  (`field: parcelId`) and must be a task on that parcel (`field: taskId`); stored as `scans.task_id`.
+- `cropMismatch: true` — the phone's crop-conditioning warning (`ScanResultModel.openTopCrop`). The disease
+  agent raises nothing on its own off such a result.
+
+The response carries **`agent`** — what the disease response agent (ER27) did — or `null`:
+`{ action: treatment_task|already_open|noted, risk_id, task_id, message }`. It acts only on a scan filed on a
+parcel, `status: danger`, at or above the `scan_low_confidence_pct` setting, with no `cropMismatch`, and with
+`disease_agent_enabled` on: it files a `risk_log` entry (`source: disease`, `risk_type` = the raw label, one
+open entry per disease per parcel), gives the parcel's manager a high-priority `Treat <disease>` task with
+`scan_id` set (due in a day), and sends the landowner an urgent `disease_detected` notification (not the person
+who scanned). A second scan of a disease already open answers `already_open` with the existing `task_id`.
+For a satellite task, every scan result is also written on that task's history as a `zone_scanned` event
+(`noted` when no disease was confirmed). The app hides "Create treatment task" when `task_id` is set.
 
 ## Notifications — `/notifications` (authenticated, self-scoped)
 
@@ -587,6 +602,18 @@ can be traced back to the figures that justified it. `original_date` never chang
 
 **No create route** (agents file through `risk.service`) and **no delete route** — FR3.5 makes the log
 permanent. Do not add either.
+
+### The farm agents (migration 064) — no routes of their own
+
+They act through the services above and file to the Risk Log; each has an admin switch in system settings
+(group *Agents*). What each writes:
+
+| Agent | Trigger | Writes |
+|---|---|---|
+| Disease response | `POST /scan/predict` (event) | `risk_log` `disease` / `<raw_label>`, task `source: disease` with `scan_id`, `disease_detected` to the landowner; `zone_scanned` task event on a satellite task |
+| Irrigation | job `irrigation_agent`, daily | when the irrigation plan's next "irrigate" day is ≤ 2 days out: the same scheduling as `POST /weather/parcels/:id/irrigation/schedule` (task `source: calendar`; a moved watering → `calendar_rescheduled`). Rainfed → nothing. A wet satellite canopy on an "irrigate" day → `risk_log` `agent` / `irrigation_check` (once per date) and `calendar_activity_due` to the manager, no task |
+| Disease early warning | job `disease_watch`, daily | when 2 of the next 3 days favour the crop's disease (weather advisory rule): `risk_log` `weather` / `disease_watch` and a `Scout for <disease>` task (`source: weather`), at most one per parcel, crop and week, none while one is open |
+| Satellite recovery check | job `verify_satellite_recoveries`, 6-hourly | for a satellite risk resolved, or whose task was approved, in the last 60 days: one `satellite_verifications` row from the first clear pass after. `recovered` → an open risk is closed by the system (`resolved_by` NULL) and `satellite_verified` is sent; `not_recovered` → `risk_log` `agent` / `not_recovered` plus a `Re-check the stressed patch` task (`source: satellite`) unless the satellite job already re-opened the patch, and `satellite_anomaly`; `unreadable` (fewer than 4 clear pixels, or no crop on the calendar) → nothing else |
 
 ## Dashboard — `/dashboard`
 

@@ -58,6 +58,8 @@ NotificationTarget targetFor(String? type, String role) {
     'message_received' => const ScreenTarget(ScreenKind.messages),
     'weather_alert' => const ScreenTarget(ScreenKind.weather),
     'satellite_anomaly' => const ScreenTarget(ScreenKind.healthMap),
+    // The recovery agent's verdict on a patch someone marked fixed.
+    'satellite_verified' => worker ? const NoTarget() : const ScreenTarget(ScreenKind.healthMap),
     'disease_detected' => TabTarget(manager ? 4 : 1),
     'manager_assigned' || 'manager_invited' || 'manager_unassigned' =>
       manager ? const TabTarget(4) : const ScreenTarget(ScreenKind.managers),

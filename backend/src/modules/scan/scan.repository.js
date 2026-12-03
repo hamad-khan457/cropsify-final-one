@@ -8,12 +8,13 @@ const TREATMENT_COLUMNS = `id, scan_id, parcel_id, applied_by, applied_at, metho
 const FOLLOWUP_COLUMNS = `id, treatment_id, follow_up_scan_id, effectiveness, photo_id, notes,
        rated_by, rated_at`;
 
-async function create({ userId, parcelId, crop, disease, rawLabel, confidence, status, top5 }) {
+async function create({ userId, parcelId, crop, disease, rawLabel, confidence, status, top5, taskId }) {
   const { rows } = await query(
-    `INSERT INTO scans (user_id, parcel_id, crop, disease, raw_label, confidence, status, top5)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+    `INSERT INTO scans (user_id, parcel_id, crop, disease, raw_label, confidence, status, top5, task_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
      RETURNING ${SCAN_COLUMNS}`,
-    [userId, parcelId || null, crop || null, disease, rawLabel, confidence, status, JSON.stringify(top5 || [])],
+    [userId, parcelId || null, crop || null, disease, rawLabel, confidence, status,
+     JSON.stringify(top5 || []), taskId || null],
   );
   return rows[0];
 }

@@ -418,10 +418,19 @@ const IRRIGATION_MATCH_DAYS = 7;
  * calendar contradicting itself. If that one already has a task, the task's due
  * date moves with it, logged on the task.
  */
-async function scheduleIrrigation(userId, {
+async function scheduleIrrigation(userId, args) {
+  await assertParcelAccess(userId, args.parcelId, 'write');
+  return scheduleIrrigationFor(args);
+}
+
+/**
+ * The watering itself, for a caller already cleared: a person through
+ * scheduleIrrigation() above, or the irrigation agent through
+ * weather.service.scheduleIrrigationFor().
+ */
+async function scheduleIrrigationFor({
   planId, parcelId, date, title, instructions, reason, priority,
 }) {
-  await assertParcelAccess(userId, parcelId, 'write');
   const dueAt = new Date(`${date}T09:00:00.000Z`);
   const [existing] = await repo.irrigationsNear(planId, date, IRRIGATION_MATCH_DAYS);
   const overrides = { title, instructions, priority };
@@ -464,6 +473,6 @@ module.exports = {
   createFromRecommendation, activateAwaitingPlan, assignWindow, taskForActivity,
   listPlans, getPlan, calendar,
   rescheduleActivity, setActivityStatus, createTaskFromActivity,
-  abandonPlan, replanPlan, completePlan, endSeason, scheduleIrrigation,
+  abandonPlan, replanPlan, completePlan, endSeason, scheduleIrrigation, scheduleIrrigationFor,
   SUGGEST_WITHIN_DAYS, TASK_WINDOW_DAYS,
 };

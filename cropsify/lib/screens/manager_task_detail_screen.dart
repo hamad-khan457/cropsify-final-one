@@ -12,6 +12,7 @@ import '../widgets/task_comments.dart';
 import '../widgets/maps_link.dart';
 import '../widgets/proof_photos.dart';
 import '../widgets/treatment_sheets.dart';
+import 'crop_scan_screen.dart';
 
 class ManagerTaskDetailScreen extends StatefulWidget {
   final TaskItem task;
@@ -435,6 +436,22 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                         onTap: () => openMapsLink(context, maps),
                       ),
                     ],
+                  ],
+                  // SRS M3 FE-3: at the stressed patch, the photo goes to the
+                  // disease model. The scan is filed on this task, and a confident
+                  // disease raises its own treatment task (ER27).
+                  if (_live && _editable && _detail?.source == 'satellite' && _detail?.parcelId != null) ...[
+                    const SizedBox(height: 12),
+                    OutlineActionButton(
+                      label: 'Scan this zone for disease',
+                      height: 46,
+                      icon: Icons.document_scanner_outlined,
+                      color: AppColors.forest,
+                      borderColor: const Color(0xFFCFC7B6),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => CropScanScreen(parcelId: _detail!.parcelId, taskId: widget.task.id),
+                      )),
+                    ),
                   ],
                   const SizedBox(height: 24),
                   const SectionHeaderRow(title: 'Subtasks'),

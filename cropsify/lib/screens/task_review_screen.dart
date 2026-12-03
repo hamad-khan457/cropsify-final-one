@@ -456,6 +456,8 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
       'subtask_assigned' => 'Job given to a worker',
       'subtask_removed' => 'Job removed',
       'escalated' => 'Escalated — overdue',
+      // A satellite task's patch, scanned with the disease model (SRS M3 FE-3).
+      'zone_scanned' => 'Zone scanned',
       final a => a,
     };
     final note = (e.note ?? '').trim();

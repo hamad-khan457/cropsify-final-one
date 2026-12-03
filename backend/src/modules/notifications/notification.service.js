@@ -73,6 +73,9 @@ const TYPES = {
   crop_suggestion:      { severity: 'routine' },
   weather_alert:        { severity: 'urgent'  },
   satellite_anomaly:    { severity: 'urgent'  },
+  // The recovery agent's verdict that a patch marked fixed really recovered.
+  // Good news keeps until morning; "still stressed" goes as satellite_anomaly.
+  satellite_verified:   { severity: 'routine' },
   disease_detected:     { severity: 'urgent'  },
   daily_briefing:       { severity: 'routine' },
   security_alert:       { severity: 'urgent'  },

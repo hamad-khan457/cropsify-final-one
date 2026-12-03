@@ -1035,6 +1035,7 @@ class NotificationModel {
   ({IconData icon, Color tone, String tag}) get presentation => switch (type) {
         'weather_alert' => (icon: Icons.thunderstorm_outlined, tone: AppColors.clay, tag: 'WEATHER'),
         'satellite_anomaly' => (icon: Icons.satellite_alt_outlined, tone: AppColors.clay, tag: 'SATELLITE'),
+        'satellite_verified' => (icon: Icons.verified_outlined, tone: AppColors.forest, tag: 'SATELLITE'),
         'disease_detected' => (icon: Icons.coronavirus_outlined, tone: AppColors.clay, tag: 'DISEASE'),
         'budget_threshold' => (icon: Icons.account_balance_wallet_outlined, tone: AppColors.clay, tag: 'BUDGET'),
         'task_escalated' => (icon: Icons.priority_high, tone: AppColors.clay, tag: 'OVERDUE'),
