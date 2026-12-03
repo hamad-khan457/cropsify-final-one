@@ -341,6 +341,19 @@ def test_a4_checker_faults(source, translation):
     assert ok, details
 
 
+def test_serial_columns_across_tables_and_lines():
+    """cotton 0018 / 0019: a passage that starts mid-table (no header) and a second table on the same
+    line; Gemini's English puts each row on its own line, with or without a "Serial Number" header."""
+    source = ("| جھاڑی نما | 45-40 | | 12 | FH-938 | 17500 | | 13 | RH-668 | 17500 |\n"
+              "| نمبر شمار | نام قسم | پودوں کی تعداد | | --- | --- | --- | | 14 | NIAB-512 | 18000 |")
+    english = ("| Bushy | 40-45 |\n| 12 | FH-938 | 17500 |\n| 13 | RH-668 | 17500 |\n\n"
+               "| Serial Number | Variety | Plants per acre |\n| --- | --- | --- |\n| 14 | NIAB-512 | 18000 |")
+    ok, details = numbers_match(source, english)
+    assert ok, details
+    assert numbers_match("| قسم | تعداد | | --- | --- | | اول | 3 | | دوم | 4 |", "| Variety | Number |\n| --- | --- |\n"
+                         "| First | 3 |\n| Second | 5 |")[0] is False      # data columns are still compared
+
+
 def test_a4_real_errors_stay_caught():
     # lentil 0006: Gemini wrote the OCR'd تمبر (September) as "9"
     assert not numbers_match("تمبر کاشتہ کماد میں مسور کی خلوط کاشت اچھا طریقہ ہے۔",

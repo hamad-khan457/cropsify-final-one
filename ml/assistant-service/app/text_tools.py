@@ -170,6 +170,8 @@ _LINE_MARKER = re.compile(r"(?m)^[ \t]*(?:[-*•#>][ \t*#>]*)?(\(\d{1,3}\)|\d{1,
 _INLINE_MARKER = re.compile(r"(?<![\d\s])\s+[-•]\s+(\(?\d{1,2}(?:[.)۔]|-))(?=\s)")
 _SERIAL_HEADER = re.compile(r"^(نمبر شمار|نمبر|سیریل|s\.?\s?no\.?|sr\.?(\s?no\.?)?|no\.?|#|number|serial(\s?(no\.?|number))?)$",
                             re.IGNORECASE)
+_TABLE_RULE = re.compile(r"\|\s*:?-{3,}:?\s*\|")
+_RULE_LINE = re.compile(r"^\|(\s*:?-{3,}:?\s*\|)+$")
 _ROW_FIRST_CELL = re.compile(r"(?:^\s*\||\|\s*\|)\s*(\d{1,3})\s*(?=\|)")
 
 # A variety-style label: a word glued to a number by a hyphen, as in عروج-22 or Urooj-22. Its number
@@ -290,32 +292,45 @@ def _mask(text: str, skip_names: bool) -> str:
 
 
 def _serial_cells(text: str) -> list[tuple[int, int]]:
-    """The serial-number column of a markdown table whose first header is نمبر شمار / No. / Sr."""
+    """The serial-number column of markdown tables: whose header starts with نمبر شمار / No. / Sr. /
+    Serial Number, or - for a table cut off from its header, as a passage that starts mid-table -
+    whose rows are numbered consecutively (9, 10, 11 ...) through the block of table lines."""
     out: list[tuple[int, int]] = []
+    block: list[tuple[int, int, int]] = []        # (start, end, number) of row-first cells not yet taken
     serial = False
-    in_table = False
     pos = 0
-    for line in text.split("\n"):
+
+    def close_block() -> None:
+        numbers = [n for _, _, n in block]
+        if len(numbers) >= 2 and all(b == a + 1 for a, b in zip(numbers, numbers[1:])):
+            out.extend((a, b) for a, b, _ in block)
+        block.clear()
+
+    lines = text.split("\n")
+    for k, line in enumerate(lines):
         stripped = line.strip()
-        if stripped.startswith("|"):
-            if not in_table:
-                first = stripped.strip("|").split("|")[0].strip()
-                serial = bool(_SERIAL_HEADER.match(first))
-                in_table = True
-                header_end = line.find("|", line.find("|") + 1)   # skip the header's own first cell
-            else:
-                header_end = -1
-            cells = [m for m in _ROW_FIRST_CELL.finditer(line) if m.start(1) > header_end]
-            # a table cut off from its header (a passage that starts mid-table): row numbers that run
-            # 9, 10, 11 ... are its serial column all the same
-            numbers = [int(m.group(1)) for m in cells]
-            run = len(numbers) >= 2 and all(b == a + 1 for a, b in zip(numbers, numbers[1:]))
-            if serial or run:
-                out += [(pos + m.start(1), pos + m.end(1)) for m in cells]
-        else:
-            in_table = False
+        if not stripped.startswith("|"):
+            close_block()
             serial = False
+            pos += len(line) + 1
+            continue
+        header_end = -1
+        next_is_rule = k + 1 < len(lines) and bool(_RULE_LINE.match(lines[k + 1].strip()))
+        if (_TABLE_RULE.search(line) and not _RULE_LINE.match(stripped)) or next_is_rule:
+            # this line starts a table (a one-line table carries its rule; otherwise the rule is next)
+            first = stripped.strip("|").split("|")[0].strip()
+            serial = bool(_SERIAL_HEADER.match(first))
+            header_end = line.find("|", line.find("|") + 1)
+        for m in _ROW_FIRST_CELL.finditer(line):
+            if m.start(1) <= header_end:
+                continue
+            span = (pos + m.start(1), pos + m.end(1))
+            if serial:
+                out.append(span)
+            else:
+                block.append((*span, int(m.group(1))))
         pos += len(line) + 1
+    close_block()
     return out
 
 
