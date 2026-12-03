@@ -75,7 +75,8 @@ def test_a_good_translation_makes_the_contract_record(answers):
     assert rec["urdu_passage_id"] == "pb-test:0001" and rec["doc_id"] == "pb-test" and rec["page"] == 6
     assert rec["english_text"] == GOOD and rec["section_en"] == "Seed rate"
     assert rec["numbers_match"] is True and rec["number_details"]["missing"] == []
-    assert rec["glossary_ok"] is True and rec["first_try"] == {"numbers_match": True, "glossary_ok": True}
+    assert rec["glossary_ok"] is True
+    assert rec["first_try"] == {"numbers_match": True, "glossary_ok": True, "number_details": rec["number_details"]}
     assert rec["needs_review"] is True and rec["reviewed"] is False
     assert rec["content_hash"] == "hash1" and rec["model"] == "fake"
     assert tr.calls == 1
@@ -96,6 +97,7 @@ def test_a_number_mismatch_is_retried_once_naming_the_numbers(answers):
         rec = tk.translate_passage(passage(), tr)
     assert rec["numbers_match"] is True and rec["first_try"]["numbers_match"] is False
     assert rec["english_text"] == GOOD and tr.calls == 2
+    assert rec["first_try"]["number_details"]["missing"] == ["1.75 bag (پونے دو بوری)"]
     assert "1.75 bag (پونے دو بوری)" in answers.seen[1][-1]["content"]
 
 

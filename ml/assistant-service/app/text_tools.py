@@ -168,7 +168,7 @@ _VULGAR = {"½": 0.5, "¼": 0.25, "¾": 0.75}
 # bold), and inline "... - 2- ..." bullets. Page and list numbering is not a quantity.
 _LINE_MARKER = re.compile(r"(?m)^[ \t]*(?:[-*•#>][ \t*#>]*)?(\(\d{1,3}\)|\d{1,3}(?:[.)۔:]|-(?=\s)))(?=\s|$)")
 _INLINE_MARKER = re.compile(r"(?<![\d\s])\s+[-•]\s+(\(?\d{1,2}(?:[.)۔]|-))(?=\s)")
-_SERIAL_HEADER = re.compile(r"^(نمبر شمار|نمبر|سیریل|s\.?\s?no\.?|sr\.?(\s?no\.?)?|no\.?|#|serial(\s?no\.?)?)$",
+_SERIAL_HEADER = re.compile(r"^(نمبر شمار|نمبر|سیریل|s\.?\s?no\.?|sr\.?(\s?no\.?)?|no\.?|#|number|serial(\s?(no\.?|number))?)$",
                             re.IGNORECASE)
 _ROW_FIRST_CELL = re.compile(r"(?:^\s*\||\|\s*\|)\s*(\d{1,3})\s*(?=\|)")
 
@@ -347,6 +347,22 @@ def _words(toks: list[_Tok], j: int, n: int) -> list[str]:
     return [t.low if t.kind == "word" else "" for t in toks[j:j + n]]
 
 
+def _slash_fraction(toks: list[_Tok], j: int) -> float | None:
+    """A written fraction at token j: 1/4, 3/4, 1/3 (no spaces, both whole, at most 10 below the
+    line). 500/240 and 22.88/0.6 are two numbers."""
+    if j + 2 >= len(toks):
+        return None
+    a, slash, b = toks[j], toks[j + 1], toks[j + 2]
+    if (slash.text != "/" or b.kind != "num" or a.ordinal or b.ordinal
+            or slash.start != a.end or b.start != slash.end):
+        return None
+    if a.value != int(a.value) or b.value != int(b.value) or not 0 < a.value < b.value <= 10:
+        return None
+    if j + 3 < len(toks) and toks[j + 3].text == "/" and toks[j + 3].start == b.end:
+        return None                             # a date such as 1/4/2024
+    return a.value / b.value
+
+
 def _read_number(toks: list[_Tok], i: int) -> _Num | None:
     """One number starting at token i: digits, number words, fractions and multipliers combined
     (ایک کروڑ 60 لاکھ, آٹھ لاکھ پنتالیس ہزار دو سو پانچ, one and a half, 35 ہزار, 16 million)."""
@@ -364,8 +380,17 @@ def _read_number(toks: list[_Tok], i: int) -> _Num | None:
     while j < n:
         t = toks[j]
         if t.kind == "num":
+            frac = _slash_fraction(toks, j)
             if cur is not None:
+                # "1 1/2": a whole number and a fraction
+                if frac is not None and cur == int(cur) and not after_hundred and total == 0:
+                    cur += frac
+                    j += 3
                 break
+            if frac is not None:                # 1/4 بوری = 0.25 bag
+                cur, word_only = frac, False
+                j += 3
+                continue
             cur, word_only, ordinal = t.value, False, t.ordinal
             j += 1
             if j < n and toks[j].kind == "vulgar" and toks[j].start - t.end <= 1:

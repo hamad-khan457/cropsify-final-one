@@ -279,7 +279,7 @@ def translate_passage(passage: dict, tr: Translator) -> dict | None:
     english, section = parsed
     model = done.model
     ok, details = numbers_match(source, english)
-    first = {"numbers_match": ok, "glossary_ok": not glossary_missing(english, wanted)}
+    first = {"numbers_match": ok, "glossary_ok": not glossary_missing(english, wanted), "number_details": details}
 
     if not ok:
         ask = ["Compare your translation with the Urdu again; its numbers differ."]

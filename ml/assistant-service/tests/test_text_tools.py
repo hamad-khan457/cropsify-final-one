@@ -179,6 +179,11 @@ def test_normalize_urdu_is_idempotent_and_leaves_latin_alone():
     ("1. Seed: use 40 kg", [(40, 40, "kg")]),
     ("Urooj-22, Faisalabad 2008 and Fakhar-e-Bhakkar-17 until 10 December.", [(10, 10, M["dec"])]),
     ("apply P2O5 and K2O", []),
+    ("0.25 bag urea", [(0.25, 0.25, "bag")]),
+    ("1 1/2 bags", [(1.5, 1.5, "bag")]),
+    ("one third of the nitrogen", [(0.333333, 0.333333, None)]),     # spans keep 6 decimals
+    ("22.88/0.6 = 38.13", [(22.88, 22.88, None), (0.6, 0.6, None), (38.13, 38.13, None)]),
+    ("on 1/4/2024", [(1, 1, None), (4, 4, None), (2024, 2024, None)]),
 ])
 def test_extract_numbers_english(text, expected):
     assert _triples(extract_numbers(text, "en")) == [(float(lo), float(hi), u) for lo, hi, u in expected]
@@ -272,6 +277,18 @@ def test_numbers_match_fails(source, translation, missing, extra):
     assert not ok
     assert bool(details["missing"]) == missing, details
     assert bool(details["extra"]) == extra, details
+
+
+def test_written_fractions_and_an_english_serial_column():
+    """Two checker faults found in the A3 bake-off (rice 0015 and 0004), not translation errors."""
+    assert _triples(extract_numbers("پونے دو بوری ڈی اے پی + 1/4 بوری یوریا", "ur")) == [
+        (1.75, 1.75, "bag"), (0.25, 0.25, "bag")]
+    assert numbers_match("نائٹروجنی کھاد کی 1/3 مقدار", "one third of the nitrogen")[0]
+    source = "| نمبر شمار | اقسام | شرح بیج | | --- | --- | --- | | 2 | باسمتی | | | | الخالد رائس | 4.5 تا 5 | | 3 | ہائبرڈ | 6 |"
+    english = ("| Serial Number | Varieties | Seed rate |\n| --- | --- | --- |\n| 2 | Basmati | |\n"
+               "| | Al-Khalid Rice | 4.5-5 |\n| 3 | Hybrid | 6 |")
+    ok, details = numbers_match(source, english)
+    assert ok, details
 
 
 def test_numbers_match_catches_a_dropped_single_bag():
