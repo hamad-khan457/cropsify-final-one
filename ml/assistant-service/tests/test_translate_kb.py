@@ -129,6 +129,18 @@ def test_an_answer_in_urdu_is_not_a_translation(answers):
         assert tk.translate_passage(passage(), tr) is None
 
 
+def test_a_table_header_left_in_urdu_is_flagged():
+    """maize 0001: Gemini translated the passage but left the table's header row in Urdu."""
+    english = ("## Spring Crop\n| سال | رقبہ (ہزار ہیکٹر) | رقبہ (ہزار ایکڑ) | کل پیداوار (ہزار ٹن) |\n"
+               "| --- | --- | --- | --- |\n| 2019-20 | 409.8 | 1012.6 | 3907.5 |")
+    assert tk.untranslated_lines(english) == 1
+    assert tk.untranslated_lines("### Jassid (چست تیلہ)\nThe adult is green.") == 0
+
+
+def test_the_jassid_is_not_an_aphid():
+    assert list(tk.glossary_for(passage(content="### چست تیلہ (Jassid)"))) == ["jassid"]
+
+
 def test_the_prompt_names_the_spelling_the_passage_uses():
     wanted = {"Durum-2021": ["Durum-2021"]}
     user = tk.build_messages(passage(content="| 06 | ڈیورم-21 | 100-96 |"), wanted)[-1]["content"]
