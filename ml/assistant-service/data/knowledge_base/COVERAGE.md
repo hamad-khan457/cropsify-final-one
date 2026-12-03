@@ -64,4 +64,4 @@ need a transcript in `ml/knowledge/kb_ocr/<slug>/p0001.md` before they can be se
 
 **PDF pages indexed: 1975 of 2224 (89%).** Chunks: 4598 (en 3863, ur 735).
 
-**English twins:** 115 of 735 Urdu passages have an English translation in the build (0 reviewed by a person); 1 held back because their numbers do not match the Urdu (emitted once a person marks them reviewed).
+**English twins:** 734 of 735 Urdu passages have an English translation in the build (0 reviewed by a person); 1 held back because their numbers do not match the Urdu (emitted once a person marks them reviewed).
