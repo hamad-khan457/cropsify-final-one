@@ -248,6 +248,17 @@ def test_the_review_list_puts_number_mismatches_first(tmp_path, chunks, answers)
     assert len(answers.seen) == 3
 
 
+def test_all_remaining_goes_by_document_value():
+    docs = ["pb-pwqcp-report", "pb-zarat-nama-groundnut-2023", "pb-pp-tomato-2022-23", "zz-other",
+            "pb-pp-cotton", "pb-sorghum-tech", "pb-pp-maize", "pb-pp-maize-2023-24"]
+    rows = [{"id": f"{d}:0001", "document": d, "seq": 1} for d in docs] + [{"id": "pb-pp-cotton:0000",
+                                                                           "document": "pb-pp-cotton", "seq": 0}]
+    assert [p["id"] for p in tk.by_value(rows)] == [
+        "pb-pp-cotton:0000", "pb-pp-cotton:0001", "pb-pp-maize:0001", "pb-pp-maize-2023-24:0001",
+        "pb-pp-tomato-2022-23:0001", "pb-zarat-nama-groundnut-2023:0001", "pb-sorghum-tech:0001",
+        "pb-pwqcp-report:0001", "zz-other:0001"]
+
+
 def test_without_a_chain_the_real_client_is_refused(tmp_path, chunks, monkeypatch):
     monkeypatch.setattr(llm, "provider", lambda: "openrouter")
     monkeypatch.setattr(tk.config, "ASSISTANT_TRANSLATE_CHAIN", "")

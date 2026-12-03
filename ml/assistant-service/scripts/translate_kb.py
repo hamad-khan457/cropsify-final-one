@@ -15,8 +15,19 @@ end mark - a translation without it was cut off, and a cut-off translation is ne
 
 Only the passage text is sent, through app.services.llm (purpose "translate").
 
-    python scripts/translate_kb.py --documents pb-pp-wheat-2023-24 [--limit N] [--dry-run]
+Daily run (free tier: it translates until the day's quota is gone, exit code 3, and the next
+run carries on), from the repository root, with GEMINI_API_KEY taken from .env and never printed:
+
+    export GEMINI_API_KEY="$(grep -E '^GEMINI_API_KEY=' .env | cut -d= -f2- | tr -d '" ')"
+    S="$(cd ml/assistant-service && pwd -W)"; MSYS_NO_PATHCONV=1 docker run --rm -e GEMINI_API_KEY       -e LLM_PROVIDER=openrouter -e LLM_TIMEOUT_S=120 -v "$S/app:/srv/app" -v "$S/scripts:/srv/scripts"       -v "$S/data:/srv/data" -w /srv cropsify-assistant-test:latest       python scripts/translate_kb.py --chain gemini:gemini-3.5-flash-lite
+
+Without --documents it takes every passage still without a record, the most useful documents
+first (DOCUMENT_ORDER). Then commit data/translations/ and refresh the review list with
+--review-list ../../docs/translation-review-list.md (or as in the run above, mounting docs/).
+
+    python scripts/translate_kb.py [--documents SLUG ...] [--limit N] [--dry-run]
         [--chain gemini:gemini-3.5-flash-lite] [--out DIR] [--passages ID ...] [--pause SECONDS]
+        [--recheck] [--review-list FILE.md]
 """
 from __future__ import annotations
 
@@ -64,6 +75,22 @@ _LIST_NUMBER = re.compile(r"^\(?\d{1,3}(?:[.)۔]|-(?=\s))\s*")
 _REVIEW_WORDS = ("شرح بیج", "وقت کاشت", "وقت منتقلی", "بیج فی ایکڑ", "زہر", "زہریں", "زہروں", "سپرے", "پھپھوندی کش",
                  "جڑی بوٹی مار", "کیڑے مار", "محلول", "فیومیگیشن")
 _DOSE_UNITS = {"kg", "g", "mg", "ml", "l", "bag", "ppm"}
+
+
+# Which documents to translate first: the production plans (most asked about), then the farm
+# calendars, the technology leaflets, the rest. Matched in order as prefixes of the slug.
+DOCUMENT_ORDER = ("pb-pp-wheat", "pb-pp-rice", "pb-pp-cotton", "pb-pp-maize", "pb-pp-potato", "pb-pp-gram",
+                  "pb-pp-lentil", "pb-pp-mung-mash", "pb-pp-oilseeds", "pb-pp-sunflower", "pb-pp-chilli",
+                  "pb-pp-tomato", "pb-pp-kharif-fodder", "pb-pp-", "pb-zarat-nama-", "pb-brassica-tech",
+                  "pb-pearl-millet-tech", "pb-sorghum-tech", "pb-summer-vegetables", "pb-rice-varieties",
+                  "pb-crs-", "pb-pwqcp")
+
+
+def by_value(passages: list[dict]) -> list[dict]:
+    """The passages in DOCUMENT_ORDER (an unknown document last), each document in passage order."""
+    def rank(slug: str) -> int:
+        return next((i for i, prefix in enumerate(DOCUMENT_ORDER) if slug.startswith(prefix)), len(DOCUMENT_ORDER))
+    return sorted(passages, key=lambda p: (rank(p["document"]), p["document"], p["seq"]))
 
 
 class QuotaGone(RuntimeError):
@@ -462,12 +489,13 @@ def main(argv: list[str] | None = None) -> int:
         passages = [p for p in passages if p["document"] in args.documents]
     if args.passages:
         passages = [p for p in passages if p["id"] in args.passages]
+    passages = by_value(passages)
     if args.recheck:
         stats = recheck(passages, args.out)
         print("rechecked: " + ("  ".join(f"{k}: {v}" for k, v in stats.items()) or "no change"))
         return 0
     if args.review_list:
-        docs = ", ".join(dict.fromkeys(p["document"] for p in passages))
+        docs = ", ".join(dict.fromkeys(p["document"] for p in passages)) if args.documents else "all documents"
         args.review_list.write_text(review_list(passages, args.out, f"Translation review list: {docs}") + "\n",
                                     encoding="utf-8", newline="\n")
         print(f"wrote {args.review_list}")
