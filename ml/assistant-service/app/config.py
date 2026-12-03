@@ -66,3 +66,9 @@ GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rst
 # 1: one English query + the crop id + topic ids (rewrite v2). 0: the older English and
 # Urdu keyword queries, kept for comparison in the evaluation.
 ASSISTANT_REWRITE_V2 = os.getenv("ASSISTANT_REWRITE_V2", "0") == "1"
+
+# ── Feature flags read on every call (contracts section 9), so an evaluation can switch
+# them: ASSISTANT_NUMBER_CHECK (C4), ASSISTANT_USE_HYDE (B7: the rewrite's hypothetical
+# passage goes to the search), ASSISTANT_USE_TWINS / ASSISTANT_USE_DECOMPOSITION (search).
+def flag(name: str) -> bool:
+    return os.getenv(name, "0").strip() == "1"
