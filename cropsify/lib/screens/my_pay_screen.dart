@@ -3,10 +3,13 @@ import 'package:provider/provider.dart';
 
 import '../data/api/app_exception.dart';
 import '../data/models/manager_pay_model.dart';
+import '../data/models/payout_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/transfer_tile.dart';
+import 'payout_account_screen.dart';
 
 /// The manager's own salary, on every parcel they manage or have managed —
 /// the same figures the landowner sees, from the same endpoint's arithmetic.
@@ -14,6 +17,11 @@ import '../widgets/common.dart';
 /// Salary is earned day by day and a day counts once it is over, so "owed" is
 /// what the landowner should have paid up to yesterday. Every payment the
 /// landowner recorded is listed, including any they voided and why.
+///
+/// Payments through Cropsify are listed with where they stand — paid by the
+/// landowner, sent to the payout account, received — and the manager confirms
+/// each one arrived, or reports that it did not (which goes to Cropsify
+/// support). Where the money goes is set in Payout details.
 class MyPayScreen extends StatefulWidget {
   const MyPayScreen({super.key});
 
@@ -68,20 +76,28 @@ class _MyPayScreenState extends State<MyPayScreen> {
                   if (p != null) ...[
                     Container(
                       padding: const EdgeInsets.all(22),
-                      color: AppColors.forest,
+                      decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('OWED TO YOU', style: AppText.kicker(color: AppColors.brass, size: 9)),
                         const SizedBox(height: 8),
-                        Text(money(p.owedPkr.round()),
+                        Text(money(p.totalOwedPkr.round()),
                             style: AppText.serif(size: 38, color: AppColors.cream, height: 1)),
                         const SizedBox(height: 10),
-                        Text('Earned ${money(p.earnedPkr.round())} · paid ${money(p.paidPkr.round())}',
-                            style: AppText.sans(size: 11.5, color: const Color(0xFFC7CFC3), weight: FontWeight.w400)),
+                        Text('Earned ${money(p.earnedPkr.round())} · paid ${money(p.paidPkr.round())}'
+                            '${p.reimbursementOwedPkr > 0 ? '\nExpenses you paid, to repay: ${money(p.reimbursementOwedPkr.round())}' : ''}',
+                            style: AppText.sans(size: 11.5, color: const Color(0xFFC7CFC3), weight: FontWeight.w400, height: 1.45)),
                       ]),
                     ),
                     const SizedBox(height: 8),
                     Text('A day is paid once it is over: earned runs up to yesterday.',
                         style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+                    const SizedBox(height: 16),
+                    _accountRow(p.payoutAccount),
+                    if (p.transfers.isNotEmpty) ...[
+                      const SizedBox(height: 26),
+                      const SectionHeaderRow(title: 'Paid through Cropsify', titleSize: 20),
+                      for (final t in p.transfers) _transfer(t),
+                    ],
                     if (p.assignments.isEmpty) _note('You have no parcels yet, so no salary.'),
                     for (final a in p.assignments) ..._parcel(a),
                   ],
@@ -108,6 +124,7 @@ class _MyPayScreenState extends State<MyPayScreen> {
         _line('Earned', money(a.earnedPkr.round())),
         _line('Paid', money(a.paidPkr.round())),
         _line('Owed', money(a.owedPkr.round()), strong: true),
+        if (a.reimbursements.owedPkr > 0) _line('Expenses', '${money(a.reimbursements.owedPkr.round())} to repay'),
         if (a.payments.isNotEmpty) ...[
           const SizedBox(height: 10),
           const Kicker('Payments', size: 8.5),
@@ -152,6 +169,92 @@ class _MyPayScreenState extends State<MyPayScreen> {
                 .copyWith(decoration: struck)),
       ]),
     );
+  }
+
+  Widget _accountRow(PayoutAccount? a) => InkWell(
+        onTap: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const PayoutAccountScreen()))
+            .then((_) => _load()),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: a == null ? AppColors.amberWash : AppColors.card,
+            border: Border.all(color: a == null ? AppColors.amber : AppColors.line),
+            borderRadius: context.corners.br,
+          ),
+          child: Row(children: [
+            Icon(Icons.account_balance_wallet_outlined, size: 20, color: a == null ? AppColors.amber : AppColors.forest),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(a == null ? 'Add payout details' : 'Paid to ${a.summary}',
+                    style: AppText.sans(size: 13, weight: FontWeight.w600)),
+                Text(
+                  a == null
+                      ? 'Your Easypaisa, JazzCash, Raast ID or bank — so landowners can pay you through Cropsify.'
+                      : a.onHold
+                          ? 'New details — in their safety hold'
+                          : a.accountTitle,
+                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.4),
+                ),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.faint),
+          ]),
+        ),
+      );
+
+  Widget _transfer(ManagerTransfer t) => TransferTile(
+        transfer: t,
+        counterpart: [if (t.ownerName != null) 'from ${t.ownerName}', if (t.parcelName != null) t.parcelName!].join(', '),
+        actions: [
+          if (t.canConfirm)
+            FilledButton.tonal(onPressed: () => _confirm(t), child: const Text('Received')),
+          if (t.canDispute)
+            TextButton(onPressed: () => _dispute(t), child: const Text('Not received')),
+        ],
+      );
+
+  Future<void> _confirm(ManagerTransfer t) async {
+    try {
+      await context.read<AppState>().confirmTransferReceived(t.id);
+      if (mounted) showToast(context, 'Thanks — marked as received');
+      _load();
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.message);
+    }
+  }
+
+  Future<void> _dispute(ManagerTransfer t) async {
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('${money(t.amountPkr.round())} not received?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Check your ${t.accountSummary ?? 'account'} first — transfers can take a few minutes. '
+              'If it still has not arrived, Cropsify support will check with the payout network.'),
+          TextField(controller: note, decoration: const InputDecoration(hintText: 'Anything support should know (optional)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Report')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) {
+      note.dispose();
+      return;
+    }
+    try {
+      await context.read<AppState>().reportTransferNotReceived(t.id, note: note.text);
+      if (mounted) showToast(context, 'Reported — Cropsify support will look into it');
+      _load();
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.message);
+    } finally {
+      note.dispose();
+    }
   }
 
   Widget _note(String text, {Color color = AppColors.faint}) => Padding(

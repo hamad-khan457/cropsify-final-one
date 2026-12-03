@@ -18,7 +18,8 @@ const KARACHI_DAY = (ts) => `(${ts} AT TIME ZONE 'Asia/Karachi')::date`;
 const RATE_COLUMNS = `id, assignment_id, monthly_salary_pkr, basis, area_acres, scale_id,
        effective_from, set_by, reason, created_at`;
 const PAYMENT_COLUMNS = `id, assignment_id, parcel_id, manager_id, amount_pkr, paid_on, method, note,
-       receipt_attachment_id, is_settlement, recorded_by, created_at, voided_at, voided_by, void_reason`;
+       receipt_attachment_id, is_settlement, recorded_by, created_at, voided_at, voided_by, void_reason,
+       transfer_id`;
 
 // ---------------------------------------------------------------------------
 // Scale
@@ -199,15 +200,16 @@ async function balance(assignmentId, client = pool) {
 // ---------------------------------------------------------------------------
 
 async function insertPayment(client, { assignmentId, parcelId, managerId, amountPkr, paidOn, method,
-                                       note, receiptAttachmentId, isSettlement = false, recordedBy }) {
+                                       note, receiptAttachmentId, isSettlement = false, recordedBy,
+                                       transferId = null }) {
   const { rows } = await client.query(
     `INSERT INTO manager_payments
        (assignment_id, parcel_id, manager_id, amount_pkr, paid_on, method, note,
-        receipt_attachment_id, is_settlement, recorded_by)
-     VALUES ($1,$2,$3,$4, COALESCE($5::date, ${KARACHI_DAY('NOW()')}), $6,$7,$8,$9,$10)
+        receipt_attachment_id, is_settlement, recorded_by, transfer_id)
+     VALUES ($1,$2,$3,$4, COALESCE($5::date, ${KARACHI_DAY('NOW()')}), $6,$7,$8,$9,$10,$11)
      RETURNING ${PAYMENT_COLUMNS}`,
     [assignmentId, parcelId, managerId, amountPkr, paidOn ?? null, method, note ?? null,
-     receiptAttachmentId ?? null, isSettlement, recordedBy],
+     receiptAttachmentId ?? null, isSettlement, recordedBy, transferId],
   );
   return rows[0];
 }

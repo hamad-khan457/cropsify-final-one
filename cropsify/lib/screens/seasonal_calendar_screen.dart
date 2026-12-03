@@ -220,7 +220,7 @@ class _SeasonalCalendarScreenState extends State<SeasonalCalendarScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.amberWash,
                         border: Border.all(color: AppColors.amber.withOpacity(.3)),
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: context.corners.br,
                       ),
                       child: Text(
                         'Moved from $movedFrom'

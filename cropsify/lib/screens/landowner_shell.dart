@@ -125,7 +125,7 @@ class _LandownerShellState extends State<LandownerShell> {
             style: OutlinedButton.styleFrom(
               padding: EdgeInsets.zero,
               side: const BorderSide(color: AppColors.line2),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+              shape: context.corners.border,
             ),
             child: Icon(icon, size: 18, color: AppColors.ink),
           ),

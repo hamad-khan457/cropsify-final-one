@@ -28,6 +28,8 @@ const { sendScheduledReports } = require('./report.jobs');
 const { pushStartedAnnouncements } = require('./announcement.jobs');
 const { requestRescans } = require('./scan.jobs');
 const { closeFinishedSeasons } = require('./rotation.jobs');
+const { runPayouts } = require('../modules/payouts/transfers.service');
+const { runWagePayouts } = require('../modules/wages/wages.payouts.service');
 
 /**
  * name → { everyMinutes, run, flag? }
@@ -75,6 +77,12 @@ const JOBS = {
   // Safepay Pro: settle checkouts nobody came back from, and remind before
   // a prepaid month ends — nothing renews by itself.
   billing_renewals:       { everyMinutes: 60, run: () => runBillingRenewals() },
+  // Paying managers and workers through Cropsify: settle checkouts nobody came
+  // back from, then send, check and retry payouts. Every minute — money in
+  // flight should not wait an hour, and a run with nothing due is a few
+  // indexed queries.
+  process_payouts:        { everyMinutes: 1,
+    run: async () => ({ managers: await runPayouts(), workers: await runWagePayouts() }) },
   // M6 FE-5: a treatment 7+ days old with no follow-up gets a "re-scan this spot"
   // task. Daily; claims make a second run in the same day a no-op.
   rescan_after_treatment: { everyMinutes: 1440, run: () => requestRescans() },

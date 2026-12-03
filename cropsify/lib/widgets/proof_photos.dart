@@ -34,7 +34,10 @@ class ProofPhotoStrip extends StatelessWidget {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => _ProofPhotoViewer(photo: p),
                     )),
-                    child: _ProofImage(photo: p, fit: BoxFit.cover),
+                    child: ClipRRect(
+                      borderRadius: context.corners.br,
+                      child: _ProofImage(photo: p, fit: BoxFit.cover),
+                    ),
                   ),
                 ),
                 if (onRemove != null)
@@ -73,7 +76,10 @@ class ProofPhotoTile extends StatelessWidget {
         onTap: () => Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => _ProofPhotoViewer(photo: photo),
         )),
-        child: _ProofImage(photo: photo, fit: BoxFit.cover),
+        child: ClipRRect(
+          borderRadius: context.corners.br,
+          child: _ProofImage(photo: photo, fit: BoxFit.cover),
+        ),
       ),
     );
   }

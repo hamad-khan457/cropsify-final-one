@@ -87,7 +87,7 @@ class _AdvisorTabState extends State<AdvisorTab> {
                     onPressed: app.toggleLang,
                     style: OutlinedButton.styleFrom(
                       side: const BorderSide(color: AppColors.line2),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                      shape: context.corners.border,
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                     ),
                     child: Row(
@@ -141,7 +141,7 @@ class _AdvisorTabState extends State<AdvisorTab> {
                             onPressed: () => _send(q),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: AppColors.line2),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                              shape: context.corners.border,
                               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
                               minimumSize: Size.zero,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,

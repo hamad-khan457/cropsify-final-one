@@ -9,7 +9,7 @@ import PageHeader from '../ui/PageHeader';
 const OWN_HEADING = new Set([
   '/', '/users', '/moderation', '/settings',
   '/audit-log', '/financial-oversight', '/reports', '/support', '/task-insights',
-  '/manager-salary-scale', '/crop-pipeline', '/training-data', '/market-prices', '/knowledge-base', '/profile',
+  '/manager-salary-scale', '/payouts', '/crop-pipeline', '/training-data', '/market-prices', '/knowledge-base', '/profile',
 ]);
 
 export default function AdminLayout() {

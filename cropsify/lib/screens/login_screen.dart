@@ -118,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.clayWash,
                         border: Border.all(color: const Color(0xFFE4CFC8)),
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: context.corners.br,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -153,6 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 width: 16,
                                 height: 16,
                                 decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(context.corners.small / 2),
                                   border: Border.all(color: _remember ? AppColors.forest : AppColors.hair),
                                   color: _remember ? AppColors.forest : Colors.transparent,
                                 ),

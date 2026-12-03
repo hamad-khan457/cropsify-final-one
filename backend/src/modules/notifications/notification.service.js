@@ -44,6 +44,21 @@ const TYPES = {
   manager_unassigned:   { severity: 'routine' },
   salary_paid:          { severity: 'routine' },
   salary_changed:       { severity: 'routine' },
+  // Paying a manager through Cropsify (payouts module)
+  payout_collected:     { severity: 'routine' },
+  payout_incoming:      { severity: 'routine' },
+  payout_sent:          { severity: 'routine' },
+  payout_issue:         { severity: 'routine' },
+  payout_resolved:      { severity: 'routine' },
+  payout_payment_failed:{ severity: 'routine' },
+  // Paying workers through Cropsify (wages module)
+  wage_request:         { severity: 'routine' },
+  wage_incoming:        { severity: 'routine' },
+  wage_sent:            { severity: 'routine' },
+  wage_issue:           { severity: 'routine' },
+  wage_resolved:        { severity: 'routine' },
+  // Where a manager's money goes changed: a security event, never held back.
+  payout_account_changed:{ severity: 'urgent' },
   // Phase 3 — money
   expense_submitted:    { severity: 'routine' },
   expense_approved:     { severity: 'routine' },

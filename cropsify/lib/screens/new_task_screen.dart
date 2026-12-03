@@ -258,7 +258,7 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
                             style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest)),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: AppColors.line2),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                          shape: context.corners.border,
                         ),
                       ),
                     ),
@@ -472,7 +472,7 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
       decoration: BoxDecoration(
         color: AppColors.clayWash,
         border: Border.all(color: AppColors.clay.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(text,
           style: AppText.sans(
@@ -492,7 +492,7 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
         decoration: BoxDecoration(
           color: on ? AppColors.brassWash : Colors.transparent,
           border: Border.all(color: on ? AppColors.brass : AppColors.line),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(label,
             style: AppText.sans(

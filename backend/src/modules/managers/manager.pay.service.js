@@ -11,10 +11,17 @@
  *     with a reason, never deleted.
  *   - A manager who is owed money cannot be removed or replaced; "settle"
  *     records the final payment and removes them in one transaction.
+ *   - "Owed" includes approved expenses the manager paid from their own pocket
+ *     (payouts module). Paying through Cropsify is payouts/transfers.service;
+ *     the offline paths here first close any checkout still open, so one sum is
+ *     never paid twice.
  */
 const repo = require('./manager.pay.repository');
 const { query, transaction } = require('../../config/database');
 const notifications = require('../notifications/notification.service');
+
+// Lazily: payouts/transfers.service requires this module back.
+const transfers = () => require('../payouts/transfers.service');
 
 const pkr = (n) => `Rs ${Math.round(Number(n)).toLocaleString('en-US')}`;
 
@@ -178,11 +185,14 @@ async function startDay(client, assignmentId) {
 /** Throws 409 UNPAID_SALARY when the assignment still owes its manager money. */
 async function assertSettled(client, assignment) {
   const { owed } = await repo.balance(assignment.id, client);
-  if (owed > 0) {
+  const reimbursement = await transfers().reimbursementsOwed(client, assignment.parcel_id, assignment.manager_id);
+  const total = Math.round((owed + reimbursement) * 100) / 100;
+  if (total > 0) {
     const name = assignment.manager_name || 'This manager';
     throw httpError(409,
-      `${name} is still owed ${pkr(owed)}. Pay them first — "Pay & remove" settles and removes in one step.`,
-      { details: { code: 'UNPAID_SALARY', owedPkr: owed, assignmentId: assignment.id } });
+      `${name} is still owed ${pkr(total)}. Pay them first — "Pay & remove" settles and removes in one step.`,
+      { details: { code: 'UNPAID_SALARY', owedPkr: total, salaryPkr: owed, reimbursementPkr: reimbursement,
+        assignmentId: assignment.id } });
   }
 }
 
@@ -210,6 +220,7 @@ async function payView(a, { forOwner }) {
     repo.listRates(a.id), repo.listPayments(a.id), repo.balance(a.id),
   ]);
   const current = rates[0] || null;
+  const extras = await transfers().payExtras(a);
   return {
     assignment: {
       id: a.id, parcelId: a.parcel_id, parcelName: a.parcel_name, managerId: a.manager_id,
@@ -231,6 +242,13 @@ async function payView(a, { forOwner }) {
     })),
     rates,
     payments,
+    // Approved expenses paid from the manager's own pocket, and the total owed.
+    reimbursements: extras.reimbursements,
+    totalOwedPkr: round(bal.owed + extras.reimbursements.owedPkr),
+    // Payments through Cropsify, newest first, and where the money goes.
+    transfers: extras.transfers,
+    payoutAccount: extras.payoutAccount,
+    inAppPayments: extras.inAppPayments,
     rule: 'A day is paid once it is over: earned runs from the assignment date up to yesterday.',
   };
 }
@@ -252,7 +270,10 @@ async function myPay(managerId) {
       earnedPkr: round(views.reduce((s, v) => s + v.earnedPkr, 0)),
       paidPkr: round(views.reduce((s, v) => s + v.paidPkr, 0)),
       owedPkr: round(views.reduce((s, v) => s + v.owedPkr, 0)),
+      reimbursementOwedPkr: round(views.reduce((s, v) => s + v.reimbursements.owedPkr, 0)),
+      totalOwedPkr: round(views.reduce((s, v) => s + v.totalOwedPkr, 0)),
     },
+    payoutAccount: (await require('../payouts/payout.accounts.service').getMine(managerId)).account,
   };
 }
 
@@ -312,6 +333,8 @@ function checkPaidOn(paidOn, startDayIso) {
 const isoDay = (d) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
 
 async function recordPayment(userId, assignmentId, body) {
+  await assertOwner(userId, assignmentId);
+  await transfers().closeOpenCheckouts(assignmentId, 'Replaced: a payment was recorded outside the app');
   const payment = await transaction(async (client) => {
     const a = await loadOwned(userId, assignmentId, client, { lock: true });
     checkPaidOn(body.paidOn, isoDay(a.start_day));
@@ -336,12 +359,18 @@ async function voidPayment(userId, assignmentId, paymentId, { reason }) {
     const p = await repo.findPayment(paymentId, client, { lock: true });
     if (!p || p.assignment_id !== assignmentId) throw httpError(404, 'Payment not found');
     if (p.voided_at) throw httpError(409, 'That payment is already voided');
+    if (p.transfer_id) {
+      throw httpError(409, 'This was paid through Cropsify and the money has moved — it cannot be voided. '
+        + 'Contact Cropsify support if something is wrong.');
+    }
     return repo.voidPayment(client, paymentId, { voidedBy: userId, reason });
   });
 }
 
 /** Remove a manager who is owed nothing. Used by DELETE /managers/assignments/:id. */
 async function revokeIfSettled(userId, assignmentId) {
+  await assertOwner(userId, assignmentId);
+  await transfers().closeOpenCheckouts(assignmentId, 'Replaced: the manager was removed');
   return transaction(async (client) => {
     const a = await loadOwned(userId, assignmentId, client, { lock: true });
     if (!a.is_active) throw notFound();
@@ -352,6 +381,8 @@ async function revokeIfSettled(userId, assignmentId) {
 
 /** Pay what is owed and remove the manager, in one transaction. */
 async function settle(userId, assignmentId, body = {}) {
+  await assertOwner(userId, assignmentId);
+  await transfers().closeOpenCheckouts(assignmentId, 'Replaced: settled outside the app');
   const result = await transaction(async (client) => {
     const a = await loadOwned(userId, assignmentId, client, { lock: true });
     if (!a.is_active) throw httpError(409, 'This manager no longer manages the parcel');
@@ -366,17 +397,54 @@ async function settle(userId, assignmentId, body = {}) {
         receiptAttachmentId: body.receiptAttachmentId, isSettlement: true, recordedBy: userId,
       })
       : null;
+    // Own-pocket expenses are repaid in the same settlement, the same way.
+    const reimbursedPkr = await transfers().markReimbursedOffline(
+      client, a.parcel_id, a.manager_id, OFFLINE_METHODS.has(body.method) ? body.method : 'cash');
     const revoked = await repo.revoke(client, a.id);
-    return { assignment: revoked, payment, managerId: a.manager_id, parcelName: a.parcel_name,
+    return { assignment: revoked, payment, reimbursedPkr, managerId: a.manager_id, parcelName: a.parcel_name,
              parcelId: a.parcel_id };
   });
   if (result.payment) await notifySalaryPaid(result.payment);
+  const total = Number(result.payment?.amount_pkr || 0) + result.reimbursedPkr;
   await notifications.notify(result.managerId, 'manager_unassigned', {
     title: `You no longer manage ${result.parcelName}`,
-    body: result.payment ? `Your account was settled: ${pkr(result.payment.amount_pkr)}.` : 'Nothing was owed.',
+    body: total > 0 ? `Your account was settled: ${pkr(total)}.` : 'Nothing was owed.',
     entityType: 'parcel', entityId: result.parcelId,
   });
-  return { assignment: result.assignment, payment: result.payment };
+  return { assignment: result.assignment, payment: result.payment, reimbursedPkr: result.reimbursedPkr };
+}
+
+const OFFLINE_METHODS = new Set(['cash', 'bank', 'mobile_wallet', 'other']);
+
+// ---------------------------------------------------------------------------
+// For payouts/transfers.service: paying through Cropsify uses the same rules
+// ---------------------------------------------------------------------------
+
+/** 404 unless the caller is this assignment's landowner (403 for its manager). */
+async function assertOwner(userId, assignmentId) {
+  await loadOwned(userId, assignmentId);
+}
+
+/** The landowner's assignment, row-locked for the caller's transaction. */
+function lockOwnedAssignment(client, userId, assignmentId) {
+  return loadOwned(userId, assignmentId, client, { lock: true });
+}
+
+async function owedSalary(client, assignmentId) {
+  return (await repo.balance(assignmentId, client)).owed;
+}
+
+/** Salary the landowner paid through Cropsify, recorded once Safepay confirmed it. */
+function recordTransferPayment(client, { assignmentId, parcelId, managerId, amountPkr, isSettlement,
+                                         transferId, recordedBy, note }) {
+  return repo.insertPayment(client, {
+    assignmentId, parcelId, managerId, amountPkr, method: 'cropsify', note,
+    isSettlement, recordedBy, transferId,
+  });
+}
+
+function revokeAssignment(client, assignmentId) {
+  return repo.revoke(client, assignmentId);
 }
 
 async function notifySalaryPaid(payment) {
@@ -398,4 +466,5 @@ module.exports = {
   startSalary, assertSettled,
   getPay, myPay, setSalary, recordPayment, voidPayment, revokeIfSettled, settle,
   managerCanSeeReceipt, karachiToday,
+  assertOwner, lockOwnedAssignment, owedSalary, recordTransferPayment, revokeAssignment,
 };

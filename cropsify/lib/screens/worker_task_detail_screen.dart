@@ -155,12 +155,12 @@ class WorkerTaskDetailScreen extends StatelessWidget {
                   // capture well; the submit button lives in the footer.
                   if (task.status == TaskStatus.inProgress) ...[
                     const SizedBox(height: 22),
-                    CustomPaint(
-                      painter: const _DashedBorder(color: Color(0xFFC7BFAC)),
-                      child: Container(
+                    DashedBox(
+                      color: const Color(0xFFC7BFAC),
+                      background: AppColors.card,
+                      padding: const EdgeInsets.all(26),
+                      child: SizedBox(
                         width: double.infinity,
-                        color: AppColors.card,
-                        padding: const EdgeInsets.all(26),
                         child: Column(
                           children: [
                             const Icon(Icons.photo_camera_outlined, size: 30, color: AppColors.brass),
@@ -223,7 +223,9 @@ class WorkerTaskDetailScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                          color: AppColors.card, border: Border.all(color: AppColors.line)),
+                          color: AppColors.card,
+                          border: Border.all(color: AppColors.line),
+                          borderRadius: context.corners.br),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -423,13 +425,16 @@ class _JobPhotoState extends State<_JobPhoto> {
       final queued = app.jobProofQueued(t.id);
       return Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line)),
+        decoration: BoxDecoration(
+            color: AppColors.card,
+            border: Border.all(color: AppColors.line),
+            borderRadius: context.corners.br),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (local != null && File(local).existsSync())
               ClipRRect(
-                borderRadius: BorderRadius.circular(2),
+                borderRadius: context.corners.brSmall,
                 child: Image.file(File(local), height: 160, width: double.infinity, fit: BoxFit.cover),
               ),
             const SizedBox(height: 10),
@@ -460,13 +465,14 @@ class _JobPhotoState extends State<_JobPhoto> {
     return Opacity(
       opacity: unlocked ? 1 : .5,
       child: InkWell(
+        borderRadius: context.corners.br,
         onTap: unlocked && !_busy ? _take : null,
-        child: CustomPaint(
-          painter: const _DashedBorder(color: Color(0xFFC7BFAC)),
-          child: Container(
+        child: DashedBox(
+          color: const Color(0xFFC7BFAC),
+          background: AppColors.card,
+          padding: const EdgeInsets.all(26),
+          child: SizedBox(
             width: double.infinity,
-            color: AppColors.card,
-            padding: const EdgeInsets.all(26),
             child: Column(
               children: [
                 if (_busy)
@@ -602,7 +608,8 @@ class _Banner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: bg, border: Border.all(color: border)),
+      decoration: BoxDecoration(
+          color: bg, border: Border.all(color: border), borderRadius: context.corners.br),
       child: Row(
         children: [
           Icon(icon, size: 18, color: iconColor),
@@ -612,39 +619,4 @@ class _Banner extends StatelessWidget {
       ),
     );
   }
-}
-
-/// `border:1px dashed` has no Flutter equivalent, so the well's outline is
-/// stroked by hand.
-class _DashedBorder extends CustomPainter {
-  final Color color;
-  const _DashedBorder({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    const dash = 4.0, gap = 3.0;
-    void run(Offset from, Offset to) {
-      final total = (to - from).distance;
-      final dir = (to - from) / total;
-      var d = 0.0;
-      while (d < total) {
-        final end = (d + dash).clamp(0.0, total);
-        canvas.drawLine(from + dir * d, from + dir * end, paint);
-        d = end + gap;
-      }
-    }
-
-    final r = Offset.zero & size;
-    run(r.topLeft, r.topRight);
-    run(r.topRight, r.bottomRight);
-    run(r.bottomRight, r.bottomLeft);
-    run(r.bottomLeft, r.topLeft);
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorder oldDelegate) => oldDelegate.color != color;
 }

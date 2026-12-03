@@ -127,6 +127,20 @@ never stored — computed from the rates and the assignment dates on every read,
 `manager_invitations.monthly_salary_pkr` carries an offered salary to acceptance; `attachments.kind` gains
 `salary_receipt` (readable by the uploader and the manager it was paid to).
 
+**`payout_accounts`, `manager_transfers`, `manager_transfer_events`** (migration 062) — paying a manager
+through Cropsify (sandbox). `payout_accounts`: the manager's wallet / Raast ID / IBAN, `account_number`
+AES-GCM encrypted like a CNIC with `account_last4` beside it; a change is a new row (`is_current`, one per
+user by partial unique index) and `usable_from` holds a changed account for the safety hold.
+`manager_transfers`: one landowner → manager payment with two legs — `collect_*` (Safepay checkout,
+`collect_ref` = tracker) and `payout_*` (`payout_status` `waiting → queued → processing → sent`, or
+`on_hold` / `failed` / `manual` / `cancelled`; `payout_ref` is the rail's reference) — plus the manager's
+word (`received_at`, `disputed_at`) and an `issue` (`payout_failed`, `no_account`, `not_received`,
+`late_payment`) open until `issue_resolved_at`, with how it was resolved. `amount_pkr = salary_pkr +
+reimbursement_pkr`, enforced by a CHECK. `manager_transfer_events` is the append-only timeline (actor:
+system, landowner, manager, admin, safepay, payout). Also: `manager_payments.transfer_id` and method
+`cropsify`; `expenses.paid_by_submitter`, `reimbursement_transfer_id` (reserved while a checkout is open),
+`reimbursed_at`, `reimbursed_method`; `attachments.kind` gains `payout_slip`.
+
 **`tasks`, `subtasks`, `task_attachments`, `task_events`, `task_templates`** — `task_events` is
 **append-only** (FR5.10). There is no update or delete path to it and there must never be one: it is the
 evidence that work was actually done.

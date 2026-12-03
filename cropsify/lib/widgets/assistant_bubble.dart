@@ -40,7 +40,7 @@ class AssistantBubble extends StatelessWidget {
               decoration: BoxDecoration(
                 color: m.me ? AppColors.forest : AppColors.card,
                 border: Border.all(color: m.me ? AppColors.forest : (m.failed ? AppColors.clay : AppColors.line)),
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: context.corners.br,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +50,7 @@ class AssistantBubble extends StatelessWidget {
                   // what the on-device model read from it.
                   if (m.imagePath != null) ...[
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: context.corners.brSmall,
                       child: Image.file(File(m.imagePath!), height: 150, fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                     ),
@@ -113,7 +113,7 @@ class AssistantBubble extends StatelessWidget {
                       onPressed: () => onOption!('${i + 1}'),
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.line2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                        shape: context.corners.border,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
                       child: Text('${i + 1}. $o',
@@ -163,7 +163,7 @@ class _SourceChip extends StatelessWidget {
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line2), borderRadius: BorderRadius.circular(3)),
+        decoration: BoxDecoration(border: Border.all(color: AppColors.line2), borderRadius: context.corners.br),
         child: Text('[${s.n}] ${s.title}${s.pages.isEmpty ? '' : ', ${s.pages}'}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,

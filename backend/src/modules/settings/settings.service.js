@@ -60,6 +60,13 @@ const DEFINITIONS = {
     label: 'Scan low-confidence threshold',
     description: 'Disease scans below this confidence are flagged and referred to the helpline (FR6.6).',
   },
+  payout_account_hold_hours: {
+    kind: 'int', default: 24, min: 0, max: 72, unit: 'hours', group: 'Payments',
+    label: 'Payout account safety hold',
+    description: 'A manager who changes their wallet or bank details gets no payouts to the new account '
+      + 'for this long, so someone who got into the account cannot redirect money unnoticed. '
+      + 'A first account is usable at once. 0 turns the hold off (useful for a demo).',
+  },
 };
 
 /** How long a read is trusted before the table is asked again. */

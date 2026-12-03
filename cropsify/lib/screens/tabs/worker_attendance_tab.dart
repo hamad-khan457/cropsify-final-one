@@ -29,7 +29,8 @@ class WorkerAttendanceTab extends StatelessWidget {
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: const BoxDecoration(color: Color(0xFFEFEADF)),
+          decoration:
+              BoxDecoration(color: const Color(0xFFEFEADF), borderRadius: context.corners.br),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [

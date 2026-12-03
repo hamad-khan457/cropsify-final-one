@@ -65,6 +65,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
   /// M7 FE-5: was the vendor's delivery on time? Null is "not answered".
   bool? deliveredOnTime;
 
+  /// A manager paid this from their own pocket: once approved it is owed back
+  /// to them, and the landowner repays it with their salary through Cropsify.
+  bool paidBySelf = false;
+
   /// The receipt photo on this device, not yet uploaded. `submitExpense` uploads
   /// it and attaches the id in one step.
   String? receiptPath;
@@ -164,6 +168,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         receiptPath: receiptPath!,
         vendorId: vendorId,
         deliveredOnTime: vendorId == null ? null : deliveredOnTime,
+        paidBySubmitter: app.role == 'manager' && paidBySelf,
       );
       if (!mounted) return;
       showToast(context, switch (outcome) {
@@ -288,6 +293,26 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
                     keyboardType: TextInputType.number,
                   ),
 
+                  if (app.role == 'manager') ...[
+                    const SizedBox(height: 22),
+                    const FieldLabel('Who paid?'),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        _chip('Farm money', !paidBySelf, () => setState(() => paidBySelf = false)),
+                        _chip('I paid myself', paidBySelf, () => setState(() => paidBySelf = true)),
+                      ],
+                    ),
+                    if (paidBySelf) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        'Once the landowner approves it, this amount is owed back to you. '
+                        'It shows in My pay and is repaid with your salary.',
+                        style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
+                      ),
+                    ],
+                  ],
                   const SizedBox(height: 22),
                   const FieldLabel('Receipt (required)'),
                   const SizedBox(height: 6),
@@ -367,7 +392,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       decoration: BoxDecoration(
         color: wash,
         border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(text,
           style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
@@ -382,7 +407,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         decoration: BoxDecoration(
           color: on ? AppColors.brassWash : Colors.transparent,
           border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(label,
             style: AppText.sans(

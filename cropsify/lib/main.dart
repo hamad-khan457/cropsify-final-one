@@ -130,11 +130,15 @@ class _NotificationRootState extends State<_NotificationRoot> with WidgetsBindin
   Widget build(BuildContext context) {
     // Rebuilt only when the language or role changes, not on every notify.
     final locale = context.select<AppState, Locale>((a) => appLocale(role: a.role, lang: a.lang));
+    // Every screen (sign-in and all three roles) uses the admin panel's title
+    // face; Urdu headings still switch to Nastaliq through styleFor().
+    AppText.titleFace = TitleFace.schibsted;
     return MaterialApp(
       title: 'Cropsify',
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
-      theme: buildAppTheme(),
+      // Soft corners everywhere: the sign-in screens and all three roles.
+      theme: buildAppTheme(soft: true),
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

@@ -98,6 +98,9 @@ services:
       SAFEPAY_SECRET_KEY:     ${SAFEPAY_SECRET_KEY:-}
       SAFEPAY_WEBHOOK_SECRET: ${SAFEPAY_WEBHOOK_SECRET:-}
       SAFEPAY_ENV:            ${SAFEPAY_ENV:-sandbox}
+      PAYOUT_PROVIDER:        ${PAYOUT_PROVIDER:-sandbox}
+      PAYOUT_SANDBOX_SECONDS: ${PAYOUT_SANDBOX_SECONDS:-5}
+      PAYOUT_RETRY_MINUTES:   ${PAYOUT_RETRY_MINUTES:-30}
       BILLING_DEFAULT_PLAN:   ${BILLING_DEFAULT_PLAN:-free}
 
       # Weather comes from Open-Meteo, which needs no key. Set WEATHER_API_BASE

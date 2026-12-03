@@ -108,7 +108,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 if (_justReset) ...[
                   Container(
                     padding: const EdgeInsets.all(14),
-                    decoration: const BoxDecoration(color: Color(0xFFEFEADF)),
+                    decoration: BoxDecoration(color: const Color(0xFFEFEADF), borderRadius: context.corners.br),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

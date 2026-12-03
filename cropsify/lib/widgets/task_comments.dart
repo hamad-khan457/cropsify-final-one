@@ -95,7 +95,7 @@ class _TaskCommentsState extends State<TaskComments> {
               decoration: BoxDecoration(
                 color: c.authorId == me ? AppColors.brassWash : AppColors.card,
                 border: Border.all(color: AppColors.line),
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: context.corners.br,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,7 +124,7 @@ class _TaskCommentsState extends State<TaskComments> {
                 decoration: BoxDecoration(
                   color: AppColors.card,
                   border: Border.all(color: const Color(0xFFCFC7B6)),
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: context.corners.br,
                 ),
                 child: TextField(
                   controller: _input,

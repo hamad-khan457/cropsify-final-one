@@ -2,7 +2,8 @@ const { query } = require('../../config/database');
 
 const EXPENSE_COLUMNS = `id, parcel_id, budget_id, submitted_by, category, amount_pkr,
        description, receipt_attachment_id, vendor_id, status, reviewed_by, reviewed_at,
-       review_note, is_possible_duplicate, duplicate_of, delivered_on_time, submitted_at, updated_at`;
+       review_note, is_possible_duplicate, duplicate_of, delivered_on_time, submitted_at, updated_at,
+       paid_by_submitter, reimbursed_at, reimbursed_method, reimbursement_transfer_id`;
 
 const BUDGET_COLUMNS = `id, parcel_id, season, amount_pkr, alert_threshold_pct,
        created_by, is_active, created_at, updated_at`;
@@ -140,16 +141,17 @@ async function budgetSpend(budgetId) {
 
 async function createExpense({ parcelId, budgetId, submittedBy, category, amountPkr,
                                description, receiptAttachmentId, vendorId,
-                               isPossibleDuplicate, duplicateOf, deliveredOnTime }) {
+                               isPossibleDuplicate, duplicateOf, deliveredOnTime, paidBySubmitter = false }) {
   const { rows } = await query(
     `INSERT INTO expenses
        (parcel_id, budget_id, submitted_by, category, amount_pkr, description,
-        receipt_attachment_id, vendor_id, is_possible_duplicate, duplicate_of, delivered_on_time)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,FALSE),$10,$11)
+        receipt_attachment_id, vendor_id, is_possible_duplicate, duplicate_of, delivered_on_time,
+        paid_by_submitter)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,FALSE),$10,$11,$12)
      RETURNING ${EXPENSE_COLUMNS}`,
     [parcelId, budgetId ?? null, submittedBy, category, amountPkr, description,
      receiptAttachmentId, vendorId ?? null, isPossibleDuplicate ?? null, duplicateOf ?? null,
-     deliveredOnTime ?? null],
+     deliveredOnTime ?? null, paidBySubmitter],
   );
   return rows[0];
 }

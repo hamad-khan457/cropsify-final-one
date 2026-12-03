@@ -126,6 +126,7 @@ class _SatelliteFullscreenScreenState extends State<SatelliteFullscreenScreen> {
         height: 34,
         alignment: Alignment.center,
         decoration: BoxDecoration(
+          borderRadius: context.corners.brSmall,
           color: on ? AppColors.cream : Colors.transparent,
           border: Border.all(color: AppColors.cream.withOpacity(.5)),
         ),
@@ -143,7 +144,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        color: AppColors.forest.withOpacity(.86),
+        decoration: BoxDecoration(color: AppColors.forest.withOpacity(.86), borderRadius: context.corners.brSmall),
         child: child,
       );
 }

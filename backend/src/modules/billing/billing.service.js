@@ -283,7 +283,16 @@ async function handleWebhook(rawBody, body, signature) {
   const data = body?.data || {};
   const tracker = data.tracker?.token || data.tracker || data.token || null;
   const payment = typeof tracker === 'string' ? await repo.findByProviderRef(tracker) : null;
-  if (!payment) return { ignored: body?.type || 'unknown' };
+  if (!payment) {
+    // Safepay has one webhook endpoint per merchant: a tracker that is not a
+    // Pro payment may be a landowner paying a manager (payouts module) or
+    // paying workers' wages (wages module).
+    const transfer = typeof tracker === 'string'
+      ? (await require('../payouts/transfers.service').handleTrackerWebhook(tracker))
+        ?? (await require('../wages/wages.payouts.service').handleTrackerWebhook(tracker))
+      : null;
+    return transfer ? { handled: body?.type || 'unknown', ...transfer } : { ignored: body?.type || 'unknown' };
+  }
   if (payment.status !== 'pending') return { already: payment.status };
   const result = await settlePending(payment, { notifyFailure: true });
   return { handled: body?.type || 'unknown', status: result.status };

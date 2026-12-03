@@ -233,8 +233,8 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     }
     return Container(
       height: 190,
-      clipBehavior: Clip.hardEdge,
-      decoration: const BoxDecoration(color: satelliteBackdrop),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: satelliteBackdrop, borderRadius: context.corners.br),
       child: Stack(
         children: [
           Positioned.fill(
@@ -259,6 +259,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
+                    borderRadius: context.corners.brSmall,
                     color: hasMap ? AppColors.forest.withOpacity(.78) : null,
                     border: Border.all(color: _band.withOpacity(.4)),
                   ),
@@ -275,7 +276,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
               child: IgnorePointer(
                 child: Container(
                   padding: const EdgeInsets.all(6),
-                  color: AppColors.forest.withOpacity(.78),
+                  decoration: BoxDecoration(color: AppColors.forest.withOpacity(.78), borderRadius: context.corners.brSmall),
                   child: const Icon(Icons.open_in_full, size: 14, color: _band),
                 ),
               ),
@@ -306,7 +307,8 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       _satelliteBanner(),
       const SizedBox(height: 18),
       Container(
-        color: AppColors.line,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: AppColors.line, borderRadius: context.corners.br),
         padding: const EdgeInsets.all(1),
         child: Column(
           children: [
@@ -408,7 +410,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
               onPressed: _openHealth,
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: AppColors.hair),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                shape: context.corners.border,
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -804,7 +806,7 @@ class _CropPlanActiveRow extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           decoration: BoxDecoration(
-              border: Border.all(color: AppColors.hair), borderRadius: BorderRadius.circular(3)),
+              border: Border.all(color: AppColors.hair), borderRadius: context.corners.br),
           child: Row(
             children: [
               Expanded(

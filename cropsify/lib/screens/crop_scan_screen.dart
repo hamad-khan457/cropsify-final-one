@@ -344,7 +344,9 @@ class _CropScanScreenState extends State<CropScanScreen> {
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
+          borderRadius: context.corners.br,
           color: const Color(0xFF2A3D30),
           border: Border.all(color: AppColors.line),
         ),
@@ -784,7 +786,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
       decoration: BoxDecoration(
         color: AppColors.clayWash,
         border: Border.all(color: AppColors.clay.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -883,7 +885,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
       decoration: BoxDecoration(
         color: wash,
         border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(text,
           style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
@@ -898,7 +900,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
         decoration: BoxDecoration(
           color: on ? AppColors.brassWash : Colors.transparent,
           border: Border.all(color: on ? AppColors.brass : AppColors.line),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(label,
             style: AppText.sans(

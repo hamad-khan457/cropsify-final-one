@@ -66,7 +66,8 @@ class ParcelBudgetScreen extends StatelessWidget {
                     // `grid-template-columns:1fr 1fr 1fr;gap:1px;background:line;
                     // border:1px solid line` — the padding draws the outer rule.
                     Container(
-                      color: AppColors.line,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(color: AppColors.line, borderRadius: context.corners.br),
                       padding: const EdgeInsets.all(1),
                       child: IntrinsicHeight(
                         child: Row(

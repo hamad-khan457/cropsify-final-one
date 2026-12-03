@@ -186,8 +186,8 @@ class _ManagerFieldTabState extends State<ManagerFieldTab> {
 
     return Container(
       height: 150,
-      clipBehavior: Clip.hardEdge,
-      decoration: const BoxDecoration(color: satelliteBackdrop),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: satelliteBackdrop, borderRadius: context.corners.br),
       child: Stack(
         children: [
           Positioned.fill(
@@ -224,6 +224,7 @@ class _ManagerFieldTabState extends State<ManagerFieldTab> {
                   decoration: BoxDecoration(
                     color: hasMap ? AppColors.forest.withOpacity(.78) : null,
                     border: Border.all(color: _band.withOpacity(.4)),
+                    borderRadius: context.corners.brSmall,
                   ),
                   child: Text(label.toUpperCase(),
                       style: AppText.kicker(color: _band, size: 8.5, letterSpacing: .16)),
@@ -238,7 +239,8 @@ class _ManagerFieldTabState extends State<ManagerFieldTab> {
               child: IgnorePointer(
                 child: Container(
                   padding: const EdgeInsets.all(6),
-                  color: AppColors.forest.withOpacity(.78),
+                  decoration: BoxDecoration(
+                      color: AppColors.forest.withOpacity(.78), borderRadius: context.corners.brSmall),
                   child: const Icon(Icons.open_in_full, size: 14, color: _band),
                 ),
               ),

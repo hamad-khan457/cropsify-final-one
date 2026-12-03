@@ -217,7 +217,7 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
     return [
       Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
         child: Row(
           children: [
             Expanded(child: _layerBtn('Vegetation · NDVI', 'ndvi')),
@@ -302,7 +302,7 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
 
   Widget _stat(String label, String value) => Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line)),
+        decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -319,7 +319,7 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
       onTap: () => setState(() => layer = id),
       child: Container(
         height: 38,
-        color: on ? AppColors.forest : Colors.transparent,
+        decoration: BoxDecoration(color: on ? AppColors.forest : Colors.transparent, borderRadius: context.corners.brSmall),
         alignment: Alignment.center,
         child: Text(label.toUpperCase(),
             style: AppText.kicker(color: on ? AppColors.cream : AppColors.muted, size: 9, letterSpacing: .12)),
@@ -334,7 +334,7 @@ class _ExpandHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        color: AppColors.forest.withOpacity(.82),
+        decoration: BoxDecoration(color: AppColors.forest.withOpacity(.82), borderRadius: context.corners.brSmall),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.open_in_full, size: 12, color: AppColors.cream),
           const SizedBox(width: 6),
@@ -536,7 +536,7 @@ class _Notice extends StatelessWidget {
       decoration: BoxDecoration(
         color: wash,
         border: Border.all(color: tone.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -574,6 +574,7 @@ class _ParcelChips extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
+                    borderRadius: context.corners.brSmall,
                     color: p.id == selected ? AppColors.forest : Colors.transparent,
                     border: Border.all(color: p.id == selected ? AppColors.forest : AppColors.line),
                   ),

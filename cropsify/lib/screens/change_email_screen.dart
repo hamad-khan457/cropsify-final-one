@@ -126,7 +126,7 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
                   const SizedBox(height: 20),
                   Container(
                     padding: const EdgeInsets.all(14),
-                    decoration: const BoxDecoration(color: Color(0xFFEFEADF)),
+                    decoration: BoxDecoration(color: const Color(0xFFEFEADF), borderRadius: context.corners.br),
                     child: Row(
                       children: [
                         const Icon(Icons.info_outline, size: 16, color: AppColors.brassDeep),

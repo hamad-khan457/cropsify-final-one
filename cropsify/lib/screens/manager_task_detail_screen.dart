@@ -410,7 +410,7 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                           onPressed: _openAssign,
                           style: OutlinedButton.styleFrom(
                             side: const BorderSide(color: Color(0xFFCFC7B6)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                            shape: context.corners.border,
                             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                           ),
                           child: Text('Assign', style: AppText.kicker(color: AppColors.forest, size: 9)),
@@ -491,7 +491,7 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
                     Container(
                       decoration: BoxDecoration(
                         border: Border.all(color: const Color(0xFFCFC7B6)),
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: context.corners.br,
                         color: AppColors.card,
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -634,7 +634,7 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
       Container(
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFFCFC7B6)),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
           color: AppColors.card,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -802,7 +802,7 @@ class _SubtaskRowState extends State<_SubtaskRow> {
                   decoration: BoxDecoration(
                     color: s.done ? AppColors.forest : Colors.transparent,
                     border: Border.all(color: s.done ? AppColors.forest : const Color(0xFFCFC7B6)),
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: context.corners.brSmall,
                   ),
                   child: s.done ? const Icon(Icons.check, size: 14, color: AppColors.cream) : null,
                 ),

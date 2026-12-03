@@ -35,7 +35,7 @@ class ParcelChips extends StatelessWidget {
                 border: Border.all(
                     color:
                         c.id == selectedId ? AppColors.brass : AppColors.line),
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: context.corners.br,
               ),
               child: Text(c.name,
                   style: AppText.sans(
@@ -111,7 +111,7 @@ class ErrorNotice extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.clayWash,
         border: Border.all(color: AppColors.clay.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(text,
           style: AppText.sans(

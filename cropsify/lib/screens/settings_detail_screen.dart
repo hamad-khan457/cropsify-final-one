@@ -497,7 +497,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
         Container(
           padding: const EdgeInsets.all(16),
           margin: const EdgeInsets.only(top: 8),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+          decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -826,7 +826,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
         Container(
           padding: const EdgeInsets.all(16),
           margin: const EdgeInsets.only(top: 8),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+          decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -925,7 +925,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   List<Widget> _upgradeBlock(Billing b) => [
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hair)),
+          decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hair), borderRadius: context.corners.br),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -979,6 +979,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
         margin: const EdgeInsets.only(top: 14),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
+          borderRadius: context.corners.br,
           color: AppColors.amberWash,
           border: Border.all(color: AppColors.amber.withOpacity(.4)),
         ),
@@ -1008,7 +1009,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
           if (max != null) ...[
             const SizedBox(height: 8),
             ClipRRect(
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: context.corners.brSmall,
               child: LinearProgressIndicator(
                 value: max == 0 ? 1 : (used / max).clamp(0, 1).toDouble(),
                 minHeight: 4,

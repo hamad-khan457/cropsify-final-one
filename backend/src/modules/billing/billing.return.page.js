@@ -44,7 +44,20 @@ const WORDS = {
 };
 
 function renderReturnPage(result) {
-  const w = (WORDS[result?.status] || WORDS.unknown)(result || {});
+  return renderPage((WORDS[result?.status] || WORDS.unknown)(result || {}));
+}
+
+/**
+ * The page itself, for any return from Safepay: { kicker, title, body, color }.
+ * `color` is a palette colour or its name (moss, brass, clay). Used by the
+ * payouts module for a landowner paying a manager. Every string is escaped.
+ */
+function renderPage(words) {
+  const esc = (v) => `${v ?? ''}`.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const w = {
+    kicker: esc(words.kicker), title: esc(words.title), body: esc(words.body),
+    color: C[words.color] || words.color || C.ink,
+  };
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -77,4 +90,4 @@ body{margin:0;background:${C.paper};color:${C.ink};
 </html>`;
 }
 
-module.exports = { renderReturnPage };
+module.exports = { renderReturnPage, renderPage };

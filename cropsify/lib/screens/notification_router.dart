@@ -63,6 +63,11 @@ NotificationTarget targetFor(String? type, String role) {
       manager ? const TabTarget(4) : const ScreenTarget(ScreenKind.managers),
     // Salary news: the manager's Ledger tab, where My pay sits.
     'salary_paid' || 'salary_changed' => manager ? const TabTarget(3) : const NoTarget(),
+    // Paying a manager through Cropsify: the manager's My pay (Ledger tab), the
+    // landowner's managers list, where the manager's page shows the payment.
+    'payout_collected' || 'payout_incoming' || 'payout_sent' || 'payout_issue' || 'payout_resolved' ||
+    'payout_payment_failed' || 'payout_account_changed' =>
+      worker ? const NoTarget() : manager ? const TabTarget(3) : const ScreenTarget(ScreenKind.managers),
     'calendar_activity_due' || 'calendar_rescheduled' || 'plan_started' => TabTarget(manager ? 4 : 0),
     // A season waiting for its manager: the landowner's next step is to pick one.
     'plan_awaiting_manager' => const ScreenTarget(ScreenKind.managers),

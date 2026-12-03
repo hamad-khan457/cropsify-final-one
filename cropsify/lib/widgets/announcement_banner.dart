@@ -27,7 +27,7 @@ class AnnouncementBanner extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.card,
               border: Border.all(color: AppColors.brass),
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: context.corners.br,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

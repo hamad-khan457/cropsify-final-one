@@ -25,6 +25,7 @@ Default host is `10.0.2.2` (emulator → host loopback). `.vscode/launch.json` h
 | auth, parcels (list + detail + crop history), tasks — landowner, manager (proof + submit) and worker | |
 | AI assistant chat (`ai_chat_screen`, `advisor_tab`) via `AssistantRepository`: streamed answers (SSE, `ApiService.authPostEvents`), cited sources, diagnosis quick replies. Canned replies only before sign-in | |
 | managers (search, assign, invite, rate, performance), manager salary — parcel → manager screen (`parcel_manager_screen.dart`) and the manager's My pay (`my_pay_screen.dart`) | |
+| paying a manager through Cropsify (`/payouts`, sandbox): "Pay through Cropsify" opens Safepay like Pro billing and is re-checked on resume; the manager's Payout details (`payout_account_screen.dart`) and Received / Not received in My pay; "I paid myself" on an expense (`add_expense_screen.dart`) | |
 | workers, attendance, wages — incl. the worker's own record and jobs (`/tasks/subtasks/mine`) | |
 | expenses, budgets, notifications (feed has no sample fallback once signed in) | |
 | messaging — landowner ↔ manager ↔ worker, text + voice (`thread_screen.dart`, `widgets/voice_message.dart`); no sample threads once signed in | |

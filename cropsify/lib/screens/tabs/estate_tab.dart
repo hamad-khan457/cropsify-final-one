@@ -209,6 +209,7 @@ class _MorningBriefing extends StatelessWidget {
       // `radial-gradient(circle at 86% 6%, rgba(169,140,75,.24),
       // transparent 56%)` at .5 opacity over the forest ground.
       decoration: BoxDecoration(
+        borderRadius: context.corners.br,
         color: AppColors.forest,
         gradient: RadialGradient(
           center: const Alignment(.72, -.88),
@@ -340,7 +341,8 @@ class _KpiGrid extends StatelessWidget {
     // Rows are intrinsically sized so each pair hugs its content, as CSS grid
     // rows do; a single childAspectRatio cannot reproduce that.
     return Container(
-      color: AppColors.line,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: AppColors.line, borderRadius: context.corners.br),
       padding: const EdgeInsets.all(1),
       child: Column(
         children: [
@@ -449,7 +451,9 @@ class _Shortcuts extends StatelessWidget {
       ('Mandi prices', Icons.storefront_outlined, onPrices),
     ];
     return Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
+        borderRadius: context.corners.br,
         color: AppColors.line,
         border: Border.all(color: AppColors.line),
       ),

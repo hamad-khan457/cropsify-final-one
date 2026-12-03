@@ -271,7 +271,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
   Widget _field(TextEditingController c, String hint, {int maxLines = 1}) => Container(
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFFCFC7B6)),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
           color: AppColors.card,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),

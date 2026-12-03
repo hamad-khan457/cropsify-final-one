@@ -67,6 +67,46 @@ const UR = {
     'کام مکمل کرنے سے پہلے مکمل کام کی تصویر لیں',
   'Do every step and take the photo before marking the job done':
     'کام مکمل کرنے سے پہلے تمام مراحل کریں اور تصویر لیں',
+
+  // ── Where wages are sent: the worker's payout account, confirmed by SMS code ──
+  'Payout details fetched': 'اکاؤنٹ کی تفصیل مل گئی',
+  'Code sent': 'کوڈ بھیج دیا گیا',
+  'Payout details saved': 'اکاؤنٹ محفوظ ہو گیا',
+  'Choose Easypaisa, JazzCash, Raast ID or a bank account': 'ایزی پیسہ، جاز کیش، راست آئی ڈی یا بینک اکاؤنٹ چنیں',
+  'Enter the name the account is registered in, as the bank or wallet shows it':
+    'وہ نام لکھیں جس پر اکاؤنٹ رجسٹر ہے، جیسا بینک یا والٹ میں لکھا ہے',
+  'Enter the name the account is registered in': 'وہ نام لکھیں جس پر اکاؤنٹ رجسٹر ہے',
+  'Enter the account number': 'اکاؤنٹ نمبر لکھیں',
+  'Enter the mobile number of the Easypaisa account, like 03001234567':
+    'ایزی پیسہ اکاؤنٹ کا موبائل نمبر لکھیں، جیسے 03001234567',
+  'Enter the mobile number of the JazzCash account, like 03001234567':
+    'جاز کیش اکاؤنٹ کا موبائل نمبر لکھیں، جیسے 03001234567',
+  'Enter the mobile number of the Raast ID account, like 03001234567':
+    'راست آئی ڈی کا موبائل نمبر لکھیں، جیسے 03001234567',
+  'An IBAN is PK, 2 digits, a 4-letter bank code and 16 digits (24 characters)':
+    'آئی بین PK، 2 ہندسے، بینک کے 4 حروف اور 16 ہندسے ہوتا ہے (کل 24)',
+  'That IBAN does not add up — check each character again': 'یہ آئی بین درست نہیں — ہر حرف دوبارہ دیکھیں',
+  'Your Cropsify account has no mobile number to send the code to — ask your manager to update it':
+    'آپ کے اکاؤنٹ میں موبائل نمبر نہیں جس پر کوڈ بھیجا جائے — مینیجر سے نمبر درج کروائیں',
+  'Too many codes asked for — try again in an hour': 'بہت زیادہ کوڈ مانگے گئے — ایک گھنٹے بعد کوشش کریں',
+  'The code could not be sent — try again in a minute': 'کوڈ نہیں بھیجا جا سکا — ایک منٹ بعد کوشش کریں',
+  'This code request was not found — ask for a new code': 'یہ کوڈ نہیں ملا — نیا کوڈ منگوائیں',
+  'This code was already used or replaced — ask for a new code': 'یہ کوڈ استعمال ہو چکا یا بدل گیا — نیا کوڈ منگوائیں',
+  'The code has expired — ask for a new one': 'کوڈ کا وقت ختم ہو گیا — نیا کوڈ منگوائیں',
+  'Too many wrong codes — ask for a new one': 'بہت بار غلط کوڈ — نیا کوڈ منگوائیں',
+  'That code is not right — check the SMS and try again': 'کوڈ درست نہیں — ایس ایم ایس دیکھ کر دوبارہ لکھیں',
+  'Ask for a new code': 'نیا کوڈ منگوائیں',
+  'Enter the 6-digit code from the SMS': 'ایس ایم ایس والا 6 ہندسوں کا کوڈ لکھیں',
+
+  // ── The worker's wages: received / not received ──
+  'Wages fetched': 'اجرت کی تفصیل مل گئی',
+  'Marked as received': 'وصولی درج ہو گئی',
+  'Reported to Cropsify support': 'کراپسیفائی سپورٹ کو اطلاع دے دی گئی',
+  'Wage not found': 'یہ ادائیگی نہیں ملی',
+  'A valid wage id is required': 'یہ ادائیگی نہیں ملی',
+  'This payment has not been sent to you yet': 'یہ رقم ابھی آپ کو نہیں بھیجی گئی',
+  'You already confirmed this payment arrived': 'آپ پہلے ہی بتا چکے ہیں کہ رقم مل گئی',
+  'You already reported this — support is looking at it': 'آپ پہلے ہی بتا چکے ہیں — سپورٹ دیکھ رہی ہے',
 };
 
 /** True when the request asks for Urdu ahead of English. */

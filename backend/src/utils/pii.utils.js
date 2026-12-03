@@ -78,4 +78,16 @@ function withPlainCnic(row) {
   return row;
 }
 
-module.exports = { assertKey, encrypt, decrypt, isEncrypted, cnicHash, withPlainCnic };
+/**
+ * Lookup hash of a payout account number (wallet mobile or IBAN), so two users
+ * with the same account can be found without decrypting anything. Its own
+ * prefix keeps it from ever matching a CNIC hash.
+ */
+function accountHash(number) {
+  if (number === null || number === undefined) return null;
+  const v = String(number).replace(/s/g, '').toUpperCase();
+  if (!v) return null;
+  return crypto.createHmac('sha256', getKeys().mac).update(`payout:${v}`).digest('hex');
+}
+
+module.exports = { assertKey, encrypt, decrypt, isEncrypted, cnicHash, accountHash, withPlainCnic };

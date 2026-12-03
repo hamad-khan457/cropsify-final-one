@@ -279,7 +279,7 @@ replaced or unused upload stays its uploader's alone. `GET /managers/search`, `G
 | POST | `/managers/assignments/:id/payments` | Landowner. `{ amountPkr, method: cash\|bank\|mobile_wallet\|other, paidOn?, note?, receiptAttachmentId? }`. More than owed → 422 `amountPkr` (no advances); future `paidOn` → 422. Notifies `salary_paid` |
 | POST | `/managers/assignments/:id/payments/:paymentId/void` | Landowner, `{ reason }`. Voided, never deleted |
 | POST | `/managers/assignments/:id/settle` | Landowner. Records a final payment of exactly what is owed (`is_settlement`) and removes the manager, in one transaction |
-| GET | `/managers/me/pay` | Manager: every assignment's pay view plus `totals` |
+| GET | `/managers/me/pay` | Manager: every assignment's pay view plus `totals` (`owedPkr`, `reimbursementOwedPkr`, `totalOwedPkr`) and `payoutAccount` |
 | GET | `/managers/salary-suggestion?parcelId=` | Landowner: the scale's salary for the parcel's measured area, or `reason` why there is none |
 | PUT | `/managers/me/profile` | The manager's own location, experience, specialities, bio, availability |
 | GET | `/managers/me/parcels` | The manager's own view, including each parcel's `coordinates` (the boundary their satellite map draws) |
@@ -298,6 +298,41 @@ scale or no area — the screen then offers "Set salary"). Earned is computed on
 Pakistani day earns the salary in force that day ÷ days in its month, so the day of assignment or removal
 itself earns nothing and a whole month earns exactly the salary. `owed = earned − paid` (non-voided). A
 manager owed money cannot be removed (DELETE) or replaced (`replace: true` → 409 `UNPAID_SALARY`).
+"Owed" includes approved expenses the manager paid from their own pocket (`paidBySubmitter: true` on
+`POST /finance/expenses`, managers only). The pay view adds `reimbursements { owedPkr, items[] }`,
+`totalOwedPkr`, `transfers[]` (payments through Cropsify), `payoutAccount` (masked) and `inAppPayments`.
+`/settle` repays the expenses too (same `method`). A payment made through Cropsify cannot be voided (409).
+The offline paths (`/payments`, `/settle`, DELETE) first ask Safepay about any checkout still open on the
+assignment and close it (`SUPERSEDED`), so one sum is never paid twice.
+
+### Paying a manager through Cropsify (`/payouts`)
+
+The marketplace model, all sandbox: the landowner pays **Cropsify** on Safepay's hosted checkout; Cropsify
+pays the manager out to their payout account (`payout.provider.js`, `PAYOUT_PROVIDER=sandbox`). The server
+sets every amount (salary owed + own-pocket expenses) and only Safepay's answer, asked by the server, marks
+a payment collected. Each payment (`transfer`) has one readable `status`: `awaiting_payment`,
+`payment_failed`, `sending`, `needs_account`, `on_hold`, `needs_attention`, `sent`, `received`, `disputed`.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/payouts/account` | Manager. `{ account \| null, methods }` — `account` shows `masked`/`last4` only |
+| PUT | `/payouts/account` | Manager. `{ method: easypaisa\|jazzcash\|raast\|bank, accountTitle, accountNumber, bankName?, password? }`. Wallet/Raast: `03XXXXXXXXX` (+92 accepted); bank: IBAN with valid mod-97 check digits (else 422 `accountNumber`). Stored encrypted. A change needs `password` (422/400 `password`), notifies the manager and their landowners (`payout_account_changed`, urgent) and waits out the `payout_account_hold_hours` setting (default 24). Re-queues the manager's payouts that were waiting for an account |
+| POST | `/payouts/assignments/:id/checkout` | Landowner. `{ kind?: payment\|settlement }` → 201 `{ transfer, checkoutUrl, removed }`. 503 until Safepay is configured; 422 `amountPkr` when nothing is owed; `settlement` with nothing owed removes the manager at once (`removed: true`). An earlier unfinished checkout is asked about first, then replaced |
+| GET | `/payouts/transfers/:id` | Its landowner or manager (else 404): `{ transfer, events[] }` — the timeline |
+| POST | `/payouts/transfers/:id/refresh` | Asks Safepay (open checkout), then the payout network (payout in flight) |
+| POST | `/payouts/transfers/:id/cancel` | Landowner, open checkout only. Safepay is asked first |
+| POST | `/payouts/transfers/:id/received` | Manager, once sent: confirms it arrived (closes a `not_received` issue) |
+| POST | `/payouts/transfers/:id/not-received` | Manager, `{ note? }`: opens a `not_received` issue for the admin |
+| GET | `/payouts/safepay/return/:ref` · `/cancel/:ref` | Public HTML return pages; each only prompts the server to ask Safepay. Webhooks arrive at `/billing/safepay/webhook`, which hands on trackers that are not Pro payments |
+
+When Safepay confirms: the salary part is recorded in `manager_payments` (`method: cropsify`,
+`transfer_id`), the expenses are marked repaid, a `settlement` removes the manager, and the payout is
+queued. The `process_payouts` job (every minute) settles checkouts nobody came back from and moves payouts
+on: a payout is tried **once**; if the rail fails, the engine waits `PAYOUT_RETRY_MINUTES` (default 30), asks
+the rail by our reference whether that try arrived after all (`status_checked` event), and only if it did not,
+tries once more. An account the rail rejects, or a second failed try, opens a `payout_failed` issue; no account opens `no_account` (cleared automatically when
+the manager adds one). Sandbox magic numbers: account ending `0000` is rejected, `1111` times out; anything
+else is sent after `PAYOUT_SANDBOX_SECONDS` (default 5).
 
 `performance` returns `scoreBasis: { weights, measuredComponents, coverage }`. Components with no source
 report `available: false` and the score is **re-normalised over what is measurable** — scoring them zero
@@ -672,7 +707,7 @@ Support photos (`/attachments/:id/file`) are readable by the sender and by admin
 | POST | `/admin/users/:id/recovery` | M10 FE-1: `{method: reset_link \| reset_code, reason}` sends the reset to the account's own email; audit action `user.recovery`; 409 for a suspended account |
 | PATCH | `/admin/users/:id/status` | FR10.7. `{ isActive: boolean, reason }`; `reason` is required both ways (5–500 chars, else 422). The change and its audit entry commit together; deactivating revokes every session. The user is emailed the reason afterwards, and a mail failure never undoes the change. 400 on the admin's own account. `/admin/users/:id` returns `status_reason`, `status_changed_at`, `status_changed_by` |
 | PUT | `/admin/users/:id/plan` | `{ pro: boolean }` — Pro without payment (landowners only, else 422). Audited as `plan.grant` / `plan.revoke`; a refused grant leaves no entry. The user list and detail carry `plan` and `pro_granted` |
-| GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish`, `moderation.dismiss\|warn\|hide\|uphold\|overturn`, `setting.update`, `announcement.publish\|end`, `export.download`, `report_schedule.create\|disable` |
+| GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish`, `moderation.dismiss\|warn\|hide\|uphold\|overturn`, `setting.update`, `announcement.publish\|end`, `export.download`, `report_schedule.create\|disable`, `payout.retry\|manual\|resolve` |
 | GET | `/admin/export` | FE-9, FR10.5. `?dataset=users\|finance\|tasks\|kpis&from=YYYY-MM-DD&to=YYYY-MM-DD&format=csv\|pdf` — the file itself, not the envelope (`Content-Disposition: attachment`, `X-Row-Count`). Dates are Pakistan days, applied in SQL; default the last 30 days, at most 366 (else 422 `from`). CNIC is masked (`*****-*******-9`) in every format; CSV cells that start with `= + - @` are defused. Every download is an `export.download` audit row with dataset, window and row count. Non-admin → 403 |
 | GET / POST | `/admin/report-schedules` | POST `{ dataset, frequency: weekly\|monthly, recipients[1–10 emails], format? }` → 201. Weekly ones go out Monday 08:00 PKT (the previous 7 days), monthly on the 1st (the previous month), by the `send_scheduled_reports` job. Audited |
 | POST | `/admin/report-schedules/:id/disable` | `{ reason }` (≥ 5 chars). Switched off, never deleted. 409 if already off |
@@ -683,6 +718,16 @@ admin, so these are a separate query rather than the same one unscoped — and t
 role gate is the only thing between a manager and every landowner's finances.
 All read-only: the panel oversees, it never approves or rejects on a landowner's
 behalf.
+
+### Manager payouts (admin)
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/payouts` | `?view=attention\|in_progress\|completed\|awaiting\|failed\|all&search=&page=&limit=` → `{ items[transfer], total, page, limit, counts { attention, inProgress, completed, awaiting, failed, all, collectedPkr, paidOutPkr, heldPkr } }`. Open issues sort first |
+| GET | `/admin/payouts/:id` | `{ transfer, events[], accountUsed, currentAccount, owner, manager, actions { retry, manual, resolve } }` — the account number **whole**, to pay by hand |
+| POST | `/admin/payouts/:id/retry` | `{ note? }`. Failed or on-hold payouts: back through the rail, to the manager's current account. Audited `payout.retry` |
+| POST | `/admin/payouts/:id/manual` | `{ reference, note?, slipAttachmentId? }` (slip: an `attachments` upload of kind `payout_slip` by this admin). Marks it paid by hand and closes the issue; not while the rail is still `processing` (409). Audited `payout.manual` |
+| POST | `/admin/payouts/:id/resolve` | `{ note }` (required, shown to the manager). Closes an open issue without paying again. Audited `payout.resolve` |
 
 ### Manager salary scale (admin)
 

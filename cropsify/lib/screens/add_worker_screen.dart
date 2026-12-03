@@ -191,7 +191,7 @@ class _AddWorkerScreenState extends State<AddWorkerScreen> {
                               decoration: BoxDecoration(
                                 color: on ? AppColors.brassWash : Colors.transparent,
                                 border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-                                borderRadius: BorderRadius.circular(3),
+                                borderRadius: context.corners.br,
                               ),
                               child: Text(c.name,
                                   style: AppText.sans(
@@ -218,7 +218,7 @@ class _AddWorkerScreenState extends State<AddWorkerScreen> {
                           decoration: BoxDecoration(
                             color: on ? AppColors.brassWash : Colors.transparent,
                             border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-                            borderRadius: BorderRadius.circular(3),
+                            borderRadius: context.corners.br,
                           ),
                           child: Text(r,
                               style: AppText.sans(

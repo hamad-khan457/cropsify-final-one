@@ -188,7 +188,7 @@ class ExpenseScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: const Color(0xFFF6E9E4), border: Border.all(color: const Color(0xFFE4CFC8))),
+                      decoration: BoxDecoration(color: const Color(0xFFF6E9E4), border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: context.corners.br),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -219,7 +219,7 @@ class ExpenseScreen extends StatelessWidget {
                   ] else
                     Container(
                       height: 120,
-                      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line)),
+                      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [

@@ -430,6 +430,21 @@ async function monthlyTotals(workerId, month) {
   return rows[0];
 }
 
+/** Day counts by status between two dates, inclusive — a wage request's period. */
+async function periodTotals(workerId, from, to) {
+  const { rows } = await query(
+    `SELECT COUNT(*) FILTER (WHERE status = 'present')::int AS present,
+            COUNT(*) FILTER (WHERE status = 'late')::int    AS late,
+            COUNT(*) FILTER (WHERE status = 'absent')::int  AS absent,
+            COUNT(*) FILTER (WHERE status = 'leave')::int   AS leave,
+            COUNT(*) FILTER (WHERE is_within_geofence IS FALSE)::int AS location_mismatch
+     FROM attendance
+     WHERE worker_id = $1 AND work_date BETWEEN $2::date AND $3::date`,
+    [workerId, from, to],
+  );
+  return rows[0];
+}
+
 /** ER21: today's check-ins nobody closed. */
 async function findOpenCheckIns() {
   const { rows } = await query(
@@ -503,7 +518,7 @@ module.exports = {
   getProfile, upsertProfile, regionPlaces, directory, findWorkerAccount,
   createWorker, findWorkerById, findWorkerByUser, listWorkers, updateWorker, deactivateWorker,
   checkIn, checkOut, findAttendanceById, overrideAttendance, upsertAttendance,
-  attendanceForDate, attendanceForMonth, monthlyTotals, findOpenCheckIns,
+  attendanceForDate, attendanceForMonth, monthlyTotals, periodTotals, findOpenCheckIns,
   rateWorker, listWorkerRatings,
   WORKER_COLUMNS, ATTENDANCE_COLUMNS,
 };

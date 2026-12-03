@@ -235,7 +235,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                   Container(
                     decoration: BoxDecoration(
                       border: Border.all(color: const Color(0xFFCFC7B6)),
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: context.corners.br,
                       color: AppColors.card,
                     ),
                     height: 80,
@@ -262,7 +262,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.clayWash,
                         border: Border.all(color: AppColors.clay.withOpacity(.35)),
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: context.corners.br,
                       ),
                       child: Text(_error!,
                           style: AppText.sans(
@@ -441,7 +441,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+              decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
               child: Text(
                 'Based on ${(p.coverage * 100).round()}% of the full scoring — '
                 '${missing.isEmpty ? 'some inputs are' : missing.join(' and ')} '
@@ -491,7 +491,7 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         decoration: BoxDecoration(
           color: on ? AppColors.brassWash : Colors.transparent,
           border: Border.all(color: on ? AppColors.brass : AppColors.line),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(label,
             style: AppText.sans(

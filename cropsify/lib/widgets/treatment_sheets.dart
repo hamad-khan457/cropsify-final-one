@@ -89,7 +89,7 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
-Widget _choice(String label, bool on, VoidCallback onTap) {
+Widget _choice(BuildContext context, String label, bool on, VoidCallback onTap) {
   return InkWell(
     onTap: onTap,
     child: Container(
@@ -97,7 +97,7 @@ Widget _choice(String label, bool on, VoidCallback onTap) {
       decoration: BoxDecoration(
         color: on ? AppColors.brassWash : Colors.transparent,
         border: Border.all(color: on ? AppColors.brass : AppColors.line),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(label,
           style: AppText.sans(
@@ -176,7 +176,7 @@ class _RecordTreatmentSheetState extends State<_RecordTreatmentSheet> {
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final m in TreatmentMethod.values)
-            _choice(m.label, _method == m, () => setState(() => _method = m)),
+            _choice(context, m.label, _method == m, () => setState(() => _method = m)),
         ]),
         const SizedBox(height: 18),
         UnderlineField(
@@ -292,7 +292,7 @@ class _RateTreatmentSheetState extends State<_RateTreatmentSheet> {
         const SizedBox(height: 10),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final e in ScanFollowUp.labels.entries)
-            _choice('${e.key} · ${e.value}', _score == e.key, () => setState(() => _score = e.key)),
+            _choice(context, '${e.key} · ${e.value}', _score == e.key, () => setState(() => _score = e.key)),
         ]),
         if (widget.followUpScanId != null) ...[
           const SizedBox(height: 16),

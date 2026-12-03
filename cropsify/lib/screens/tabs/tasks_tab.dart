@@ -67,7 +67,7 @@ class _TasksTabState extends State<TasksTab> {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TaskReportScreen())),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Color(0xFFCFC7B6)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                    shape: context.corners.border,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   ),
                   child: Text('REPORT', style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
@@ -77,7 +77,7 @@ class _TasksTabState extends State<TasksTab> {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen())),
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: Color(0xFFCFC7B6)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                    shape: context.corners.border,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   ),
                   child: Text('NEW', style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),

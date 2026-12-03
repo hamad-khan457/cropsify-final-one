@@ -56,6 +56,7 @@ class PrimaryButton extends StatelessWidget {
 
   /// Optional 14px glyph before the label, 11px away from it (mock spacing).
   final IconData? icon;
+
   const PrimaryButton({
     super.key,
     required this.label,
@@ -75,9 +76,9 @@ class PrimaryButton extends StatelessWidget {
       height: height,
       child: Material(
         color: background,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
         child: InkWell(
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
           onTap: onTap,
           child: Center(
             child: Row(
@@ -125,6 +126,7 @@ class OutlineActionButton extends StatelessWidget {
 
   /// Label size; 10.5px on full-width buttons, 10px on the paired action rows.
   final double fontSize;
+
   const OutlineActionButton({
     super.key,
     required this.label,
@@ -145,19 +147,30 @@ class OutlineActionButton extends StatelessWidget {
         onPressed: onTap,
         style: OutlinedButton.styleFrom(
           side: BorderSide(color: borderColor),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+          shape: context.corners.border,
           backgroundColor: Colors.transparent,
+          // Material's 24px sides left a half-width button on a phone too
+          // narrow for "REQUEST CHANGES".
+          padding: const EdgeInsets.symmetric(horizontal: 12),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[Icon(icon, size: 14, color: color), const SizedBox(width: 11)],
-            if (hasUrdu(label))
-              Text(label,
-                  style: styleFor(label, AppText.sans(size: fontSize, color: color, weight: FontWeight.w600),
-                      minUrdu: 13, height: 1.5))
-            else
-              Text(label.toUpperCase(), style: AppText.sans(size: fontSize, color: color, weight: FontWeight.w600, letterSpacing: fontSize * track)),
+            // A label that still does not fit shrinks a little rather than
+            // spilling out of the button.
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: hasUrdu(label)
+                    ? Text(label,
+                        style: styleFor(label, AppText.sans(size: fontSize, color: color, weight: FontWeight.w600),
+                            minUrdu: 13, height: 1.5))
+                    : Text(label.toUpperCase(),
+                        style: AppText.sans(
+                            size: fontSize, color: color, weight: FontWeight.w600, letterSpacing: fontSize * track)),
+              ),
+            ),
           ],
         ),
       ),
@@ -178,7 +191,7 @@ class BackSquareButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           padding: EdgeInsets.zero,
           side: const BorderSide(color: AppColors.line2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+          shape: context.corners.border,
         ),
         child: const Icon(Icons.chevron_left, size: 18, color: AppColors.ink),
       ),
@@ -354,23 +367,28 @@ class DashedBox extends StatelessWidget {
   final Color color;
   final Color? background;
   final EdgeInsets padding;
-  final double radius;
+
+  /// Corner radius; when null, square in the mock's sharp style and the
+  /// theme's radius under soft corners.
+  final double? radius;
   const DashedBox({
     super.key,
     required this.child,
     this.color = AppColors.hair,
     this.background,
     this.padding = const EdgeInsets.all(16),
-    this.radius = 0,
+    this.radius,
   });
 
   @override
   Widget build(BuildContext context) {
+    final shape = context.corners;
+    final r = radius ?? (shape.isSoft ? shape.radius : 0.0);
     return CustomPaint(
-      painter: _DashedBorderPainter(color, radius),
+      painter: _DashedBorderPainter(color, r),
       child: Container(
         padding: padding,
-        color: background,
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(r)),
         child: child,
       ),
     );

@@ -82,7 +82,7 @@ async function createCheckout({ txnRefNo, amountPkr, redirectUrl, cancelUrl }) {
     intent: 'CYBERSOURCE',
     mode: 'payment',
     currency: 'PKR',
-    amount: amountPkr * 100, // paisa — Safepay counts in the lowest denomination
+    amount: Math.round(Number(amountPkr) * 100), // paisa — Safepay counts in the lowest denomination
     metadata: { order_id: txnRefNo },
   });
   const tracker = session?.data?.tracker?.token;

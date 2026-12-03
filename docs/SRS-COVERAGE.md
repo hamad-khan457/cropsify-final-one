@@ -126,7 +126,12 @@ payments recorded (with optional receipt photo) and voidable, never deleted; a m
 removed or replaced — "Pay & remove" settles and removes in one transaction. App: parcel → Manager →
 `parcel_manager_screen.dart` (salary, owed, payments, recent tasks, reviews, removal); managers see
 `my_pay_screen.dart` from their Ledger tab; admin edits the scale at `web/src/pages/ManagerSalaryScale.jsx`.
-Payments are records of money handed over, not transfers.
+Payments are records of money handed over, or — **through Cropsify (sandbox)** — a real flow: the
+landowner pays Cropsify on Safepay's checkout and Cropsify pays the manager out to the Easypaisa /
+JazzCash / Raast / bank account they set in Payout details (`payout_account_screen.dart`), with retries,
+issues raised to the admin (`web/src/pages/Payouts.jsx`: retry, pay by hand with a reference and slip,
+close), and the manager confirming receipt. Expenses a manager paid from their own pocket are owed back
+once approved and paid in the same flow. Migration 062; module `backend/src/modules/payouts/`.
 
 In the app, `managers_screen.dart` is one directory of every manager (search by name, speciality or exact
 email), with the landowner's own hires marked "Hired" in the same list rather than kept apart.

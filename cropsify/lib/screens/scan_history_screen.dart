@@ -285,7 +285,7 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
       decoration: BoxDecoration(
         color: wash,
         border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(text, style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
     );

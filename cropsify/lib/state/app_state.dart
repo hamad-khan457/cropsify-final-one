@@ -43,6 +43,8 @@ import '../data/models/assistant_model.dart';
 import '../data/repositories/assistant_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/billing_repository.dart';
+import '../data/repositories/payout_repository.dart';
+import '../data/models/payout_model.dart';
 import '../data/repositories/farm_repository.dart';
 import '../data/repositories/finance_repository.dart';
 import '../data/repositories/manager_repository.dart';
@@ -91,6 +93,7 @@ class AppState extends ChangeNotifier {
     PlaceRepository? places,
     PriceRepository? prices,
     BillingRepository? billing,
+    PayoutRepository? payouts,
     SupportRepository? support,
     PlatformRepository? platform,
     AssistantRepository? assistant,
@@ -109,6 +112,7 @@ class AppState extends ChangeNotifier {
         _places = places ?? PlaceRepository(),
         _prices = prices ?? PriceRepository(),
         _billingRepo = billing ?? BillingRepository(),
+        _payouts = payouts ?? PayoutRepository(),
         _supportRepo = support ?? SupportRepository(),
         _platformRepo = platform ?? PlatformRepository() {
     // A refresh token rejected mid-flight means the session is gone; drop it
@@ -132,6 +136,7 @@ class AppState extends ChangeNotifier {
   final PlaceRepository _places;
   final PriceRepository _prices;
   final BillingRepository _billingRepo;
+  final PayoutRepository _payouts;
   final SupportRepository _supportRepo;
   final PlatformRepository _platformRepo;
   final AssistantRepository _assistant;
@@ -632,6 +637,7 @@ class AppState extends ChangeNotifier {
           receiptPath: file(),
           vendorId: p['vendorId'] as String?,
           deliveredOnTime: p['deliveredOnTime'] as bool?,
+          paidBySubmitter: p['paidBySubmitter'] == true,
           uploadKey: p['uploadKey'] as String?,
           idempotencyKey: item.id,
         );
@@ -1342,6 +1348,7 @@ class AppState extends ChangeNotifier {
     required String receiptPath,
     String? vendorId,
     bool? deliveredOnTime,
+    bool paidBySubmitter = false,
   }) async {
     final ({ExpenseModel expense, bool flaggedDuplicate}) result;
     try {
@@ -1353,6 +1360,7 @@ class AppState extends ChangeNotifier {
         receiptPath: receiptPath,
         vendorId: vendorId,
         deliveredOnTime: deliveredOnTime,
+        paidBySubmitter: paidBySubmitter,
       );
     } on AppException catch (e) {
       if (!e.isNetwork) rethrow;
@@ -1366,6 +1374,7 @@ class AppState extends ChangeNotifier {
         'description': description,
         'vendorId': vendorId,
         'deliveredOnTime': deliveredOnTime,
+        'paidBySubmitter': paidBySubmitter,
         'uploadKey': newUuid(),
       }, files: [receiptPath]);
       return ExpenseOutcome.queued;
@@ -1981,6 +1990,50 @@ class AppState extends ChangeNotifier {
     await _managers.settle(assignmentId, method: method, note: note, receiptAttachmentId: receiptId);
     await _refreshAfterHandover(managers: true);
   }
+
+  // ── Paying a manager through Cropsify ───────────────────────────────────────
+  //
+  // The landowner pays Cropsify on Safepay's page; Cropsify pays the manager
+  // out to their payout account. Like Pro, the app opens the link and asks the
+  // server again when it comes back — it never decides a payment went through.
+
+  /// Open a Safepay checkout for everything owed. [settle]: "Pay & remove".
+  Future<TransferCheckout> payManagerThroughCropsify(String assignmentId, {bool settle = false}) async {
+    final c = await _payouts.checkout(assignmentId, settle: settle);
+    if (c.removed) await _refreshAfterHandover(managers: true);
+    return c;
+  }
+
+  /// Ask the server how a payment through Cropsify is going.
+  Future<ManagerTransfer> refreshTransfer(String transferId) async {
+    final t = await _payouts.refresh(transferId);
+    // A settlement that went through removed the manager.
+    if (t.kind == 'settlement' && !t.isAwaitingPayment && !t.isPaymentFailed) {
+      await _refreshAfterHandover(managers: true);
+    }
+    return t;
+  }
+
+  Future<ManagerTransfer> cancelTransfer(String transferId) => _payouts.cancel(transferId);
+
+  /// The manager's payout account (manager only).
+  Future<PayoutAccount?> payoutAccount() => _payouts.account();
+
+  Future<PayoutAccount?> savePayoutAccount({
+    required String method,
+    required String accountTitle,
+    required String accountNumber,
+    String? bankName,
+    String? password,
+  }) =>
+      _payouts.saveAccount(
+          method: method, accountTitle: accountTitle, accountNumber: accountNumber,
+          bankName: bankName, password: password);
+
+  Future<ManagerTransfer> confirmTransferReceived(String transferId) => _payouts.confirmReceived(transferId);
+
+  Future<ManagerTransfer> reportTransferNotReceived(String transferId, {String? note}) =>
+      _payouts.reportNotReceived(transferId, note: note);
 
   /// Emails an invitation to somebody not yet on Cropsify and sets the parcel's
   /// budget. Returns once the mail server has accepted it — the server withdraws

@@ -136,6 +136,27 @@ class ApiConfig {
   static String managerSettle(String assignmentId)     => '$base/managers/assignments/$assignmentId/settle';
   static String get managerMyPay                       => '$base/managers/me/pay';
   static String get managerSalarySuggestion            => '$base/managers/salary-suggestion';
+  // Paying a manager through Cropsify
+  static String get payoutAccount                      => '$base/payouts/account';
+  static String payoutCheckout(String assignmentId)    => '$base/payouts/assignments/$assignmentId/checkout';
+  static String payoutTransferRefresh(String id)       => '$base/payouts/transfers/$id/refresh';
+  static String payoutTransferCancel(String id)        => '$base/payouts/transfers/$id/cancel';
+  static String payoutTransferReceived(String id)      => '$base/payouts/transfers/$id/received';
+  static String payoutTransferNotReceived(String id)   => '$base/payouts/transfers/$id/not-received';
+  static String get payoutAccountVerify                => '$base/payouts/account/verify';
+  // Paying workers through Cropsify (wage requests)
+  static String get wagePreview                        => '$base/wages/preview';
+  static String get wageRequests                       => '$base/wages/requests';
+  static String wageRequest(String id)                 => '$base/wages/requests/$id';
+  static String wageApprove(String id)                 => '$base/wages/requests/$id/approve';
+  static String wageReject(String id)                  => '$base/wages/requests/$id/reject';
+  static String wageWithdraw(String id)                => '$base/wages/requests/$id/withdraw';
+  static String wageRefresh(String id)                 => '$base/wages/requests/$id/refresh';
+  static String wageCancelCheckout(String id)          => '$base/wages/requests/$id/cancel-checkout';
+  static String wageCashPaid(String lineId)            => '$base/wages/lines/$lineId/cash-paid';
+  static String get wagesMine                          => '$base/wages/mine';
+  static String wageReceived(String lineId)            => '$base/wages/lines/$lineId/received';
+  static String wageNotReceived(String lineId)         => '$base/wages/lines/$lineId/not-received';
 
   // ── Attachments (task proof, expense receipts) ──────────────────────────────
   static String get attachments             => '$base/attachments';

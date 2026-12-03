@@ -199,7 +199,7 @@ class _PriceRow extends StatelessWidget {
                 const SizedBox(height: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  color: bg,
+                  decoration: BoxDecoration(color: bg, borderRadius: context.corners.brSmall),
                   child: Text(label, style: AppText.kicker(color: fg, size: 8.5, letterSpacing: .1)),
                 ),
               ],
@@ -290,7 +290,7 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen> {
                       const SizedBox(width: 12),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                        color: bg,
+                        decoration: BoxDecoration(color: bg, borderRadius: context.corners.brSmall),
                         child: Text(label, style: AppText.kicker(color: fg, size: 9, letterSpacing: .1)),
                       ),
                     ]),
@@ -409,11 +409,16 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 
 String _day(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
-Widget _note(String text, {bool error = false}) => Container(
-      padding: const EdgeInsets.all(14),
-      margin: const EdgeInsets.only(top: 12),
-      decoration: BoxDecoration(border: Border.all(color: error ? const Color(0xFFE4CFC8) : AppColors.line)),
-      child: Text(text,
-          style: AppText.sans(
-              size: 12, color: error ? AppColors.clay : AppColors.moss, weight: FontWeight.w400, height: 1.5)),
+// A Builder because the corner radius comes from the theme.
+Widget _note(String text, {bool error = false}) => Builder(
+      builder: (context) => Container(
+        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(top: 12),
+        decoration: BoxDecoration(
+            border: Border.all(color: error ? const Color(0xFFE4CFC8) : AppColors.line),
+            borderRadius: context.corners.br),
+        child: Text(text,
+            style: AppText.sans(
+                size: 12, color: error ? AppColors.clay : AppColors.moss, weight: FontWeight.w400, height: 1.5)),
+      ),
     );
