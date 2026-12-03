@@ -341,6 +341,67 @@ def test_a4_checker_faults(source, translation):
     assert ok, details
 
 
+@pytest.mark.parametrize("source,translation", [
+    # checker faults reported by the Claude translators and found in the held-back Gemini records:
+    # the real Urdu and the real English of each passage (id in the comment)
+    ("خربوزے کی سفارش کردہ اقسام ٹی-96 اور راوی ہیں۔",                                 # summer-veg 0006
+     "The recommended varieties of muskmelon are T-96 and Ravi."),
+    ("کھلے کھیت میں کھیرے کی کاشت فروری، مارچ اور جولائی میں کی جاتی ہے۔",              # summer-veg 0009
+     "In the open field cucumber is sown in February, March and July."),
+    ("| ماہ | وقفہ برائے آبپاشی | تعداد آبپاشی (تقریباً) | | --- | --- | --- | | مارچ - اپریل | 20 تا 30 دن | 2-3 | "
+     "| مئی - جون | 10 تا 12 دن | 5-6 |",                                                  # sugarcane 0017
+     "| Month | Irrigation interval | Number of irrigations (approx.) |\n| --- | --- | --- |\n"
+     "| March - April | 20 to 30 days | 2-3 |\n| May - June | 10 to 12 days | 5-6 |"),
+    ("#### بیج کا گلاؤ / نو خیز پودوں کا مرجھاؤ", "#### Seed Rot / Wilt of Young Seedlings"),  # summer-veg 0040
+    ("ایک ایکڑ سے 10 سے 12 ٹن پیداوار حاصل کی جا سکتی ہے۔",                            # sugarcane 0033
+     "A yield of 10 to 12 tons can be obtained from one acre."),
+    ("اچھی فصل کے ایک ایکڑ سے 30 تا 40 کلوگرام بیج حاصل کیا جا سکتا ہے۔",                 # tomato 0009
+     "From one acre of a good crop, 30-40 kg of seed can be obtained."),
+    ("امسال پنجاب کے کم و بیش 6 ملین ہیکٹر رقبے پر گندم کاشت کی گئی ہے جس میں 15 فیصد رقبہ پر اگیتی اور 30 فیصد پر "
+     "درمیانی جبکہ چاول، کپاس اور کماد کے بعد کاشت کی جانے والی گندم کی پچھیتی فصل 55 فیصد رقبہ پر موجود ہے۔",  # groundnut 0031
+     "This year wheat has been sown on approximately 6 million hectares of Punjab, of which early sowing is on "
+     "15 percent of the area and medium sowing on 30 percent, while the late wheat crop sown after rice, cotton "
+     "and sugarcane is on 55 percent of the area."),
+    ("جیتنے والے کاشتکاروں کیلئے لاکھوں روپے کے نقد انعامات | درخواستیں 15 مارچ 2023 تک وصول کی جائیں گی",  # groundnut 0054
+     "Cash prizes worth lakhs of rupees for the winning farmers | Applications will be received until 15 March 2023"),
+    ("باجرے کو ان تینوں اہم خوراکی اجزاء کو کھادوں کی شکل میں ڈالنا بہت ضروری ہے۔",      # pearl-millet 0004
+     "it is very necessary to apply all three of these important nutrients to pearl millet in the form of fertilizers."),
+    ("ہائبرڈ اقسام وسط جنوری سے فروری تک اور موسمی کاشت کی صورت میں جولائی واگست میں کاشت کریں۔",  # kharif-fodder 0003
+     "Sow hybrid varieties from mid-January to February, and in case of seasonal cultivation, sow in July and August."),
+    ("رواں کی کاشت کا وقت مارچ تا جولائی ہے۔", "The sowing time of cowpea is March to July."),  # kharif-fodder 0021
+    ("**7 ہیگاری**", "**7. Hegari**"),                                                     # kharif-fodder 0007
+    ("- 1- سرگودھا نیپئر-2022 - 2- فیصل آباد نیپئر گراس-1",                            # kharif-fodder 0033
+     "- 1- Sargodha Napier-2022\n- 2- Faisalabad Napier Grass-1"),
+    ("اس میں اومیگا 3 کی مقدار 12 فیصد ہے",                                              # oilseeds 0003
+     "It has an omega-3 content of 12 percent"),
+    ("پروپی کونازول بحساب 2 ملی لٹر فی لٹر پانی میں حل کر کے سپرے کریں۔",                 # oilseeds 0030
+     "Propiconazole at the rate of 2 milliliters in 1 liter of water and spray."),
+    ("- اس تھیلے کو چار پائی یا کسی مضبوط سٹینڈ سے لٹکا دیں اور اس کے نیچے صاف برتن رکھ دیں۔",  # oilseeds 0032
+     "- Hang this bag from a charpoy or a sturdy stand and place a clean vessel under it."),
+    ("| دسمبر | مارچ |", "| December | March |"),                                         # tomato 0004
+    ("بارانی علاقہ جات میں اس کو دو فصلاتی نظام میں کاشت کر کے کاشتکار زیادہ منافع کما سکتے ہیں",  # groundnut 0007
+     "by planting it in a double-cropping system in rainfed areas, farmers can earn more profit"),
+])
+def test_translator_reported_checker_faults(source, translation):
+    ok, details = numbers_match(source, translation)
+    assert ok, details
+
+
+def test_the_new_rules_keep_genuine_detection():
+    # the Groq error still fails
+    assert not numbers_match("ڈیڑھ بوری ڈی اے پی + پونے دو بوری یوریا", "1.5 bags DAP + one and a half bags urea")[0]
+    # a wrong month in a list, a wrong range end, a dropped multiplier, a real count after "all"
+    assert not numbers_match("فروری، مارچ اور جولائی میں", "in February, April and July")[0]
+    assert not numbers_match("ایک ایکڑ سے 10 سے 12 ٹن", "10 to 15 tons from one acre")[0]
+    assert not numbers_match("6 ملین ہیکٹر", "6 hectares")[0]
+    assert not numbers_match("2 لاکھ روپے", "lakhs of rupees")[0]
+    assert _triples(extract_numbers("all 3 nutrients", "en")) == [(3.0, 3.0, None)]
+    assert _triples(extract_numbers("N-46% urea", "en")) == [(46.0, 46.0, "%")]   # not a one-letter label
+    assert _triples(extract_numbers("نو دن", "ur")) == [(9.0, 9.0, "day")]
+    assert _triples(extract_numbers("چار بوری", "ur")) == [(4.0, 4.0, "bag")]
+    assert _triples(extract_numbers("You may sow it.", "en")) == []
+
+
 def test_serial_columns_across_tables_and_lines():
     """cotton 0018 / 0019: a passage that starts mid-table (no header) and a second table on the same
     line; Gemini's English puts each row on its own line, with or without a "Serial Number" header."""

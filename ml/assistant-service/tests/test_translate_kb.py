@@ -137,6 +137,21 @@ def test_a_table_header_left_in_urdu_is_flagged():
     assert tk.untranslated_lines("### Jassid (چست تیلہ)\nThe adult is green.") == 0
 
 
+def test_man_pasand_is_not_a_maund():
+    """summer-vegetables 0014: من پسند is "favourite"; 40 من is 40 maunds."""
+    assert "maund" not in tk.glossary_for(passage(content="اٹلی اور فرانس کے لوگوں کی یہ من پسند سبزی ہے۔"))
+    assert "maund" in tk.glossary_for(passage(content="اس کی پیداوار 40 من فی ایکڑ ہے۔"))
+    assert "maund" in tk.glossary_for(passage(content="اس کی پیداوار دس من فی ایکڑ ہے۔"))
+
+
+def test_a_bare_gulbahar_does_not_take_the_next_items_number():
+    """sugarcane 0043: in "گل بہار، اوری سن 436" the 436 belongs to Oursun-436."""
+    text = "ایس 278، ایچ ایس ایف 350 اے، گل بہار، اوری سن 436، اوری سن 648"
+    wanted = tk.glossary_for(passage(content=text, crops=["sunflower"]))
+    assert "Gulbahar" in wanted and "Gulbahar-436" not in wanted and "Oursun-436" in wanted
+    assert list(tk.glossary_for(passage(content="| 4 | گل بہار-436 | گرین گولڈ |", crops=["sunflower"]))) == ["Gulbahar-436"]
+
+
 def test_the_jassid_is_not_an_aphid():
     assert list(tk.glossary_for(passage(content="### چست تیلہ (Jassid)"))) == ["jassid"]
 
