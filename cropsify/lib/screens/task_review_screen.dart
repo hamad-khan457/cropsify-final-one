@@ -352,7 +352,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                       const Kicker('What needs redoing (required)', color: AppColors.clay, size: 9.5, track: .2),
                       const SizedBox(height: 8),
                       Container(
-                        decoration: BoxDecoration(border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: BorderRadius.circular(3), color: AppColors.card),
+                        decoration: BoxDecoration(border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: context.corners.br, color: AppColors.card),
                         height: 88,
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                         child: TextField(
@@ -456,6 +456,8 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
       'subtask_assigned' => 'Job given to a worker',
       'subtask_removed' => 'Job removed',
       'escalated' => 'Escalated — overdue',
+      // A satellite task's patch, scanned with the disease model (SRS M3 FE-3).
+      'zone_scanned' => 'Zone scanned',
       final a => a,
     };
     final note = (e.note ?? '').trim();
@@ -466,7 +468,8 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
-        color: color,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: color, borderRadius: context.corners.br),
         child: CustomPaint(
           painter: _HatchPainter(mirrored: mirrored),
           child: Container(
@@ -475,6 +478,7 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
+                  borderRadius: context.corners.brSmall,
                   border: Border.all(color: const Color(0xFFEDE7D6).withOpacity(.4))),
               child: Text(caption.isEmpty ? '—' : caption,
                   style: AppText.sans(

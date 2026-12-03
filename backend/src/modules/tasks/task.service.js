@@ -201,6 +201,19 @@ async function moveAgentTaskDue(taskId, dueAt, note) {
   return updated;
 }
 
+/**
+ * An agent's note on a task's history (the append-only trail): what the
+ * disease model saw when the satellite task's patch was scanned. The status is
+ * untouched — the note is evidence for whoever reviews the task, not a decision.
+ */
+async function addAgentNote(taskId, { action, note }) {
+  const task = await repo.findById(taskId);
+  if (!task) return null;
+  await repo.addEvent(taskId, { actorId: null, action, fromStatus: task.status,
+                                toStatus: task.status, note });
+  return task;
+}
+
 async function listTasks(userId, filters) {
   const { accessibleParcelIds } = require('../parcels/parcel.access');
   let parcelIds = await accessibleParcelIds(userId);
@@ -802,7 +815,7 @@ async function canSeeTask(userId, taskId) {
 
 module.exports = {
   listComments, addComment, canSeeTask,
-  createTask, createAgentTask, moveAgentTaskDue, listTasks, getTask, updateTask,
+  createTask, createAgentTask, moveAgentTaskDue, addAgentNote, listTasks, getTask, updateTask,
   changeStatus, submitForReview, approve, reject,
   addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, deleteTask,
   completeJobStep, attachJobProof, jobSteps,

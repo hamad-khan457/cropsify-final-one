@@ -30,7 +30,30 @@ class AppColors {
   static const linen = Color(0xFFF6F3EC);
 }
 
+/// The face behind [AppText.serif]: titles, section headings and headline
+/// numbers. Body text is Manrope either way.
+enum TitleFace {
+  /// The mock's Instrument Serif.
+  instrumentSerif,
+
+  /// Schibsted Grotesk, the admin panel's title face (`data-font="schibsted"`
+  /// in web/index.html, rules in web/src/index.css).
+  schibsted,
+}
+
 class AppText {
+  /// Set from the signed-in role in main.dart: the landowner app uses
+  /// [TitleFace.schibsted], like the admin panel. A plain static rather than
+  /// a theme value because [serif] is called without a BuildContext.
+  static TitleFace titleFace = TitleFace.instrumentSerif;
+
+  /// Titles and headline numbers in the current [titleFace].
+  ///
+  /// Sizes are written for Instrument Serif, which is narrow. Schibsted is a
+  /// wide grotesk, so it is drawn at 88% of the size (the admin panel shrinks
+  /// its headline numbers by the same ratio, 3rem to 2.6rem). Weight and
+  /// tracking follow the panel: 600, -0.02em. Italic is the briefing's quote,
+  /// a paragraph rather than a title, so it sits lighter at 500.
   static TextStyle serif({
     double size = 22,
     Color color = AppColors.ink,
@@ -38,15 +61,28 @@ class AppText {
     double height = 1.2,
     FontStyle style = FontStyle.normal,
     double? letterSpacing,
-  }) =>
-      GoogleFonts.instrumentSerif(
-        fontSize: size,
+  }) {
+    if (titleFace == TitleFace.schibsted) {
+      final s = size * .88;
+      final base = style == FontStyle.italic ? FontWeight.w500 : FontWeight.w600;
+      return GoogleFonts.schibstedGrotesk(
+        fontSize: s,
         color: color,
-        fontWeight: weight,
+        fontWeight: weight.index > base.index ? weight : base,
         height: height,
         fontStyle: style,
-        letterSpacing: letterSpacing,
+        letterSpacing: letterSpacing ?? -.02 * s,
       );
+    }
+    return GoogleFonts.instrumentSerif(
+      fontSize: size,
+      color: color,
+      fontWeight: weight,
+      height: height,
+      fontStyle: style,
+      letterSpacing: letterSpacing,
+    );
+  }
 
   static TextStyle sans({
     double size = 14,
@@ -86,7 +122,56 @@ class AppText {
       sans(size: size, color: color, weight: weight, letterSpacing: letterSpacing * size);
 }
 
-ThemeData buildAppTheme() {
+/// Corner rounding for boxed surfaces (cards, buttons, chips, sheets).
+///
+/// The mock is near-square ([sharp], 3px); the manager role uses [soft]
+/// corners. It rides on the theme so shared widgets pick up whichever is
+/// active without knowing the role — read it with `context.corners`.
+@immutable
+class AppShape extends ThemeExtension<AppShape> {
+  /// Cards, buttons, panels, sheets.
+  final double radius;
+
+  /// Chips, badges, small tags.
+  final double small;
+
+  const AppShape({required this.radius, required this.small});
+
+  static const sharp = AppShape(radius: 3, small: 2);
+  static const soft = AppShape(radius: 14, small: 8);
+
+  /// True for the rounded style; widgets that are square in the mock round
+  /// only then.
+  bool get isSoft => radius > sharp.radius;
+
+  BorderRadius get br => BorderRadius.circular(radius);
+  BorderRadius get brSmall => BorderRadius.circular(small);
+  RoundedRectangleBorder get border => RoundedRectangleBorder(borderRadius: br);
+
+  static AppShape of(BuildContext context) => Theme.of(context).extension<AppShape>() ?? sharp;
+
+  @override
+  AppShape copyWith({double? radius, double? small}) =>
+      AppShape(radius: radius ?? this.radius, small: small ?? this.small);
+
+  @override
+  AppShape lerp(ThemeExtension<AppShape>? other, double t) {
+    if (other is! AppShape) return this;
+    return AppShape(
+      radius: radius + (other.radius - radius) * t,
+      small: small + (other.small - small) * t,
+    );
+  }
+}
+
+extension AppShapeContext on BuildContext {
+  AppShape get corners => AppShape.of(this);
+}
+
+/// [soft] rounds every boxed surface (the manager role); otherwise the mock's
+/// near-square corners.
+ThemeData buildAppTheme({bool soft = false}) {
+  final shape = soft ? AppShape.soft : AppShape.sharp;
   final base = ThemeData(
     useMaterial3: true,
     scaffoldBackgroundColor: AppColors.paper,
@@ -99,12 +184,22 @@ ThemeData buildAppTheme() {
     highlightColor: Colors.transparent,
   );
   return base.copyWith(
+    extensions: [shape],
     textTheme: GoogleFonts.manropeTextTheme(base.textTheme),
+    dialogTheme: soft ? DialogTheme(shape: shape.border) : null,
+    bottomSheetTheme: soft
+        ? BottomSheetThemeData(
+            // Sheets paint their own linen container; clip it to the curve.
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(shape.radius + 6))),
+          )
+        : null,
+    popupMenuTheme: soft ? PopupMenuThemeData(shape: shape.border) : null,
     snackBarTheme: SnackBarThemeData(
       backgroundColor: AppColors.forest,
       contentTextStyle: AppText.sans(size: 12.5, color: AppColors.cream, weight: FontWeight.w500),
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+      shape: shape.border,
       insetPadding: const EdgeInsets.only(bottom: 90, left: 60, right: 60),
       elevation: 6,
     ),

@@ -6,6 +6,7 @@ const ACTIONS = [
   'moderation.dismiss', 'moderation.warn', 'moderation.hide', 'moderation.uphold', 'moderation.overturn',
   'setting.update', 'announcement.publish', 'announcement.end',
   'export.download', 'report_schedule.create', 'report_schedule.disable',
+  'payout.retry', 'payout.manual', 'payout.resolve',
 ];
 
 /**

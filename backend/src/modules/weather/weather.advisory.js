@@ -691,7 +691,7 @@ function protectionFor(eventType, crop, plan, today) {
 }
 
 module.exports = {
-  buildAdvisories, protectionFor, waterBalance, bestSprayWindow,
+  buildAdvisories, protectionFor, waterBalance, bestSprayWindow, diseaseWatch,
   stageOn, kcOn, rootDepthOn, soilWaterPerM, effectiveRain, daysBetween, addDays, dayLabel,
   balanceBasis, DISEASE_WEATHER, SOIL_WATER, EFFECTIVE_RAIN,
 };

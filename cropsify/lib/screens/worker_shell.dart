@@ -55,19 +55,19 @@ class WorkerShell extends StatelessWidget {
                     ),
                   ),
                   // Mock order: advisor, language, notifications, menu — 14px apart.
-                  _iconBtn(Icons.auto_awesome_outlined,
+                  _iconBtn(context, Icons.auto_awesome_outlined,
                       iconColor: AppColors.brass,
                       onTap: () =>
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
                   const SizedBox(width: 14),
                   _LangButton(label: l.workerSwitchLanguage, rtl: rtl, onTap: app.toggleLang),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.notifications_none,
+                  _iconBtn(context, Icons.notifications_none,
                       badge: app.unreadNotifCount > 0,
                       onTap: () => Navigator.of(context)
                           .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.menu,
+                  _iconBtn(context, Icons.menu,
                       onTap: () =>
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
                 ],
@@ -153,7 +153,7 @@ class WorkerShell extends StatelessWidget {
         _ => WorkerWalletTab.spokenSummary(l, app),
       };
 
-  Widget _iconBtn(IconData icon,
+  Widget _iconBtn(BuildContext context, IconData icon,
       {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {
     return SizedBox(
       width: 38,
@@ -166,7 +166,7 @@ class WorkerShell extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               padding: EdgeInsets.zero,
               side: const BorderSide(color: AppColors.line2),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+              shape: context.corners.border,
             ),
             child: Icon(icon, size: 17, color: iconColor),
           ),
@@ -203,7 +203,7 @@ class _LangButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 12),
           side: const BorderSide(color: AppColors.line2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+          shape: context.corners.border,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

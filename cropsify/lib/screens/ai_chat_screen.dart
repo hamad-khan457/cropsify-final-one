@@ -101,7 +101,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                       onPressed: app.toggleLang,
                       style: OutlinedButton.styleFrom(
                         side: const BorderSide(color: AppColors.line2),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                        shape: context.corners.border,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                       ),
                       child: Row(
@@ -153,7 +153,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                                 onPressed: () => _send(q),
                                 style: OutlinedButton.styleFrom(
                                   side: const BorderSide(color: AppColors.line2),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                                  shape: context.corners.border,
                                   padding: const EdgeInsets.symmetric(horizontal: 13),
                                 ),
                                 child: Text(q, style: rtl ? AppText.urdu(size: 13, color: AppColors.moss, height: 1) : AppText.sans(size: 11, color: AppColors.moss, weight: FontWeight.w500)),

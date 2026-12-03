@@ -17,7 +17,7 @@ src/context/    AuthContext — session state
 src/components/ ProtectedRoute · layout/{AdminLayout,Header,Sidebar}
                 ui/{Badge,Modal,Pagination,Spinner,PageHeader,StatStrip,LogoMark}
 src/pages/      Login · ResetPassword · Dashboard · Users · CropPipeline · TrainingData
-                MarketPrices · KnowledgeBase · ManagerSalaryScale · Profile
+                MarketPrices · KnowledgeBase · ManagerSalaryScale · Payouts · Profile
 ```
 
 Routes are declared in `App.jsx`; everything except `/login` and `/reset-password` sits behind

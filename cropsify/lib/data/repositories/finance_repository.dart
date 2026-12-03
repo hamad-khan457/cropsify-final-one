@@ -51,6 +51,7 @@ class FinanceRepository {
     required String receiptPath,
     String? vendorId,
     bool? deliveredOnTime,
+    bool paidBySubmitter = false,
     String? uploadKey,
     String? idempotencyKey,
   }) async {
@@ -75,6 +76,8 @@ class FinanceRepository {
       if (vendorId != null) 'vendorId': vendorId,
       // M7 FE-5: the vendor's delivery, when the manager answered.
       if (vendorId != null && deliveredOnTime != null) 'deliveredOnTime': deliveredOnTime,
+      // Paid from the manager's own pocket: approved, it is owed back to them.
+      if (paidBySubmitter) 'paidBySubmitter': true,
     }, idempotencyKey: idempotencyKey);
 
     final data = res['data'] as Map<String, dynamic>;

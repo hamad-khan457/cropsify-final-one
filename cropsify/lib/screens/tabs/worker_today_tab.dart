@@ -78,8 +78,8 @@ class WorkerTodayTab extends StatelessWidget {
             const SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(14),
-              decoration:
-                  BoxDecoration(border: Border.all(color: AppColors.brass)),
+              decoration: BoxDecoration(
+                  border: Border.all(color: AppColors.brass), borderRadius: context.corners.br),
               child: Text(
                 l.todayNoManagerHasAdded,
                 style: body(11.5, color: AppColors.body),
@@ -89,7 +89,7 @@ class WorkerTodayTab extends StatelessWidget {
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(22),
-            decoration: const BoxDecoration(color: AppColors.forest),
+            decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -139,9 +139,9 @@ class WorkerTodayTab extends StatelessWidget {
                   height: 52,
                   child: Material(
                     color: inShift ? AppColors.clay : AppColors.forest,
-                    borderRadius: BorderRadius.circular(3),
+                    borderRadius: context.corners.br,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: context.corners.br,
                       onTap: () async {
                         final app = context.read<AppState>();
                         try {
@@ -261,7 +261,8 @@ class WorkerTodayTab extends StatelessWidget {
           const SizedBox(height: 22),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-            decoration: const BoxDecoration(color: Color(0xFFEFEADF)),
+            decoration:
+                BoxDecoration(color: const Color(0xFFEFEADF), borderRadius: context.corners.br),
             child: Row(
               children: [
                 Expanded(

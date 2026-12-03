@@ -146,6 +146,7 @@ class _LogoutSheetState extends State<_LogoutSheet> {
               margin: const EdgeInsets.only(top: 16),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
+                borderRadius: context.corners.br,
                 color: AppColors.amberWash,
                 border: Border.all(color: AppColors.amber.withOpacity(.4)),
               ),

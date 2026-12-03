@@ -88,7 +88,7 @@ class _ModerationNoticesScreenState extends State<ModerationNoticesScreen> {
                           decoration: BoxDecoration(
                             color: AppColors.card,
                             border: Border.all(color: n.isHide ? AppColors.clay : AppColors.line),
-                            borderRadius: BorderRadius.circular(3),
+                            borderRadius: context.corners.br,
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

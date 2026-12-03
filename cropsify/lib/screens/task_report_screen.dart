@@ -156,7 +156,7 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
         style: OutlinedButton.styleFrom(
           backgroundColor: on ? AppColors.forest : null,
           side: BorderSide(color: on ? AppColors.forest : AppColors.line2),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+          shape: context.corners.border,
           padding: const EdgeInsets.symmetric(horizontal: 13),
         ),
         child: Text(label, style: AppText.sans(size: 11, color: on ? AppColors.cream : AppColors.moss,
@@ -171,7 +171,7 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
       decoration: BoxDecoration(
         color: AppColors.card,
         border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -203,7 +203,7 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
           ),
           const SizedBox(height: 6),
           ClipRRect(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: context.corners.brSmall,
             child: LinearProgressIndicator(
               value: share, minHeight: 5,
               backgroundColor: AppColors.line, color: AppColors.moss,
@@ -221,7 +221,7 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
       decoration: BoxDecoration(
         color: AppColors.card,
         border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Row(
         children: [
@@ -241,7 +241,7 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
         decoration: BoxDecoration(
           color: AppColors.clayWash,
           border: Border.all(color: AppColors.clay.withOpacity(.35)),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(text, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
       );

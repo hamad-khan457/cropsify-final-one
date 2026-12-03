@@ -56,7 +56,7 @@ class _ManagerTasksTabState extends State<ManagerTasksTab> {
                   Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen())),
               style: OutlinedButton.styleFrom(
                 side: const BorderSide(color: Color(0xFFCFC7B6)),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+                shape: context.corners.border,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               ),
               child: Text('New',

@@ -36,6 +36,11 @@ const settingsAdminRoutes   = require('./modules/settings/settings.admin.routes'
 const announcementRoutes      = require('./modules/announcements/announcement.routes');
 const announcementAdminRoutes = require('./modules/announcements/announcement.admin.routes');
 const reportAdminRoutes     = require('./modules/reports/report.admin.routes');
+const payoutRoutes          = require('./modules/payouts/payouts.routes');
+const payoutPublicRoutes    = require('./modules/payouts/payouts.public.routes');
+const payoutAdminRoutes     = require('./modules/payouts/payouts.admin.routes');
+const wageRoutes            = require('./modules/wages/wages.routes');
+const wageAdminRoutes       = require('./modules/wages/wages.admin.routes');
 const assistantRoutes       = require('./modules/assistant/assistant.routes');
 const { errorHandler, notFoundHandler } = require('./middleware/error.middleware');
 const { assignRequestId, bindRequestId } = require('./middleware/requestId.middleware');
@@ -76,6 +81,8 @@ app.use(cors({
 // and before the logged-in /billing routes. No login: nothing there is trusted,
 // it only prompts the server to ask Safepay.
 app.use('/api/v1/billing/safepay', billingPublicRoutes);
+// The same for a landowner paying a manager through Cropsify.
+app.use('/api/v1/payouts/safepay', payoutPublicRoutes);
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 // From here on the id is in context, and every service client forwards it.
@@ -107,6 +114,8 @@ app.use('/api/v1/admin/support', supportAdminRoutes);
 app.use('/api/v1/admin/moderation', moderationAdminRoutes);
 app.use('/api/v1/admin/settings', settingsAdminRoutes);
 app.use('/api/v1/admin/announcements', announcementAdminRoutes);
+app.use('/api/v1/admin/payouts', payoutAdminRoutes);
+app.use('/api/v1/admin/wage-payouts', wageAdminRoutes);
 app.use('/api/v1/admin', reportAdminRoutes);
 app.use('/api/v1/admin',   adminRoutes);
 
@@ -127,6 +136,8 @@ app.use('/api/v1/plans', planRoutes);
 app.use('/api/v1/risks', riskRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/billing', billingRoutes);
+app.use('/api/v1/payouts', payoutRoutes);
+app.use('/api/v1/wages', wageRoutes);
 app.use('/api/v1/support', supportRoutes);
 app.use('/api/v1/moderation', moderationRoutes);
 app.use('/api/v1/settings', settingsRoutes);

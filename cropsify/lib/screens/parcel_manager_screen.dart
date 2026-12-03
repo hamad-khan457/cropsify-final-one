@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api/app_exception.dart';
 import '../data/models/manager_model.dart';
 import '../data/models/manager_pay_model.dart';
+import '../data/models/payout_model.dart';
 import '../data/models/task_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
+import '../widgets/transfer_tile.dart';
 import '../widgets/user_avatar.dart';
 import 'manager_performance_screen.dart';
 import 'task_review_screen.dart';
@@ -24,6 +27,11 @@ import 'task_review_screen.dart';
 /// is owed nothing yet. While anything is owed, "Remove" becomes "Pay & remove":
 /// the server refuses to remove an unpaid manager, and settles and removes in one
 /// step when asked to.
+///
+/// "Pay through Cropsify" pays everything owed — salary and the expenses the
+/// manager paid from their own pocket — on Safepay's page in the browser;
+/// Cropsify then sends it to the manager's payout account. Like Pro billing,
+/// the app asks the server how it went when it comes back to the front.
 class ParcelManagerScreen extends StatefulWidget {
   final ManagerModel manager;
   final String assignmentId;
@@ -42,8 +50,12 @@ class ParcelManagerScreen extends StatefulWidget {
   State<ParcelManagerScreen> createState() => _ParcelManagerScreenState();
 }
 
-class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
+class _ParcelManagerScreenState extends State<ParcelManagerScreen> with WidgetsBindingObserver {
   ManagerPay? pay;
+
+  /// The payment whose Safepay page was opened: asked about on return.
+  String? _openedTransferId;
+  bool _paying = false;
   ManagerPerformance? perf;
   List<ManagerReview>? reviews;
   List<TaskModel>? tasks;
@@ -53,7 +65,25 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Back from Safepay's page: ask the server how the payment went.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final id = _openedTransferId ?? pay?.openCheckout?.id;
+    if (id != null) {
+      _openedTransferId = null;
+      _checkTransfer(id);
+    }
   }
 
   Future<void> _load() async {
@@ -122,10 +152,31 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
                       _owedBand(p),
                       const SizedBox(height: 10),
                       if (p.isActive) ...[
-                        PrimaryButton(
-                          label: 'Record payment',
-                          height: 50,
-                          onTap: p.isOwed ? () => _recordPayment(p) : null,
+                        if (p.inAppPayments) ...[
+                          _payoutNote(p),
+                          const SizedBox(height: 10),
+                          if (p.openCheckout != null)
+                            PrimaryButton(
+                              label: 'Check payment of ${money(p.openCheckout!.amountPkr.round())}',
+                              height: 50,
+                              loading: _paying,
+                              onTap: _paying ? null : () => _checkTransfer(p.openCheckout!.id),
+                            )
+                          else
+                            PrimaryButton(
+                              label: p.isOwed ? 'Pay ${money(p.totalOwedPkr.round())} through Cropsify' : 'Nothing owed yet',
+                              height: 50,
+                              loading: _paying,
+                              onTap: p.isOwed && !_paying ? () => _payInApp(p) : null,
+                            ),
+                          const SizedBox(height: 8),
+                        ],
+                        OutlineActionButton(
+                          label: 'Record a cash payment',
+                          height: 48,
+                          color: AppColors.forest,
+                          borderColor: const Color(0xFFCFC7B6),
+                          onTap: p.owedPkr > 0 ? () => _recordPayment(p) : null,
                         ),
                         const SizedBox(height: 8),
                         OutlineActionButton(
@@ -135,6 +186,28 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
                           borderColor: const Color(0xFFCFC7B6),
                           onTap: () => _changeSalary(p),
                         ),
+                      ],
+                      if (p.transfers.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        const SectionHeaderRow(title: 'Through Cropsify', titleSize: 20),
+                        for (final t in p.transfers)
+                          TransferTile(
+                            transfer: t,
+                            actions: [
+                              if (t.isAwaitingPayment) ...[
+                                FilledButton.tonal(onPressed: () => _checkTransfer(t.id), child: const Text('Check payment')),
+                                TextButton(onPressed: () => _cancelTransfer(t), child: const Text('Cancel')),
+                              ],
+                              if (t.isInFlight)
+                                TextButton(onPressed: () => _checkTransfer(t.id), child: const Text('Refresh')),
+                            ],
+                          ),
+                      ],
+                      if (p.reimbursements.items.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        SectionHeaderRow(title: 'Expenses they paid', titleSize: 20,
+                            trailing: Kicker('${money(p.reimbursements.owedPkr.round())} TO REPAY', size: 8.5)),
+                        for (final r in p.reimbursements.items) _reimbursementRow(r),
                       ],
                       const SizedBox(height: 24),
                       SectionHeaderRow(title: 'Payments', titleSize: 20,
@@ -169,7 +242,7 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
                     if (p != null && p.isActive) ...[
                       const SizedBox(height: 30),
                       OutlineActionButton(
-                        label: p.isOwed ? 'Pay ${money(p.owedPkr.round())} & remove' : 'Remove from parcel',
+                        label: p.isOwed ? 'Pay ${money(p.totalOwedPkr.round())} & remove' : 'Remove from parcel',
                         height: 52,
                         color: AppColors.clay,
                         borderColor: AppColors.clay.withOpacity(.45),
@@ -178,8 +251,8 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
                       const SizedBox(height: 8),
                       Text(
                         p.isOwed
-                            ? 'A manager is paid before they are removed. This records the final '
-                                'payment of ${money(p.owedPkr.round())} and removes their access in one step.'
+                            ? 'A manager is paid before they are removed. This settles the '
+                                '${money(p.totalOwedPkr.round())} owed and removes their access in one step.'
                             : 'Nothing is owed. Their past tasks, payments and reviews stay on record.',
                         style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
                       ),
@@ -234,7 +307,7 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
 
   Widget _owedBand(ManagerPay p) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-        decoration: const BoxDecoration(color: AppColors.forest),
+        decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -243,14 +316,15 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
               Text(
                 p.salary == null
                     ? 'No salary set yet — tap Change salary.'
-                    : 'Earned ${money(p.earnedPkr.round())} · paid ${money(p.paidPkr.round())}'
+                    : 'Salary ${money(p.owedPkr.round())} (earned ${money(p.earnedPkr.round())} · paid ${money(p.paidPkr.round())})'
+                        '${p.reimbursements.owedPkr > 0 ? '\nExpenses they paid: ${money(p.reimbursements.owedPkr.round())}' : ''}'
                         '\n${p.salary!.fromScale ? 'Admin scale' : 'Set by you'}'
                         '${p.areaAcres != null ? ' · ${p.areaAcres!.toStringAsFixed(1)} acres' : ''}',
                 style: AppText.sans(size: 11, color: const Color(0xFFC7CFC3), weight: FontWeight.w400, height: 1.45),
               ),
             ]),
           ),
-          Text(money(p.owedPkr.round()), style: AppText.serif(size: 26, color: AppColors.cream)),
+          Text(money(p.totalOwedPkr.round()), style: AppText.serif(size: 26, color: AppColors.cream)),
         ]),
       );
 
@@ -327,7 +401,7 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              color: _statusWash(t.status),
+              decoration: BoxDecoration(color: _statusWash(t.status), borderRadius: context.corners.brSmall),
               child: Text(t.status.replaceAll('_', ' ').toUpperCase(),
                   style: AppText.kicker(color: _statusInk(t.status), size: 8, letterSpacing: .1)),
             ),
@@ -375,6 +449,36 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
   }
 
   Future<void> _remove(ManagerPay p) async {
+    if (p.isOwed && p.inAppPayments) {
+      final how = await showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: AppColors.paper,
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Pay ${money(p.totalOwedPkr.round())} & remove', style: AppText.serif(size: 24)),
+              const SizedBox(height: 6),
+              FieldHelp('${p.managerName} is removed as soon as the payment is confirmed.'),
+              const SizedBox(height: 18),
+              PrimaryButton(label: 'Pay through Cropsify', height: 52, onTap: () => Navigator.pop(c, 'app')),
+              const SizedBox(height: 8),
+              OutlineActionButton(
+                label: 'I paid them outside the app',
+                height: 48,
+                color: AppColors.forest,
+                borderColor: const Color(0xFFCFC7B6),
+                onTap: () => Navigator.pop(c, 'offline'),
+              ),
+            ]),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (how == 'app') return _payInApp(p, settle: true);
+      if (how != 'offline') return;
+    }
+    if (!mounted) return;
     if (p.isOwed) {
       final done = await showModalBottomSheet<bool>(
         context: context,
@@ -406,6 +510,102 @@ class _ParcelManagerScreenState extends State<ParcelManagerScreen> {
       _load();
     }
   }
+
+  /// Open Safepay's page for everything owed. The server sets the amount.
+  Future<void> _payInApp(ManagerPay p, {bool settle = false}) async {
+    setState(() => _paying = true);
+    final app = context.read<AppState>();
+    try {
+      final c = await app.payManagerThroughCropsify(p.assignmentId, settle: settle);
+      if (!mounted) return;
+      if (c.removed) {
+        showToast(context, 'Nothing was owed — ${p.managerName} has been removed');
+        Navigator.of(context).pop(true);
+        return;
+      }
+      bool opened;
+      try {
+        opened = await launchUrl(Uri.parse(c.checkoutUrl!), mode: LaunchMode.externalApplication);
+      } catch (_) {
+        opened = false;
+      }
+      if (!mounted) return;
+      if (opened) {
+        _openedTransferId = c.transfer?.id;
+      } else {
+        showToast(context, 'Could not open the Safepay page — no browser found');
+      }
+      _load();
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when you are online' : e.message);
+    } finally {
+      if (mounted) setState(() => _paying = false);
+    }
+  }
+
+  /// Ask the server (which asks Safepay, then the payout network) how it went.
+  Future<void> _checkTransfer(String id) async {
+    setState(() => _paying = true);
+    try {
+      final t = await context.read<AppState>().refreshTransfer(id);
+      if (!mounted) return;
+      showToast(context, switch (t.status) {
+        'awaiting_payment' => 'Not paid yet — finish the payment on the Safepay page',
+        'payment_failed' => 'The payment did not go through. Nothing was charged.',
+        _ => t.statusLabel,
+      });
+      if (t.kind == 'settlement' && !t.isAwaitingPayment && !t.isPaymentFailed) {
+        Navigator.of(context).pop(true);
+        return;
+      }
+      _load();
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.message);
+    } finally {
+      if (mounted) setState(() => _paying = false);
+    }
+  }
+
+  Future<void> _cancelTransfer(ManagerTransfer t) async {
+    try {
+      final r = await context.read<AppState>().cancelTransfer(t.id);
+      if (mounted) showToast(context, r.isPaymentFailed ? 'Payment cancelled' : r.statusLabel);
+      _load();
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.message);
+    }
+  }
+
+  Widget _payoutNote(ManagerPay p) {
+    final a = p.payoutAccount;
+    return Text(
+      a == null
+          ? '${p.managerName} has not added payout details yet. You can still pay — Cropsify holds it '
+              'and sends it as soon as they do.'
+          : 'Cropsify sends it to their ${a.summary} (${a.accountTitle})'
+              '${a.onHold ? ', once their new details clear the safety hold' : ''}.',
+      style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.45),
+    );
+  }
+
+  Widget _reimbursementRow(Reimbursement r) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(r.description, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: AppText.sans(size: 12.5, weight: FontWeight.w600)),
+              Text(
+                [r.category, switch (r.status) { 'repaid' => 'repaid', 'in_payment' => 'in a payment', _ => 'to repay' }]
+                    .join(' · '),
+                style: AppText.sans(size: 11, color: r.isOwed ? AppColors.amber : AppColors.muted, weight: FontWeight.w400),
+              ),
+            ]),
+          ),
+          Text(money(r.amountPkr.round()), style: AppText.serif(size: 16)),
+        ]),
+      );
 
   Future<void> _voidPayment(ManagerPay p, SalaryPayment pm) async {
     final reason = TextEditingController();
@@ -553,8 +753,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             Text(widget.settle ? 'Pay & remove ${p.managerName}' : 'Record a payment', style: AppText.serif(size: 24)),
             const SizedBox(height: 6),
             FieldHelp(widget.settle
-                ? 'Records the final payment of ${money(p.owedPkr.round())} — everything earned up to yesterday — '
-                    'and removes their access to ${p.parcelName}.'
+                ? 'Records the final payment of ${money(p.totalOwedPkr.round())} — salary earned up to yesterday'
+                    '${p.reimbursements.owedPkr > 0 ? ' and expenses they paid' : ''} — and removes their access to ${p.parcelName}.'
                 : '${money(p.owedPkr.round())} is owed. Record what you actually handed over; '
                     'it cannot be more than what is owed.'),
             const SizedBox(height: 20),
@@ -588,7 +788,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             if (_error != null) ...[const SizedBox(height: 14), ErrorNotice(_error!)],
             const SizedBox(height: 18),
             PrimaryButton(
-              label: widget.settle ? 'Pay ${money(p.owedPkr.round())} & remove' : 'Save payment',
+              label: widget.settle ? 'Pay ${money(p.totalOwedPkr.round())} & remove' : 'Save payment',
               height: 54,
               loading: _saving,
               onTap: _saving ? null : _save,

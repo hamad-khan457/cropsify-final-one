@@ -402,6 +402,37 @@ async function wagesFor(userId, workerId, month) {
   };
 }
 
+/**
+ * What a worker earned between two dates (inclusive), by the same rules as the
+ * month (FR1.42). Internal: the caller has already checked access — the wage
+ * requests module, which turns this into a request the landowner approves.
+ */
+async function periodWage(worker, from, to) {
+  const totals = await repo.periodTotals(worker.id, from, to);
+  const wage = Number(worker.daily_wage_pkr);
+  const deduction = Number(worker.late_deduction_pct) || 0;
+  const perDay = (status) => WAGE_RULES[status](wage, deduction);
+  const earned = Object.keys(WAGE_RULES)
+    // Rounded per status line, exactly as the month view (wagesFor) rounds it.
+    .reduce((sum, status) => sum + Math.round(perDay(status) * (totals[status] || 0)), 0);
+  return {
+    present: totals.present || 0,
+    late: totals.late || 0,
+    absent: totals.absent || 0,
+    leave: totals.leave || 0,
+    locationMismatches: totals.location_mismatch || 0,
+    dailyWagePkr: wage,
+    lateDeductionPct: deduction,
+    earnedPkr: earned,
+  };
+}
+
+/** Active workers on a parcel the caller may write to — the crew a wage request covers. */
+async function crewOf(userId, parcelId) {
+  await assertParcelAccess(userId, parcelId, 'write');
+  return repo.listWorkers([parcelId], { parcelId });
+}
+
 // ---------------------------------------------------------------------------
 // Ratings
 // ---------------------------------------------------------------------------
@@ -480,7 +511,7 @@ module.exports = {
   registerWorker, listWorkers, updateWorker, removeWorker,
   directory, getMyProfile, updateMyProfile, regionTerms,
   checkIn, checkOut, overrideAttendance, recordAttendance,
-  attendanceForDate, attendanceForMonth, wagesFor,
+  attendanceForDate, attendanceForMonth, wagesFor, periodWage, crewOf,
   rateWorker, listRatings, performance, arrivalStatus,
   GEOFENCE_TOLERANCE_METRES, WAGE_RULES,
 };

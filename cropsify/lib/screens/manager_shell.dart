@@ -52,14 +52,16 @@ class ManagerShell extends StatelessWidget {
                       ],
                     ),
                   ),
+                  // Keeps a long name, cut short with "…", off the first button.
+                  const SizedBox(width: 10),
                   // Mock order: advisor, messages, notifications, menu — all 14px apart.
-                  _iconBtn(Icons.auto_awesome_outlined, iconColor: AppColors.brass, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
+                  _iconBtn(context, Icons.auto_awesome_outlined, iconColor: AppColors.brass, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.mail_outline, badge: app.unreadMessages > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
+                  _iconBtn(context, Icons.mail_outline, badge: app.unreadMessages > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.notifications_none, badge: app.unreadNotifCount > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+                  _iconBtn(context, Icons.notifications_none, badge: app.unreadNotifCount > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
                   const SizedBox(width: 14),
-                  _iconBtn(Icons.menu, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
+                  _iconBtn(context, Icons.menu, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
                 ],
               ),
             ),
@@ -107,7 +109,7 @@ class ManagerShell extends StatelessWidget {
     );
   }
 
-  Widget _iconBtn(IconData icon, {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {
+  Widget _iconBtn(BuildContext context, IconData icon, {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {
     return SizedBox(
       width: 38,
       height: 38,
@@ -119,7 +121,7 @@ class ManagerShell extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               padding: EdgeInsets.zero,
               side: const BorderSide(color: AppColors.line2),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+              shape: context.corners.border,
             ),
             child: Icon(icon, size: 17, color: iconColor),
           ),

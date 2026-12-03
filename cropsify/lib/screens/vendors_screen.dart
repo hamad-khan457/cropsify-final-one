@@ -444,7 +444,7 @@ class _VendorDetailScreenState extends State<VendorDetailScreen> {
           decoration: BoxDecoration(
             color: AppColors.card,
             border: Border.all(color: AppColors.line),
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: context.corners.br,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -184,7 +184,7 @@ class _IrrigationScreenState extends State<IrrigationScreen> {
                 decoration: BoxDecoration(
                   color: on ? AppColors.forest : Colors.transparent,
                   border: Border.all(color: on ? AppColors.forest : AppColors.line),
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: context.corners.br,
                 ),
                 child: Text(c.name,
                     style: AppText.sans(

@@ -183,7 +183,7 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
                 decoration: BoxDecoration(
                   color: on ? AppColors.forest : Colors.transparent,
                   border: Border.all(color: on ? AppColors.forest : AppColors.line),
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: context.corners.br,
                 ),
                 child: Text(label,
                     style: AppText.sans(
@@ -208,7 +208,7 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
     final dry = diff != null && diff <= -25;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: const BoxDecoration(color: AppColors.forest),
+      decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -413,6 +413,7 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
         padding: const EdgeInsets.all(14),
         margin: const EdgeInsets.only(top: 12),
         decoration: BoxDecoration(
+            borderRadius: context.corners.br,
             border: Border.all(
                 color: error ? const Color(0xFFE4CFC8) : AppColors.line)),
         child: Text(text,

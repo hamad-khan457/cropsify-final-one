@@ -37,7 +37,11 @@ import 'scan_history_screen.dart';
 class CropScanScreen extends StatefulWidget {
   /// Pre-selects a parcel when the scan was opened from one.
   final String? parcelId;
-  const CropScanScreen({super.key, this.parcelId});
+
+  /// The task this scan answers — a satellite investigation's "scan this zone"
+  /// (SRS M3 FE-3). The server files the result on that task's history.
+  final String? taskId;
+  const CropScanScreen({super.key, this.parcelId, this.taskId});
 
   @override
   State<CropScanScreen> createState() => _CropScanScreenState();
@@ -168,7 +172,10 @@ class _CropScanScreenState extends State<CropScanScreen> {
     // failed save is a footnote on the result, never a replacement for it.
     if (!app.isAuthenticated) return;
     try {
-      final saved = await app.recordScan(result, parcelId: _parcelId);
+      // The task only belongs with the parcel it was opened for; a farmer who
+      // switched parcel is scanning something else.
+      final forTask = _parcelId != null && _parcelId == widget.parcelId ? widget.taskId : null;
+      final saved = await app.recordScan(result, parcelId: _parcelId, taskId: forTask);
       if (mounted) setState(() { _result = saved; _saved = true; });
     } on AppException catch (e) {
       if (mounted) setState(() => _error = 'Diagnosed, but not saved: ${e.message}');
@@ -344,7 +351,9 @@ class _CropScanScreenState extends State<CropScanScreen> {
     return AspectRatio(
       aspectRatio: 1,
       child: Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
+          borderRadius: context.corners.br,
           color: const Color(0xFF2A3D30),
           border: Border.all(color: AppColors.line),
         ),
@@ -620,10 +629,18 @@ class _CropScanScreenState extends State<CropScanScreen> {
               size: 11, color: _saved ? AppColors.faint : AppColors.amber, weight: FontWeight.w500),
         ),
 
+        // ER27: the server's disease agent may already have raised the
+        // treatment task and alerted the landowner. Say so, and do not offer a
+        // second task for the same disease.
+        if (r.agentMessage != null) ...[
+          const SizedBox(height: 12),
+          _notice(r.agentMessage!, AppColors.forest, AppColors.linen),
+        ],
+
         const SizedBox(height: 16),
         // No treatment task off an uncertain result: it would carry steps for a
         // disease the model could not confirm.
-        if (r.status != ScanStatus.healthy && !uncertain)
+        if (r.status != ScanStatus.healthy && !uncertain && r.agentTaskId == null)
           PrimaryButton(
             label: _parcelId == null ? 'Pick a parcel to open a task' : 'Create treatment task',
             height: 54,
@@ -784,7 +801,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
       decoration: BoxDecoration(
         color: AppColors.clayWash,
         border: Border.all(color: AppColors.clay.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -883,7 +900,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
       decoration: BoxDecoration(
         color: wash,
         border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(text,
           style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
@@ -898,7 +915,7 @@ class _CropScanScreenState extends State<CropScanScreen> {
         decoration: BoxDecoration(
           color: on ? AppColors.brassWash : Colors.transparent,
           border: Border.all(color: on ? AppColors.brass : AppColors.line),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(label,
             style: AppText.sans(

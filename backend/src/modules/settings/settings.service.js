@@ -40,6 +40,29 @@ const DEFINITIONS = {
     kind: 'flag', default: true, group: 'Feature flags', label: 'Email digest',
     description: 'The 19:00 summary email to users who keep the Email switch on.',
   },
+  // The four farm agents (migration 064). Each is a scheduled or event-driven
+  // rule set that files to the Risk Log and raises tasks with no landowner in
+  // the loop; switching one off stops it acting, never what it already did.
+  disease_agent_enabled: {
+    kind: 'flag', default: true, group: 'Agents', label: 'Disease response agent',
+    description: 'A confident "danger" scan on a parcel alerts the landowner, logs the risk and gives '
+      + 'the manager a treatment task (ER27).',
+  },
+  irrigation_agent_enabled: {
+    kind: 'flag', default: true, group: 'Agents', label: 'Irrigation agent',
+    description: 'Daily: when the water balance says a parcel runs short within two days, the watering '
+      + 'goes on the calendar as the manager\'s task.',
+  },
+  disease_watch_enabled: {
+    kind: 'flag', default: true, group: 'Agents', label: 'Disease early warning',
+    description: 'Daily: weather that favours a crop\'s main disease gives the manager a scouting task, '
+      + 'at most one a week per parcel.',
+  },
+  satellite_verify_enabled: {
+    kind: 'flag', default: true, group: 'Agents', label: 'Satellite recovery check',
+    description: 'A stressed patch marked fixed is checked on the next clear satellite pass; if it is '
+      + 'still stressed the landowner is told and the manager is sent back.',
+  },
   budget_alert_default_pct: {
     kind: 'int', default: 80, min: 1, max: 100, unit: '%', group: 'Parameters',
     label: 'Default budget alert',
@@ -59,6 +82,13 @@ const DEFINITIONS = {
     kind: 'int', default: 60, min: 1, max: 99, unit: '%', group: 'Parameters',
     label: 'Scan low-confidence threshold',
     description: 'Disease scans below this confidence are flagged and referred to the helpline (FR6.6).',
+  },
+  payout_account_hold_hours: {
+    kind: 'int', default: 24, min: 0, max: 72, unit: 'hours', group: 'Payments',
+    label: 'Payout account safety hold',
+    description: 'A manager who changes their wallet or bank details gets no payouts to the new account '
+      + 'for this long, so someone who got into the account cannot redirect money unnoticed. '
+      + 'A first account is usable at once. 0 turns the hold off (useful for a demo).',
   },
 };
 

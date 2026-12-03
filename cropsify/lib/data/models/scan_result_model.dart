@@ -75,6 +75,18 @@ class ScanResultModel {
   /// Who filed it, on a parcel's history where it may be someone else.
   final String? scannedByName;
 
+  /// What the disease response agent did with this scan when it was recorded
+  /// (ER27): `treatment_task`, `already_open`, `noted` or null when it did
+  /// nothing. Only on a freshly recorded scan — history does not carry it.
+  final String? agentAction;
+
+  /// The treatment task the agent raised (or the open one it found), so the
+  /// screen offers no second "Create treatment task" for the same disease.
+  final String? agentTaskId;
+
+  /// The agent's own sentence about what it did, shown under the result.
+  final String? agentMessage;
+
   const ScanResultModel({
     required this.disease,
     required this.rawLabel,
@@ -88,6 +100,9 @@ class ScanResultModel {
     this.openTopCrop,
     this.treatments = const [],
     this.scannedByName,
+    this.agentAction,
+    this.agentTaskId,
+    this.agentMessage,
   });
 
   bool get crossesCrop => openTopCrop != null;
@@ -125,7 +140,8 @@ class ScanResultModel {
   /// recorded. Everything else is kept from this object rather than re-read from
   /// the response: the server echoes the same numbers back, and [openTopCrop]
   /// only exists here.
-  ScanResultModel withServerId(String? id, {String? parcelId}) => ScanResultModel(
+  ScanResultModel withServerId(String? id, {String? parcelId, Map<String, dynamic>? agent}) =>
+      ScanResultModel(
         id: id,
         disease: disease,
         rawLabel: rawLabel,
@@ -136,15 +152,25 @@ class ScanResultModel {
         top5: top5,
         scanTime: scanTime,
         openTopCrop: openTopCrop,
+        agentAction: agent?['action'] as String?,
+        agentTaskId: agent?['task_id'] == null ? null : '${agent!['task_id']}',
+        agentMessage: agent?['message'] as String?,
       );
 
-  Map<String, dynamic> toSubmitJson({String? parcelId}) => {
+  /// [taskId] is the task this scan was taken for — a satellite investigation
+  /// asking "scan this zone" — so the server files the result on that task.
+  Map<String, dynamic> toSubmitJson({String? parcelId, String? taskId}) => {
         'disease':    disease,
         'rawLabel':   rawLabel,
         'confidence': confidence,
         'status':     scanStatusToString(status),
         if (crop != null) 'crop': crop,
         if ((parcelId ?? this.parcelId) != null) 'parcelId': parcelId ?? this.parcelId,
+        if (taskId != null) 'taskId': taskId,
+        // Not openTopCrop itself (the server has no use for which crop), only
+        // that the answer is suspect: the disease agent then raises nothing on
+        // its own, because a crop-conditioned result can be confidently wrong.
+        if (crossesCrop) 'cropMismatch': true,
         'top5': top5.map((c) => c.toJson()).toList(),
       };
 

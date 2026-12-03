@@ -219,7 +219,19 @@ async function healthSummary(parcelIds, { now = new Date() } = {}) {
   };
 }
 
+/**
+ * Hand a scene's unclaimed zones over the patch of `fromRiskId` to `toRiskId`
+ * (the recovery agent's follow-up). Later passes over the same patch then join
+ * that open entry, as any persisting patch does, instead of raising a third
+ * task. Zones already filed under another entry are left where they are.
+ *
+ * @returns {Promise<number>} zones linked
+ */
+async function adoptZones(sceneId, fromRiskId, toRiskId) {
+  return repo.adoptZones(sceneId, fromRiskId, toRiskId);
+}
+
 module.exports = {
-  mapsUrl, investigationTask, parcelHealth, history, getZone, healthSummary,
+  mapsUrl, investigationTask, parcelHealth, history, getZone, healthSummary, adoptZones,
   STRESS_NDVI, STALE_AFTER_DAYS, HEALTHY_FROM,
 };

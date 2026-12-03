@@ -6,6 +6,8 @@
 /// breakdown behind them, so a number on screen can always be traced.
 library;
 
+import 'payout_model.dart';
+
 double? _d(dynamic v) => v == null ? null : (v is num ? v.toDouble() : double.tryParse('$v'));
 int _i(dynamic v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
 DateTime? _date(dynamic v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
@@ -101,8 +103,11 @@ class SalaryPayment {
 
   bool get isVoided => voidedAt != null;
 
+  bool get viaCropsify => method == 'cropsify';
+
   /// 'mobile_wallet' -> 'Mobile wallet'.
   String get methodLabel {
+    if (viaCropsify) return 'Through Cropsify';
     final words = method.replaceAll('_', ' ');
     return words.isEmpty ? '' : words[0].toUpperCase() + words.substring(1);
   }
@@ -159,6 +164,21 @@ class ManagerPay {
   final List<SalaryRate> rates;
   final List<SalaryPayment> payments;
 
+  /// Approved expenses the manager paid from their own pocket.
+  final ReimbursementSummary reimbursements;
+
+  /// Salary owed plus own-pocket expenses not yet repaid — what "Pay" pays.
+  final double totalOwedPkr;
+
+  /// Payments through Cropsify, newest first.
+  final List<ManagerTransfer> transfers;
+
+  /// Where the manager's money goes; null until they add one.
+  final PayoutAccount? payoutAccount;
+
+  /// Whether this server can take payments through Cropsify (Safepay set up).
+  final bool inAppPayments;
+
   const ManagerPay({
     required this.assignmentId,
     required this.parcelId,
@@ -178,9 +198,18 @@ class ManagerPay {
     this.months = const [],
     this.rates = const [],
     this.payments = const [],
-  });
+    this.reimbursements = const ReimbursementSummary(),
+    double? totalOwedPkr,
+    this.transfers = const [],
+    this.payoutAccount,
+    this.inAppPayments = false,
+  }) : totalOwedPkr = totalOwedPkr ?? owedPkr;
 
-  bool get isOwed => owedPkr > 0;
+  /// Anything at all owed — salary or expenses.
+  bool get isOwed => totalOwedPkr > 0;
+
+  /// A checkout the landowner opened and Safepay has not answered yet.
+  ManagerTransfer? get openCheckout => transfers.where((t) => t.isAwaitingPayment).firstOrNull;
 
   factory ManagerPay.fromJson(Map<String, dynamic> j) {
     final a = _map(j['assignment']);
@@ -204,6 +233,11 @@ class ManagerPay {
       months: _list(j['months']).map(MonthEarned.fromJson).toList(),
       rates: _list(j['rates']).map(SalaryRate.fromJson).toList(),
       payments: _list(j['payments']).map(SalaryPayment.fromJson).toList(),
+      reimbursements: ReimbursementSummary.fromJson(j['reimbursements']),
+      totalOwedPkr: _d(j['totalOwedPkr']),
+      transfers: _list(j['transfers']).map(ManagerTransfer.fromJson).toList(),
+      payoutAccount: PayoutAccount.maybe(j['payoutAccount']),
+      inAppPayments: j['inAppPayments'] == true,
     );
   }
 }
@@ -215,7 +249,31 @@ class MyPay {
   final double paidPkr;
   final double owedPkr;
 
-  const MyPay({required this.assignments, required this.earnedPkr, required this.paidPkr, required this.owedPkr});
+  /// Own-pocket expenses not yet repaid, across every parcel.
+  final double reimbursementOwedPkr;
+
+  /// Salary and expenses owed together.
+  final double totalOwedPkr;
+
+  /// Where Cropsify sends their money; null until they add one.
+  final PayoutAccount? payoutAccount;
+
+  const MyPay({
+    required this.assignments,
+    required this.earnedPkr,
+    required this.paidPkr,
+    required this.owedPkr,
+    this.reimbursementOwedPkr = 0,
+    double? totalOwedPkr,
+    this.payoutAccount,
+  }) : totalOwedPkr = totalOwedPkr ?? owedPkr;
+
+  /// Every payment through Cropsify across parcels, newest first.
+  List<ManagerTransfer> get transfers {
+    final all = [for (final a in assignments) ...a.transfers];
+    all.sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+    return all;
+  }
 
   factory MyPay.fromJson(Map<String, dynamic> j) {
     final t = _map(j['totals']);
@@ -224,6 +282,9 @@ class MyPay {
       earnedPkr: _d(t['earnedPkr']) ?? 0,
       paidPkr: _d(t['paidPkr']) ?? 0,
       owedPkr: _d(t['owedPkr']) ?? 0,
+      reimbursementOwedPkr: _d(t['reimbursementOwedPkr']) ?? 0,
+      totalOwedPkr: _d(t['totalOwedPkr']),
+      payoutAccount: PayoutAccount.maybe(j['payoutAccount']),
     );
   }
 }

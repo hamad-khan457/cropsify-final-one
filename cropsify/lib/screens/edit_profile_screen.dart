@@ -136,7 +136,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.paper,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(6))),
       builder: (ctx) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),

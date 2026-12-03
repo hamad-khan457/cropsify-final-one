@@ -259,15 +259,28 @@ class _OtpScreenState extends State<OtpScreen> {
                   ),
                   const SizedBox(height: 34),
                   Row(
-                    children: List.generate(6, (i) {
-                      final filled = codes[i].isNotEmpty;
-                      return Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(right: i < 5 ? 10 : 0),
+                    // Gaps sit between the boxes, so all six are the same size.
+                    children: [
+                      for (final (i, box) in List.generate(6, (i) {
+                        final filled = codes[i].isNotEmpty;
+                        return Expanded(
                           child: AspectRatio(
                             aspectRatio: .82,
-                            child: Container(
-                              color: filled ? AppColors.brassWash : Colors.transparent,
+                            // A soft tile per digit; the border lives on the tile
+                            // (brass once focused or filled), not on the field.
+                            child: ListenableBuilder(
+                              listenable: nodes[i],
+                              builder: (context, field) => Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: filled ? AppColors.brassWash : Colors.transparent,
+                                  border: Border.all(
+                                      color: filled || nodes[i].hasFocus ? AppColors.brass : const Color(0xFFCFC7B6),
+                                      width: 1.5),
+                                  borderRadius: context.corners.br,
+                                ),
+                                child: field,
+                              ),
                               child: TextField(
                                 controller: controllers[i],
                                 focusNode: nodes[i],
@@ -277,18 +290,18 @@ class _OtpScreenState extends State<OtpScreen> {
                                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                                 style: AppText.serif(size: 26),
                                 onChanged: (v) => _onChanged(i, v),
-                                decoration: InputDecoration(
+                                decoration: const InputDecoration(
                                   counterText: '',
-                                  border: UnderlineInputBorder(borderSide: BorderSide(color: filled ? AppColors.brass : const Color(0xFFCFC7B6), width: 1.5)),
-                                  enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: filled ? AppColors.brass : const Color(0xFFCFC7B6), width: 1.5)),
-                                  focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: AppColors.brass, width: 1.5)),
+                                  isDense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  border: InputBorder.none,
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    }),
+                        );
+                      }).indexed) ...[if (i > 0) const SizedBox(width: 10), box],
+                    ],
                   ),
                   if (err != null) ...[
                     const SizedBox(height: 16),

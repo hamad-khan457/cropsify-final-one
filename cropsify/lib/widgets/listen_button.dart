@@ -56,7 +56,7 @@ class ListenButton extends StatelessWidget {
             padding: EdgeInsets.zero,
             backgroundColor: AppColors.card,
             side: const BorderSide(color: AppColors.line2),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+            shape: context.corners.border,
           ),
           child: Icon(Icons.volume_up_outlined, size: size * .45, color: AppColors.forest),
         ),

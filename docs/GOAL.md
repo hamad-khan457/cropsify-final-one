@@ -77,4 +77,7 @@ as done.
 - Multi-tenant or multi-country support. Pakistan, PARC guidance, PKR, Urdu.
 - Replacing an agronomist. The system recommends with stated reasons and defers low-confidence cases to
   a helpline (FR6.6, FR9.4).
-- Real-money payment processing. Wages are calculated and shown, not disbursed.
+- Real-money payment processing. Wages are calculated and shown, not disbursed. Paying a manager through
+  Cropsify (`/payouts`) is built end to end but runs in **sandbox** only — Safepay sandbox to collect, a
+  sandbox payout rail to pay out. Going live needs a payout provider contract and, for holding other
+  people's money at scale, State Bank of Pakistan approval.

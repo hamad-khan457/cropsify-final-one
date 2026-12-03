@@ -168,7 +168,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                   const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
-                    decoration: BoxDecoration(color: AppColors.brassWash, border: Border.all(color: AppColors.line)),
+                    decoration: BoxDecoration(color: AppColors.brassWash, border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -205,11 +205,11 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                     counterText: '',
                     errorText: _fieldErrors['message'],
                     border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
+                        borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.line)),
                     enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
+                        borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.line)),
                     focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.brass)),
+                        borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.brass)),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -218,7 +218,10 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
                 if (_photoPath != null)
                   Stack(
                     children: [
-                      Image.file(File(_photoPath!), height: 160, width: double.infinity, fit: BoxFit.cover),
+                      ClipRRect(
+                        borderRadius: context.corners.br,
+                        child: Image.file(File(_photoPath!), height: 160, width: double.infinity, fit: BoxFit.cover),
+                      ),
                       Positioned(
                         top: 6,
                         right: 6,

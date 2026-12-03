@@ -55,6 +55,20 @@ void main() {
       // It describes how this device reached the answer, not the answer.
       expect(local().toSubmitJson(parcelId: 'p-1').containsKey('openTopCrop'), isFalse);
     });
+
+    test('flags a crop mismatch so the disease agent raises nothing on its own', () {
+      // local() was conditioned on wheat while the open model favoured rice.
+      expect(local().toSubmitJson(parcelId: 'p-1')['cropMismatch'], isTrue);
+      final clean = ScanResultModel(
+        disease: 'Wheat Yellow Rust', rawLabel: 'wheat__yellow_rust', confidence: 88.2,
+        status: ScanStatus.danger, crop: 'wheat', scanTime: DateTime(2026, 9, 30));
+      expect(clean.toSubmitJson(parcelId: 'p-1').containsKey('cropMismatch'), isFalse);
+    });
+
+    test('sends taskId only when the scan answers a task', () {
+      expect(local().toSubmitJson(parcelId: 'p-1', taskId: 't-1')['taskId'], 't-1');
+      expect(local().toSubmitJson(parcelId: 'p-1').containsKey('taskId'), isFalse);
+    });
   });
 
   group('fromApi — what /scan/history returns', () {
@@ -101,6 +115,17 @@ void main() {
       expect(saved.openTopCrop, 'rice');
       expect(saved.crossesCrop, isTrue);
       expect(saved.top5, hasLength(2));
+    });
+
+    test('reads what the disease agent did from the response', () {
+      final saved = local().withServerId('scan-9', parcelId: 'p-2', agent: {
+        'action': 'treatment_task', 'task_id': 'task-3', 'risk_id': 'risk-1',
+        'message': 'Treatment task sent to the manager.',
+      });
+      expect(saved.agentAction, 'treatment_task');
+      expect(saved.agentTaskId, 'task-3');
+      expect(saved.agentMessage, 'Treatment task sent to the manager.');
+      expect(local().withServerId('scan-9').agentTaskId, isNull);
     });
   });
 }

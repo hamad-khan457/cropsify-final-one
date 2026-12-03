@@ -73,12 +73,12 @@ class ChatPhotoPreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.card,
         border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: context.corners.brSmall,
             child: Image.file(File(photo.path), width: 48, height: 48, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox(width: 48, height: 48)),
           ),

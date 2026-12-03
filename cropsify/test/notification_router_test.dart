@@ -20,6 +20,9 @@ void main() {
     test('alerts open their own screen', () {
       expect(screen(targetFor('weather_alert', 'landowner')), ScreenKind.weather);
       expect(screen(targetFor('satellite_anomaly', 'landowner')), ScreenKind.healthMap);
+      // The recovery agent's verdict opens the same map as the anomaly it checks.
+      expect(screen(targetFor('satellite_verified', 'landowner')), ScreenKind.healthMap);
+      expect(screen(targetFor('satellite_verified', 'manager')), ScreenKind.healthMap);
       expect(screen(targetFor('message_received', 'landowner')), ScreenKind.messages);
       expect(screen(targetFor('manager_assigned', 'landowner')), ScreenKind.managers);
     });

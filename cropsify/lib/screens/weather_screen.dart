@@ -267,6 +267,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
       // `radial-gradient(circle at 84% 12%, rgba(169,140,75,.26),
       // transparent 54%)` at .5 opacity over the forest ground.
       decoration: BoxDecoration(
+        borderRadius: context.corners.br,
         color: AppColors.forest,
         gradient: RadialGradient(
           center: const Alignment(.68, -.76),
@@ -337,6 +338,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
+                        borderRadius: context.corners.brSmall,
                         border:
                             Border.all(color: AppColors.brass.withOpacity(.55)),
                       ),
@@ -386,6 +388,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
       padding: const EdgeInsets.all(14),
       margin: const EdgeInsets.only(top: 16),
       decoration: BoxDecoration(
+        borderRadius: context.corners.br,
         color: const Color(0xFFF6E9E4),
         border: Border.all(color: const Color(0xFFE4CFC8)),
       ),
@@ -445,7 +448,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 9),
                 alignment: Alignment.center,
                 decoration:
-                    BoxDecoration(border: Border.all(color: AppColors.clay)),
+                    BoxDecoration(border: Border.all(color: AppColors.clay), borderRadius: context.corners.brSmall),
                 child: Text('I HAVE SEEN THIS',
                     style: AppText.kicker(
                         color: AppColors.clay, size: 9.5, letterSpacing: .18)),
@@ -464,7 +467,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Widget _note(String text) => Container(
         padding: const EdgeInsets.all(14),
         margin: const EdgeInsets.only(top: 16),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
         child: Text(
           text,
           style: AppText.sans(
@@ -500,7 +503,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 color: on ? AppColors.forest : Colors.transparent,
                 border:
                     Border.all(color: on ? AppColors.forest : AppColors.line),
-                borderRadius: BorderRadius.circular(3),
+                borderRadius: context.corners.br,
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -537,7 +540,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         padding: const EdgeInsets.all(14),
         margin: const EdgeInsets.only(top: 16),
         decoration:
-            BoxDecoration(border: Border.all(color: const Color(0xFFE4CFC8))),
+            BoxDecoration(border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: context.corners.br),
         child: Text(message,
             style: AppText.sans(
                 size: 12,
@@ -561,7 +564,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
             margin: const EdgeInsets.only(right: 6),
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration:
-                BoxDecoration(border: Border.all(color: AppColors.line)),
+                BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
             child: Column(
               children: [
                 Text(e.key == 0 ? 'TODAY' : _dayLabel(f.forecastDate),
@@ -731,7 +734,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+      decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -739,7 +742,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
               style: AppText.kicker(size: 9, letterSpacing: .14)),
           const SizedBox(height: 8),
           ClipRRect(
-            borderRadius: BorderRadius.circular(2),
+            borderRadius: context.corners.brSmall,
             child: LinearProgressIndicator(
               value: wb.used,
               minHeight: 8,
@@ -768,6 +771,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
   Widget _calendarChanges(List<CalendarChange> changes) => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
+          borderRadius: context.corners.br,
           color: const Color(0xFFEAF0E6),
           border: Border.all(color: const Color(0xFFCFDCC9)),
         ),
@@ -809,7 +813,7 @@ class _WeatherScreenState extends State<WeatherScreen> {
         )),
         child: Container(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+          decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
           child: Row(children: [
             const Icon(Icons.history, size: 18, color: AppColors.forest),
             const SizedBox(width: 12),

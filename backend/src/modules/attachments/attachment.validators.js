@@ -1,7 +1,7 @@
 const { body, param } = require('express-validator');
 
 const KINDS = ['task_proof', 'expense_receipt', 'parcel_document', 'profile_photo', 'voice_message', 'support_photo',
-  'salary_receipt', 'treatment_photo'];
+  'salary_receipt', 'treatment_photo', 'payout_slip'];
 
 // Multipart fields all arrive as strings, so these check the string form. The file
 // itself is checked by multer (size) and attachment.storage (type, by its bytes).

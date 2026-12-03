@@ -74,7 +74,7 @@ class ManagerTodayTab extends StatelessWidget {
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(22),
-          decoration: const BoxDecoration(color: AppColors.forest),
+          decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -121,7 +121,9 @@ class ManagerTodayTab extends StatelessWidget {
         const Kicker('Field tools', track: .24),
         const SizedBox(height: 14),
         Container(
-          decoration: BoxDecoration(color: AppColors.line, border: Border.all(color: AppColors.line)),
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              color: AppColors.line, border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
           child: Row(
             children: [
               _tool(context, 'Scan crop', Icons.center_focus_weak,
@@ -204,7 +206,9 @@ class _KpiGrid extends StatelessWidget {
                   'of ${_pkr(summary.allocatedPkr)}', Icons.payments_outlined),
     ];
     return Container(
-      decoration: BoxDecoration(color: AppColors.line, border: Border.all(color: AppColors.line)),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+          color: AppColors.line, border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
       child: GridView.count(
         crossAxisCount: 2,
         shrinkWrap: true,
@@ -298,6 +302,7 @@ class _WeatherBannerState extends State<_WeatherBanner> {
     return Padding(
       padding: const EdgeInsets.only(top: 20),
       child: InkWell(
+        borderRadius: context.corners.br,
         onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => WeatherScreen(parcelId: alert.parcelId))),
         child: Container(
@@ -305,6 +310,7 @@ class _WeatherBannerState extends State<_WeatherBanner> {
           decoration: BoxDecoration(
             color: const Color(0xFFF6E9E4),
             border: Border.all(color: const Color(0xFFE4CFC8)),
+            borderRadius: context.corners.br,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

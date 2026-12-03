@@ -673,7 +673,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
           decoration: BoxDecoration(
             color: AppColors.card,
             border: Border.all(color: AppColors.hair),
-            borderRadius: BorderRadius.circular(3),
+            borderRadius: context.corners.br,
           ),
           child: Row(
             children: [
@@ -733,8 +733,8 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
         const SizedBox(height: 10),
         Expanded(
           child: Container(
-            clipBehavior: Clip.hardEdge,
-            decoration: BoxDecoration(color: const Color(0xFF3A5140), border: Border.all(color: AppColors.line)),
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(color: const Color(0xFF3A5140), border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
             child: Stack(
               children: [
                 _satelliteMap(),
@@ -802,7 +802,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
               if (closed)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(border: Border.all(color: const Color(0xFFB6C7B4))),
+                  decoration: BoxDecoration(border: Border.all(color: const Color(0xFFB6C7B4)), borderRadius: context.corners.brSmall),
                   child: Text('✓ Boundary closed'.toUpperCase(),
                       style: AppText.kicker(size: 8.5, color: AppColors.moss, letterSpacing: .16)),
                 ),
@@ -921,8 +921,10 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     final recent = context.read<AppState>().recentPlaces;
     final showingRecent = placeQuery.text.trim().isEmpty;
     return Container(
+      clipBehavior: Clip.antiAlias,
       constraints: const BoxConstraints(maxHeight: 260),
       decoration: BoxDecoration(
+        borderRadius: context.corners.br,
         color: const Color(0xFFFFFDF8),
         border: Border.all(color: AppColors.hair),
         boxShadow: [
@@ -975,9 +977,9 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   Widget _locateButton() {
     return Material(
       color: AppColors.cream,
-      borderRadius: BorderRadius.circular(3),
+      borderRadius: context.corners.br,
       child: InkWell(
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
         onTap: _goToMyLocation,
         child: SizedBox(
           width: 38,
@@ -1000,7 +1002,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   Widget _mapChip(String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      color: AppColors.forest.withOpacity(.55),
+      decoration: BoxDecoration(color: AppColors.forest.withOpacity(.55), borderRadius: context.corners.brSmall),
       child: Text(text.toUpperCase(),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -1012,7 +1014,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   Widget _phaseChip(String text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      color: AppColors.cream,
+      decoration: BoxDecoration(color: AppColors.cream, borderRadius: context.corners.brSmall),
       child: Text(text.toUpperCase(),
           style: AppText.kicker(
               size: 8, color: AppColors.forest, weight: FontWeight.w700, letterSpacing: .16)),
@@ -1025,9 +1027,9 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     if (accent) {
       return Material(
         color: AppColors.forest,
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
         child: InkWell(
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
           onTap: onTap,
           child: Container(
             height: 39,
@@ -1043,7 +1045,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
       style: OutlinedButton.styleFrom(
         side: const BorderSide(color: AppColors.hair),
         backgroundColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+        shape: context.corners.border,
         padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
         minimumSize: Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1116,7 +1118,7 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: on ? AppColors.brass : const Color(0xFFDFD8CA)),
             backgroundColor: on ? AppColors.brassWash : Colors.transparent,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(3)),
+            shape: context.corners.border,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           ),
           child: Text(o,

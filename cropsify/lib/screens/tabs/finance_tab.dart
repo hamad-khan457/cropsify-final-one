@@ -421,7 +421,7 @@ class _EmailReportSheetState extends State<_EmailReportSheet> {
         decoration: BoxDecoration(
           color: on ? AppColors.brassWash : Colors.transparent,
           border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(label,
             style: AppText.sans(

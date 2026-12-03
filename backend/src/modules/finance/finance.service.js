@@ -384,6 +384,8 @@ async function submitExpense(userId, body) {
     // M7 FE-5: only meaningful when a vendor delivered it; otherwise not recorded.
     deliveredOnTime: body.vendorId && typeof body.deliveredOnTime === 'boolean'
       ? body.deliveredOnTime : null,
+    // Only a manager can be owed back; the landowner paying themselves owes nobody.
+    paidBySubmitter: body.paidBySubmitter === true && access.ownerId !== userId,
   });
 
   // The owner reviews it; a manager submitting for themselves is not told twice.
@@ -467,7 +469,9 @@ async function approveExpense(userId, id, { confirm, note } = {}) {
   if (approved.submitted_by && approved.submitted_by !== userId) {
     await notifications.notify(approved.submitted_by, 'expense_approved', {
       title: `Approved: PKR ${Number(approved.amount_pkr).toLocaleString()}`,
-      body: note || null,
+      body: approved.paid_by_submitter
+        ? `You paid this yourself, so it is now owed back to you — it shows in My pay.${note ? ` ${note}` : ''}`
+        : note || null,
       entityType: 'expense',
       entityId: id,
     });

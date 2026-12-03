@@ -40,6 +40,38 @@ export const adminApi = {
     return data.data.billing;
   },
 
+  // Manager payouts: landowner -> Cropsify (Safepay) -> manager (payout rail).
+  // view: attention | in_progress | completed | awaiting | failed | all
+  listPayouts: async (params = {}) => {
+    const { data } = await api.get('/admin/payouts', { params });
+    return data.data; // { items, total, page, limit, counts }
+  },
+  getPayout: async (id) => {
+    const { data } = await api.get(`/admin/payouts/${id}`);
+    return data.data; // { transfer, events, accountUsed, currentAccount, owner, manager, actions }
+  },
+  retryPayout: async (id, note) => {
+    const { data } = await api.post(`/admin/payouts/${id}/retry`, { note: note || undefined });
+    return data.data;
+  },
+  payPayoutManually: async (id, { reference, note, slipAttachmentId }) => {
+    const { data } = await api.post(`/admin/payouts/${id}/manual`,
+      { reference, note: note || undefined, slipAttachmentId: slipAttachmentId || undefined });
+    return data.data;
+  },
+  resolvePayout: async (id, note) => {
+    const { data } = await api.post(`/admin/payouts/${id}/resolve`, { note });
+    return data.data;
+  },
+  // A photo or PDF of the transfer the admin made by hand; returns its id.
+  uploadPayoutSlip: async (file) => {
+    const form = new FormData();
+    form.append('kind', 'payout_slip');
+    form.append('file', file);
+    const { data } = await api.post('/attachments', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return data.data.attachment.id;
+  },
+
   // Manager salary scale: monthly salary by parcel-area band, versioned.
   getSalaryScale: async () => {
     const { data } = await api.get('/admin/manager-salary-scale');

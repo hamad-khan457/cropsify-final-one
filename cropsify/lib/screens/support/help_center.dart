@@ -270,9 +270,9 @@ class _HelpCenterState extends State<HelpCenter> {
           filled: true,
           fillColor: AppColors.field,
           contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
-          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(3), borderSide: const BorderSide(color: AppColors.brass)),
+          border: OutlineInputBorder(borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.line)),
+          enabledBorder: OutlineInputBorder(borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.line)),
+          focusedBorder: OutlineInputBorder(borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.brass)),
         ),
       );
 
@@ -313,7 +313,7 @@ class _HelpCenterState extends State<HelpCenter> {
 
   Widget _notice(String text, {VoidCallback? retry}) => Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

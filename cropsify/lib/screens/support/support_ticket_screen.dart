@@ -195,7 +195,7 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
         decoration: BoxDecoration(
           color: mine ? AppColors.forest : AppColors.card,
           border: mine ? null : Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: context.corners.br,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,7 +240,7 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hair)),
+      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hair), borderRadius: context.corners.br),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -353,7 +353,7 @@ class _SupportPhotoState extends State<_SupportPhoto> {
         builder: (context, snap) {
           if (snap.hasData) {
             return ClipRRect(
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: context.corners.br,
               child: Image.memory(Uint8List.fromList(snap.data!), height: 150, fit: BoxFit.cover),
             );
           }
@@ -361,7 +361,7 @@ class _SupportPhotoState extends State<_SupportPhoto> {
             height: 60,
             width: 120,
             alignment: Alignment.center,
-            decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+            decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.brSmall),
             child: snap.hasError
                 ? const Icon(Icons.broken_image_outlined, size: 18, color: AppColors.faint)
                 : const SizedBox(

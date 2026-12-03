@@ -392,7 +392,15 @@ const ADVISORY_PAST_DAYS = 21;
  */
 async function cropAdvisory(userId, parcelId, { cropLoader = loadCrop } = {}) {
   await assertParcelAccess(userId, parcelId, 'read');
+  return advisoryForParcel(parcelId, { cropLoader });
+}
 
+/**
+ * The advisory itself, with no caller to check — for the agents, which act for
+ * the system (the disease early-warning agent reads its disease watch). Every
+ * user-facing path goes through cropAdvisory above.
+ */
+async function advisoryForParcel(parcelId, { cropLoader = loadCrop } = {}) {
   const [plan, past, ahead] = await Promise.all([
     repo.activePlanContext(parcelId),
     repo.recentDays(parcelId, ADVISORY_PAST_DAYS),
@@ -415,6 +423,36 @@ async function cropAdvisory(userId, parcelId, { cropLoader = loadCrop } = {}) {
     waterBalance: result.waterBalance,
     calendarChanges: plan?.calendarChanges || [],
     hasData: days.length > 0,
+  };
+}
+
+/**
+ * The disease weather watch for one parcel, for the disease early-warning
+ * agent: is the coming weather what this crop's main disease needs?
+ *
+ * Read straight from the rule rather than from cropAdvisory(), which keeps only
+ * the five most urgent items — a medium-severity watch can be cut from that
+ * list on a busy day, and the agent must not miss it for that reason.
+ *
+ * @returns {Promise<object|null>} the watch item plus the season it is about, or null
+ */
+async function diseaseWatchForParcel(parcelId, { now = new Date() } = {}) {
+  const plan = await repo.activePlanContext(parcelId);
+  if (!plan) return null;
+  const today = karachiDate(now);
+  const stage = advisory.stageOn(plan, today)?.stage;
+  if (!stage) return null;
+
+  const ahead = (await repo.forecastFor(parcelId, 7)).map(toForecast);
+  const watch = advisory.diseaseWatch(ahead, plan.cropId, plan.cropName, stage, today);
+  if (!watch) return null;
+  return {
+    ...watch,
+    disease: advisory.DISEASE_WEATHER[plan.cropId].disease,
+    cropId: plan.cropId,
+    cropName: plan.cropName,
+    stage,
+    today,
   };
 }
 
@@ -474,6 +512,25 @@ async function irrigationPlan(userId, parcelId,
 async function scheduleIrrigation(userId, parcelId, { date } = {},
   { cropLoader = loadCrop, sceneLoader = latestUsableScene } = {}) {
   await assertParcelAccess(userId, parcelId, 'write');
+  return scheduleIrrigationFor(parcelId, { date }, { cropLoader, sceneLoader });
+}
+
+/**
+ * The irrigation plan for the system's own use (the irrigation agent), with no
+ * caller to check. Same computation as irrigationPlan().
+ */
+async function irrigationPlanForParcel(parcelId,
+  { cropLoader = loadCrop, sceneLoader = latestUsableScene } = {}) {
+  return buildIrrigationPlan(parcelId, { cropLoader, sceneLoader });
+}
+
+/**
+ * Put the plan's watering on the calendar, for a caller already cleared — a
+ * person through scheduleIrrigation(), or the irrigation agent. The date must
+ * still be one the plan chose, and the amount is recomputed here either way.
+ */
+async function scheduleIrrigationFor(parcelId, { date } = {},
+  { cropLoader = loadCrop, sceneLoader = latestUsableScene } = {}) {
   const { plan, today, result } = await buildIrrigationPlan(parcelId, { cropLoader, sceneLoader });
   if (result.status !== 'ok') throw invalid(result.message, 'parcelId');
 
@@ -497,7 +554,7 @@ async function scheduleIrrigation(userId, parcelId, { date } = {},
   ].join('\n');
 
   const planService = require('../plans/plan.service');
-  return planService.scheduleIrrigation(userId, {
+  return planService.scheduleIrrigationFor({
     planId: plan.planId,
     parcelId,
     date: day.date,
@@ -741,6 +798,8 @@ module.exports = {
   protectionTask, TASK_SEVERITIES,
   forParcel, parcelSummaries, sprayWindows, history, cropAdvisory, listAlerts, acknowledgeAlert,
   irrigationPlan, scheduleIrrigation,
+  // The agents' entry points: the same computations, without a caller to check.
+  advisoryForParcel, irrigationPlanForParcel, scheduleIrrigationFor, diseaseWatchForParcel,
   refreshParcel, evaluateAlerts, rateSprayWindow, toForecast, karachiDate, addDays, loadCrop,
   thisSeasonVsNormal,
   ALERT_RULES, ALERT_HORIZON_DAYS, SPRAY, STALE_AFTER_MINUTES,

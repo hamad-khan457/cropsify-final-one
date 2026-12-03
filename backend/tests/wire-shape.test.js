@@ -596,7 +596,13 @@ describe('scans — data/models/scan_result_model.dart', () => {
     // wrapping it now would leave every scan without a server id.
     expect(res.body).not.toHaveProperty('data');
     expectKeys(res.body, ['id', 'disease', 'raw_label', 'confidence', 'status', 'top5',
-      'created_at'], 'scan_result_model.dart ScanResultModel.fromApi');
+      'created_at', 'agent'], 'scan_result_model.dart ScanResultModel.fromApi');
+    // ScanRepository.record() passes `agent` to withServerId(), which reads these
+    // three to hide the second "Create treatment task" (the disease agent, ER27).
+    if (res.body.agent) {
+      expectKeys(res.body.agent, ['action', 'task_id', 'message'],
+        'scan_result_model.dart ScanResultModel.withServerId');
+    }
   });
 
   it('history carries parcel_id and crop, and a numeric confidence', async () => {

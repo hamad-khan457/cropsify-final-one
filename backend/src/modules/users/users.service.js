@@ -216,6 +216,7 @@ async function exportData(userId) {
 }
 
 module.exports = {
+  checkPassword,
   getProfile,
   updateProfile,
   changePassword,

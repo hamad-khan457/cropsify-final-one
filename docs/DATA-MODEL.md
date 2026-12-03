@@ -76,8 +76,9 @@ Feeds the recommender's rotation check as "previous crops".
 ### Activity
 
 **`scans`** — one row per disease detection: `user_id`, `parcel_id`, `disease`, `raw_label`,
-`confidence`, `status` ∈ `healthy|warning|danger`, `top5 jsonb`. The phone runs the model; this only
-records the outcome.
+`confidence`, `status` ∈ `healthy|warning|danger`, `top5 jsonb`, `task_id` (migration 064: the task the
+scan was taken for — a satellite task's "scan this zone"; nullable, `ON DELETE SET NULL`). The phone runs
+the model; this only records the outcome.
 
 **`scan_treatments`** (migration 049) — what was applied against a scan: `scan_id`, `parcel_id` (copied
 from the scan by the server), `applied_by`, `applied_at` (server `NOW()`), `method` ∈
@@ -126,6 +127,20 @@ salary change is a new rate row per assignment (`basis` `scale`, with the area a
 never stored — computed from the rates and the assignment dates on every read, like worker wages.
 `manager_invitations.monthly_salary_pkr` carries an offered salary to acceptance; `attachments.kind` gains
 `salary_receipt` (readable by the uploader and the manager it was paid to).
+
+**`payout_accounts`, `manager_transfers`, `manager_transfer_events`** (migration 062) — paying a manager
+through Cropsify (sandbox). `payout_accounts`: the manager's wallet / Raast ID / IBAN, `account_number`
+AES-GCM encrypted like a CNIC with `account_last4` beside it; a change is a new row (`is_current`, one per
+user by partial unique index) and `usable_from` holds a changed account for the safety hold.
+`manager_transfers`: one landowner → manager payment with two legs — `collect_*` (Safepay checkout,
+`collect_ref` = tracker) and `payout_*` (`payout_status` `waiting → queued → processing → sent`, or
+`on_hold` / `failed` / `manual` / `cancelled`; `payout_ref` is the rail's reference) — plus the manager's
+word (`received_at`, `disputed_at`) and an `issue` (`payout_failed`, `no_account`, `not_received`,
+`late_payment`) open until `issue_resolved_at`, with how it was resolved. `amount_pkr = salary_pkr +
+reimbursement_pkr`, enforced by a CHECK. `manager_transfer_events` is the append-only timeline (actor:
+system, landowner, manager, admin, safepay, payout). Also: `manager_payments.transfer_id` and method
+`cropsify`; `expenses.paid_by_submitter`, `reimbursement_transfer_id` (reserved while a checkout is open),
+`reimbursed_at`, `reimbursed_method`; `attachments.kind` gains `payout_slip`.
 
 **`tasks`, `subtasks`, `task_attachments`, `task_events`, `task_templates`** — `task_events` is
 **append-only** (FR5.10). There is no update or delete path to it and there must never be one: it is the
@@ -303,6 +318,19 @@ sending, so overlapping runs cannot mail twice), `last_sent_at`, `last_error`. S
   buyer, date): a crop cycle's actual revenue (M7 FE-4). `expenses.delivered_on_time` (null = not
   answered): vendor delivery (M7 FE-5).
 - **061** `admin_audit_log` accepts `user.recovery` (M10 FE-1).
+
+### Farm agents (migration 064)
+
+- `scans.task_id` — see `scans` above.
+- **`satellite_verifications`** — the recovery agent's verdict on a satellite risk someone closed as fixed:
+  `risk_id` (**UNIQUE** — one verdict per risk, which is also the agent's claim), `parcel_id`, `scene_id` /
+  `scene_date` (the first clear pass after the closing), `outcome` ∈ `recovered|not_recovered|unreadable`,
+  `reason` (the sentence with the figures), `baseline_ndvi` (the patch when flagged), `patch_ndvi` and
+  `rest_ndvi` (this pass), `patch_pixels`, `closed_at` (resolved, or task approved), `follow_up_risk_id` (the
+  open entry the problem continues under). **Append-only** at the database (trigger, same rule as 049).
+- The other agents need no schema: they write `risk_log` (`source` `disease`, `weather` or `agent`; new
+  `risk_type`s `<raw_label>`, `disease_watch`, `irrigation_check`, `not_recovered`), `tasks`,
+  `plan_activities` and `task_events` (`action = 'zone_scanned'`).
 
 ### AI assistant (migration 057)
 

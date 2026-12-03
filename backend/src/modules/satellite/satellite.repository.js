@@ -229,6 +229,18 @@ async function linkZoneToRisk(zoneId, riskId) {
   await query('UPDATE satellite_zones SET risk_id = $2 WHERE id = $1', [zoneId, riskId]);
 }
 
+/** Zones of a scene over an earlier risk's patch, not yet filed anywhere, filed under a new one. */
+async function adoptZones(sceneId, fromRiskId, toRiskId) {
+  const { rowCount } = await query(
+    `UPDATE satellite_zones SET risk_id = $3
+     WHERE scene_id = $1 AND risk_id IS NULL
+       AND ST_Intersects(boundary,
+             (SELECT ST_Union(boundary) FROM satellite_zones WHERE risk_id = $2))`,
+    [sceneId, fromRiskId, toRiskId],
+  );
+  return rowCount;
+}
+
 /**
  * The parcel's NDVI badge (FR2.2). Only ever moves forward in time — the job
  * processes passes oldest first, but a re-run must not overwrite a newer reading.
@@ -346,6 +358,6 @@ async function findZone(zoneId) {
 
 module.exports = {
   parcelsDue, parcelForAnalysis, analysableParcelIds, insertScene, zoneOutline, previousUsableScene,
-  insertZone, openRiskOverlapping, linkZoneToRisk, updateParcelNdvi, markSuccess, markFailure,
+  insertZone, openRiskOverlapping, linkZoneToRisk, adoptZones, updateParcelNdvi, markSuccess, markFailure,
   monitoringStatus, latestScene, sceneHistory, zonesForScene, findZone, parcelNdvi,
 };

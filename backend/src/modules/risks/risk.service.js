@@ -48,7 +48,7 @@ async function record(risk) {
  * with no landowner in the loop. Satellite and disease will both use it.
  */
 async function recordAndAssign(risk, { taskTitle, taskInstructions, priority = 'high',
-                                       dueAt } = {}) {
+                                       dueAt, scanId, taskSource } = {}) {
   const entry = await record(risk);
   if (!entry || !taskTitle) return entry;
 
@@ -62,9 +62,13 @@ async function recordAndAssign(risk, { taskTitle, taskInstructions, priority = '
       title: taskTitle,
       instructions: taskInstructions || risk.detail,
       priority,
-      source: risk.source === 'manual' ? 'landowner' : risk.source,
+      // tasks.source has no 'agent': an agent that files under its own name
+      // says which kind of work it raises (the recovery check raises satellite work).
+      source: taskSource || (risk.source === 'manual' ? 'landowner' : risk.source),
       dueAt,
       assignedTo: assignee,
+      // A disease risk's task links to the scan, so finishing it asks what was applied.
+      scanId,
     });
 
     return await repo.attachTask(entry.id, task.id, assignee);
@@ -118,4 +122,23 @@ async function resolve(userId, id, { status = 'resolved', note }) {
   return updated;
 }
 
-module.exports = { record, recordAndAssign, list, getOne, summary, resolve };
+/**
+ * Close an entry on the evidence of an agent, not a person (the satellite
+ * recovery check). resolved_by stays NULL — nobody signed it off — and the note
+ * says what was measured. Never throws into the agent's path.
+ */
+async function resolveBySystem(id, note) {
+  try {
+    return await repo.resolve(id, { status: 'resolved', userId: null, note });
+  } catch (err) {
+    console.error('[risks] could not close', id, err.message);
+    return null;
+  }
+}
+
+/** The open entry an agent already filed for this parcel and kind, if any. */
+function findOpen(parcelId, source, riskType) {
+  return repo.findOpen(parcelId, source, riskType);
+}
+
+module.exports = { record, recordAndAssign, list, getOne, summary, resolve, resolveBySystem, findOpen };

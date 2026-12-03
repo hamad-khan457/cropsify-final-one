@@ -34,7 +34,7 @@ class WorkerWalletTab extends StatelessWidget {
         const SizedBox(height: 20),
         Container(
           padding: const EdgeInsets.all(22),
-          decoration: const BoxDecoration(color: AppColors.forest),
+          decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

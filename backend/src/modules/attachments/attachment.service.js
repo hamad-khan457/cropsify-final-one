@@ -106,6 +106,12 @@ async function getForUser(id, userId) {
       && await require('../managers/manager.pay.service').managerCanSeeReceipt(userId, id)) {
     return attachment;
   }
+  // A payout slip — an admin's proof of a payment made by hand — is seen by the
+  // landowner and the manager of that payment.
+  if (attachment.kind === 'payout_slip'
+      && await require('../payouts/payouts.admin.service').slipVisibleTo(id, userId)) {
+    return attachment;
+  }
   // An admin reviewing a report sees the reported photo or recording, hidden or not.
   if (['profile_photo', 'voice_message'].includes(attachment.kind)
       && await require('../moderation/moderation.service').adminCanReview(userId, id)) {

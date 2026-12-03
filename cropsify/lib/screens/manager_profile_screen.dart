@@ -239,7 +239,7 @@ class _ManagerProfileScreenState extends State<ManagerProfileScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: AppColors.brassWash,
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(text,
             style: AppText.sans(

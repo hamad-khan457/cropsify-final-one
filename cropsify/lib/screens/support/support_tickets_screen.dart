@@ -71,7 +71,7 @@ class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
                   if (_error != null && tickets == null)
                     Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(border: Border.all(color: AppColors.line)),
+                      decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

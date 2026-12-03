@@ -239,7 +239,7 @@ class _BudgetEditorScreenState extends State<BudgetEditorScreen> {
       decoration: BoxDecoration(
         color: wash,
         border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: context.corners.br,
       ),
       child: Text(text,
           style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
@@ -254,7 +254,7 @@ class _BudgetEditorScreenState extends State<BudgetEditorScreen> {
         decoration: BoxDecoration(
           color: on ? AppColors.brassWash : Colors.transparent,
           border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-          borderRadius: BorderRadius.circular(3),
+          borderRadius: context.corners.br,
         ),
         child: Text(label,
             style: AppText.sans(

@@ -20,17 +20,19 @@ class ScanRepository {
   /// Records a scan the device already computed and returns it with its server
   /// id. [parcelId] is optional; without one the scan is filed against the user
   /// alone and no parcel history picks it up.
-  Future<ScanResultModel> record(ScanResultModel result, {String? parcelId}) async {
+  Future<ScanResultModel> record(ScanResultModel result, {String? parcelId, String? taskId}) async {
     final res = await _api.authPost(
       ApiConfig.scanPredict,
-      result.toSubmitJson(parcelId: parcelId),
+      result.toSubmitJson(parcelId: parcelId, taskId: taskId),
     );
-    // Take only the id the server assigned. Everything else is kept from the
-    // local result: the server echoes our own numbers back, and openTopCrop
-    // exists nowhere but on this device.
+    // Take only the id the server assigned, and what the disease agent did.
+    // Everything else is kept from the local result: the server echoes our own
+    // numbers back, and openTopCrop exists nowhere but on this device.
+    final agent = res['agent'];
     return result.withServerId(
       res['id'] == null ? null : '${res['id']}',
       parcelId: parcelId,
+      agent: agent is Map ? agent.cast<String, dynamic>() : null,
     );
   }
 

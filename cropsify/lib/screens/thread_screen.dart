@@ -324,7 +324,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
                 decoration: BoxDecoration(
                   color: m.me ? AppColors.forest : AppColors.card,
                   border: Border.all(color: m.me ? AppColors.forest : AppColors.line),
-                  borderRadius: BorderRadius.circular(3),
+                  borderRadius: context.corners.br,
                 ),
                 child: Column(
                   crossAxisAlignment: m.me ? CrossAxisAlignment.end : CrossAxisAlignment.start,

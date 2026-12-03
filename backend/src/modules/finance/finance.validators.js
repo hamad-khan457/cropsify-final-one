@@ -24,6 +24,8 @@ const submitExpenseValidator = [
   body('vendorId').optional({ nullable: true }).isUUID(),
   // M7 FE-5: was the vendor's delivery on time? Optional; kept only with a vendor.
   body('deliveredOnTime').optional({ nullable: true }).isBoolean().withMessage('deliveredOnTime is yes or no'),
+  // The manager paid from their own pocket: approved, it is owed back to them.
+  body('paidBySubmitter').optional({ nullable: true }).isBoolean().withMessage('paidBySubmitter is yes or no'),
   body('season').optional().trim().isLength({ max: 40 }),
   // No `submittedAt` here on purpose: the server stamps it (FR7.14). A client
   // that sends one is ignored rather than trusted.
