@@ -460,8 +460,10 @@ def review_list(passages: list[dict], out_dir: Path, title: str) -> str:
              f"{len(records)} translated passages: numbers match {sum(r['numbers_match'] for r in records)} "
              f"(first try {first}), glossary spellings kept {sum(r['glossary_ok'] for r in records)}. "
              f"**{len(todo)} need review**: {sum(not r['numbers_match'] for r in todo)} with a number "
-             f"mismatch (listed first; held out of the corpus until reviewed), the rest because they hold "
-             "tables, doses, seed rates, sowing dates or pesticides.", "",
+             f"mismatch (listed first; held out of the corpus until reviewed), "
+             f"{sum(1 for r in todo if r.get('untranslated_lines'))} with lines left in Urdu (next), "
+             f"{sum(1 for r in todo if not r['glossary_ok'])} with a glossary spelling not used; all the others "
+             "because they hold tables, doses, seed rates, sowing dates or pesticides.", "",
              "To accept a translation set `\"reviewed\": true` in its record in `ml/assistant-service/data/"
              "translations/<document>.jsonl`; to correct one, edit `english_text` there and then set it.", ""]
     for r in todo:
