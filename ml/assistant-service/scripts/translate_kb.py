@@ -356,6 +356,45 @@ def pending(passages: list[dict], out_dir: Path) -> list[dict]:
     return [p for p in passages if (p["id"], p["content_hash"]) not in done]
 
 
+def _quote(text: str) -> str:
+    """A passage inside a Markdown table cell: one line, pipes escaped."""
+    return text.replace("|", "\\|").replace("\n", "<br>")
+
+
+def review_list(passages: list[dict], out_dir: Path, title: str) -> str:
+    """Markdown for a person: every record that needs review, Urdu beside English, number
+    mismatches first, then glossary misses, then the rest in passage order. Nothing is changed."""
+    by_id = {p["id"]: p for p in passages}
+    records = [r for doc in dict.fromkeys(p["document"] for p in passages)
+               for r in read_records(out_dir / f"{doc}.jsonl") if r["urdu_passage_id"] in by_id]
+    todo = [r for r in records if r.get("needs_review") and not r.get("reviewed")]
+    todo.sort(key=lambda r: (r["numbers_match"], r["glossary_ok"], r["urdu_passage_id"]))
+    first = sum(r.get("first_try", {}).get("numbers_match", r["numbers_match"]) for r in records)
+    lines = [f"# {title}", "",
+             f"{len(records)} translated passages: numbers match {sum(r['numbers_match'] for r in records)} "
+             f"(first try {first}), glossary spellings kept {sum(r['glossary_ok'] for r in records)}. "
+             f"**{len(todo)} need review**: {sum(not r['numbers_match'] for r in todo)} with a number "
+             f"mismatch (listed first; held out of the corpus until reviewed), the rest because they hold "
+             "tables, doses, seed rates, sowing dates or pesticides.", "",
+             "To accept a translation set `\"reviewed\": true` in its record in `ml/assistant-service/data/"
+             "translations/<document>.jsonl`; to correct one, edit `english_text` there and then set it.", ""]
+    for r in todo:
+        p = by_id[r["urdu_passage_id"]]
+        flags = []
+        if not r["numbers_match"]:
+            d = r["number_details"]
+            flags.append("**numbers differ**" + (f" - missing: {'; '.join(d['missing'])}" if d["missing"] else "")
+                         + (f" - extra: {'; '.join(d['extra'])}" if d["extra"] else ""))
+        if not r["glossary_ok"]:
+            flags.append("spelling not used: " + ", ".join(r.get("glossary_missing") or []))
+        lines += [f"## {r['urdu_passage_id']} (page {r['page']})", "",
+                  f"Model `{r['model']}`. " + ("; ".join(flags) if flags else "Numbers match.")
+                  + (f" Heading: {r['section_en']}." if r.get("section_en") else ""), "",
+                  "| Urdu | English |", "| --- | --- |",
+                  f"| <div dir=\"rtl\">{_quote(p['content'])}</div> | {_quote(r['english_text'])} |", ""]
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Translate the Urdu passages into English (offline).")
     ap.add_argument("--documents", nargs="+", metavar="SLUG", help="only these documents (default: all)")
@@ -365,6 +404,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=OUT_DIR, help="folder of the records")
     ap.add_argument("--pause", type=float, default=4.0, help="seconds between calls (free tiers limit calls a minute)")
     ap.add_argument("--dry-run", action="store_true", help="list what would be translated; no call")
+    ap.add_argument("--review-list", type=Path, metavar="FILE.md",
+                    help="write the review list of the selected documents' records instead; no call")
     args = ap.parse_args(argv)
     if args.chain:
         config.ASSISTANT_TRANSLATE_CHAIN = args.chain
@@ -377,6 +418,12 @@ def main(argv: list[str] | None = None) -> int:
         passages = [p for p in passages if p["document"] in args.documents]
     if args.passages:
         passages = [p for p in passages if p["id"] in args.passages]
+    if args.review_list:
+        docs = ", ".join(dict.fromkeys(p["document"] for p in passages))
+        args.review_list.write_text(review_list(passages, args.out, f"Translation review list: {docs}") + "\n",
+                                    encoding="utf-8", newline="\n")
+        print(f"wrote {args.review_list}")
+        return 0
     todo = pending(passages, args.out)
     print(f"{len(passages)} Urdu passages, {len(passages) - len(todo)} already translated, {len(todo)} to do")
     if args.limit is not None:

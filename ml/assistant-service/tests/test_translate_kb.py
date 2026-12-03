@@ -204,6 +204,19 @@ def test_dry_run_calls_nothing_and_unknown_documents_are_refused(tmp_path, chunk
         run(tmp_path, "--documents", "no-such-document")
 
 
+def test_the_review_list_puts_number_mismatches_first(tmp_path, chunks, answers):
+    answers.extend([end(GOOD), end(WRONG), end(WRONG)])        # 0001 good; 0002 wrong twice
+    assert run(tmp_path) == 0
+    md = tmp_path / "review.md"
+    assert run(tmp_path, "--review-list", str(md)) == 0
+    text = md.read_text(encoding="utf-8")
+    assert text.index("## pb-test:0002") < text.index("## pb-test:0001")
+    assert "**numbers differ** - missing: 1.75 bag (پونے دو بوری)" in text
+    assert "**2 need review**" in text and "numbers match 1 (first try 1)" in text
+    assert all(r["reviewed"] is False for r in saved(tmp_path))       # it never marks anything
+    assert len(answers.seen) == 3
+
+
 def test_without_a_chain_the_real_client_is_refused(tmp_path, chunks, monkeypatch):
     monkeypatch.setattr(llm, "provider", lambda: "openrouter")
     monkeypatch.setattr(tk.config, "ASSISTANT_TRANSLATE_CHAIN", "")
