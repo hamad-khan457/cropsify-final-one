@@ -254,22 +254,25 @@ def test_live_v2_rewrites_are_cached_resumed_and_failures_never_cached(tmp_path)
 
     qs = [{"id": "a", "question": "a"}, {"id": "b", "question": "bad json"}, {"id": "c", "question": "quota"},
           {"id": "d", "question": "d"}]
-    done = ev.live_rewrites_v2(qs, cache, understand)
+    done, _ = ev.live_rewrites_v2(qs, cache, understand)
     assert set(done) == {"a"}                      # b unusable (not cached), c stopped the run
     assert [json.loads(line)["id"] for line in cache.read_text(encoding="utf-8").splitlines()] == ["a"]
     assert "hypothetical" not in cache.read_text(encoding="utf-8")
     calls.clear()
     qs[2]["question"] = "c"                         # the quota is back
-    done = ev.live_rewrites_v2(qs, cache, understand)
+    done, _ = ev.live_rewrites_v2(qs, cache, understand)
     assert calls == ["bad json", "c", "d"]          # a was not asked again; b is asked again
     assert set(done) == {"a", "c", "d"}
 
 
-def test_v2_arguments_are_the_services_own():
-    rewrites, crops = ev.v2_arguments({"q": {"en": "rice nursery transplanting", "crop": "rice_basmati",
-                                             "topics": ["sowing_time"], "is_broad": False}})
-    assert rewrites["q"][0] == "rice nursery transplanting"
-    assert crops["q"] == ["rice_basmati", "rice_coarse"]
+def test_v2_arguments_follow_contract_section_12():
+    kwargs = ev.v2_arguments({"q": {"en": "rice nursery transplanting", "crop": "rice_basmati",
+                                    "topics": ["sowing_time"], "is_broad": False}},
+                             [{"id": "q", "question": "dhan ki paneeri kab lagayen"}])
+    assert kwargs["q"]["rewrites"][0] == "rice nursery transplanting"
+    assert kwargs["q"]["prefer_crops"][:2] == ["rice_basmati", "rice_coarse"]
+    assert "crops" not in kwargs["q"]                 # the model's crop is never a hard filter
+    assert kwargs["q"]["topics"] == ["sowing_time"] and kwargs["q"]["is_broad"] is False
 
 
 def test_compare_lists_what_changed_per_question():

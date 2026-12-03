@@ -38,6 +38,45 @@ python scripts/eval_retrieval.py --compare artifacts/eval/gate1_off.json artifac
 results too. The "old pipeline" numbers for Gate 1 therefore come from the committed code at `9456085`,
 not from `--twins off` on this branch. `--twins off` here measures the new index without twins.
 
+## 2026-12-03: Phase 2 - B5 crop preference and topics, B6 decomposition, B7 HyDE
+
+The new search arguments are in contracts section 12. Without them the search is unchanged.
+
+- **B5 `prefer_crops`** is a soft filter. It keeps the passages of the preferred crops and the passages
+  with no crop tag (`c.crops && prefer OR cardinality(c.crops) = 0`).
+  - The search itself always adds the crops named in the question and its rewrites
+    (`kb_search.preferred_crops`, with `kb_crops.ALSO`), so the model's crop alone can never narrow it.
+    This fixes the Gate 1 regression: "What crop should I sow after rice?" understood as crop = wheat
+    now still keeps the rice rotation passage.
+  - It is tested offline (`test_kb_phase2.py`) and against the database (`test_kb.py`).
+  - The hard `crops` filter is unchanged and wins over the preference.
+- **Topic boost.** `topics` adds one RRF list: the question's meaning within the passages tagged with
+  those topics, of the crops in play. In text mode the list uses the question's words instead. There is
+  no topic boost when `is_broad`.
+- **B6 decomposition** (`ASSISTANT_USE_DECOMPOSITION`, or `decomposition=` in the search call). A broad
+  question runs one sub-search per topic.
+  - Which topics: the given ones, else the full-guide order.
+  - Each sub-search adds "<crop> <topic>" as a phrasing (e.g. "wheat sowing time") and boosts that topic.
+  - Each topic keeps its best result that is tagged with the topic, at most 8 results in all, each
+    carrying `topic`.
+  - A topic with no tagged passage is left out.
+- **B7 HyDE** (`ASSISTANT_USE_HYDE`, or `hyde=`). `hypothetical` becomes one more meaning ranking,
+  compared in memory. It never appears in a database query, the response or the answer prompt
+  (`test_kb_phase2.py` records everything the search would send).
+
+**Evaluation.**
+- `--decomposition on|off` and `--hyde on|off` work like `--twins`.
+- `--live-rewrites-v2` searches with the section 12 arguments (`eval_retrieval.v2_kwargs`; it uses
+  `answer.v2_search_kwargs` once that exists).
+- The v2 cache keeps `model`. Hypothetical passages go to a separate file next to the cache
+  (`<cache stem>.hyde.jsonl`), and only when HyDE is on.
+- Five broad questions (`broad-wheat-en/ur/roman`, `broad-rice-en/ur`) carry `topic_gold`: per
+  topic, the plan passages that cover it, read from their headings.
+  - They report **topic coverage**: the share of topics with a gold passage in the first 8 results.
+  - Their gold.json entry is the union of their topic gold.
+  - Their ids do not start with `wheat`/`rice`, so the Gate 1 `--only` command does not pick them up.
+  - Measure with `--only broad`.
+
 ## 2026-12-03: B2 index text, B3 topic tags, glossary keywords
 
 ### B2: the indexed text
