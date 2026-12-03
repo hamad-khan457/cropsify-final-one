@@ -129,6 +129,18 @@ def test_an_answer_in_urdu_is_not_a_translation(answers):
         assert tk.translate_passage(passage(), tr) is None
 
 
+def test_a_table_header_left_in_urdu_is_flagged():
+    """maize 0001: Gemini translated the passage but left the table's header row in Urdu."""
+    english = ("## Spring Crop\n| سال | رقبہ (ہزار ہیکٹر) | رقبہ (ہزار ایکڑ) | کل پیداوار (ہزار ٹن) |\n"
+               "| --- | --- | --- | --- |\n| 2019-20 | 409.8 | 1012.6 | 3907.5 |")
+    assert tk.untranslated_lines(english) == 1
+    assert tk.untranslated_lines("### Jassid (چست تیلہ)\nThe adult is green.") == 0
+
+
+def test_the_jassid_is_not_an_aphid():
+    assert list(tk.glossary_for(passage(content="### چست تیلہ (Jassid)"))) == ["jassid"]
+
+
 def test_the_prompt_names_the_spelling_the_passage_uses():
     wanted = {"Durum-2021": ["Durum-2021"]}
     user = tk.build_messages(passage(content="| 06 | ڈیورم-21 | 100-96 |"), wanted)[-1]["content"]
@@ -246,6 +258,17 @@ def test_the_review_list_puts_number_mismatches_first(tmp_path, chunks, answers)
     assert "**2 need review**" in text and "numbers match 1 (first try 1)" in text
     assert all(r["reviewed"] is False for r in saved(tmp_path))       # it never marks anything
     assert len(answers.seen) == 3
+
+
+def test_all_remaining_goes_by_document_value():
+    docs = ["pb-pwqcp-report", "pb-zarat-nama-groundnut-2023", "pb-pp-tomato-2022-23", "zz-other",
+            "pb-pp-cotton", "pb-sorghum-tech", "pb-pp-maize", "pb-pp-maize-2023-24"]
+    rows = [{"id": f"{d}:0001", "document": d, "seq": 1} for d in docs] + [{"id": "pb-pp-cotton:0000",
+                                                                           "document": "pb-pp-cotton", "seq": 0}]
+    assert [p["id"] for p in tk.by_value(rows)] == [
+        "pb-pp-cotton:0000", "pb-pp-cotton:0001", "pb-pp-maize:0001", "pb-pp-maize-2023-24:0001",
+        "pb-pp-tomato-2022-23:0001", "pb-zarat-nama-groundnut-2023:0001", "pb-sorghum-tech:0001",
+        "pb-pwqcp-report:0001", "zz-other:0001"]
 
 
 def test_without_a_chain_the_real_client_is_refused(tmp_path, chunks, monkeypatch):

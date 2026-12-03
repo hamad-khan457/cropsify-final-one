@@ -80,12 +80,12 @@ _UR_COUNT = {
     "بتیس": 32, "تینتیس": 33, "چونتیس": 34, "پینتیس": 35, "چھتیس": 36, "سینتیس": 37, "اڑتیس": 38,
     "انتالیس": 39, "چالیس": 40, "اکتالیس": 41, "بیالیس": 42, "تینتالیس": 43, "چوالیس": 44,
     "پینتالیس": 45, "پنتالیس": 45, "چھیالیس": 46, "سینتالیس": 47, "اڑتالیس": 48, "انچاس": 49,
-    "پچاس": 50, "اکاون": 51, "باون": 52, "ترپن": 53, "چون": 54, "پچپن": 55, "چھپن": 56, "ستاون": 57,
+    "پچاس": 50, "اکاون": 51, "اکیاون": 51, "باون": 52, "ترپن": 53, "چون": 54, "پچپن": 55, "چھپن": 56, "ستاون": 57,
     "اٹھاون": 58, "انسٹھ": 59, "ساٹھ": 60, "اکسٹھ": 61, "باسٹھ": 62, "ترسٹھ": 63, "چونسٹھ": 64,
     "پینسٹھ": 65, "چھیاسٹھ": 66, "سڑسٹھ": 67, "اڑسٹھ": 68, "انہتر": 69, "ستر": 70, "اکہتر": 71,
     "تہتر": 73, "چوہتر": 74, "پچھتر": 75, "چھہتر": 76, "ستتر": 77, "اٹھہتر": 78, "اناسی": 79,
-    "اکاسی": 81, "بیاسی": 82, "تراسی": 83, "چوراسی": 84, "پچاسی": 85, "چھیاسی": 86, "ستاسی": 87,
-    "اٹھاسی": 88, "نواسی": 89, "نوے": 90, "اکانوے": 91, "بانوے": 92, "ترانوے": 93, "چورانوے": 94,
+    "اکاسی": 81, "اکیاسی": 81, "بیاسی": 82, "تراسی": 83, "چوراسی": 84, "پچاسی": 85, "چھیاسی": 86, "ستاسی": 87,
+    "اٹھاسی": 88, "نواسی": 89, "نوے": 90, "اکانوے": 91, "اکیانوے": 91, "بانوے": 92, "ترانوے": 93, "چورانوے": 94,
     "پچانوے": 95, "چھیانوے": 96, "ستانوے": 97, "اٹھانوے": 98, "ننانوے": 99,
     # بہتر (72) and اسی (80) are left out: as "better" and "this very" they are far more common.
 }
@@ -99,7 +99,7 @@ _COUNT = {**_UR_COUNT, **_EN_COUNT}
 _MULT = {"سو": 100, "ہزار": 1e3, "لاکھ": 1e5, "کروڑ": 1e7, "ارب": 1e9,
          "hundred": 100, "thousand": 1e3, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5,
          "crore": 1e7, "crores": 1e7, "million": 1e6, "billion": 1e9}
-_FRACTION = {"آدھا": 0.5, "آدھی": 0.5, "آدھے": 0.5, "نصف": 0.5, "ڈیڑھ": 1.5, "اڑھائی": 2.5,
+_FRACTION = {"ہاف": 0.5, "آدھا": 0.5, "آدھی": 0.5, "آدھے": 0.5, "نصف": 0.5, "ڈیڑھ": 1.5, "اڑھائی": 2.5,
              "ڈھائی": 2.5, "اڈھائی": 2.5, "پون": 0.75, "پونا": 0.75, "پونی": 0.75, "چوتھائی": 0.25,
              "تہائی": 1 / 3, "half": 0.5, "quarter": 0.25}
 _MODIFIER = {"سوا": 0.25, "پونے": -0.25, "ساڑھے": 0.5}     # + the count that follows
@@ -111,7 +111,7 @@ _SOFT_WORDS = {"ایک", "one", "once"}   # "a/an": a lone one of these is not a
 # ... unless it counts one of these: ایک بوری یوریا is a dose, and dropping it must be caught.
 _QUANTITY_UNITS = {"kg", "g", "mg", "bag", "maund", "ton", "ml", "l", "inch", "ft", "cm", "mm", "ppm", "%", "rs"}
 
-_UR_MONTHS = {"جنوری": 1, "فروری": 2, "مارچ": 3, "اپریل": 4, "مئی": 5, "مئ": 5, "جون": 6,
+_UR_MONTHS = {"تمبر": 9, "جنوری": 1, "فروری": 2, "مارچ": 3, "اپریل": 4, "مئی": 5, "مئ": 5, "جون": 6,
               "جولائی": 7, "جولائ": 7, "اگست": 8, "ستمبر": 9, "اکتوبر": 10, "نومبر": 11, "دسمبر": 12}
 _EN_MONTHS = {"january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6, "july": 7,
               "august": 8, "september": 9, "october": 10, "november": 11, "december": 12}
@@ -170,11 +170,13 @@ _LINE_MARKER = re.compile(r"(?m)^[ \t]*(?:[-*•#>][ \t*#>]*)?(\(\d{1,3}\)|\d{1,
 _INLINE_MARKER = re.compile(r"(?<![\d\s])\s+[-•]\s+(\(?\d{1,2}(?:[.)۔]|-))(?=\s)")
 _SERIAL_HEADER = re.compile(r"^(نمبر شمار|نمبر|سیریل|s\.?\s?no\.?|sr\.?(\s?no\.?)?|no\.?|#|number|serial(\s?(no\.?|number))?)$",
                             re.IGNORECASE)
+_TABLE_RULE = re.compile(r"\|\s*:?-{3,}:?\s*\|")
+_RULE_LINE = re.compile(r"^\|(\s*:?-{3,}:?\s*\|)+$")
 _ROW_FIRST_CELL = re.compile(r"(?:^\s*\||\|\s*\|)\s*(\d{1,3})\s*(?=\|)")
 
 # A variety-style label: a word glued to a number by a hyphen, as in عروج-22 or Urooj-22. Its number
 # is part of a name, not a quantity. Months, units and small words do not make labels.
-_EN_LABEL = re.compile(r"(?<![\w-])([A-Z][A-Za-z]+)-(\d+)(?!\d|\.\d)")
+_EN_LABEL = re.compile(r"(?<![\w-])([A-Za-z]{2,})-(\d+)(?!\d|\.\d)")
 _UR_LABEL = re.compile(rf"(?<!\w)([{_URDU_LETTERS}]{{2,}})-(\d+)(?!\d|\.\d)")
 _EN_LABEL_STOP = ({m.capitalize() for m in _EN_MONTHS} | {m.capitalize() for m in _EN_MONTH_ABBR}
                   | {"Mid", "Pre", "Post", "Rs", "Pkr", "No", "Nos", "Page", "Pages", "Table", "Fig",
@@ -271,8 +273,9 @@ def _mask(text: str, skip_names: bool) -> str:
         rx = _variety_regex()
         if rx is not None:
             spans += [m.span() for m in rx.finditer(text)]
-        spans += [m.span() for m in _EN_LABEL.finditer(text) if m.group(1) not in _EN_LABEL_STOP
-                  and m.group(1).lower() not in _EN_UNITS]
+        spans += [m.span() for m in _EN_LABEL.finditer(text) if m.group(1).capitalize() not in _EN_LABEL_STOP
+                  and m.group(1).lower() not in _EN_UNITS and m.group(1).lower() not in _EN_COUNT
+                  and (m.group(1)[0].isupper() or len(m.group(1)) >= 3)]
         spans += [m.span() for m in _UR_LABEL.finditer(text)
                   if m.group(1) not in _UR_LABEL_STOP and m.group(1) not in _unit_words()]
     spans += [m.span(1) for m in _LINE_MARKER.finditer(text)]
@@ -289,29 +292,45 @@ def _mask(text: str, skip_names: bool) -> str:
 
 
 def _serial_cells(text: str) -> list[tuple[int, int]]:
-    """The serial-number column of a markdown table whose first header is نمبر شمار / No. / Sr."""
+    """The serial-number column of markdown tables: whose header starts with نمبر شمار / No. / Sr. /
+    Serial Number, or - for a table cut off from its header, as a passage that starts mid-table -
+    whose rows are numbered consecutively (9, 10, 11 ...) through the block of table lines."""
     out: list[tuple[int, int]] = []
+    block: list[tuple[int, int, int]] = []        # (start, end, number) of row-first cells not yet taken
     serial = False
-    in_table = False
     pos = 0
-    for line in text.split("\n"):
+
+    def close_block() -> None:
+        numbers = [n for _, _, n in block]
+        if len(numbers) >= 2 and all(b == a + 1 for a, b in zip(numbers, numbers[1:])):
+            out.extend((a, b) for a, b, _ in block)
+        block.clear()
+
+    lines = text.split("\n")
+    for k, line in enumerate(lines):
         stripped = line.strip()
-        if stripped.startswith("|"):
-            if not in_table:
-                first = stripped.strip("|").split("|")[0].strip()
-                serial = bool(_SERIAL_HEADER.match(first))
-                in_table = True
-                header_end = line.find("|", line.find("|") + 1)   # skip the header's own first cell
-            else:
-                header_end = -1
-            if serial:
-                for m in _ROW_FIRST_CELL.finditer(line):
-                    if m.start(1) > header_end:
-                        out.append((pos + m.start(1), pos + m.end(1)))
-        else:
-            in_table = False
+        if not stripped.startswith("|"):
+            close_block()
             serial = False
+            pos += len(line) + 1
+            continue
+        header_end = -1
+        next_is_rule = k + 1 < len(lines) and bool(_RULE_LINE.match(lines[k + 1].strip()))
+        if (_TABLE_RULE.search(line) and not _RULE_LINE.match(stripped)) or next_is_rule:
+            # this line starts a table (a one-line table carries its rule; otherwise the rule is next)
+            first = stripped.strip("|").split("|")[0].strip()
+            serial = bool(_SERIAL_HEADER.match(first))
+            header_end = line.find("|", line.find("|") + 1)
+        for m in _ROW_FIRST_CELL.finditer(line):
+            if m.start(1) <= header_end:
+                continue
+            span = (pos + m.start(1), pos + m.end(1))
+            if serial:
+                out.append(span)
+            else:
+                block.append((*span, int(m.group(1))))
         pos += len(line) + 1
+    close_block()
     return out
 
 
@@ -660,12 +679,18 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
     if lang not in ("en", "ur"):
         raise ValueError(f"lang must be 'en' or 'ur', not {lang!r}")
     norm = normalize_urdu(text)
+    # ہزارٹن: a multiplier glued to its unit by the OCR (maize plan)
+    norm = re.sub(r"(?<!\w)(ہزار|لاکھ|کروڑ)(ٹن|ایکڑ|ہیکٹر|من)(?!\w)", r"\1 \2", norm)
     masked = _mask(_DASHES.sub("-", norm), skip_names)
     masked = re.sub(r"(?i)\bhalf-(?=[a-z])", "     ", masked)           # half-moon, half-ripe: not 0.5
     masked = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", " ", masked)      # twenty-five, mid-November
     # Urdu words split in two by the OCR, whose first half is a number word: دو بارہ (دوبارہ, again),
     # دو دھے / دو دھیا (milky). Joined, the space moved behind, so every offset stays the same.
     masked = re.sub(r"(?<!\w)دو (بارہ|دھے|دھیا|دھی)(?!\w)", lambda m: "دو" + m.group(1) + " ", masked)
+    # names whose first word is a number word: ہزار دانی (a weed), کرائی سو پرلا (Chrysoperla)
+    masked = re.sub(r"(?<!\w)(ہزار) (دانی)(?!\w)|(?<!\w)(کرائی) (سو)(?!\w)",
+                    lambda m: (m.group(1) or m.group(3)) + (m.group(2) or m.group(4)) + " ", masked)
+    masked = re.sub(r"(?<=\d):\d\d(?!\d)", "   ", masked)                # 8:00 AM is 8
     toks = _tokenize(masked)
 
     seq: list = []

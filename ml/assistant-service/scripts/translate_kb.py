@@ -15,8 +15,20 @@ end mark - a translation without it was cut off, and a cut-off translation is ne
 
 Only the passage text is sent, through app.services.llm (purpose "translate").
 
-    python scripts/translate_kb.py --documents pb-pp-wheat-2023-24 [--limit N] [--dry-run]
+Daily run (free tier: it translates until the day's quota is gone, exit code 3, and the next
+run carries on), from the repository root, with GEMINI_API_KEY taken from .env and never printed:
+
+    export GEMINI_API_KEY="$(grep -E '^GEMINI_API_KEY=' .env | cut -d= -f2- | tr -d '"
+ ')"
+    S="$(cd ml/assistant-service && pwd -W)"; MSYS_NO_PATHCONV=1 docker run --rm -e GEMINI_API_KEY       -e LLM_PROVIDER=openrouter -e LLM_TIMEOUT_S=120 -v "$S/app:/srv/app" -v "$S/scripts:/srv/scripts"       -v "$S/data:/srv/data" -w /srv cropsify-assistant-test:latest       python scripts/translate_kb.py --chain gemini:gemini-3.5-flash-lite
+
+Without --documents it takes every passage still without a record, the most useful documents
+first (DOCUMENT_ORDER). Then commit data/translations/ and refresh the review list with
+--review-list ../../docs/translation-review-list.md (or as in the run above, mounting docs/).
+
+    python scripts/translate_kb.py [--documents SLUG ...] [--limit N] [--dry-run]
         [--chain gemini:gemini-3.5-flash-lite] [--out DIR] [--passages ID ...] [--pause SECONDS]
+        [--recheck] [--review-list FILE.md]
 """
 from __future__ import annotations
 
@@ -64,6 +76,22 @@ _LIST_NUMBER = re.compile(r"^\(?\d{1,3}(?:[.)۔]|-(?=\s))\s*")
 _REVIEW_WORDS = ("شرح بیج", "وقت کاشت", "وقت منتقلی", "بیج فی ایکڑ", "زہر", "زہریں", "زہروں", "سپرے", "پھپھوندی کش",
                  "جڑی بوٹی مار", "کیڑے مار", "محلول", "فیومیگیشن")
 _DOSE_UNITS = {"kg", "g", "mg", "ml", "l", "bag", "ppm"}
+
+
+# Which documents to translate first: the production plans (most asked about), then the farm
+# calendars, the technology leaflets, the rest. Matched in order as prefixes of the slug.
+DOCUMENT_ORDER = ("pb-pp-wheat", "pb-pp-rice", "pb-pp-cotton", "pb-pp-maize", "pb-pp-potato", "pb-pp-gram",
+                  "pb-pp-lentil", "pb-pp-mung-mash", "pb-pp-oilseeds", "pb-pp-sunflower", "pb-pp-chilli",
+                  "pb-pp-tomato", "pb-pp-kharif-fodder", "pb-pp-", "pb-zarat-nama-", "pb-brassica-tech",
+                  "pb-pearl-millet-tech", "pb-sorghum-tech", "pb-summer-vegetables", "pb-rice-varieties",
+                  "pb-crs-", "pb-pwqcp")
+
+
+def by_value(passages: list[dict]) -> list[dict]:
+    """The passages in DOCUMENT_ORDER (an unknown document last), each document in passage order."""
+    def rank(slug: str) -> int:
+        return next((i for i, prefix in enumerate(DOCUMENT_ORDER) if slug.startswith(prefix)), len(DOCUMENT_ORDER))
+    return sorted(passages, key=lambda p: (rank(p["document"]), p["document"], p["seq"]))
 
 
 class QuotaGone(RuntimeError):
@@ -254,6 +282,18 @@ def parse_output(text: str, passage: dict) -> tuple[str, str | None] | None:
     return body, section
 
 
+def untranslated_lines(text: str) -> int:
+    """Lines of the translation that are still mostly Urdu, as a table header Gemini once left
+    untranslated (maize 0001). Urdu kept in brackets next to its English, "Jassid (چست تیلہ)", is fine."""
+    count = 0
+    for line in text.splitlines():
+        line = re.sub(r"\([^()]*\)", "", line)
+        latin = len(re.findall(r"[A-Za-z]", line))
+        urdu = len(re.findall(r"[\u0600-\u06FF]", line))
+        count += urdu > 5 and urdu > latin
+    return count
+
+
 def is_english(text: str) -> bool:
     """Mostly Latin letters. A model asked to fix its numbers once answered with the Urdu
     passage itself - whose numbers match trivially (pilot, rice 0024)."""
@@ -320,7 +360,8 @@ def translate_passage(passage: dict, tr: Translator) -> dict | None:
         "glossary_ok": not missing,
         "glossary_missing": missing,
         "first_try": first,
-        "needs_review": needs_review(source) or not ok or bool(missing),
+        "untranslated_lines": untranslated_lines(english),
+        "needs_review": needs_review(source) or not ok or bool(missing) or untranslated_lines(english) > 0,
         "reviewed": False,
         "content_hash": passage["content_hash"],
         "section_en": section,
@@ -387,8 +428,10 @@ def recheck(passages: list[dict], out_dir: Path) -> Counter:
             ok, details = numbers_match(p["content"], r["english_text"])
             missing = glossary_missing(r["english_text"], glossary_for(p))
             stats["numbers now match"] += ok and not r["numbers_match"]
+            urdu_left = untranslated_lines(r["english_text"])
             r.update(numbers_match=ok, number_details=details, glossary_ok=not missing, glossary_missing=missing,
-                     needs_review=needs_review(p["content"]) or not ok or bool(missing))
+                     untranslated_lines=urdu_left,
+                     needs_review=needs_review(p["content"]) or not ok or bool(missing) or urdu_left > 0)
             kept.append(r)
         if path.exists():
             tmp = path.with_suffix(".jsonl.tmp")
@@ -410,14 +453,17 @@ def review_list(passages: list[dict], out_dir: Path, title: str) -> str:
     records = [r for doc in dict.fromkeys(p["document"] for p in passages)
                for r in read_records(out_dir / f"{doc}.jsonl") if r["urdu_passage_id"] in by_id]
     todo = [r for r in records if r.get("needs_review") and not r.get("reviewed")]
-    todo.sort(key=lambda r: (r["numbers_match"], r["glossary_ok"], r["urdu_passage_id"]))
+    todo.sort(key=lambda r: (r["numbers_match"], not r.get("untranslated_lines"), r["glossary_ok"],
+                             r["urdu_passage_id"]))
     first = sum(r.get("first_try", {}).get("numbers_match", r["numbers_match"]) for r in records)
     lines = [f"# {title}", "",
              f"{len(records)} translated passages: numbers match {sum(r['numbers_match'] for r in records)} "
              f"(first try {first}), glossary spellings kept {sum(r['glossary_ok'] for r in records)}. "
              f"**{len(todo)} need review**: {sum(not r['numbers_match'] for r in todo)} with a number "
-             f"mismatch (listed first; held out of the corpus until reviewed), the rest because they hold "
-             "tables, doses, seed rates, sowing dates or pesticides.", "",
+             f"mismatch (listed first; held out of the corpus until reviewed), "
+             f"{sum(1 for r in todo if r.get('untranslated_lines'))} with lines left in Urdu (next), "
+             f"{sum(1 for r in todo if not r['glossary_ok'])} with a glossary spelling not used; all the others "
+             "because they hold tables, doses, seed rates, sowing dates or pesticides.", "",
              "To accept a translation set `\"reviewed\": true` in its record in `ml/assistant-service/data/"
              "translations/<document>.jsonl`; to correct one, edit `english_text` there and then set it.", ""]
     for r in todo:
@@ -427,6 +473,8 @@ def review_list(passages: list[dict], out_dir: Path, title: str) -> str:
             d = r["number_details"]
             flags.append("**numbers differ**" + (f" - missing: {'; '.join(d['missing'])}" if d["missing"] else "")
                          + (f" - extra: {'; '.join(d['extra'])}" if d["extra"] else ""))
+        if r.get("untranslated_lines"):
+            flags.append(f"**{r['untranslated_lines']} line(s) left in Urdu**")
         if not r["glossary_ok"]:
             flags.append("spelling not used: " + ", ".join(r.get("glossary_missing") or []))
         lines += [f"## {r['urdu_passage_id']} (page {r['page']})", "",
@@ -462,12 +510,13 @@ def main(argv: list[str] | None = None) -> int:
         passages = [p for p in passages if p["document"] in args.documents]
     if args.passages:
         passages = [p for p in passages if p["id"] in args.passages]
+    passages = by_value(passages)
     if args.recheck:
         stats = recheck(passages, args.out)
         print("rechecked: " + ("  ".join(f"{k}: {v}" for k, v in stats.items()) or "no change"))
         return 0
     if args.review_list:
-        docs = ", ".join(dict.fromkeys(p["document"] for p in passages))
+        docs = ", ".join(dict.fromkeys(p["document"] for p in passages)) if args.documents else "all documents"
         args.review_list.write_text(review_list(passages, args.out, f"Translation review list: {docs}") + "\n",
                                     encoding="utf-8", newline="\n")
         print(f"wrote {args.review_list}")
@@ -511,6 +560,7 @@ def main(argv: list[str] | None = None) -> int:
             stats["numbers match"] += record["numbers_match"]
             stats["glossary ok"] += record["glossary_ok"]
             stats["needs review"] += record["needs_review"]
+            stats["lines left in Urdu"] += record["untranslated_lines"] > 0
             print(f"  [{n}/{len(todo)}] {p['id']}  {record['model']}  numbers "
                   f"{'ok' if record['numbers_match'] else 'MISMATCH'}"
                   f"{'' if record['glossary_ok'] else '  glossary: ' + ', '.join(record['glossary_missing'])}", flush=True)

@@ -317,6 +317,50 @@ def test_pilot_checker_faults(source, translation):
     assert ok, details
 
 
+@pytest.mark.parametrize("source,translation", [
+    # checker faults found in the A4 run (passage ids): the real Urdu and Gemini's English (abridged)
+    ("کپاس کی جڑی بوٹیوں میں اٹ سٹ، مدھانہ گھاس، جنگلی چولائی، لہلی، قلفہ، تاندلہ، ہزار دانی، کھبل اور ڈیلا وغیرہ اہم ہیں۔",
+     "Common cotton weeds include itsit, madhana grass, wild amaranth, lehli, purslane, tandla, hazar dani, khabbal and dela."),  # cotton 0012
+    ("تمبر کاشتہ کماد میں مسور کی خلوط کاشت اچھا طریقہ ہے۔",                         # lentil 0006 (OCR: تمبر)
+     "Intercropping lentil in September-planted sugarcane is a good method."),
+    ("پنجاب میں گزشتہ سال آلو آٹھ لاکھ ایکڑ سے زائد رقبہ پر کاشت کیا گیا اور اس سے ایک سو اکیاسی ہزار سے زائد پیداوار حاصل ہوئی۔",
+     "Last year potatoes were grown on more than 800000 acres in Punjab, producing more than 181000."),  # potato 0001
+    ("متبادل خوراکی پودے اور جڑی بوٹیاں تلف کریں۔ کرائی سو پرلا اور لیڈی برڈ بیٹل کی تعداد بڑھائیں۔",
+     "Destroy alternative host plants and weeds. Increase the numbers of Chrysoperla and ladybird beetles."),  # potato 0020
+    ("| سال | ہزار ہیکٹر | ہزار ایکڑ | ہزارٹن |", "| Year | Thousand Hectares | Thousand Acres | Thousand Tons |"),  # maize 0002
+    ("پانی کی کمی کی صورت میں ہاف اریگیشن لگائیں", "In case of water shortage, apply half irrigation"),  # maize 0008
+    ("ماش-97", "mash-97"),                                                            # mung-mash 0008
+    ("زرعی ہیلپ لائن 0800-17000 پر پیر تا ہفتہ صبح آٹھ بجے سے رات آٹھ بجے تک فون کر کے مفید مشورے حاصل کر سکتے ہیں۔",  # lentil 0018
+     "by calling the agriculture helpline 0800-17000 from Monday to Saturday, 8:00 AM to 8:00 PM"),
+    ("| جھاڑی نما، درمیانہ قد | 45-40 | | 9 | NIAB-1048 | 17500 | | 10 | NIAB-545 | 17500 | | 11 | NIAB-878 | 17500 |",
+     "| Serial Number | Variety | Plants per acre |\n| --- | --- | --- |\n| 9 | NIAB-1048 | 17500 |\n"
+     "| 10 | NIAB-545 | 17500 |\n| 11 | NIAB-878 | 17500 |\n| Bushy, medium height | 40-45 |"),   # cotton 0018
+])
+def test_a4_checker_faults(source, translation):
+    ok, details = numbers_match(source, translation)
+    assert ok, details
+
+
+def test_serial_columns_across_tables_and_lines():
+    """cotton 0018 / 0019: a passage that starts mid-table (no header) and a second table on the same
+    line; Gemini's English puts each row on its own line, with or without a "Serial Number" header."""
+    source = ("| جھاڑی نما | 45-40 | | 12 | FH-938 | 17500 | | 13 | RH-668 | 17500 |\n"
+              "| نمبر شمار | نام قسم | پودوں کی تعداد | | --- | --- | --- | | 14 | NIAB-512 | 18000 |")
+    english = ("| Bushy | 40-45 |\n| 12 | FH-938 | 17500 |\n| 13 | RH-668 | 17500 |\n\n"
+               "| Serial Number | Variety | Plants per acre |\n| --- | --- | --- |\n| 14 | NIAB-512 | 18000 |")
+    ok, details = numbers_match(source, english)
+    assert ok, details
+    assert numbers_match("| قسم | تعداد | | --- | --- | | اول | 3 | | دوم | 4 |", "| Variety | Number |\n| --- | --- |\n"
+                         "| First | 3 |\n| Second | 5 |")[0] is False      # data columns are still compared
+
+
+def test_a4_real_errors_stay_caught():
+    # lentil 0006: Gemini wrote the OCR'd تمبر (September) as "9"
+    assert not numbers_match("تمبر کاشتہ کماد میں مسور کی خلوط کاشت اچھا طریقہ ہے۔",
+                             "Intercropping lentil in 9-sown sugarcane is a good method.")[0]
+    assert _triples(extract_numbers("ہزار دانوں کا وزن 40 گرام", "ur")) == [(1000.0, 1000.0, None), (40.0, 40.0, "g")]
+
+
 def test_the_pilot_fixes_keep_real_numbers():
     assert _triples(extract_numbers("ایک کروڑ 60 لاکھ ایکڑ", "ur")) == [(16_000_000.0, 16_000_000.0, "acre")]
     assert _triples(extract_numbers("سوا بوری یوریا", "ur")) == [(1.25, 1.25, "bag")]
