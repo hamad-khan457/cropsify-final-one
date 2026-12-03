@@ -63,3 +63,5 @@ need a transcript in `ml/knowledge/kb_ocr/<slug>/p0001.md` before they can be se
 - `pb-crs-rabi-estimates-2023-24`: District statistics tables: merged cells make the columns ambiguous when read as text (a blank column shifts every figure). The same official figures are already structured in agro_kb (data/district_yields: MNFSR and Punjab Crop Reporting, each row with its source page), so the assistant reads yields from there.
 
 **PDF pages indexed: 1975 of 2224 (89%).** Chunks: 4598 (en 3863, ur 735).
+
+**English twins:** 115 of 735 Urdu passages have an English translation in the build (0 reviewed by a person); 1 held back because their numbers do not match the Urdu (emitted once a person marks them reviewed).

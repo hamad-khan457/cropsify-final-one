@@ -1053,7 +1053,7 @@
    "metadata_from": "document",
    "skip_reason": null,
    "source_file": "crop_calendar.json",
-   "sha256": "e7566344989a948bd7c80350e2a847a1dc26446b1cd9849a64977f215109a5da",
+   "sha256": "903004b68d15b0d531c67d667cd4553ee829c8a53add92e61e13b60b600ba243",
    "pages_total": null,
    "pages_indexed": null,
    "pages_from": {
@@ -1076,7 +1076,7 @@
    "metadata_from": "document",
    "skip_reason": null,
    "source_file": "crops.json",
-   "sha256": "8ba9a3b960e4d884773af67330a37613c51b492f51864ad19ec13089e6bf30f5",
+   "sha256": "af4b5af6b1b4d8e7921d041081e6195406b49094141be09d1e6c967204f40a7e",
    "pages_total": null,
    "pages_indexed": null,
    "pages_from": {
@@ -1099,7 +1099,7 @@
    "metadata_from": "document",
    "skip_reason": null,
    "source_file": "zone_crop_suitability.json",
-   "sha256": "04edad610905bd8ce2b651d0824f5852827620f60283195de5441cafe67f5ed5",
+   "sha256": "88ca94ec28fccc31b2b780e053b6a28bf2123f2a0738e58c6c702bff73b61151",
    "pages_total": null,
    "pages_indexed": null,
    "pages_from": {
@@ -1122,7 +1122,7 @@
    "metadata_from": "document",
    "skip_reason": null,
    "source_file": "rotation_rules.json",
-   "sha256": "3055952fcf4af3239a7ae1628226f893b6dd3a2fabbdaf3b9c345154a6f2c5a7",
+   "sha256": "b35cd8d2d947502a5d053a53f563ebd0bbb81d67e68f16b4d9edd3e0f28fefc8",
    "pages_total": null,
    "pages_indexed": null,
    "pages_from": {
@@ -1145,7 +1145,7 @@
    "metadata_from": "document",
    "skip_reason": null,
    "source_file": "pb_key_facts.json",
-   "sha256": "a9686d06950bf7cf252aca5a1a2c54027274823770d77296f7f1cf3b8859c3c4",
+   "sha256": "7ae7c7b86317d3f0f8a4d84b013dc01f92e1fe971a7724fd1b92ac1eee5a0333",
    "pages_total": null,
    "pages_indexed": null,
    "pages_from": {
