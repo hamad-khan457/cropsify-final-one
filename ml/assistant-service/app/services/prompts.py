@@ -138,10 +138,20 @@ _CITATION = re.compile(r"\[([0-9]{1,2})(?:\s*[,،]\s*([0-9]{1,2}))*\]")
 _CITATION_SPLIT = re.compile(r"\s*[,،]\s*")
 
 
+# Groq's gpt-oss models cite as 【4】 or 【5†L31-L34】 instead of [4]: without this the answer
+# had no citations at all and every figure in it counted as unsupported (Phase 3, 150 questions).
+_FULLWIDTH_CITATION = re.compile(r"【\s*([0-9]{1,2})(?:\s*[†:][^】]*)?\s*】")
+
+
+def normalize_citations(text: str) -> str:
+    """The answer with every citation marker in the [n] form the rules and the app read."""
+    return _FULLWIDTH_CITATION.sub(lambda m: f"[{m.group(1)}]", text or "")
+
+
 def cited_numbers(answer: str, count: int) -> list[int]:
     """The passage numbers an answer cites, in order of first use, within 1..count."""
     seen: list[int] = []
-    for m in _CITATION.finditer(answer):
+    for m in _CITATION.finditer(normalize_citations(answer)):
         for part in _CITATION_SPLIT.split(m.group(0)[1:-1]):
             n = int(part)
             if 1 <= n <= count and n not in seen:

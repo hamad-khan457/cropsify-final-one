@@ -291,6 +291,7 @@ class KnowledgeTurn:
         nothing, keep it with a visible warning). A model failure raises llm.LlmError only
         when there is no answer at all."""
         first = llm.chat(self._messages(), max_tokens=max_tokens)
+        first.text = prompts.normalize_citations(first.text)
         bad = self._unsupported(first.text)
         if not bad:
             return first, []
@@ -302,6 +303,7 @@ class KnowledgeTurn:
             log.error("number check: the stricter answer failed (%s); keeping the first, checked", err)
             second = None
         if second is not None:
+            second.text = prompts.normalize_citations(second.text)
             second.usage = _add_usage(first.usage, second.usage)
             bad2 = self._unsupported(second.text)
             if not bad2:

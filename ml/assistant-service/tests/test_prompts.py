@@ -195,3 +195,10 @@ def test_the_v2_rewrite_is_told_the_crop_the_message_names():
     text = p.rewrite_prompt_v2(crop_ids=["wheat", "sugarcane"], crop_hint="wheat", named_crop="sugarcane")
     assert "crop must be sugarcane" in text and "en must be about sugarcane" in text
     assert "crop so far is wheat" not in text            # the named crop replaces the hint
+
+
+def test_groq_style_citations_are_read_as_ordinary_ones():
+    # Phase 3: gpt-oss wrote 【4】 and 【5†L31-L34】, so answers lost all their citations.
+    text = "Sow 35,000 plants per acre【2】. Kharif: 30,000【5†L31-L34】, see also [1]."
+    assert p.normalize_citations(text) == "Sow 35,000 plants per acre[2]. Kharif: 30,000[5], see also [1]."
+    assert p.cited_numbers(text, 6) == [2, 5, 1]
