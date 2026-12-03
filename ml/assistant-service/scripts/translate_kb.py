@@ -192,12 +192,24 @@ def _english_re(name: str) -> re.Pattern:
                       0 if name.isupper() else re.IGNORECASE)
 
 
+def _after_number(text: str, at: int) -> bool:
+    """A number right before position `at`: 40 من, دس من, ڈیڑھ من."""
+    before = text[:at].rstrip()
+    if before[-1:].isdigit():
+        return True
+    words = re.findall(r"[\w]+", before[-20:])
+    return bool(words) and bool(extract_numbers(words[-1], "ur"))
+
+
 def _found(text: str, spellings: list[tuple[str, str]]) -> list[str]:
     """The keys whose spelling is in the text, longest spelling first, each stretch used once."""
     taken = [False] * len(text)
     keys: list[str] = []
     for spelling, key in sorted(spellings, key=lambda s: -len(s[0])):
+        short = len(normalize_urdu(spelling)) <= 2      # من: the maund only after a number, not من پسند
         for m in _urdu_re(spelling).finditer(text):
+            if short and not _after_number(text, m.start()):
+                continue
             if not any(taken[m.start():m.end()]):
                 taken[m.start():m.end()] = [True] * (m.end() - m.start())
                 if key not in keys:

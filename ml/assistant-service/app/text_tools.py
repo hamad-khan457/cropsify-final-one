@@ -96,7 +96,7 @@ _EN_COUNT = {
     "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90,
 }
 _COUNT = {**_UR_COUNT, **_EN_COUNT}
-_MULT = {"سو": 100, "ہزار": 1e3, "لاکھ": 1e5, "کروڑ": 1e7, "ارب": 1e9,
+_MULT = {"سو": 100, "ہزار": 1e3, "لاکھ": 1e5, "کروڑ": 1e7, "ارب": 1e9, "ملین": 1e6, "بلین": 1e9,
          "hundred": 100, "thousand": 1e3, "lakh": 1e5, "lakhs": 1e5, "lac": 1e5, "lacs": 1e5,
          "crore": 1e7, "crores": 1e7, "million": 1e6, "billion": 1e9}
 _FRACTION = {"ہاف": 0.5, "آدھا": 0.5, "آدھی": 0.5, "آدھے": 0.5, "نصف": 0.5, "ڈیڑھ": 1.5, "اڑھائی": 2.5,
@@ -167,7 +167,11 @@ _VULGAR = {"½": 0.5, "¼": 0.25, "¾": 0.75}
 # Numbered-list markers: "1.", "2)", "3۔", "(4)", "5- " at the start of a line (after bullets, # or
 # bold), and inline "... - 2- ..." bullets. Page and list numbering is not a quantity.
 _LINE_MARKER = re.compile(r"(?m)^[ \t]*(?:[-*•#>][ \t*#>]*)?(\(\d{1,3}\)|\d{1,3}(?:[.)۔:]|-(?=\s)))(?=\s|$)")
-_INLINE_MARKER = re.compile(r"(?<![\d\s])\s+[-•]\s+(\(?\d{1,2}(?:[.)۔]|-))(?=\s)")
+# "... - 2- ..." after a word, or after a name already blanked out; not "40 - 45." (a range)
+_INLINE_MARKER = re.compile(r"(?<!\d)\s[-•]\s+(\(?\d{1,2}(?:[.)۔]|-))(?=\s)")
+# a bold heading that is a number and a name: **7 ہیگاری**
+_BOLD_HEADING_NUMBER = re.compile(r"(?m)^\s*\*\*(\d{1,2})\s+[^\d*\n]{1,40}\*\*:?\s*$")
+_EN_LETTER_LABEL = re.compile(r"(?<![\w-])[A-Z]-\d+(?![\d%]|\.\d)")
 _SERIAL_HEADER = re.compile(r"^(نمبر شمار|نمبر|سیریل|s\.?\s?no\.?|sr\.?(\s?no\.?)?|no\.?|#|number|serial(\s?(no\.?|number))?)$",
                             re.IGNORECASE)
 _TABLE_RULE = re.compile(r"\|\s*:?-{3,}:?\s*\|")
@@ -181,7 +185,7 @@ _UR_LABEL = re.compile(rf"(?<!\w)([{_URDU_LETTERS}]{{2,}})-(\d+)(?!\d|\.\d)")
 _EN_LABEL_STOP = ({m.capitalize() for m in _EN_MONTHS} | {m.capitalize() for m in _EN_MONTH_ABBR}
                   | {"Mid", "Pre", "Post", "Rs", "Pkr", "No", "Nos", "Page", "Pages", "Table", "Fig",
                      "Figure", "Day", "Days", "Week", "Weeks", "Year", "Years", "Phase", "Stage", "Step",
-                     "Late", "Early", "End", "Sr", "Ref", "Section"})
+                     "Late", "Early", "End", "Sr", "Ref", "Section", "Omega"})   # omega-3 = اومیگا 3
 _UR_LABEL_STOP = set(_UR_MONTHS) | {"تا", "سے", "اور", "یا", "تک", "کے", "کی", "کا", "میں", "فی", "ہے",
                                     "ہیں", "کریں", "کر", "پر", "کو", "نمبر", "صفحہ", "بعد", "قبل", "پہلے",
                                     "تقریبا", "وسط", "آخر", "شروع", "یکم"}
@@ -268,19 +272,30 @@ def _variety_regex() -> re.Pattern | None:
 
 def _mask(text: str, skip_names: bool) -> str:
     """Blank out (same length) what looks like a number but is not a quantity."""
-    spans: list[tuple[int, int]] = []
+    names: list[tuple[int, int]] = []
     if skip_names:
         rx = _variety_regex()
         if rx is not None:
-            spans += [m.span() for m in rx.finditer(text)]
-        spans += [m.span() for m in _EN_LABEL.finditer(text) if m.group(1).capitalize() not in _EN_LABEL_STOP
+            names += [m.span() for m in rx.finditer(text)]
+        names += [m.span() for m in _EN_LABEL.finditer(text) if m.group(1).capitalize() not in _EN_LABEL_STOP
                   and m.group(1).lower() not in _EN_UNITS and m.group(1).lower() not in _EN_COUNT
                   and (m.group(1)[0].isupper() or len(m.group(1)) >= 3)]
-        spans += [m.span() for m in _UR_LABEL.finditer(text)
+        # one capital letter: T-96 (a melon), not N-46% or a dose
+        names += [m.span() for m in _EN_LETTER_LABEL.finditer(text)]
+        names += [m.span() for m in _UR_LABEL.finditer(text)
                   if m.group(1) not in _UR_LABEL_STOP and m.group(1) not in _unit_words()]
-    spans += [m.span(1) for m in _LINE_MARKER.finditer(text)]
-    spans += [m.span(1) for m in _INLINE_MARKER.finditer(text)]
-    spans += _serial_cells(text)
+    # table serial columns on the text as written: a blanked name at the start of a line ("GSR-6 | ...")
+    # must not turn it into a table line on one side only (rice 0059)
+    marks = _serial_cells(text)
+    text = _blank(text, names)
+    # numbering, found once the names are gone: "- 1- سرگودھا نیپئر-2022 - 2- ..." has a "2-" bullet
+    marks += [m.span(1) for m in _LINE_MARKER.finditer(text)]
+    marks += [m.span(1) for m in _INLINE_MARKER.finditer(text)]
+    marks += [m.span(1) for m in _BOLD_HEADING_NUMBER.finditer(text)]
+    return _blank(text, marks)
+
+
+def _blank(text: str, spans: list[tuple[int, int]]) -> str:
     if not spans:
         return text
     chars = list(text)
@@ -429,6 +444,8 @@ def _read_number(toks: list[_Tok], i: int) -> _Num | None:
         w = t.low
         if w in _COUNT:
             v = float(_COUNT[w])
+            if cur is None and j == i and i > 0 and toks[i - 1].low == "all" and w in _EN_COUNT:
+                break                                   # "all three" (تینوں): which ones, not how many
             if cur is None:
                 cur = v
                 tens_word = w in _EN_COUNT and v >= 20
@@ -488,8 +505,8 @@ def _read_number(toks: list[_Tok], i: int) -> _Num | None:
         if w in _MULT:
             if w == "سو" and j + 1 < n and toks[j + 1].low in _NOT_HUNDRED_AFTER:
                 break
-            if w in ("لاکھ", "کروڑ", "ارب") and cur is None and total == 0:
-                break                                   # the town Karor (کروڑ), not ten million
+            if w in ("لاکھ", "کروڑ", "ارب", "lakhs", "lacs", "crores") and cur is None and total == 0:
+                break               # the town Karor (کروڑ); "worth lakhs of rupees" - no count, no quantity
             m = _MULT[w]
             c = cur if cur is not None else 1.0
             if m == 100:
@@ -519,6 +536,26 @@ def _read_number(toks: list[_Tok], i: int) -> _Num | None:
                 word_only=word_only, ordinal=ordinal)
 
 
+_JOINED_WORDS = re.compile(
+    r"(?<!\w)(دو|ہزار|کرائی|نو|چار) (بارہ|دھے|دھیا|دھی|دانی|سو|خیز|پائی|فصلاتی|فصلی)(?!\w)")
+_JOINED_PAIRS = {("دو", "بارہ"), ("دو", "دھے"), ("دو", "دھیا"), ("دو", "دھی"), ("ہزار", "دانی"), ("کرائی", "سو"),
+                 ("نو", "خیز"), ("چار", "پائی"), ("دو", "فصلاتی"), ("دو", "فصلی")}
+_LIST_LINKS = {",", "-", "|", "/", "and", "or", "to", "till", "until", "through"}
+
+
+def _next_to_month(toks: list[_Tok], j: int) -> bool:
+    """Another month (not may / march) next to token j, across list links: "February, March and July",
+    "| March - April |", "March to July", "| December | March |"."""
+    for step in (-1, 1):
+        k = j + step
+        while 0 <= k < len(toks) and toks[k].low in _LIST_LINKS and abs(k - j) <= 3:
+            k += step
+        if 0 <= k < len(toks) and toks[k].kind == "word" \
+                and toks[k].low in _EN_MONTHS and toks[k].low not in ("may", "march"):
+            return True
+    return False
+
+
 def _month_of(toks: list[_Tok], j: int) -> int | None:
     """The month named at token j, if the word is a month in this place."""
     t = toks[j]
@@ -527,6 +564,8 @@ def _month_of(toks: list[_Tok], j: int) -> int | None:
     w = t.low
     if t.text in _UR_MONTHS:
         return _UR_MONTHS[t.text]
+    if t.text.startswith("و") and t.text[1:] in _UR_MONTHS:        # جولائی واگست: "and August" glued
+        return _UR_MONTHS[t.text[1:]]
     prev = toks[j - 1] if j > 0 else None
     nxt = toks[j + 1] if j + 1 < len(toks) else None
     near_number = (prev is not None and prev.kind == "num") or (nxt is not None and nxt.kind == "num") \
@@ -534,8 +573,7 @@ def _month_of(toks: list[_Tok], j: int) -> int | None:
     if w in _EN_MONTHS:
         if w in ("may", "march"):
             # the verbs "may" and "march": only a capitalised word near a number or after a date word
-            near_month = any(x is not None and x.kind == "word" and x.low in _EN_MONTHS and x.low not in ("may", "march")
-                             for x in (prev, nxt))
+            near_month = _next_to_month(toks, j)
             return _EN_MONTHS[w] if t.text[0].isupper() and (
                 near_number or near_month or (prev is not None and prev.low in _MONTH_CONTEXT)) else None
         return _EN_MONTHS[w]
@@ -630,6 +668,13 @@ def _ranges(seq: list) -> list:
             out.append(a)
             k += 1
             continue
+        c = seq[k + 4] if k + 4 < len(seq) else None
+        if (seq[k + 1].kind == "word" and a.unit and not b.unit and isinstance(c, _Num) and not c.article
+                and _is_connector(seq, k + 3, b) and seq[k + 3].kind == "word"):
+            # ایک ایکڑ سے 10 سے 12 ٹن: "from one acre, 10 to 12 tons" - B starts its own range
+            out.append(a)
+            k += 1
+            continue
         dash = seq[k + 1].kind == "dash"
         if dash and k + 4 < len(seq) and isinstance(seq[k + 3], _Tok) and seq[k + 3].kind == "dash" \
                 and isinstance(seq[k + 4], _Num):
@@ -686,10 +731,10 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
     masked = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", " ", masked)      # twenty-five, mid-November
     # Urdu words split in two by the OCR, whose first half is a number word: دو بارہ (دوبارہ, again),
     # دو دھے / دو دھیا (milky). Joined, the space moved behind, so every offset stays the same.
-    masked = re.sub(r"(?<!\w)دو (بارہ|دھے|دھیا|دھی)(?!\w)", lambda m: "دو" + m.group(1) + " ", masked)
-    # names whose first word is a number word: ہزار دانی (a weed), کرائی سو پرلا (Chrysoperla)
-    masked = re.sub(r"(?<!\w)(ہزار) (دانی)(?!\w)|(?<!\w)(کرائی) (سو)(?!\w)",
-                    lambda m: (m.group(1) or m.group(3)) + (m.group(2) or m.group(4)) + " ", masked)
+    # Also words and names whose first part is a number word: ہزار دانی (a weed), کرائی سو پرلا
+    # (Chrysoperla), نو خیز (newly sprouted), چار پائی (a bed), دو فصلاتی / دو فصلی (double-cropping).
+    masked = _JOINED_WORDS.sub(lambda m: m.group(1) + m.group(2) + " " if (m.group(1), m.group(2)) in _JOINED_PAIRS
+                               else m.group(0), masked)
     masked = re.sub(r"(?<=\d):\d\d(?!\d)", "   ", masked)                # 8:00 AM is 8
     toks = _tokenize(masked)
 
@@ -715,6 +760,13 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
         # not in "half a bag", "three quarters of a bag": that "a" belongs to the fraction
         of = bool(seq) and isinstance(seq[-1], _Tok) and seq[-1].low == "of"
         after_number = bool(seq) and isinstance(seq[-2 if of and len(seq) > 1 else -1], _Num)
+        if t.kind == "word" and t.text == "فی" and not after_number:
+            # فی لٹر پانی "per litre of water": English may write "1 litre" or "per litre", like "a bag"
+            unit, after = _unit_at(toks, i + 1, 1.0)
+            if unit in _QUANTITY_UNITS or unit in ("acre", "hectare", "kanal", "marla"):
+                seq.append(_Num(value=1.0, start=i, end=after, count=1.0, unit=unit, article=True))
+                i = after
+                continue
         if t.kind == "word" and t.low in ("a", "an") and not after_number:
             unit, after = _unit_at(toks, i + 1, 1.0)
             if unit is None and i + 1 < len(toks) and toks[i + 1].kind == "word" \
