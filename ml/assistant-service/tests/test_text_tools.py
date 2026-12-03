@@ -387,6 +387,15 @@ def test_translator_reported_checker_faults(source, translation):
     assert ok, details
 
 
+def test_a_name_at_the_start_of_a_line_does_not_make_it_a_table():
+    """rice 0059: the passage starts mid-table with a variety name; blanking it must not change the
+    serial column on one side only."""
+    source = "جی ایس آر-6 | 2021 | 110 | | 9 | باسمتی / فائن | پی کے-386 | 2014 | | 10 | | سپر باسمتی | 1996 |"
+    english = "GSR-6 | 2021 | 110 | | 9 | Basmati / Fine | PK-386 | 2014 | | 10 | | Super Basmati | 1996 |"
+    ok, details = numbers_match(source, english)
+    assert ok, details
+
+
 def test_the_new_rules_keep_genuine_detection():
     # the Groq error still fails
     assert not numbers_match("ڈیڑھ بوری ڈی اے پی + پونے دو بوری یوریا", "1.5 bags DAP + one and a half bags urea")[0]

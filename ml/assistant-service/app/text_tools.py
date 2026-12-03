@@ -284,12 +284,14 @@ def _mask(text: str, skip_names: bool) -> str:
         names += [m.span() for m in _EN_LETTER_LABEL.finditer(text)]
         names += [m.span() for m in _UR_LABEL.finditer(text)
                   if m.group(1) not in _UR_LABEL_STOP and m.group(1) not in _unit_words()]
+    # table serial columns on the text as written: a blanked name at the start of a line ("GSR-6 | ...")
+    # must not turn it into a table line on one side only (rice 0059)
+    marks = _serial_cells(text)
     text = _blank(text, names)
     # numbering, found once the names are gone: "- 1- سرگودھا نیپئر-2022 - 2- ..." has a "2-" bullet
-    marks = [m.span(1) for m in _LINE_MARKER.finditer(text)]
+    marks += [m.span(1) for m in _LINE_MARKER.finditer(text)]
     marks += [m.span(1) for m in _INLINE_MARKER.finditer(text)]
     marks += [m.span(1) for m in _BOLD_HEADING_NUMBER.finditer(text)]
-    marks += _serial_cells(text)
     return _blank(text, marks)
 
 
