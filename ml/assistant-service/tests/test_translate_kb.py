@@ -118,6 +118,37 @@ def test_a_cut_off_answer_is_tried_once_more_then_not_saved(answers):
         assert tk.translate_passage(passage(), tr) is None
 
 
+def test_an_answer_in_urdu_is_not_a_translation(answers):
+    """Asked to fix its numbers, the model once answered with the Urdu passage (pilot, rice 0024)."""
+    answers.extend([end(WRONG), end(URDU)])
+    with tk.Translator() as tr:
+        rec = tk.translate_passage(passage(), tr)
+    assert rec["english_text"] == WRONG and rec["numbers_match"] is False
+    answers.extend([end(URDU), end(URDU)])
+    with tk.Translator() as tr:
+        assert tk.translate_passage(passage(), tr) is None
+
+
+def test_the_prompt_names_the_spelling_the_passage_uses():
+    wanted = {"Durum-2021": ["Durum-2021"]}
+    user = tk.build_messages(passage(content="| 06 | ڈیورم-21 | 100-96 |"), wanted)[-1]["content"]
+    assert "ڈیورم-21 = Durum-2021" in user
+
+
+def test_recheck_rescores_and_drops_untranslated_records(tmp_path, chunks):
+    out = tmp_path / "out" / "pb-test.jsonl"
+    base = {"doc_id": "pb-test", "page": 6, "model": "m", "first_try": {"numbers_match": False},
+            "needs_review": True, "reviewed": False, "section_en": None}
+    tk.save_record(out, {**base, "urdu_passage_id": "pb-test:0001", "content_hash": "hash1", "english_text": GOOD,
+                         "numbers_match": False, "number_details": {}, "glossary_ok": False, "glossary_missing": ["x"]})
+    tk.save_record(out, {**base, "urdu_passage_id": "pb-test:0002", "content_hash": "hash2", "english_text": URDU,
+                         "numbers_match": True, "number_details": {}, "glossary_ok": True, "glossary_missing": []})
+    assert run(tmp_path, "--recheck") == 0
+    [rec] = saved(tmp_path)
+    assert rec["urdu_passage_id"] == "pb-test:0001" and rec["english_text"] == GOOD
+    assert rec["numbers_match"] is True and rec["glossary_ok"] is True and rec["first_try"] == {"numbers_match": False}
+
+
 def test_hitting_the_token_limit_is_cut_off_even_with_an_end_mark(answers, monkeypatch):
     def chat(messages, **kw):
         return llm.Completion(text=end(GOOD), model="m", usage={"prompt": 1, "completion": kw["max_tokens"]})

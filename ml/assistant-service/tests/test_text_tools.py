@@ -291,6 +291,40 @@ def test_written_fractions_and_an_english_serial_column():
     assert ok, details
 
 
+@pytest.mark.parametrize("source,translation", [
+    # checker faults found in the A3b pilot (passage ids); each pair is the real Urdu and Gemini's English
+    ("فروری مارچ میں کھیت کی وٹوں پر سفارش کردہ زہر کا دھوڑا یا سپرے کریں",          # rice 0010
+     "In February-March, dust or spray the recommended poison on the bunds of the field"),
+    ("منتقلی کے ہفتہ عشرہ بعد پانی کی گہرائی بتدریج بڑھا دیں لیکن 3 انچ سے زیادہ نہ ہونے دیں",  # rice 0022
+     "A week to ten days after transplanting, gradually increase the water depth but do not let it exceed 3 inches"),
+    ("پروانے کا رنگ چمکدار اور دو دھے سفید ہوتا ہے۔",                                # rice 0037
+     "The moth is shiny and milky white."),
+    ("پروانے کے پرسہری /زردی مائل بھورے رنگ کے ہوتے ہیں اوران پر نیم ہجی میزجی لائیں ہوتی ہیں۔",  # rice 0038
+     "The wings of the moth are straw / yellowish brown in color and have half-moon shaped markings on them."),
+    ("شدید حملہ کی صورت میں پنیری دو بارہ کاشت کرنا پڑتی ہے۔",                       # rice 0041
+     "In case of a severe attack, the nursery has to be sown again."),
+    ("| 1 | مئی۔ اگست۔ ستمبر | تنے کی سنڈیاں |",                                 # rice 0055
+     "| 1 | May-August-September | stem borers |"),
+    ("کسان باسمتی کے سوا تمام منظور شدہ اقسام براہ راست کاشت کی جاسکتی ہیں۔",            # rice 0024
+     "All approved varieties except Kissan Basmati can be sown directly."),
+    ("کل آٹھ لاکھ پنتالیس ہزار دو سو پانچ تھیلے۔ پلاسٹک کی ایک بوری میں بیج ڈالیں",    # wheat 0009
+     "Total eight hundred forty-five thousand two hundred five bags. Put the seed in a plastic bag"),
+    ("| 5 | ڈائریکٹر زراعت (ایف ٹی اینڈ اے آر) کروڑ، لیہ | 0606 | 810713 |",          # wheat 0043
+     "| 5 | Director Agriculture (FT & AR) Karor, Layyah | 0606 | 810713 |"),
+])
+def test_pilot_checker_faults(source, translation):
+    ok, details = numbers_match(source, translation)
+    assert ok, details
+
+
+def test_the_pilot_fixes_keep_real_numbers():
+    assert _triples(extract_numbers("ایک کروڑ 60 لاکھ ایکڑ", "ur")) == [(16_000_000.0, 16_000_000.0, "acre")]
+    assert _triples(extract_numbers("سوا بوری یوریا", "ur")) == [(1.25, 1.25, "bag")]
+    assert _triples(extract_numbers("دو بوری", "ur")) == [(2.0, 2.0, "bag")]
+    assert _triples(extract_numbers("half a bag", "en")) == [(0.5, 0.5, "bag")]
+    assert not numbers_match("ایک بوری ڈی اے پی", "plastic DAP")[0]
+
+
 def test_numbers_match_catches_a_dropped_single_bag():
     """ایک بوری is a dose: it may be "1 bag", "one bag" or "a bag", but not left out."""
     source = "ایک بوری ڈی اے پی + آدھی بوری ایس او پی"

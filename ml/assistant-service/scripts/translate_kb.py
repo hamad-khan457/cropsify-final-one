@@ -46,6 +46,7 @@ EXIT_QUOTA = 3
 MAX_WAITS = 5               # waits on one call before giving up
 MAX_WAIT_S = 120.0
 MIN_LENGTH_RATIO = 0.4      # English shorter than this share of the Urdu was cut off
+MAX_URDU_SHARE = 0.2        # more Urdu letters than this in the "translation": not translated
 
 SYSTEM = f"""You translate passages of Pakistani government farming guides from Urdu into plain English.
 
@@ -216,10 +217,12 @@ def needs_review(text: str) -> bool:
 def build_messages(passage: dict, wanted: dict[str, list[str]]) -> list[dict]:
     lines = []
     g = load_glossary()
+    text = normalize_urdu(passage["content"])
     for name, forms in wanted.items():
-        urdu = g.terms[name]["ur"][0] if name in g.terms else next(
-            (s[0] for c in g.varieties.values() for n, s in c.items() if n == name), "")
-        lines.append(f"{urdu} = {forms[0]}")
+        spellings = g.terms[name]["ur"] if name in g.terms else next(
+            (s for c in g.varieties.values() for n, s in c.items() if n == name), [])
+        present = [s for s in spellings if _urdu_re(s).search(text)] or spellings[:1]
+        lines.append(f"{' / '.join(dict.fromkeys(present))} = {forms[0]}")
     parts = []
     if lines:
         parts.append("Spellings to use:\n" + "\n".join(lines))
@@ -246,9 +249,17 @@ def parse_output(text: str, passage: dict) -> tuple[str, str | None] | None:
         h = _HEADING.search(body)
         if h and body.lstrip().startswith("#"):
             section = _LIST_NUMBER.sub("", h.group(1).strip("* ")).strip() or None
-    if not body or len(body) < MIN_LENGTH_RATIO * len(passage["content"]):
+    if not body or len(body) < MIN_LENGTH_RATIO * len(passage["content"]) or not is_english(body):
         return None
     return body, section
+
+
+def is_english(text: str) -> bool:
+    """Mostly Latin letters. A model asked to fix its numbers once answered with the Urdu
+    passage itself - whose numbers match trivially (pilot, rice 0024)."""
+    latin = len(re.findall(r"[A-Za-z]", text))
+    urdu = len(re.findall(r"[\u0600-\u06FF]", text))
+    return urdu <= MAX_URDU_SHARE * (latin + urdu)
 
 
 def _max_tokens(passage: dict) -> int:
@@ -356,6 +367,37 @@ def pending(passages: list[dict], out_dir: Path) -> list[dict]:
     return [p for p in passages if (p["id"], p["content_hash"]) not in done]
 
 
+def recheck(passages: list[dict], out_dir: Path) -> Counter:
+    """Score the saved records again with the present checker and glossary - no model call, the
+    English untouched. A record that is not English is dropped, so the next run translates it."""
+    by_id = {p["id"]: p for p in passages}
+    stats: Counter = Counter()
+    for doc in dict.fromkeys(p["document"] for p in passages):
+        path = out_dir / f"{doc}.jsonl"
+        kept = []
+        for r in read_records(path):
+            p = by_id.get(r["urdu_passage_id"])
+            if p is None or r.get("content_hash") != p["content_hash"]:
+                kept.append(r)                          # stale or another selection: left alone
+                continue
+            if not is_english(r["english_text"]):
+                print(f"  {r['urdu_passage_id']}: not English, dropped")
+                stats["dropped"] += 1
+                continue
+            ok, details = numbers_match(p["content"], r["english_text"])
+            missing = glossary_missing(r["english_text"], glossary_for(p))
+            stats["numbers now match"] += ok and not r["numbers_match"]
+            r.update(numbers_match=ok, number_details=details, glossary_ok=not missing, glossary_missing=missing,
+                     needs_review=needs_review(p["content"]) or not ok or bool(missing))
+            kept.append(r)
+        if path.exists():
+            tmp = path.with_suffix(".jsonl.tmp")
+            tmp.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in kept),
+                           encoding="utf-8", newline="\n")
+            os.replace(tmp, path)
+    return stats
+
+
 def _quote(text: str) -> str:
     """A passage inside a Markdown table cell: one line, pipes escaped."""
     return text.replace("|", "\\|").replace("\n", "<br>")
@@ -404,6 +446,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, default=OUT_DIR, help="folder of the records")
     ap.add_argument("--pause", type=float, default=4.0, help="seconds between calls (free tiers limit calls a minute)")
     ap.add_argument("--dry-run", action="store_true", help="list what would be translated; no call")
+    ap.add_argument("--recheck", action="store_true",
+                    help="score the saved records again with the present checker and glossary; no call")
     ap.add_argument("--review-list", type=Path, metavar="FILE.md",
                     help="write the review list of the selected documents' records instead; no call")
     args = ap.parse_args(argv)
@@ -418,6 +462,10 @@ def main(argv: list[str] | None = None) -> int:
         passages = [p for p in passages if p["document"] in args.documents]
     if args.passages:
         passages = [p for p in passages if p["id"] in args.passages]
+    if args.recheck:
+        stats = recheck(passages, args.out)
+        print("rechecked: " + ("  ".join(f"{k}: {v}" for k, v in stats.items()) or "no change"))
+        return 0
     if args.review_list:
         docs = ", ".join(dict.fromkeys(p["document"] for p in passages))
         args.review_list.write_text(review_list(passages, args.out, f"Translation review list: {docs}") + "\n",

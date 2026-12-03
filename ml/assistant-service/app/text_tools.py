@@ -416,6 +416,7 @@ def _read_number(toks: list[_Tok], i: int) -> _Num | None:
             elif after_hundred and v < 100:
                 cur += v
                 after_hundred = False
+                tens_word = w in _EN_COUNT and v >= 20 and v % 10 == 0   # eight hundred forty-five
             elif tens_word and v < 10:
                 cur += v
                 tens_word = False
@@ -429,6 +430,8 @@ def _read_number(toks: list[_Tok], i: int) -> _Num | None:
                 cur, word_only = nxt + _MODIFIER[w], False
                 j += 2
                 continue
+            if w == "سوا" and i > 0 and j == i and toks[i - 1].low in ("کے", "کی", "اس"):
+                break                                   # کسان باسمتی کے سوا: except Kissan Basmati
             if w == "سوا":
                 cur, word_only = 1.25, False
                 j += 1
@@ -466,6 +469,8 @@ def _read_number(toks: list[_Tok], i: int) -> _Num | None:
         if w in _MULT:
             if w == "سو" and j + 1 < n and toks[j + 1].low in _NOT_HUNDRED_AFTER:
                 break
+            if w in ("لاکھ", "کروڑ", "ارب") and cur is None and total == 0:
+                break                                   # the town Karor (کروڑ), not ten million
             m = _MULT[w]
             c = cur if cur is not None else 1.0
             if m == 100:
@@ -510,8 +515,10 @@ def _month_of(toks: list[_Tok], j: int) -> int | None:
     if w in _EN_MONTHS:
         if w in ("may", "march"):
             # the verbs "may" and "march": only a capitalised word near a number or after a date word
+            near_month = any(x is not None and x.kind == "word" and x.low in _EN_MONTHS and x.low not in ("may", "march")
+                             for x in (prev, nxt))
             return _EN_MONTHS[w] if t.text[0].isupper() and (
-                near_number or (prev is not None and prev.low in _MONTH_CONTEXT)) else None
+                near_number or near_month or (prev is not None and prev.low in _MONTH_CONTEXT)) else None
         return _EN_MONTHS[w]
     if w in _EN_MONTH_ABBR and near_number:
         return _EN_MONTH_ABBR[w]
@@ -654,7 +661,11 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
         raise ValueError(f"lang must be 'en' or 'ur', not {lang!r}")
     norm = normalize_urdu(text)
     masked = _mask(_DASHES.sub("-", norm), skip_names)
+    masked = re.sub(r"(?i)\bhalf-(?=[a-z])", "     ", masked)           # half-moon, half-ripe: not 0.5
     masked = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", " ", masked)      # twenty-five, mid-November
+    # Urdu words split in two by the OCR, whose first half is a number word: دو بارہ (دوبارہ, again),
+    # دو دھے / دو دھیا (milky). Joined, the space moved behind, so every offset stays the same.
+    masked = re.sub(r"(?<!\w)دو (بارہ|دھے|دھیا|دھی)(?!\w)", lambda m: "دو" + m.group(1) + " ", masked)
     toks = _tokenize(masked)
 
     seq: list = []
@@ -667,6 +678,10 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
                 seq.append(_Num(value=1.0, start=i, end=i + 1, count=1.0))
                 i += 1
                 continue
+        if t.kind == "word" and t.text == "عشرہ":                    # ہفتہ عشرہ: a week to ten days
+            seq.append(_Num(value=10.0, start=i, end=i + 1, count=10.0, unit="day"))
+            i += 1
+            continue
         if t.kind == "word" and t.low in _TIMES:
             seq.append(_Num(value=float(_TIMES[t.low]), start=i, end=i + 1, count=float(_TIMES[t.low]),
                             unit="times", word_only=t.low == "once"))
@@ -677,6 +692,9 @@ def _spans(text: str, lang: str, skip_names: bool) -> list[tuple[NumberSpan, boo
         after_number = bool(seq) and isinstance(seq[-2 if of and len(seq) > 1 else -1], _Num)
         if t.kind == "word" and t.low in ("a", "an") and not after_number:
             unit, after = _unit_at(toks, i + 1, 1.0)
+            if unit is None and i + 1 < len(toks) and toks[i + 1].kind == "word" \
+                    and toks[i + 1].low not in _COUNT and toks[i + 1].low not in _FRACTION:
+                unit, after = _unit_at(toks, i + 2, 1.0)        # "a plastic bag"
             if unit in _QUANTITY_UNITS:
                 seq.append(_Num(value=1.0, start=i, end=after, count=1.0, unit=unit, article=True))
                 i = after
