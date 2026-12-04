@@ -40,6 +40,20 @@ export const adminApi = {
     return data.data.billing;
   },
 
+  // The AI farm agent: its runs with every step, and "simulate trigger".
+  getAgentRuns: async (params = {}) => {
+    const { data } = await api.get('/admin/agents/runs', { params });
+    return data.data; // { runs, enabled, live }
+  },
+  getAgentRun: async (id) => {
+    const { data } = await api.get(`/admin/agents/runs/${id}`);
+    return data.data; // run + { steps, actions }
+  },
+  simulateAgentTrigger: async ({ parcelId, trigger, values, reason }) => {
+    const { data } = await api.post('/admin/agents/simulate', { parcelId, trigger, values, reason });
+    return data.data; // { runId, live }
+  },
+
   // Manager payouts: landowner -> Cropsify (Safepay) -> manager (payout rail).
   // view: attention | in_progress | completed | awaiting | failed | all
   listPayouts: async (params = {}) => {

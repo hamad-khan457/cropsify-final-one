@@ -25,6 +25,8 @@ const LABELS = {
   daily_briefings:        'Morning briefings',
   push_announcements:     'Announcement push',
   send_scheduled_reports: 'Scheduled reports',
+  ai_agent_daily_review:  'AI agent daily review',
+  process_agent_runs:     'AI agent runs',
 };
 
 export default function SystemHealth() {

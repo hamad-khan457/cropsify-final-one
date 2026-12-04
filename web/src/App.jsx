@@ -12,6 +12,7 @@ import TaskInsights from './pages/TaskInsights';
 import FinancialOversight from './pages/FinancialOversight';
 import ManagerSalaryScale from './pages/ManagerSalaryScale';
 import Payouts from './pages/Payouts';
+import AgentRuns from './pages/AgentRuns';
 import CropPipeline from './pages/CropPipeline';
 import TrainingData from './pages/TrainingData';
 import MarketPrices from './pages/MarketPrices';
@@ -40,6 +41,7 @@ export default function App() {
               <Route path="financial-oversight" element={<FinancialOversight />} />
               <Route path="manager-salary-scale" element={<ManagerSalaryScale />} />
               <Route path="payouts" element={<Payouts />} />
+              <Route path="agent-runs" element={<AgentRuns />} />
               <Route path="support" element={<Support />} />
               <Route path="audit-log" element={<AuditLog />} />
               <Route path="moderation" element={<Moderation />} />
