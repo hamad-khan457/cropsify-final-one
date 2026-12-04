@@ -22,6 +22,7 @@ async function verifyOtp(req, res, next) {
     const { email, otp, otpType } = req.body;
     const result = await authService.verifyOtpByEmail(email, otp, otpType || 'email_verification', {
       deviceName: req.body.deviceName,
+      deviceId: req.body.deviceId,
       deviceInfo: req.headers['user-agent'] || null,
       ipAddress: req.ip,
     });
@@ -50,7 +51,8 @@ async function login(req, res, next) {
     const deviceInfo = req.headers['user-agent'] || 'unknown';
     const ipAddress  = req.ip;
     const result = await authService.login({
-      identifier, password, deviceInfo, ipAddress, deviceName: req.body.deviceName,
+      identifier, password, deviceInfo, ipAddress,
+      deviceName: req.body.deviceName, deviceId: req.body.deviceId,
     });
     return success(res, result, 'Login successful');
   } catch (err) {

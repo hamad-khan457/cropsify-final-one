@@ -169,10 +169,32 @@ async function salarySuggestion(req, res, next) {
   } catch (err) { next(err); }
 }
 
+/** A landowner's salary change is a proposal: 202 until the manager accepts it. */
 async function setSalary(req, res, next) {
   try {
-    const rate = await pay.setSalary(req.user.sub, req.params.id, req.body);
-    return success(res, { rate }, 'Salary updated');
+    const proposal = await pay.proposeSalary(req.user.sub, req.params.id, req.body);
+    return success(res, { proposal }, 'Sent to the manager to accept', 202);
+  } catch (err) { next(err); }
+}
+
+async function withdrawSalaryProposal(req, res, next) {
+  try {
+    const proposal = await pay.withdrawSalaryProposal(req.user.sub, req.params.id);
+    return success(res, { proposal }, 'Salary change withdrawn');
+  } catch (err) { next(err); }
+}
+
+async function acceptSalaryProposal(req, res, next) {
+  try {
+    const data = await pay.answerSalaryProposal(req.user.sub, req.params.id, { accept: true });
+    return success(res, data, 'New salary accepted');
+  } catch (err) { next(err); }
+}
+
+async function declineSalaryProposal(req, res, next) {
+  try {
+    const data = await pay.answerSalaryProposal(req.user.sub, req.params.id, { accept: false, note: req.body.note });
+    return success(res, data, 'Salary change declined');
   } catch (err) { next(err); }
 }
 
@@ -198,7 +220,8 @@ async function settle(req, res, next) {
 }
 
 module.exports = {
-  getPay, myPay, salarySuggestion, setSalary, recordPayment, voidPayment, settle,
+  getPay, myPay, salarySuggestion, setSalary, recordPayment,
+  withdrawSalaryProposal, acceptSalaryProposal, declineSalaryProposal, voidPayment, settle,
   invitationPage,
   search, getProfile, updateMyProfile, myParcels,
   listAssignments, assign, updateAssignment, revokeAssignment,

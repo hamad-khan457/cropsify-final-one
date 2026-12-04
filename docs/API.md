@@ -76,7 +76,7 @@ everything under `/api/v1` 200 req/15 min.
 | POST | `/auth/register` | — | Creates a `pending_registrations` row and sends an OTP; no `users` row yet |
 | POST | `/auth/verify-otp` | — | Promotes the pending row to a user and returns a token pair |
 | POST | `/auth/resend-otp` | — | Capped by `OTP_MAX_RESEND_ATTEMPTS` + cooldown |
-| POST | `/auth/login` | — | Locks the account for 15 min after 5 failures (NFR-S2). Optional `deviceName` ("Samsung Galaxy A51 · Android 13") starts a named session; `verify-otp` takes it too |
+| POST | `/auth/login` | — | Locks the account for 15 min after 5 failures (NFR-S2). Optional `deviceName` ("Samsung Galaxy A51 · Android 13") starts a named session; optional `deviceId` (the app's random install id, 16–64 of `[A-Za-z0-9_-]`) makes it replace this account's earlier sessions on the same phone — same id, or same specific model name — so a phone is listed once. `verify-otp` takes both |
 | POST | `/auth/refresh` | refresh token | Rotates; the old hash is revoked |
 | POST | `/auth/logout` | access | Ends this phone's session (its `refreshToken`) — or every session with `logoutAll`; the phones logged out lose their push registrations |
 | GET | `/auth/sessions` | access | Security & devices: `[{ id, deviceName, location, startedAt, lastActiveAt, current }]`, live sessions only, this phone first |
@@ -290,7 +290,10 @@ replaced or unused upload stays its uploader's alone. `GET /managers/search`, `G
 | DELETE | `/managers/invitations/:id` | Withdraw an invitation |
 | POST | `/managers/invitations/accept` | Single-use, transactional. 409 `PARCEL_HAS_MANAGER` if the parcel was given to someone else meanwhile (the invitation is not consumed). Assigning or accepting closes the parcel's other open invitations |
 | GET | `/managers/assignments/:id/pay` | Landowner of the parcel, or that manager (others 404). `{ assignment, salary, suggested, earnedPkr, paidPkr, owedPkr, months[], rates[], payments[] }` — all computed server-side |
-| PUT | `/managers/assignments/:id/salary` | Landowner. `{ monthlySalaryPkr, reason }` (reason required) from today, or `{ followScale: true }` to return to the admin scale. Notifies the manager (`salary_changed`) |
+| PUT | `/managers/assignments/:id/salary` | Landowner. **Proposes** a change: `{ monthlySalaryPkr, reason }` (reason required), or `{ followScale: true }` to return to the admin scale. `202 { proposal }`; nothing changes until the manager accepts. Replaces a pending proposal; 422 if it equals the salary in force. Notifies the manager (`salary_change_proposed`). The pay view carries `salaryProposal` (pending) and `lastSalaryProposal` |
+| DELETE | `/managers/assignments/:id/salary-proposal` | Landowner withdraws the pending proposal (404 if none). Notifies the manager (`salary_change_withdrawn`) |
+| POST | `/managers/assignments/:id/salary-proposal/accept` | Manager. Writes the rate, in force from today. `{ proposal, rate }`. Notifies the landowner (`salary_change_accepted`) |
+| POST | `/managers/assignments/:id/salary-proposal/decline` | Manager. `{ note? }` (the landowner sees it). Salary unchanged. Notifies the landowner (`salary_change_declined`) |
 | POST | `/managers/assignments/:id/payments` | Landowner. `{ amountPkr, method: cash\|bank\|mobile_wallet\|other, paidOn?, note?, receiptAttachmentId? }`. More than owed → 422 `amountPkr` (no advances); future `paidOn` → 422. Notifies `salary_paid` |
 | POST | `/managers/assignments/:id/payments/:paymentId/void` | Landowner, `{ reason }`. Voided, never deleted |
 | POST | `/managers/assignments/:id/settle` | Landowner. Records a final payment of exactly what is owed (`is_settlement`) and removes the manager, in one transaction |
@@ -374,7 +377,7 @@ number.
 | GET/POST | `/tasks/:id/comments` | M5 FE-3: the task's comment thread, oldest first; `{body}` 1–1000 chars. Anyone who can read the task; the other party is notified (`task_comment`); word-list screened and reportable like a message (`entityType: task_comment`); a hidden comment returns `body: null` |
 | GET/POST | `/tasks/templates` | M5 FE-6: the caller's own task templates, newest first. POST `{title, instructions?, successCriteria?, priority?}` (default `medium`) → 201 `{template}` |
 | DELETE | `/tasks/templates/:id` | Delete one of your own templates; anyone else's is 404 |
-| GET | `/tasks/reports` | Completion rate, turnaround, overdue, escalated; `mostDelayed` (recurring titles that run late, as in the admin insights) and `bySource` (who raised the work); `?parcelId=&from=&to=` |
+| GET | `/tasks/reports` | Completion rate, turnaround, overdue, escalated, `inReview` (finished by the manager, awaiting the landowner); `mostDelayed` (recurring titles that run late, as in the admin insights) and `bySource` (who raised the work); `?parcelId=&from=&to=` |
 
 The lifecycle is enforced server-side: `pending ⇄ in_progress ⇄ done → pending_review → approved`,
 or `→ needs_redo → in_progress`. An illegal transition is 422. A manager cannot approve their own work.
@@ -734,7 +737,7 @@ Support photos (`/attachments/:id/file`) are readable by the sender and by admin
 | POST | `/admin/users/:id/recovery` | M10 FE-1: `{method: reset_link \| reset_code, reason}` sends the reset to the account's own email; audit action `user.recovery`; 409 for a suspended account |
 | PATCH | `/admin/users/:id/status` | FR10.7. `{ isActive: boolean, reason }`; `reason` is required both ways (5–500 chars, else 422). The change and its audit entry commit together; deactivating revokes every session. The user is emailed the reason afterwards, and a mail failure never undoes the change. 400 on the admin's own account. `/admin/users/:id` returns `status_reason`, `status_changed_at`, `status_changed_by` |
 | PUT | `/admin/users/:id/plan` | `{ pro: boolean }` — Pro without payment (landowners only, else 422). Audited as `plan.grant` / `plan.revoke`; a refused grant leaves no entry. The user list and detail carry `plan` and `pro_granted` |
-| GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish`, `moderation.dismiss\|warn\|hide\|uphold\|overturn`, `setting.update`, `announcement.publish\|end`, `export.download`, `report_schedule.create\|disable`, `payout.retry\|manual\|resolve` |
+| GET | `/admin/audit` | NFR-S5. `?action=&targetId=&page=&limit=` (limit ≤ 100). Newest first: `{ entries[{ id, admin_id, admin_email, action, target_type, target_id, target_name, target_email, reason, detail, created_at }], pagination }`. Actions: `user.deactivate`, `user.activate`, `plan.grant`, `plan.revoke`, `salary_scale.publish`, `moderation.dismiss\|warn\|hide\|uphold\|overturn`, `setting.update`, `announcement.publish\|end`, `export.download`, `report_schedule.create\|disable`, `payout.retry\|manual\|resolve\|email` |
 | GET | `/admin/export` | FE-9, FR10.5. `?dataset=users\|finance\|tasks\|kpis&from=YYYY-MM-DD&to=YYYY-MM-DD&format=csv\|pdf` — the file itself, not the envelope (`Content-Disposition: attachment`, `X-Row-Count`). Dates are Pakistan days, applied in SQL; default the last 30 days, at most 366 (else 422 `from`). CNIC is masked (`*****-*******-9`) in every format; CSV cells that start with `= + - @` are defused. Every download is an `export.download` audit row with dataset, window and row count. Non-admin → 403 |
 | GET / POST | `/admin/report-schedules` | POST `{ dataset, frequency: weekly\|monthly, recipients[1–10 emails], format? }` → 201. Weekly ones go out Monday 08:00 PKT (the previous 7 days), monthly on the 1st (the previous month), by the `send_scheduled_reports` job. Audited |
 | POST | `/admin/report-schedules/:id/disable` | `{ reason }` (≥ 5 chars). Switched off, never deleted. 409 if already off |
@@ -755,6 +758,7 @@ behalf.
 | POST | `/admin/payouts/:id/retry` | `{ note? }`. Failed or on-hold payouts: back through the rail, to the manager's current account. Audited `payout.retry` |
 | POST | `/admin/payouts/:id/manual` | `{ reference, note?, slipAttachmentId? }` (slip: an `attachments` upload of kind `payout_slip` by this admin). Marks it paid by hand and closes the issue; not while the rail is still `processing` (409). Audited `payout.manual` |
 | POST | `/admin/payouts/:id/resolve` | `{ note }` (required, shown to the manager). Closes an open issue without paying again. Audited `payout.resolve` |
+| POST | `/admin/payouts/:id/email` | `{ to?: manager\|landowner, message }` (10–2000 chars; default `manager`). Emails them from Cropsify support in the admin's words; the payout does not change. A timeline event `emailed` and audit `payout.email` are written only after the mail server accepts it — else 502. 422 `to` when that person has no email. The panel offers only this and retry; `manual` / `resolve` remain in the API |
 
 ### Manager salary scale (admin)
 

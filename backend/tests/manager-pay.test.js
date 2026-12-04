@@ -145,6 +145,7 @@ describe('the admin salary scale', () => {
 
     await as(owner).put(`/api/v1/managers/assignments/${onScale.id}/salary`,
       { monthlySalaryPkr: 50000, reason: 'Runs the tubewell as well' });
+    await as(manager).post(`/api/v1/managers/assignments/${onScale.id}/salary-proposal/accept`);
     await publish(BANDS, 'back down');
     expect((await payOf(onScale.id)).body.data.salary).toMatchObject({ monthlyPkr: 50000, basis: 'landowner' });
   });
@@ -185,25 +186,83 @@ describe('what is earned', () => {
 });
 
 describe('salary changes', () => {
-  it('need a reason, take effect from today, and tell the manager', async () => {
+  const salaryUrl = (id) => `/api/v1/managers/assignments/${id}/salary`;
+  const proposalUrl = (id, action = '') => `/api/v1/managers/assignments/${id}/salary-proposal${action}`;
+
+  it('need a reason, wait for the manager, and apply from the day they accept', async () => {
     const a = (await assign({ monthlySalaryPkr: 30000 })).body.data.assignment;
-    const noReason = await as(owner).put(`/api/v1/managers/assignments/${a.id}/salary`, { monthlySalaryPkr: 40000 });
+    const noReason = await as(owner).put(salaryUrl(a.id), { monthlySalaryPkr: 40000 });
     expect(noReason.status).toBe(422);
     expect(noReason.body.errors[0].field).toBe('reason');
 
-    const res = await as(owner).put(`/api/v1/managers/assignments/${a.id}/salary`,
-      { monthlySalaryPkr: 40000, reason: 'Second crop this season' });
-    expect(res.status).toBe(200);
-    expect(res.body.data.rate.effective_from.slice(0, 10)).toBe(pay.karachiToday());
+    const res = await as(owner).put(salaryUrl(a.id), { monthlySalaryPkr: 40000, reason: 'Second crop this season' });
+    expect(res.status).toBe(202);
+    expect(res.body.data.proposal).toMatchObject({ monthlyPkr: 40000, status: 'pending' });
 
+    // Nothing changes yet; both sides see the offer.
+    const before = (await payOf(a.id)).body.data;
+    expect(before.salary.monthlyPkr).toBe(30000);
+    expect(before.salaryProposal).toMatchObject({ monthlyPkr: 40000, reason: 'Second crop this season' });
+    const mine = (await as(manager).get('/api/v1/managers/me/pay')).body.data.assignments.find((x) => x.assignment.id === a.id);
+    expect(mine.salaryProposal.monthlyPkr).toBe(40000);
     const feed = await as(manager).get('/api/v1/notifications');
-    expect(feed.body.data.notifications[0].type).toBe('salary_changed');
+    expect(feed.body.data.notifications[0].type).toBe('salary_change_proposed');
+
+    const accepted = await as(manager).post(proposalUrl(a.id, '/accept'));
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.data.rate.effective_from.slice(0, 10)).toBe(pay.karachiToday());
+
+    const after = (await payOf(a.id)).body.data;
+    expect(after.salary).toMatchObject({ monthlyPkr: 40000, basis: 'landowner', reason: 'Second crop this season' });
+    expect(after.salaryProposal).toBeNull();
+    expect(after.lastSalaryProposal.status).toBe('accepted');
+    const ownerFeed = await as(owner).get('/api/v1/notifications');
+    expect(ownerFeed.body.data.notifications[0].type).toBe('salary_change_accepted');
   });
 
-  it('cannot be made by the manager', async () => {
+  it('a declined change leaves the salary alone and tells the landowner why', async () => {
     const a = (await assign({ monthlySalaryPkr: 30000 })).body.data.assignment;
-    expect((await as(manager).put(`/api/v1/managers/assignments/${a.id}/salary`,
-      { monthlySalaryPkr: 90000, reason: 'I deserve more' })).status).toBe(403);
+    await as(owner).put(salaryUrl(a.id), { monthlySalaryPkr: 20000, reason: 'Smaller crop this year' });
+    const res = await as(manager).post(proposalUrl(a.id, '/decline'), { note: 'Same work as before' });
+    expect(res.status).toBe(200);
+
+    const after = (await payOf(a.id)).body.data;
+    expect(after.salary.monthlyPkr).toBe(30000);
+    expect(after.lastSalaryProposal).toMatchObject({ status: 'declined', responseNote: 'Same work as before' });
+    const ownerFeed = await as(owner).get('/api/v1/notifications');
+    expect(ownerFeed.body.data.notifications[0].type).toBe('salary_change_declined');
+    // Answered once: there is nothing left to accept.
+    expect((await as(manager).post(proposalUrl(a.id, '/accept'))).status).toBe(404);
+  });
+
+  it('a new proposal replaces a pending one, and the landowner may withdraw it', async () => {
+    const a = (await assign({ monthlySalaryPkr: 30000 })).body.data.assignment;
+    await as(owner).put(salaryUrl(a.id), { monthlySalaryPkr: 35000, reason: 'First offer' });
+    await as(owner).put(salaryUrl(a.id), { monthlySalaryPkr: 38000, reason: 'Better offer' });
+    expect((await payOf(a.id)).body.data.salaryProposal.monthlyPkr).toBe(38000);
+
+    expect((await as(owner).del(proposalUrl(a.id))).status).toBe(200);
+    expect((await payOf(a.id)).body.data.salaryProposal).toBeNull();
+    expect((await as(manager).post(proposalUrl(a.id, '/accept'))).status).toBe(404);
+    expect((await as(owner).del(proposalUrl(a.id))).status).toBe(404);
+  });
+
+  it('refuses a "change" to the salary already in force', async () => {
+    const a = (await assign({ monthlySalaryPkr: 30000 })).body.data.assignment;
+    const res = await as(owner).put(salaryUrl(a.id), { monthlySalaryPkr: 30000, reason: 'No change really' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors[0].field).toBe('monthlySalaryPkr');
+  });
+
+  it('is proposed only by the landowner and answered only by the manager', async () => {
+    const a = (await assign({ monthlySalaryPkr: 30000 })).body.data.assignment;
+    expect((await as(manager).put(salaryUrl(a.id), { monthlySalaryPkr: 90000, reason: 'I deserve more' })).status)
+      .toBe(403);
+    await as(owner).put(salaryUrl(a.id), { monthlySalaryPkr: 32000, reason: 'Small raise' });
+    expect((await as(owner).post(proposalUrl(a.id, '/accept'))).status).toBe(403);
+    expect((await as(stranger).post(proposalUrl(a.id, '/accept'))).status).toBe(403);
+    expect((await as(otherManager).post(proposalUrl(a.id, '/accept'))).status).toBe(404);
+    expect((await as(manager).del(proposalUrl(a.id))).status).toBe(403);
   });
 });
 

@@ -25,10 +25,10 @@ async function makeUser() {
   return rows[0];
 }
 
-/** Sign in from a "phone" and return its tokens. */
-async function signIn(u, deviceName) {
+/** Sign in from a "phone" and return its tokens. `deviceId` is the app's install id. */
+async function signIn(u, deviceName, deviceId) {
   const res = await request(app).post('/api/v1/auth/login')
-    .send({ identifier: u.email, password: PASSWORD, deviceName });
+    .send({ identifier: u.email, password: PASSWORD, deviceName, ...(deviceId && { deviceId }) });
   expect(res.status).toBe(200);
   return { access: res.body.data.accessToken, refresh: res.body.data.refreshToken };
 }
@@ -97,6 +97,74 @@ describe('the list of signed-in devices', () => {
     await signIn(other, 'Theirs');
     const list = (await as(mine).get('/api/v1/auth/sessions')).body.data.sessions;
     expect(list.map((s) => s.deviceName)).toEqual(['Mine']);
+  });
+});
+
+describe('signing in again on the same phone', () => {
+  const REDMI = 'Xiaomi Redmi Note 13 · Android 15';
+  const installA = 'a'.repeat(32);
+  const installB = 'b'.repeat(32);
+  const names = async (t) => (await as(t).get('/api/v1/auth/sessions')).body.data.sessions
+    .map((s) => s.deviceName);
+
+  it('lists the phone once, however many times it signs in', async () => {
+    await signIn(user, REDMI, installA);
+    await signIn(user, REDMI, installA);
+    await signIn(user, REDMI, installA);
+    const latest = await signIn(user, REDMI, installA);
+    expect(await names(latest)).toEqual([REDMI]);
+  });
+
+  it('the replaced sign-in is ended, and its push registration with it', async () => {
+    const old = await signIn(user, REDMI, installA);
+    await as(old).post('/api/v1/notifications/devices', { token: `fcm-old-${'z'.repeat(40)}`, platform: 'android' });
+    await signIn(user, REDMI, installA);
+    expect((await request(app).post('/api/v1/auth/refresh').send({ refreshToken: old.refresh })).status)
+      .toBe(401);
+    const { rows } = await pool.query('SELECT COUNT(*)::int c FROM device_tokens WHERE user_id = $1', [user.id]);
+    expect(rows[0].c).toBe(0);
+  });
+
+  it('is still one phone after a token refresh, and after an Android update renames it', async () => {
+    const phone = await signIn(user, REDMI, installA);
+    await request(app).post('/api/v1/auth/refresh').send({ refreshToken: phone.refresh });
+    const updated = await signIn(user, 'Xiaomi Redmi Note 13 · Android 16', installA);
+    expect(await names(updated)).toEqual(['Xiaomi Redmi Note 13 · Android 16']);
+  });
+
+  it('a reinstall (new install id, same model) replaces the old entry too', async () => {
+    await signIn(user, REDMI, installA);
+    const reinstalled = await signIn(user, REDMI, installB);
+    expect(await names(reinstalled)).toEqual([REDMI]);
+  });
+
+  it('keeps two different phones, and does not join phones by a generic name', async () => {
+    await signIn(user, 'Samsung Galaxy A51 · Android 13', installA);
+    await signIn(user, 'Android phone', 'c'.repeat(32));
+    const redmi = await signIn(user, REDMI, installB);
+    const other2 = await signIn(user, 'Android phone', 'd'.repeat(32));
+    expect((await names(other2)).sort()).toEqual(
+      ['Android phone', 'Android phone', 'Samsung Galaxy A51 · Android 13', REDMI].sort());
+    expect(redmi).toBeTruthy();
+  });
+
+  it('never touches another account on the same phone', async () => {
+    const theirs = await signIn(other, REDMI, installA);
+    await signIn(user, REDMI, installA);
+    expect(await names(theirs)).toEqual([REDMI]);
+  });
+
+  it('without an install id (web panel, older app) each sign-in stays its own', async () => {
+    await signIn(user, REDMI);
+    const second = await signIn(user, REDMI);
+    expect(await names(second)).toEqual([REDMI, REDMI]);
+  });
+
+  it('refuses a malformed install id', async () => {
+    const res = await request(app).post('/api/v1/auth/login')
+      .send({ identifier: user.email, password: PASSWORD, deviceName: REDMI, deviceId: 'bad id!' });
+    expect(res.status).toBe(422);
+    expect(res.body.errors).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'deviceId' })]));
   });
 });
 

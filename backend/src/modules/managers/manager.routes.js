@@ -26,7 +26,14 @@ router.get('/assignments',    v.parcelQueryValidator,       validate, controller
 router.get('/me/pay',          authorize('manager'),                                    controller.myPay);
 router.get('/salary-suggestion', authorize('landowner'), v.suggestionValidator, validate, controller.salarySuggestion);
 router.get('/assignments/:id/pay',  v.assignmentIdValidator, validate,                  controller.getPay);
+// A salary change is proposed by the landowner and answered by the manager.
 router.put('/assignments/:id/salary', authorize('landowner'), v.setSalaryValidator, validate, controller.setSalary);
+router.delete('/assignments/:id/salary-proposal', authorize('landowner'), v.assignmentIdValidator, validate,
+  controller.withdrawSalaryProposal);
+router.post('/assignments/:id/salary-proposal/accept', authorize('manager'), v.assignmentIdValidator, validate,
+  controller.acceptSalaryProposal);
+router.post('/assignments/:id/salary-proposal/decline', authorize('manager'), v.declineSalaryValidator, validate,
+  controller.declineSalaryProposal);
 router.post('/assignments/:id/payments', authorize('landowner'), v.paymentValidator, validate,
   controller.recordPayment);
 router.post('/assignments/:id/payments/:paymentId/void', authorize('landowner'), v.voidPaymentValidator,

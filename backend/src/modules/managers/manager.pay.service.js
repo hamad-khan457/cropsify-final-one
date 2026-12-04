@@ -4,8 +4,10 @@
  * The rules, all enforced here and none trusted from a client:
  *   - The salary of a new assignment is the admin scale's band for the parcel's
  *     *measured* area (PostGIS), unless the landowner states one.
- *   - The landowner may change it; the change takes effect from today and keeps
- *     its reason. Earlier days stay at the salary that was in force then.
+ *   - The landowner may propose a change, with a reason; it takes effect only
+ *     when the manager accepts, from that day. Earlier days stay at the salary
+ *     that was in force then. (A new scale still moves scale-following salaries
+ *     directly — that is the admin's published policy.)
  *   - Earned, paid and owed are computed on every read (manager.pay.repository).
  *   - A payment may not exceed what is owed, and a recorded payment is voided
  *     with a reason, never deleted.
@@ -216,8 +218,9 @@ async function loadOwned(userId, assignmentId, client, opts) {
 }
 
 async function payView(a, { forOwner }) {
-  const [rates, payments, bal] = await Promise.all([
+  const [rates, payments, bal, pending, lastClosed] = await Promise.all([
     repo.listRates(a.id), repo.listPayments(a.id), repo.balance(a.id),
+    repo.pendingProposal(a.id), repo.lastClosedProposal(a.id),
   ]);
   const current = rates[0] || null;
   const extras = await transfers().payExtras(a);
@@ -232,6 +235,10 @@ async function payView(a, { forOwner }) {
       monthlyPkr: Number(current.monthly_salary_pkr), basis: current.basis,
       effectiveFrom: current.effective_from, reason: current.reason,
     },
+    // A salary change the landowner proposed and the manager has not answered.
+    salaryProposal: a.is_active ? presentProposal(pending) : null,
+    // The last one answered or withdrawn, so "declined" is not silent.
+    lastSalaryProposal: presentProposal(lastClosed),
     // What the scale would pay now — the landowner's reference when adjusting.
     suggested: forOwner ? await scaleSalaryFor(a.area_acres) : undefined,
     earnedPkr: bal.earned,
@@ -283,33 +290,115 @@ const round = (n) => Math.round(n * 100) / 100;
 // Writes (landowner)
 // ---------------------------------------------------------------------------
 
-/** Change the salary from today, with a reason — or put it back on the scale. */
-async function setSalary(userId, assignmentId, { monthlySalaryPkr, reason, followScale = false }) {
-  const rate = await transaction(async (client) => {
+/**
+ * Propose a new salary, with a reason — or a return to the scale. Nothing
+ * changes until the manager accepts; the new salary then applies from the day
+ * they accept. A new proposal replaces one still pending.
+ */
+async function proposeSalary(userId, assignmentId, { monthlySalaryPkr, reason, followScale = false }) {
+  const proposal = await transaction(async (client) => {
     const a = await loadOwned(userId, assignmentId, client, { lock: true });
     if (!a.is_active) throw httpError(409, 'This manager no longer manages the parcel');
+    let draft;
     if (followScale) {
       const fromScale = await scaleSalaryFor(a.area_acres, client);
       if (!fromScale) throw invalid('followScale', 'The scale has no salary for this parcel (no measured area, or no scale published)');
-      return repo.insertRate(client, {
-        assignmentId: a.id, monthlySalaryPkr: fromScale.monthlySalaryPkr, basis: 'scale',
-        areaAcres: fromScale.areaAcres, scaleId: fromScale.scaleId, setBy: userId,
-        reason: reason || 'Returned to the salary scale',
-      });
+      draft = {
+        monthlySalaryPkr: fromScale.monthlySalaryPkr, basis: 'scale', areaAcres: fromScale.areaAcres,
+        scaleId: fromScale.scaleId, reason: reason || 'Returned to the salary scale',
+      };
+    } else {
+      draft = {
+        monthlySalaryPkr: Math.round(Number(monthlySalaryPkr) * 100) / 100, basis: 'landowner',
+        areaAcres: a.area_acres, reason,
+      };
     }
-    return repo.insertRate(client, {
-      assignmentId: a.id, monthlySalaryPkr: Number(monthlySalaryPkr), basis: 'landowner',
-      areaAcres: a.area_acres, setBy: userId, reason,
-    });
+    const current = (await repo.listRates(a.id, client))[0];
+    if (current && Number(current.monthly_salary_pkr) === draft.monthlySalaryPkr && current.basis === draft.basis) {
+      throw invalid(followScale ? 'followScale' : 'monthlySalaryPkr', `That is already their salary (${pkr(draft.monthlySalaryPkr)}).`);
+    }
+    const open = await repo.pendingProposal(a.id, client, { lock: true });
+    if (open) await repo.closeProposal(client, open.id, { status: 'withdrawn', responseNote: 'Replaced by a new proposal' });
+    return repo.insertProposal(client, { ...draft, assignmentId: a.id, proposedBy: userId });
   });
 
   const a = await repo.assignmentForPay(assignmentId);
-  await notifications.notify(a.manager_id, 'salary_changed', {
-    title: `Your salary for ${a.parcel_name} is now ${pkr(rate.monthly_salary_pkr)} a month`,
-    body: rate.reason ? `From today. ${rate.reason}` : 'From today.',
+  await notifications.notify(a.manager_id, 'salary_change_proposed', {
+    title: `New salary offered for ${a.parcel_name}: ${pkr(proposal.monthly_salary_pkr)} a month`,
+    body: `${proposal.reason ? `${proposal.reason}. ` : ''}Open My pay to accept or decline it.`,
     entityType: 'parcel', entityId: a.parcel_id,
   });
-  return rate;
+  return presentProposal(proposal);
+}
+
+/** The landowner takes back a proposal the manager has not answered yet. */
+async function withdrawSalaryProposal(userId, assignmentId) {
+  const closed = await transaction(async (client) => {
+    const a = await loadOwned(userId, assignmentId, client, { lock: true });
+    const open = await repo.pendingProposal(a.id, client, { lock: true });
+    if (!open) throw httpError(404, 'There is no salary change waiting for an answer');
+    return repo.closeProposal(client, open.id, { status: 'withdrawn' });
+  });
+  const a = await repo.assignmentForPay(assignmentId);
+  await notifications.notify(a.manager_id, 'salary_change_withdrawn', {
+    title: `The salary offer for ${a.parcel_name} was withdrawn`,
+    body: 'Your salary stays as it was.',
+    entityType: 'parcel', entityId: a.parcel_id,
+  });
+  return presentProposal(closed);
+}
+
+/** The manager of the assignment, or an error (403 for its landowner, 404 for anyone else). */
+async function loadManaged(userId, assignmentId, client, opts) {
+  const a = await repo.assignmentForPay(assignmentId, client, opts);
+  if (!a || (a.owner_id !== userId && a.manager_id !== userId)) throw notFound();
+  if (a.manager_id !== userId) throw httpError(403, 'Only the manager can answer a salary offer');
+  return a;
+}
+
+/**
+ * The manager answers the pending proposal. Accepting writes the rate, in
+ * force from today; declining leaves the salary as it was.
+ */
+async function answerSalaryProposal(userId, assignmentId, { accept, note }) {
+  const result = await transaction(async (client) => {
+    const a = await loadManaged(userId, assignmentId, client, { lock: true });
+    if (!a.is_active) throw httpError(409, 'You no longer manage this parcel');
+    const open = await repo.pendingProposal(a.id, client, { lock: true });
+    if (!open) throw httpError(404, 'There is no salary offer waiting for you');
+    let rate = null;
+    if (accept) {
+      rate = await repo.insertRate(client, {
+        assignmentId: a.id, monthlySalaryPkr: Number(open.monthly_salary_pkr), basis: open.basis,
+        areaAcres: open.area_acres, scaleId: open.scale_id, setBy: open.proposed_by,
+        reason: open.reason || (open.basis === 'scale' ? 'Returned to the salary scale' : 'Agreed salary change'),
+      });
+    }
+    const closed = await repo.closeProposal(client, open.id, {
+      status: accept ? 'accepted' : 'declined', responseNote: note ? String(note).trim() || null : null,
+      rateId: rate?.id,
+    });
+    return { a, closed, rate };
+  });
+
+  const { a, closed } = result;
+  await notifications.notify(a.owner_id, accept ? 'salary_change_accepted' : 'salary_change_declined', {
+    title: accept
+      ? `${a.manager_name} accepted ${pkr(closed.monthly_salary_pkr)} a month for ${a.parcel_name}`
+      : `${a.manager_name} declined the salary change for ${a.parcel_name}`,
+    body: accept ? 'The new salary applies from today.'
+      : closed.response_note ? `"${closed.response_note}" — the salary stays as it was.` : 'The salary stays as it was.',
+    entityType: 'parcel', entityId: a.parcel_id,
+  });
+  return { proposal: presentProposal(closed), rate: result.rate };
+}
+
+function presentProposal(p) {
+  if (!p) return null;
+  return {
+    id: p.id, monthlyPkr: Number(p.monthly_salary_pkr), basis: p.basis, reason: p.reason,
+    status: p.status, createdAt: p.created_at, respondedAt: p.responded_at, responseNote: p.response_note,
+  };
 }
 
 /** A receipt must be the landowner's own upload, of the salary-receipt kind. */
@@ -464,7 +553,7 @@ function managerCanSeeReceipt(userId, attachmentId) {
 module.exports = {
   validateBands, bandFor, getScale, publishScale, suggestion,
   startSalary, assertSettled,
-  getPay, myPay, setSalary, recordPayment, voidPayment, revokeIfSettled, settle,
+  getPay, myPay, proposeSalary, withdrawSalaryProposal, answerSalaryProposal, recordPayment, voidPayment, revokeIfSettled, settle,
   managerCanSeeReceipt, karachiToday,
   assertOwner, lockOwnedAssignment, owedSalary, recordTransferPayment, revokeAssignment,
 };

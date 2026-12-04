@@ -42,6 +42,9 @@ so `users.email` stays unique and meaningful.
 **`refresh_tokens`** — one row per refresh token, grouped into **sessions** (migration 027): `session_id`,
 `session_started_at`, `last_used_at`, `device_name`, `location`, `location_source` ('gps' | 'ip') are copied
 forward on every rotation, so one sign-in on one phone stays one entry in Security & devices.
+`device_id` (migration 066) is the app's install id, also copied forward: a new sign-in with it revokes the
+same user's live sessions with that id or the same (non-generic) `device_name`, so signing in again on one
+phone replaces its entry instead of adding one.
 `device_tokens.session_id` ties a phone's push registration to its session. Plus `token_hash unique` (SHA-256, never the token), `device_info`, `ip_address`,
 `is_revoked`, `expires_at`. Refresh tokens carry a `jti` so two sign-ins in the same second cannot
 produce byte-identical JWTs and collide on the unique hash.
@@ -127,6 +130,12 @@ salary change is a new rate row per assignment (`basis` `scale`, with the area a
 never stored — computed from the rates and the assignment dates on every read, like worker wages.
 `manager_invitations.monthly_salary_pkr` carries an offered salary to acceptance; `attachments.kind` gains
 `salary_receipt` (readable by the uploader and the manager it was paid to).
+
+**`manager_salary_proposals`** (migration 065) — a landowner's salary change waits for the manager.
+`status` `pending` → `accepted` (writes the rate row from that day, linked by `rate_id`), `declined` (with an
+optional `response_note`) or `withdrawn` (by the landowner, or replaced by a newer proposal). A partial
+unique index allows one `pending` row per assignment. The first salary at assignment/invitation and a new
+admin scale still write rates directly.
 
 **`payout_accounts`, `manager_transfers`, `manager_transfer_events`** (migration 062) — paying a manager
 through Cropsify (sandbox). `payout_accounts`: the manager's wallet / Raast ID / IBAN, `account_number`

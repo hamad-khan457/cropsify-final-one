@@ -8,6 +8,8 @@
  *             a transaction reference is required, a slip photo optional
  *   resolve   close the issue without paying: checked with the rail that it
  *             did arrive, or handled outside the app (a refund)
+ *   email     write to the manager or the landowner about it — "add your
+ *             payout details", "check your number" — without changing it
  *
  * Each is written to the admin audit log and the transfer's own timeline, and
  * tells the manager and the landowner.
@@ -16,6 +18,8 @@ const repo = require('./payouts.repository');
 const accounts = require('./payout.accounts.service');
 const transfers = require('./transfers.service');
 const notifications = require('../notifications/notification.service');
+// The module, not destructured, so the tests can stand in for the mail server.
+const mailer = require('../../utils/email.utils');
 const auditRepo = require('../admin/admin.audit.repository');
 const { transaction, query } = require('../../config/database');
 
@@ -90,6 +94,8 @@ function actionsFor(t) {
     manual: collected && (['failed', 'on_hold', 'queued'].includes(t.payout_status)
       || (delivered && openIssue && t.issue === 'not_received')),
     resolve: openIssue,
+    // Writing to someone never changes the payout, so it is always open.
+    email: true,
   };
 }
 
@@ -190,8 +196,45 @@ async function resolve(admin, id, { note }) {
   return detail(id);
 }
 
+const RECIPIENTS = { manager: 'manager', landowner: 'landowner' };
+
+/**
+ * Email the manager (or the landowner) about this payout, in the admin's own
+ * words. Nothing about the payout changes; the email is written to its
+ * timeline and to the audit log, and only once the mail server took it.
+ */
+async function email(admin, id, { to = 'manager', message }) {
+  const text = `${message || ''}`.trim();
+  if (text.length < 10) throw invalid('message', 'Write the message to send (at least 10 characters)');
+  const role = RECIPIENTS[to];
+  if (!role) throw invalid('to', 'Send it to the manager or the landowner');
+
+  const t = await repo.findView(id);
+  if (!t) throw notFound();
+  const { rows: [person] } = await query(
+    'SELECT full_name, email FROM users WHERE id = $1', [role === 'manager' ? t.manager_id : t.owner_id]);
+  if (!person?.email) throw invalid('to', `The ${role} has no email address on their account`);
+
+  try {
+    await mailer.sendPayoutIssueEmail(person.email, {
+      name: person.full_name, ref: t.ref, amountPkr: t.amount_pkr, message: text,
+    });
+  } catch (err) {
+    console.error('[payouts] issue email failed:', err.message);
+    throw httpError(502, 'The email could not be sent — check the mail server settings and try again',
+      { expose: true });
+  }
+
+  await transaction(async (client) => {
+    await repo.addEvent(client, t.id, { actor: 'admin', actorId: admin.sub, event: 'emailed',
+      message: `Support emailed the ${role}`, detail: { to: role } });
+    await audit(client, admin, 'payout.email', t, text.slice(0, 500), { to: role });
+  });
+  return detail(id);
+}
+
 function slipVisibleTo(attachmentId, userId) {
   return repo.slipVisibleTo(attachmentId, userId);
 }
 
-module.exports = { VIEWS, list, detail, retry, payManually, resolve, slipVisibleTo };
+module.exports = { VIEWS, list, detail, retry, payManually, resolve, email, slipVisibleTo };

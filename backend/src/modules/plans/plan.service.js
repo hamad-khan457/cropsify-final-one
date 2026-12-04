@@ -53,6 +53,31 @@ async function fetchCropDetail(cropId) {
 }
 
 /**
+ * The crop's own season steps for this province (agro service), or null.
+ *
+ * Null is the normal answer for most crops — no guide transcribed yet (the service
+ * says 404) — and the generator then uses its generic schedule. Best effort like
+ * fetchCropDetail: a slow or failed service costs the crop-specific steps, never
+ * the plan. A 404 does not count against the circuit breaker.
+ */
+async function fetchActivityTemplate(cropId, province, waterRegime) {
+  if (!province) return null;
+  try {
+    const { data } = await agroRequest('GET', `/crops/${encodeURIComponent(cropId)}/activities`,
+      { token: recommendToken(), query: { province, water_regime: waterRegime } });
+    return data || null;
+  } catch (err) {
+    if (err.statusCode !== 404) {
+      console.error('[plans] could not fetch activity template', cropId, province, err.message);
+    }
+    return null;
+  }
+}
+
+/** Rainwater-only parcels are barani: an irrigated guide would schedule waterings they cannot give. */
+const waterRegimeOf = (parcel) => (parcel.irrigation === 'rainwater' ? 'rainfed' : 'irrigated');
+
+/**
  * One plan activity as a task, through the tasks module, so the assignment rules,
  * the lifecycle log and the notification behave exactly as for a task the
  * landowner typed out.
@@ -123,8 +148,13 @@ async function createFromRecommendation({ recommendation, cropId, userId, parcel
       .find((r) => r.crop_id === cropId);
     if (!choice) return null;
 
-    const crop = await fetchCropDetail(cropId);
+    const province = choice.calendar?.province || recommendation.result?.resolution?.province || null;
+    const [crop, template] = await Promise.all([
+      fetchCropDetail(cropId),
+      fetchActivityTemplate(cropId, province, waterRegimeOf(parcel)),
+    ]);
     const generated = generatePlan(choice, crop, {
+      template,
       areaAcres: parcel.area_acres === null || parcel.area_acres === undefined
         ? null : Number(parcel.area_acres),
     });

@@ -220,6 +220,40 @@ async function sendSupportReplyEmail(to, details) {
   await transporter.sendMail({ from: FROM, to, subject, html, text });
 }
 
+/**
+ * Support writes to a manager or landowner about a payout that is stuck — no
+ * payout account yet, a payout that failed, money that did not arrive. The
+ * message is the admin's own words, so it is escaped.
+ */
+function buildPayoutIssueEmail({ name, ref, amountPkr, message }) {
+  const who = name ? name.split(' ')[0] : 'there';
+  const amount = `Rs ${Number(amountPkr || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  return {
+    subject: `Cropsify — about your ${amount} payment (${ref})`,
+    html: `
+      <p>Hello ${escapeHtml(who)},</p>
+      <p>This is Cropsify support, about the payment <strong>${escapeHtml(ref)}</strong> of <strong>${escapeHtml(amount)}</strong>:</p>
+      <blockquote style="border-left:3px solid #2f5d3a;margin:12px 0;padding:4px 12px;color:#333;white-space:pre-wrap;">${escapeHtml(message)}</blockquote>
+      <p>You can see the payment in the Cropsify app. To reach us, reply to this email or open Menu → Help &amp; support.</p>
+      <p style="color:#666;font-size:12px;">Cropsify support</p>
+    `,
+    text: [
+      `Hello ${who},`,
+      '',
+      `This is Cropsify support, about the payment ${ref} of ${amount}:`,
+      '',
+      message,
+      '',
+      'You can see the payment in the Cropsify app. To reach us, reply to this email or open Menu → Help & support.',
+    ].join('\n'),
+  };
+}
+
+async function sendPayoutIssueEmail(to, details) {
+  const { subject, html, text } = buildPayoutIssueEmail(details);
+  await transporter.sendMail({ from: FROM, to, subject, html, text });
+}
+
 /** The code that proves the user can read the address they are moving to. */
 async function sendEmailChangeOtpEmail(to, otp, name) {
   const expiresMinutes = parseInt(process.env.OTP_EXPIRES_MINUTES || '3', 10);
@@ -376,6 +410,7 @@ module.exports = {
   buildAccountStatusEmail, sendAccountStatusEmail,
   sendEmailChangeOtpEmail, sendEmailChangedNotice,
   buildSupportReplyEmail, sendSupportReplyEmail,
+  buildPayoutIssueEmail, sendPayoutIssueEmail,
   sendOtpEmail, sendPasswordResetEmail, sendPasswordResetOtpEmail, sendManagerInviteEmail,
   buildManagerInviteEmail, buildDigestEmail, sendDigestEmail, escapeHtml,
 };

@@ -424,6 +424,8 @@ async function report(parcelIds, { parcelId, from, to } = {}) {
     `SELECT COUNT(*)::int AS total,
             COUNT(*) FILTER (WHERE status = 'approved')::int AS approved,
             COUNT(*) FILTER (WHERE status = 'cancelled')::int AS cancelled,
+            -- Finished by the manager, waiting for the landowner's review.
+            COUNT(*) FILTER (WHERE status IN ('done','pending_review'))::int AS in_review,
             COUNT(*) FILTER (WHERE due_at < NOW()
                              AND status IN ('pending','in_progress','needs_redo'))::int AS overdue,
             COUNT(*) FILTER (WHERE escalated_at IS NOT NULL)::int AS escalated,

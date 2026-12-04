@@ -44,6 +44,11 @@ const TYPES = {
   manager_unassigned:   { severity: 'routine' },
   salary_paid:          { severity: 'routine' },
   salary_changed:       { severity: 'routine' },
+  // A landowner's salary change waits for the manager's answer.
+  salary_change_proposed: { severity: 'routine' },
+  salary_change_withdrawn:{ severity: 'routine' },
+  salary_change_accepted: { severity: 'routine' },
+  salary_change_declined: { severity: 'routine' },
   // Paying a manager through Cropsify (payouts module)
   payout_collected:     { severity: 'routine' },
   payout_incoming:      { severity: 'routine' },

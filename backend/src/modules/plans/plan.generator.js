@@ -78,6 +78,49 @@ function sowingWindow(calendar, today) {
 }
 
 /**
+ * The calendar as this module reads it: flat `sowing_start_month`, … fields.
+ *
+ * The agro service sends a calendar entry nested — `sowing: { start: { month,
+ * fortnight }, end, label }` — and that is what a recommendation snapshot holds.
+ * Reading only the flat form meant every real plan fell through to NO_CALENDAR
+ * and started from today, ignoring the PMD sowing window. Both shapes are read;
+ * a flat one (older snapshots, tests) passes through unchanged.
+ */
+function normaliseCalendar(calendar) {
+  if (!calendar || typeof calendar !== 'object') return null;
+  if (calendar.sowing_start_month) return calendar;
+  const { sowing, harvest } = calendar;
+  if (!sowing?.start?.month || !sowing?.end?.month) return calendar;
+  return {
+    ...calendar,
+    sowing_start_month: sowing.start.month,
+    sowing_start_fortnight: sowing.start.fortnight || 1,
+    sowing_end_month: sowing.end.month,
+    sowing_end_fortnight: sowing.end.fortnight || 2,
+    sowing_label: sowing.label,
+    ...(harvest?.start?.month ? {
+      harvest_start_month: harvest.start.month,
+      harvest_start_fortnight: harvest.start.fortnight || 1,
+      harvest_end_month: harvest.end?.month,
+      harvest_end_fortnight: harvest.end?.fortnight || 2,
+      harvest_label: harvest.label,
+    } : {}),
+  };
+}
+
+/**
+ * A crop template worth following: the agro service's shape, with at least one
+ * step. Anything else — a missing template, or an error body — is ignored and the
+ * generic schedule is used.
+ */
+function usableTemplate(template) {
+  return Boolean(template && Array.isArray(template.activities) && template.activities.length
+    && Number(template.reference_season_days) > 0
+    && template.activities.every((a) => a && typeof a.activity_type === 'string'
+      && typeof a.title === 'string' && Number.isFinite(Number(a.day))));
+}
+
+/**
  * Choose the sowing date.
  *
  * Inside the window, today. Before it, the day it opens. After it — which can
@@ -166,16 +209,20 @@ function stageFor(boundaries, day) {
  *
  * @param {object} recommendation one entry from the stored result.recommendations
  * @param {object} crop           stage_days / water_requirement_mm for that crop
- * @param {object} options        { areaAcres, today }
+ * @param {object} options        { areaAcres, today, template }
+ *   template: the crop's own season steps for this province from the agro service
+ *   (GET /crops/:id/activities). Followed in place of the generic schedule when it
+ *   has steps; null, or anything without them, keeps the generic one.
  * @returns {{sowingDate, harvestDate, totalDays, activities, warnings, generatedFrom}}
  */
-function generatePlan(recommendation, crop = {}, { areaAcres = null, today = new Date() } = {}) {
+function generatePlan(recommendation, crop = {},
+  { areaAcres = null, today = new Date(), template = null } = {}) {
   // Normalise to UTC midnight: a plan is a sequence of dates, and carrying a time
   // of day through the arithmetic makes activities drift across a day boundary.
   const start = new Date(Date.UTC(
     today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
 
-  const calendar = recommendation.calendar || null;
+  const calendar = normaliseCalendar(recommendation.calendar);
   const { sowingDate, warnings: dateWarnings } = chooseSowingDate(calendar, start);
 
   const totalDays = typical(
@@ -195,10 +242,93 @@ function generatePlan(recommendation, crop = {}, { areaAcres = null, today = new
       dayOffset: day,
       stage: activity.stage || stageFor(boundaries, day),
       scheduledDate: iso(addDays(sowingDate, day)),
+      seq: activities.length,
     });
   };
 
   const perAcre = areaAcres ? ` across ${areaAcres} acres` : '';
+  const waterMm = typical(recommendation.water_requirement_mm ?? crop.water_requirement_mm, null)
+    ?? (recommendation.water_requirement_mm?.max ?? 400);
+
+  const guide = usableTemplate(template) ? template : null;
+  let count;
+  if (guide) {
+    count = templateActivities(add, guide, { seasonDays, calendar, areaAcres });
+  } else {
+    count = genericActivities(add, { recommendation, calendar, boundaries, seasonDays, waterMm, perAcre });
+  }
+
+  // Ordered by date. A guide's steps keep their written order within a day (urea
+  // after the irrigation it goes with); the generic schedule puts sowing ahead of
+  // the fertiliser that shares its day.
+  const ORDER = { sowing: 0, fertilisation: 1, irrigation: 2, weeding: 3,
+                  pest_control: 4, harvest: 5 };
+  activities.sort((a, b) => (a.dayOffset - b.dayOffset)
+    || (guide ? a.seq - b.seq : (ORDER[a.activityType] - ORDER[b.activityType])));
+  activities.forEach((a, i) => { a.sortOrder = i; delete a.seq; });
+
+  return {
+    sowingDate: iso(sowingDate),
+    harvestDate: iso(addDays(sowingDate, seasonDays)),
+    totalDays: seasonDays,
+    activities,
+    warnings,
+    generatedFrom: {
+      cropId: recommendation.crop_id,
+      season: recommendation.season,
+      calendar,
+      stageBoundaries: boundaries,
+      waterRequirementMm: waterMm,
+      irrigations: count,
+      areaAcres,
+      // Which schedule the activities came from, so a plan can always say why it
+      // asks for what it asks for.
+      schedule: guide ? 'crop_guide' : 'generic',
+      template: guide ? { id: guide.id, title: guide.title, source: guide.source,
+                          confidence: guide.confidence } : null,
+    },
+  };
+}
+
+/**
+ * The crop guide's steps. 'sowing'-anchored days are kept as written; 'season'
+ * ones scale with this plan's season length, because booting or the milk stage
+ * comes later in a longer season while crown-root irrigation does not.
+ *
+ * @returns {number} how many irrigations the guide schedules
+ */
+function templateActivities(add, guide, { seasonDays, calendar, areaAcres }) {
+  const scale = seasonDays / Number(guide.reference_season_days);
+  for (const step of guide.activities) {
+    const day = step.anchor === 'season' ? Number(step.day) * scale : Number(step.day);
+    const extra = [];
+    if (step.activity_type === 'sowing') {
+      if (calendar?.sowing_label) extra.push(`Recommended window: ${calendar.sowing_label}.`);
+      if (areaAcres) extra.push(`Sow across ${areaAcres} acres.`);
+    }
+    if (step.activity_type === 'harvest' && calendar?.harvest_label) {
+      extra.push(`Expected window: ${calendar.harvest_label}.`);
+    }
+    // A step the guide marks low-confidence says so where the farmer reads it.
+    const caveat = step.confidence === 'low' ? 'General advice, not from the department guide. ' : '';
+    add(day, {
+      activityType: step.activity_type,
+      title: step.title,
+      details: [`${caveat}${step.details}`, ...extra, step.source ? `Source: ${step.source}.` : '']
+        .filter(Boolean).join(' '),
+      stage: step.stage,
+    });
+  }
+  return guide.activities.filter((a) => a.activity_type === 'irrigation').length;
+}
+
+/**
+ * The schedule for a crop with no guide yet: the same pattern for every crop,
+ * stretched to its stage lengths.
+ *
+ * @returns {number} how many regular irrigations it schedules
+ */
+function genericActivities(add, { recommendation, calendar, boundaries, seasonDays, waterMm, perAcre }) {
 
   // ── Sowing ────────────────────────────────────────────────────────────────
   add(0, {
@@ -227,8 +357,6 @@ function generatePlan(recommendation, crop = {}, { areaAcres = null, today = new
   });
 
   // ── Irrigation ────────────────────────────────────────────────────────────
-  const waterMm = typical(recommendation.water_requirement_mm ?? crop.water_requirement_mm, null)
-    ?? (recommendation.water_requirement_mm?.max ?? 400);
   const count = Math.min(MAX_IRRIGATIONS,
     Math.max(MIN_IRRIGATIONS, Math.round(waterMm / MM_PER_IRRIGATION)));
 
@@ -288,32 +416,10 @@ function generatePlan(recommendation, crop = {}, { areaAcres = null, today = new
     stage: 'late_season',
   });
 
-  // Ordered by date, with sowing ahead of the fertiliser that shares its day.
-  const ORDER = { sowing: 0, fertilisation: 1, irrigation: 2, weeding: 3,
-                  pest_control: 4, harvest: 5 };
-  activities.sort((a, b) => (a.dayOffset - b.dayOffset)
-    || (ORDER[a.activityType] - ORDER[b.activityType]));
-  activities.forEach((a, i) => { a.sortOrder = i; });
-
-  return {
-    sowingDate: iso(sowingDate),
-    harvestDate: iso(addDays(sowingDate, seasonDays)),
-    totalDays: seasonDays,
-    activities,
-    warnings,
-    generatedFrom: {
-      cropId: recommendation.crop_id,
-      season: recommendation.season,
-      calendar,
-      stageBoundaries: boundaries,
-      waterRequirementMm: waterMm,
-      irrigations: count,
-      areaAcres,
-    },
-  };
+  return count;
 }
 
 module.exports = {
-  generatePlan, sowingWindow, chooseSowingDate, stageBoundaries,
+  generatePlan, sowingWindow, chooseSowingDate, stageBoundaries, normaliseCalendar,
   STAGES, MM_PER_IRRIGATION, DRY_DOWN_DAYS,
 };

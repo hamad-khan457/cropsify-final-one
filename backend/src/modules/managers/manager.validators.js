@@ -51,6 +51,12 @@ const setSalaryValidator = [
     .trim().isLength({ min: 3, max: 500 }).withMessage('Say why the salary is changing'),
 ];
 
+const declineSalaryValidator = [
+  param('id').isUUID().withMessage('A valid assignment id is required'),
+  body('note').optional({ nullable: true }).trim().isLength({ max: 500 })
+    .withMessage('Keep the note under 500 characters'),
+];
+
 const paymentFields = [
   body('paidOn').optional({ nullable: true }).isISO8601({ strict: true })
     .withMessage('paidOn must be a date (YYYY-MM-DD)'),
@@ -146,6 +152,6 @@ module.exports = {
   inviteValidator, acceptInviteValidator,
   profileValidator, rateValidator,
   parcelQueryValidator, optionalParcelQueryValidator,
-  setSalaryValidator, paymentValidator, settleValidator, voidPaymentValidator, suggestionValidator,
+  setSalaryValidator, declineSalaryValidator, paymentValidator, settleValidator, voidPaymentValidator, suggestionValidator,
   PERMISSION_LEVELS, PAYMENT_METHODS,
 };

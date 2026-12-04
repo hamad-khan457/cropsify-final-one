@@ -220,6 +220,98 @@ describe('the generator — the season it lays out', () => {
   });
 });
 
+describe('the generator — the calendar as the agro service sends it', () => {
+  // The recommendation snapshot holds the calendar nested, not flat. Reading only
+  // the flat form put NO_CALENDAR on every real plan and started it from today.
+  const NESTED = {
+    crop_id: 'wheat', province: 'Punjab', season: 'rabi',
+    sowing: { start: { month: 11, fortnight: 1 }, end: { month: 12, fortnight: 2 },
+              label: '1–30 November' },
+    harvest: { start: { month: 4, fortnight: 1 }, end: { month: 5, fortnight: 1 }, label: 'April' },
+  };
+
+  it('reads the nested calendar and waits for the sowing window', () => {
+    const p = generatePlan({ ...WHEAT_RECOMMENDATION, calendar: NESTED }, WHEAT_CROP,
+      { today: new Date(Date.UTC(2026, 8, 10)) });
+    expect(p.warnings.map((w) => w.code)).not.toContain('NO_CALENDAR');
+    expect(p.sowingDate).toBe('2026-11-01');
+    expect(p.activities[0].details).toMatch(/1–30 November/);
+  });
+});
+
+describe('the generator — following a crop guide', () => {
+  // A cut-down template in the agro service's shape (GET /crops/:id/activities).
+  const GUIDE = {
+    id: 'wheat-punjab-irrigated', crop_id: 'wheat', province: 'Punjab', water_regime: 'irrigated',
+    title: 'Irrigated wheat - Punjab', reference_season_days: 150,
+    source: 'Punjab Agriculture Department', confidence: 'medium',
+    activities: [
+      { activity_type: 'sowing', day: 0, anchor: 'sowing', stage: 'initial',
+        title: 'Sow wheat (40 kg seed per acre)', details: 'Treat the seed first.',
+        source: 'Department plan', confidence: 'high' },
+      { activity_type: 'irrigation', day: 22, anchor: 'sowing', stage: 'initial',
+        title: '1st irrigation - crown-root stage', details: '20-25 days after sowing.',
+        source: 'Department advisory', confidence: 'high' },
+      { activity_type: 'fertilisation', day: 22, anchor: 'sowing', stage: 'initial',
+        title: 'Second half of the urea, with the 1st irrigation', details: 'Broadcast on moist soil.',
+        source: 'Dawn (2004)', confidence: 'medium' },
+      { activity_type: 'pest_control', day: 75, anchor: 'season', stage: 'mid_season',
+        title: 'Check for yellow rust and aphids', details: 'Walk the field.',
+        source: 'General extension practice', confidence: 'low' },
+      { activity_type: 'irrigation', day: 90, anchor: 'season', stage: 'mid_season',
+        title: '3rd irrigation - boot stage', details: 'Ear swelling.',
+        source: 'Dawn (2006)', confidence: 'medium' },
+      { activity_type: 'harvest', day: 150, anchor: 'season', stage: 'late_season',
+        title: 'Harvest wheat', details: 'Grain moisture about 16-17%.',
+        source: 'Dawn (2004)', confidence: 'medium' },
+    ],
+  };
+  const today = new Date(Date.UTC(2026, 10, 1));
+
+  it('lays out the guide’s own steps instead of the generic pattern', () => {
+    const p = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { template: GUIDE, today, areaAcres: 10 });
+    expect(p.activities.map((a) => a.title)).toEqual(GUIDE.activities.map((a) => a.title));
+    expect(p.activities.some((a) => a.title === 'Watering-in after sowing')).toBe(false);
+    expect(p.generatedFrom.schedule).toBe('crop_guide');
+    expect(p.generatedFrom.template).toMatchObject({ id: 'wheat-punjab-irrigated' });
+    expect(p.generatedFrom.irrigations).toBe(2);
+  });
+
+  it('keeps urea after the irrigation it goes with on the same day', () => {
+    const day22 = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { template: GUIDE, today })
+      .activities.filter((a) => a.dayOffset === 22).map((a) => a.activityType);
+    expect(day22).toEqual(['irrigation', 'fertilisation']);
+  });
+
+  it('fixes sowing-anchored days and scales season-anchored ones with the season', () => {
+    // A 120-day season: crown root stays at day 22, the boot irrigation moves to 72.
+    const short = { ...WHEAT_CROP, stage_days: {
+      initial: { typical: 16 }, development: { typical: 24 },
+      mid_season: { typical: 48 }, late_season: { typical: 32 } } };
+    const p = generatePlan(WHEAT_RECOMMENDATION, short, { template: GUIDE, today });
+    const day = (title) => p.activities.find((a) => a.title.startsWith(title)).dayOffset;
+    expect(p.totalDays).toBe(120);
+    expect(day('1st irrigation')).toBe(22);
+    expect(day('3rd irrigation')).toBe(72);
+    expect(day('Harvest')).toBe(120);
+  });
+
+  it('names the source of every step and flags general advice', () => {
+    const p = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { template: GUIDE, today });
+    expect(p.activities.every((a) => /Source: /.test(a.details))).toBe(true);
+    const rust = p.activities.find((a) => a.title.startsWith('Check for yellow rust'));
+    expect(rust.details).toMatch(/^General advice, not from the department guide\./);
+  });
+
+  it('ignores a template with no steps and keeps the generic schedule', () => {
+    for (const template of [null, WHEAT_CROP, { ...GUIDE, activities: [] }]) {
+      const p = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { template, today });
+      expect(p.generatedFrom.schedule).toBe('generic');
+      expect(p.activities.some((a) => a.title === 'Watering-in after sowing')).toBe(true);
+    }
+  });
+});
+
 describe('plans over the API', () => {
   it('returns the plan with its activities', async () => {
     const { plan } = await seedPlan();

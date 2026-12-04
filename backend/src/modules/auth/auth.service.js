@@ -246,7 +246,7 @@ async function resendOtpByEmail(email, otpType = 'email_verification') {
 
 // ─── Login ────────────────────────────────────────────────────────────────────
 
-async function login({ identifier, password, deviceInfo, ipAddress, deviceName }) {
+async function login({ identifier, password, deviceInfo, ipAddress, deviceName, deviceId }) {
   // Accept email or phone
   const isEmail = identifier.includes('@');
   const user = isEmail
@@ -349,7 +349,7 @@ async function login({ identifier, password, deviceInfo, ipAddress, deviceName }
   // Catches a worker record made for this phone after the account was created.
   await require('../workers/worker.service').linkWorkerAccount(user);
 
-  const tokens = await startSession(user, { deviceName, deviceInfo, ipAddress });
+  const tokens = await startSession(user, { deviceName, deviceInfo, ipAddress, deviceId });
 
   return {
     user: {
@@ -407,6 +407,7 @@ async function refreshTokens(rawRefreshToken) {
     sessionStartedAt: stored.session_started_at,
     deviceInfo: stored.device_info,
     deviceName: stored.device_name,
+    deviceId: stored.device_id,
     ipAddress: stored.ip_address,
     location: stored.location,
     locationSource: stored.location_source,
@@ -453,8 +454,27 @@ const notificationsService = () => require('../notifications/notification.servic
  * The phone sends its model as `deviceName`. Its approximate location starts
  * as a guess from the public IP, looked up in the background so the sign-in
  * never waits on it; the phone replaces it with a GPS city when it can.
+ *
+ * The app also sends `deviceId`, a random id made once per install. Signing in
+ * again on the same phone then replaces the account's older sessions on it —
+ * same id, or same model name (a reinstall makes a new id) — so the phone is
+ * listed once however often it signs in. Without an id (the web panel, older
+ * app builds) every sign-in is its own session, as before.
  */
-async function startSession(user, { deviceName = null, deviceInfo = null, ipAddress = null } = {}) {
+async function startSession(user, {
+  deviceName = null, deviceInfo = null, ipAddress = null, deviceId = null,
+} = {}) {
+  const id = cleanDeviceId(deviceId);
+  if (id) {
+    const name = cleanDeviceName(deviceName);
+    const replaced = await repo.revokeSessionsOnDevice(
+      user.id, id, name && !GENERIC_DEVICE_NAMES.has(name) ? name : null,
+    );
+    if (replaced.length) {
+      await notificationsService().removeDevicesForSessions(replaced);
+      forgetSessions(replaced);
+    }
+  }
   const sessionId = crypto.randomUUID();
   const tokens = buildTokenPair(user, sessionId);
   await repo.storeRefreshToken({
@@ -464,6 +484,7 @@ async function startSession(user, { deviceName = null, deviceInfo = null, ipAddr
     sessionId,
     deviceInfo,
     deviceName: cleanDeviceName(deviceName) || deviceFromUserAgent(deviceInfo),
+    deviceId: id,
     ipAddress,
   });
 
@@ -473,6 +494,13 @@ async function startSession(user, { deviceName = null, deviceInfo = null, ipAddr
       .catch(() => {});
   }
   return tokens;
+}
+
+/** The app's fallbacks when it cannot read the model: too common to mean one phone. */
+const GENERIC_DEVICE_NAMES = new Set(['Android phone', 'iPhone', 'Browser', 'Cropsify app', 'Unknown device']);
+
+function cleanDeviceId(id) {
+  return typeof id === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(id) ? id : null;
 }
 
 function cleanDeviceName(name) {

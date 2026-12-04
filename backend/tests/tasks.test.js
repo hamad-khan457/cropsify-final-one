@@ -462,15 +462,17 @@ describe('listing and reports', () => {
     const id = await taskAwaitingReview();
     await as(owner).post(`/api/v1/tasks/${id}/approve`, {});
     await newTask({ title: 'Still open' });
+    await taskAwaitingReview({ title: 'Waiting for the landowner' });
 
     const res = await as(owner).get(`/api/v1/tasks/reports?parcelId=${parcelId}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.total).toBe(2);
+    expect(res.body.data.total).toBe(3);
     expect(res.body.data.approved).toBe(1);
-    expect(res.body.data.completionRate).toBe(50);
+    expect(res.body.data.inReview).toBe(1);
+    expect(res.body.data.completionRate).toBe(33);
     expect(res.body.data.avgHoursToApprove).not.toBeNull();
     // Who raised the work (FE-9), and no "delayed type" from titles that never recur.
-    expect(res.body.data.bySource).toEqual([expect.objectContaining({ source: 'landowner', total: 2 })]);
+    expect(res.body.data.bySource).toEqual([expect.objectContaining({ source: 'landowner', total: 3 })]);
     expect(res.body.data.mostDelayed).toEqual([]);
   });
 

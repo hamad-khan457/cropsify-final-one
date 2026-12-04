@@ -743,9 +743,10 @@ async function report(userId, filters) {
   const stats = await repo.report(parcelIds, filters);
   if (!stats) return { total: 0, mostDelayed: [], bySource: [] };
 
-  const { mostDelayed, bySource, ...totals } = stats;
+  const { mostDelayed, bySource, in_review: inReview, ...totals } = stats;
   return {
     ...totals,
+    inReview,
     completionRate: totals.total ? Math.round((totals.approved / totals.total) * 100) : null,
     avgHoursToApprove: totals.avg_hours_to_approve === null
       ? null : Number(totals.avg_hours_to_approve),

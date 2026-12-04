@@ -107,6 +107,60 @@ async function listRates(assignmentId, client = pool) {
 }
 
 // ---------------------------------------------------------------------------
+// Salary proposals — a landowner's change, waiting for the manager's answer
+// ---------------------------------------------------------------------------
+
+const PROPOSAL_COLUMNS = `id, assignment_id, monthly_salary_pkr, basis, area_acres, scale_id, reason,
+       status, proposed_by, created_at, responded_at, response_note, rate_id`;
+
+/** The one pending proposal on an assignment, if any. `lock` takes a row lock. */
+async function pendingProposal(assignmentId, client = pool, { lock = false } = {}) {
+  const { rows } = await client.query(
+    `SELECT ${PROPOSAL_COLUMNS} FROM manager_salary_proposals
+     WHERE assignment_id = $1 AND status = 'pending'
+     ${lock ? 'FOR UPDATE' : ''}`,
+    [assignmentId],
+  );
+  return rows[0] || null;
+}
+
+/** The most recent proposal that was answered or withdrawn — "declined yesterday" on the screen. */
+async function lastClosedProposal(assignmentId, client = pool) {
+  const { rows } = await client.query(
+    `SELECT ${PROPOSAL_COLUMNS} FROM manager_salary_proposals
+     WHERE assignment_id = $1 AND status <> 'pending'
+     ORDER BY COALESCE(responded_at, created_at) DESC LIMIT 1`,
+    [assignmentId],
+  );
+  return rows[0] || null;
+}
+
+async function insertProposal(client, { assignmentId, monthlySalaryPkr, basis, areaAcres, scaleId,
+                                        reason, proposedBy }) {
+  const { rows } = await client.query(
+    `INSERT INTO manager_salary_proposals
+       (assignment_id, monthly_salary_pkr, basis, area_acres, scale_id, reason, proposed_by)
+     VALUES ($1,$2,$3,$4,$5,$6,$7)
+     RETURNING ${PROPOSAL_COLUMNS}`,
+    [assignmentId, monthlySalaryPkr, basis, areaAcres ?? null, scaleId ?? null, reason ?? null,
+     proposedBy ?? null],
+  );
+  return rows[0];
+}
+
+/** Close a pending proposal: accepted (with the rate it wrote), declined or withdrawn. */
+async function closeProposal(client, proposalId, { status, responseNote, rateId }) {
+  const { rows } = await client.query(
+    `UPDATE manager_salary_proposals
+     SET status = $2, responded_at = NOW(), response_note = $3, rate_id = $4
+     WHERE id = $1 AND status = 'pending'
+     RETURNING ${PROPOSAL_COLUMNS}`,
+    [proposalId, status, responseNote ?? null, rateId ?? null],
+  );
+  return rows[0] || null;
+}
+
+// ---------------------------------------------------------------------------
 // Assignment context
 // ---------------------------------------------------------------------------
 
@@ -263,6 +317,7 @@ async function receiptBelongsToManager(attachmentId, managerId) {
 module.exports = {
   currentScale, listScales, insertScale, scaleFollowingAssignments,
   insertRate, listRates,
+  pendingProposal, lastClosedProposal, insertProposal, closeProposal,
   assignmentForPay, assignmentsOfManager,
   earnedByMonth, paidTotal, balance,
   insertPayment, listPayments, findPayment, voidPayment, revoke,

@@ -106,9 +106,10 @@ const adminDetail = wrap(async (req, res) => success(res, await admin.detail(req
 const adminRetry = wrap(async (req, res) => success(res, await admin.retry(req.user, req.params.id, req.body), 'Payout retried'));
 const adminManual = wrap(async (req, res) => success(res, await admin.payManually(req.user, req.params.id, req.body), 'Recorded as paid by hand'));
 const adminResolve = wrap(async (req, res) => success(res, await admin.resolve(req.user, req.params.id, req.body), 'Issue closed'));
+const adminEmail = wrap(async (req, res) => success(res, await admin.email(req.user, req.params.id, req.body), 'Email sent'));
 
 module.exports = {
   checkout, refresh, getOne, cancel, getAccount, saveAccount, verifyAccount, received, notReceived,
   returnPage: returnPage(false), cancelPage: returnPage(true),
-  adminList, adminDetail, adminRetry, adminManual, adminResolve,
+  adminList, adminDetail, adminRetry, adminManual, adminResolve, adminEmail,
 };

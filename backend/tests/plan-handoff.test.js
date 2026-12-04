@@ -109,6 +109,12 @@ beforeAll(async () => {
   stub = http.createServer((req, res) => {
     req.resume();
     req.on('end', () => {
+      // No crop guide in this stub: the plan uses the generic schedule.
+      if (req.url.includes('/activities')) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ detail: 'no activity template' }));
+        return;
+      }
       const payload = req.url.startsWith('/api/v1/crops/') ? WHEAT_CROP : RESULT;
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(payload));

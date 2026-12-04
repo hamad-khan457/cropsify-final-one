@@ -1,12 +1,12 @@
 const { query } = require('../../config/database');
 
-/** Every action the table accepts — mirrors admin_audit_log_action_check (migrations 039, 045–048, 061). */
+/** Every action the table accepts — mirrors admin_audit_log_action_check (migrations 039, 045–048, 061, 062, 067). */
 const ACTIONS = [
   'user.deactivate', 'user.activate', 'user.recovery', 'plan.grant', 'plan.revoke', 'salary_scale.publish',
   'moderation.dismiss', 'moderation.warn', 'moderation.hide', 'moderation.uphold', 'moderation.overturn',
   'setting.update', 'announcement.publish', 'announcement.end',
   'export.download', 'report_schedule.create', 'report_schedule.disable',
-  'payout.retry', 'payout.manual', 'payout.resolve',
+  'payout.retry', 'payout.manual', 'payout.resolve', 'payout.email',
 ];
 
 /**

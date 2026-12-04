@@ -5,6 +5,11 @@ const { body, param } = require('express-validator');
 const deviceNameField = body('deviceName').optional({ nullable: true }).isString().trim()
   .isLength({ max: 120 }).withMessage('deviceName is too long');
 
+// A random id the app makes once per install, so signing in again on the same
+// phone replaces its old session instead of listing the phone twice. Optional.
+const deviceIdField = body('deviceId').optional({ nullable: true }).isString()
+  .matches(/^[A-Za-z0-9_-]{16,64}$/).withMessage('deviceId is not valid');
+
 
 const VALID_ROLES  = ['landowner', 'manager', 'worker'];
 const CNIC_REGEX   = /^\d{5}-\d{7}-\d{1}$/;
@@ -61,6 +66,7 @@ const registerValidator = [
 // Flutter sends { email, otp, otpType? }
 const verifyOtpValidator = [
   deviceNameField,
+  deviceIdField,
   body('email').trim().notEmpty().withMessage('Email is required')
     .isEmail().withMessage('Invalid email format').normalizeEmail(),
 
@@ -84,6 +90,7 @@ const resendOtpValidator = [
 // Flutter sends { email, password } — also accept { identifier, password }
 const loginValidator = [
   deviceNameField,
+  deviceIdField,
   body('identifier').optional().trim().customSanitizer(normalizeIdentifier),
   body('email').optional().trim().customSanitizer(normalizeIdentifier),
 

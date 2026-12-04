@@ -16,6 +16,7 @@ const { hashPassword } = require('../src/utils/hash.utils');
 const safepay = require('../src/modules/billing/safepay.provider');
 const transfers = require('../src/modules/payouts/transfers.service');
 const accounts = require('../src/modules/payouts/payout.accounts.service');
+const mailer = require('../src/utils/email.utils');
 
 process.env.PAYOUT_SANDBOX_SECONDS = '0';
 
@@ -376,6 +377,74 @@ describe('issues and the admin', () => {
     await runJob();
     await runJob();
     expect((await row(transfer.id)).payout_status).toBe('sent');
+  });
+
+  it('the admin emails the manager about a missing payout account; the payout is unchanged', async () => {
+    const assignmentId = await assignBackdated(5);
+    const { transfer } = await startPaying(assignmentId);
+    expect((await landownerPays(transfer.id)).status).toBe('needs_account');
+    const sent = jest.spyOn(mailer, 'sendPayoutIssueEmail').mockResolvedValue();
+    try {
+      const d = await as(admin).get(`/api/v1/admin/payouts/${transfer.id}`);
+      expect(d.body.data.actions.email).toBe(true);
+
+      const message = 'Please add your Easypaisa number under Payout details so we can send your salary.';
+      const res = await as(admin).post(`/api/v1/admin/payouts/${transfer.id}/email`, { message });
+      expect(res.status).toBe(200);
+      expect(sent).toHaveBeenCalledTimes(1);
+      expect(sent).toHaveBeenCalledWith(manager.email, expect.objectContaining({
+        name: manager.full_name, ref: transfer.ref, message,
+      }));
+      expect(res.body.data.transfer.status).toBe('needs_account');
+      expect(res.body.data.events.map((e) => e.event)).toContain('emailed');
+      const audit = await pool.query(
+        "SELECT reason, detail FROM admin_audit_log WHERE target_id = $1 AND action = 'payout.email'", [transfer.id]);
+      expect(audit.rows).toHaveLength(1);
+      expect(audit.rows[0]).toMatchObject({ reason: message, detail: expect.objectContaining({ to: 'manager' }) });
+
+      // The landowner can be written to as well.
+      expect((await as(admin).post(`/api/v1/admin/payouts/${transfer.id}/email`,
+        { to: 'landowner', message: 'Your payment is safe with Cropsify until the manager adds an account.' })).status).toBe(200);
+      expect(sent).toHaveBeenLastCalledWith(owner.email, expect.anything());
+
+      // A message too short, a stranger recipient, a non-admin: refused, nothing sent.
+      expect((await as(admin).post(`/api/v1/admin/payouts/${transfer.id}/email`, { message: 'hi' })).status).toBe(422);
+      expect((await as(admin).post(`/api/v1/admin/payouts/${transfer.id}/email`,
+        { to: 'worker', message: 'A message long enough to send.' })).status).toBe(422);
+      expect((await as(owner).post(`/api/v1/admin/payouts/${transfer.id}/email`,
+        { message: 'A message long enough to send.' })).status).toBe(403);
+      expect(sent).toHaveBeenCalledTimes(2);
+    } finally {
+      sent.mockRestore();
+    }
+  });
+
+  it('when the mail server refuses, the admin is told and nothing is recorded as sent', async () => {
+    const assignmentId = await assignBackdated(5);
+    const { transfer } = await startPaying(assignmentId);
+    await landownerPays(transfer.id);
+    const sent = jest.spyOn(mailer, 'sendPayoutIssueEmail').mockRejectedValue(new Error('connect ECONNREFUSED'));
+    try {
+      const res = await as(admin).post(`/api/v1/admin/payouts/${transfer.id}/email`,
+        { message: 'Please add your payout details in the app.' });
+      expect(res.status).toBe(502);
+      expect(res.body.message).toMatch(/could not be sent/);
+      const ev = await pool.query(
+        "SELECT 1 FROM manager_transfer_events WHERE transfer_id = $1 AND event = 'emailed'", [transfer.id]);
+      expect(ev.rows).toHaveLength(0);
+    } finally {
+      sent.mockRestore();
+    }
+  });
+
+  it("the email is the admin's words, escaped, with the payment named", () => {
+    const e = mailer.buildPayoutIssueEmail({
+      name: 'Ali Raza', ref: 'M2026120412000012345', amountPkr: '30000.00', message: 'Add <b>your</b> number',
+    });
+    expect(e.subject).toBe('Cropsify — about your Rs 30,000 payment (M2026120412000012345)');
+    expect(e.html).toContain('Hello Ali,');
+    expect(e.html).toContain('Add &lt;b&gt;your&lt;/b&gt; number');
+    expect(e.text).toContain('Add <b>your</b> number');
   });
 
   it('"not received" opens an issue the admin can close', async () => {

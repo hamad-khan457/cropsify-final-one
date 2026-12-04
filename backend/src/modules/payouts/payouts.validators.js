@@ -58,7 +58,14 @@ const adminResolveValidator = [
     .withMessage('Say how this was resolved — the manager and landowner see it'),
 ];
 
+const adminEmailValidator = [
+  ...transferIdValidator,
+  body('to').optional().isIn(['manager', 'landowner']).withMessage('Send it to the manager or the landowner'),
+  body('message').isString().trim().isLength({ min: 10, max: 2000 })
+    .withMessage('Write the message to send (10 to 2000 characters)'),
+];
+
 module.exports = {
   transferIdValidator, checkoutValidator, accountValidator, verifyAccountValidator, notReceivedValidator,
-  adminListValidator, adminRetryValidator, adminManualValidator, adminResolveValidator,
+  adminListValidator, adminRetryValidator, adminManualValidator, adminResolveValidator, adminEmailValidator,
 };

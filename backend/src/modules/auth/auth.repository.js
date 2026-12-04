@@ -253,21 +253,22 @@ async function countOtpResends(userId, otpType) {
 async function storeRefreshToken({
   userId, tokenHash, deviceInfo = null, ipAddress = null, expiresAt,
   sessionId, sessionStartedAt = null, deviceName = null, location = null, locationSource = null,
+  deviceId = null,
 }) {
   await query(
     `INSERT INTO refresh_tokens
        (user_id, token_hash, device_info, ip_address, expires_at,
-        session_id, session_started_at, last_used_at, device_name, location, location_source)
-     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, NOW()), NOW(), $8, $9, $10)`,
+        session_id, session_started_at, last_used_at, device_name, location, location_source, device_id)
+     VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, NOW()), NOW(), $8, $9, $10, $11)`,
     [userId, tokenHash, deviceInfo, ipAddress, expiresAt,
-     sessionId, sessionStartedAt, deviceName, location, locationSource],
+     sessionId, sessionStartedAt, deviceName, location, locationSource, deviceId],
   );
 }
 
 async function findRefreshToken(tokenHash) {
   const { rows } = await query(
     `SELECT id, user_id, expires_at, is_revoked, session_id, session_started_at,
-            device_info, device_name, ip_address, location, location_source
+            device_info, device_name, ip_address, location, location_source, device_id
      FROM refresh_tokens
      WHERE token_hash = $1`,
     [tokenHash],
@@ -315,6 +316,23 @@ async function revokeSession(userId, sessionId) {
     [userId, sessionId],
   );
   return rowCount > 0;
+}
+
+/**
+ * End this account's earlier sessions on one phone, before it signs in again:
+ * those with the same install id, and, when a model name is given, those with
+ * that name (a reinstall makes a new id, and rows from before ids have none).
+ * Returns the sessions ended.
+ */
+async function revokeSessionsOnDevice(userId, deviceId, deviceName = null) {
+  const { rows } = await query(
+    `UPDATE refresh_tokens SET is_revoked = TRUE
+     WHERE user_id = $1 AND NOT is_revoked
+       AND (device_id = $2 OR ($3::text IS NOT NULL AND device_name = $3))
+     RETURNING session_id`,
+    [userId, deviceId, deviceName],
+  );
+  return [...new Set(rows.map((r) => r.session_id))];
 }
 
 /** Log out every device but one. Returns the sessions that were logged out. */
@@ -397,6 +415,7 @@ module.exports = {
   isSessionLive,
   revokeSession,
   revokeOtherSessions,
+  revokeSessionsOnDevice,
   liveSessionIds,
   setSessionLocation,
   upsertPendingRegistration,
