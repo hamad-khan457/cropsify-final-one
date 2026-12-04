@@ -136,6 +136,41 @@ def test_crop_cycle_projection(client):
         "initial", "development", "mid_season", "late_season"]
 
 
+def test_wheat_punjab_activity_template(client):
+    r = client.get(f"{API}/crops/wheat/activities", params={"province": "punjab"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["id"] == "wheat-punjab-irrigated"
+    acts = body["activities"]
+    # Sowing first, harvest last, and every step names where it came from.
+    assert acts[0]["activity_type"] == "sowing" and acts[-1]["activity_type"] == "harvest"
+    assert all(a["source"] and a["confidence"] in ("high", "medium", "low") for a in acts)
+    # Crown-root irrigation is fixed in days after sowing, not stretched with the season.
+    cri = next(a for a in acts if a["activity_type"] == "irrigation")
+    assert (cri["day"], cri["anchor"]) == (22, "sowing")
+    assert [a["day"] for a in acts] == sorted(a["day"] for a in acts)
+
+
+def test_activity_template_is_absent_not_invented(client):
+    # No guide transcribed for Sindh wheat yet, nor for rainfed Punjab wheat: 404,
+    # and the plan generator keeps its generic schedule.
+    assert client.get(f"{API}/crops/wheat/activities", params={"province": "Sindh"}).status_code == 404
+    assert client.get(f"{API}/crops/wheat/activities",
+                      params={"province": "Punjab", "water_regime": "rainfed"}).status_code == 404
+    assert client.get(f"{API}/crops/quinoa/activities", params={"province": "Punjab"}).status_code == 404
+
+
+def test_activity_template_file_matches_the_contract():
+    import json
+    from pathlib import Path
+
+    from app.models import ActivityTemplate
+    doc = json.loads((Path(__file__).resolve().parents[1] / "data" / "activity_templates.json")
+                     .read_text(encoding="utf-8"))
+    for tpl in doc["templates"]:
+        ActivityTemplate(**tpl)   # raises on a bad field
+
+
 def test_resolve_by_district(client):
     r = client.get(f"{API}/zones/resolve", params={"district": "Okara"})
     assert r.status_code == 200

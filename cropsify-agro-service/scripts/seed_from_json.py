@@ -42,10 +42,14 @@ DATASET_FILES = {
 
 GUARDED_TABLES = (t.dataset_meta, t.crops, t.crops_history, t.national_zones, t.punjab_zones,
                   t.districts, t.zone_districts, t.zone_crops, t.crop_calendar, t.kb_audit,
-                  t.rotation_rules)
+                  t.rotation_rules, t.activity_templates)
 
 # Loaded when present; not a provenance dataset (no dataset_meta row).
 ROTATION_RULES_FILE = "rotation_rules.json"
+# Loaded when present, like the rotation rules.
+ACTIVITY_TEMPLATES_FILE = "activity_templates.json"
+TEMPLATE_KEYS = {"id", "crop_id", "province", "water_regime", "title", "reference_season_days",
+                 "source", "confidence", "activities"}
 
 CROP_KEYS = {c.name for c in t.crops.columns}
 NATIONAL_KEYS = {c.name for c in t.national_zones.columns} | {"districts", "suitable_crops", "dominant_crops"}
@@ -183,11 +187,26 @@ def _rotation_rules(data_dir: Path, crop_ids: set[str]) -> list[dict]:
     return rules
 
 
+def _activity_templates(data_dir: Path, crop_ids: set[str]) -> list[dict]:
+    path = data_dir / ACTIVITY_TEMPLATES_FILE
+    if not path.exists():
+        return []
+    templates = json.loads(path.read_text(encoding="utf-8"))["templates"]
+    problems = _unknown_keys("activity template", templates, TEMPLATE_KEYS, "id")
+    unknown = sorted({tpl["crop_id"] for tpl in templates} - crop_ids)
+    if unknown:
+        problems.append(f"{ACTIVITY_TEMPLATES_FILE} names unknown crops: {', '.join(unknown)}")
+    if problems:
+        raise SeedRefused("; ".join(problems))
+    return [{k: tpl[k] for k in TEMPLATE_KEYS} for tpl in templates]
+
+
 def seed(data_dir: Path) -> dict[str, int]:
     docs = {name: json.loads((data_dir / file).read_text(encoding="utf-8"))
             for name, file in DATASET_FILES.items()}
     _check_documents(docs)
     rotation_rules = _rotation_rules(data_dir, {c["id"] for c in docs["crops"]["crops"]})
+    activity_templates = _activity_templates(data_dir, {c["id"] for c in docs["crops"]["crops"]})
 
     national = docs["zones_national"]["zones"]
     punjab = docs["zones_punjab"]["zones"]
@@ -218,6 +237,7 @@ def seed(data_dir: Path) -> dict[str, int]:
                        for pos, crop_id in enumerate(z["suitable_crops"])],
         t.crop_calendar: [_calendar_row(e) for e in docs["crop_calendar"]["entries"]],
         **({t.rotation_rules: rotation_rules} if rotation_rules else {}),
+        **({t.activity_templates: activity_templates} if activity_templates else {}),
     }
 
     with engine.begin() as conn:

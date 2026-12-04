@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -223,6 +223,33 @@ class CalendarEntry(BaseModel):
 class CalendarEntryEnriched(CalendarEntry):
     crop_name: str
     total_growing_period_days: int
+
+
+class TemplateActivity(BaseModel):
+    """One step of a crop's season (data/activity_templates.json)."""
+    activity_type: Literal["sowing", "fertilisation", "irrigation", "weeding", "pest_control", "harvest"]
+    day: int = Field(ge=0, description="Days from sowing.")
+    anchor: Literal["sowing", "season"] = Field(
+        description="'sowing': use `day` as written. 'season': scale it by the plan's season "
+                    "length / reference_season_days.")
+    stage: Literal["initial", "development", "mid_season", "late_season"]
+    title: str
+    details: str
+    source: str
+    confidence: Literal["high", "medium", "low"]
+
+
+class ActivityTemplate(BaseModel):
+    """A crop's season step by step, from provincial production-technology guidance."""
+    id: str
+    crop_id: str
+    province: str
+    water_regime: Literal["irrigated", "rainfed"]
+    title: str
+    reference_season_days: int = Field(gt=0)
+    source: str
+    confidence: Literal["high", "medium", "low"]
+    activities: list[TemplateActivity]
 
 
 # --------------------------------------------------------------------------- #

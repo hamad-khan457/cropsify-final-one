@@ -46,6 +46,7 @@ class Store:
     calendar: list[dict] = field(default_factory=list)
     meta: dict[str, Any] = field(default_factory=dict)
     rotation_rules: list[dict] = field(default_factory=list)
+    activity_templates: list[dict] = field(default_factory=list)
 
     # ---------------- lookups ----------------
 
@@ -93,6 +94,17 @@ class Store:
             out = [e for e in out if e["season"] == season]
         return out
 
+    def activity_template_for(self, crop_id: str, province: str | None,
+                              water_regime: str = "irrigated") -> dict | None:
+        """The crop's season steps for a province, or None - the caller then uses
+        its generic schedule. Province is matched without regard to case."""
+        if not province:
+            return None
+        wanted = province.strip().casefold()
+        return next((tpl for tpl in self.activity_templates
+                     if tpl["crop_id"] == crop_id and tpl["province"].casefold() == wanted
+                     and tpl["water_regime"] == water_regime), None)
+
     def suitability_for_zone(self, zone_id: str) -> list[dict]:
         return self._suitability_by_zone.get(zone_id, [])
 
@@ -105,6 +117,7 @@ class Store:
             "calendar_entries": len(self.calendar),
             "suitability_rows": len(self.suitability),
             "rotation_rules": len(self.rotation_rules),
+            "activity_templates": len(self.activity_templates),
         }
 
 
@@ -314,8 +327,16 @@ def _load(conn: Connection) -> Store:
     rotation_rules = [dict(r) for r in rows(select(t.rotation_rules).order_by(t.rotation_rules.c.id))
                       if r["previous_crop_id"] in crops and r["next_crop_id"] in crops]
 
+    # Like the rules: a retired crop's template stays stored but is not served.
+    activity_templates = [
+        {k: r[k] for k in ("id", "crop_id", "province", "water_regime", "title",
+                           "reference_season_days", "source", "confidence", "activities")}
+        for r in rows(select(t.activity_templates).order_by(t.activity_templates.c.id))
+        if r["crop_id"] in crops]
+
     return Store(
         rotation_rules=rotation_rules,
+        activity_templates=activity_templates,
         crops=crops,
         national_zones=national,
         punjab_zones=punjab,

@@ -6,7 +6,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.data_loader import Store, get_store
-from app.models import Crop, CropCycle, Season
+from app.models import ActivityTemplate, Crop, CropCycle, Season
 from app.services import calendar as cal
 
 router = APIRouter(prefix="/crops", tags=["crops"])
@@ -36,6 +36,24 @@ def get_crop(crop_id: str, store: Store = Depends(get_store)):
     if crop is None:
         raise HTTPException(404, f"unknown crop '{crop_id}'")
     return crop
+
+
+@router.get("/{crop_id}/activities", response_model=ActivityTemplate,
+            summary="The crop's season steps for a province (404 when there is none)")
+def crop_activities(
+    crop_id: str,
+    province: str = Query(..., min_length=1, description="Province name, e.g. Punjab."),
+    water_regime: str = Query("irrigated", pattern="^(irrigated|rainfed)$"),
+    store: Store = Depends(get_store),
+):
+    """404 is an answer, not a failure: no guide transcribed yet for this crop and
+    province, and the plan generator falls back to its generic schedule."""
+    if crop_id not in store.crops:
+        raise HTTPException(404, f"unknown crop '{crop_id}'")
+    tpl = store.activity_template_for(crop_id, province, water_regime)
+    if tpl is None:
+        raise HTTPException(404, f"no activity template for '{crop_id}' in {province} ({water_regime})")
+    return tpl
 
 
 @router.get("/{crop_id}/cycle", response_model=CropCycle,

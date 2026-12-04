@@ -318,3 +318,30 @@ rotation_rules = Table(
     CheckConstraint("verdict IN ('blocked', 'discouraged', 'beneficial')", name="verdict"),
     UniqueConstraint("previous_crop_id", "next_crop_id"),
 )
+
+# A crop's season, step by step, from provincial production-technology guidance
+# (data/activity_templates.json). The Node plan generator follows it in place of
+# its generic schedule; `activities` is a list of {activity_type, day, anchor,
+# stage, title, details, source, confidence} - see the dataset's meta.
+ACTIVITY_TYPES = ("sowing", "fertilisation", "irrigation", "weeding", "pest_control", "harvest")
+CONFIDENCE_LEVELS = ("high", "medium", "low")
+activity_templates = Table(
+    "activity_templates", metadata,
+    Column("id", Text, primary_key=True),
+    Column("crop_id", Text, ForeignKey("crops.id"), nullable=False),
+    Column("province", Text, nullable=False),
+    Column("water_regime", Text, nullable=False),
+    Column("title", Text, nullable=False),
+    Column("reference_season_days", Integer, nullable=False),
+    Column("source", Text, nullable=False),
+    Column("confidence", Text, nullable=False),
+    Column("activities", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("water_regime IN ('irrigated', 'rainfed')", name="water_regime"),
+    CheckConstraint("confidence IN ('high', 'medium', 'low')", name="confidence"),
+    CheckConstraint("reference_season_days > 0", name="reference_season_days"),
+    CheckConstraint("jsonb_typeof(activities) = 'array' AND jsonb_array_length(activities) > 0",
+                    name="activities_nonempty"),
+    UniqueConstraint("crop_id", "province", "water_regime"),
+)

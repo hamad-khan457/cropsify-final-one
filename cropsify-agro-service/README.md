@@ -245,6 +245,7 @@ Also `GET /api/v1/admin/calendar` (current calendar rows, flat, with ids), `GET 
 | `GET`  | `/api/v1/crops` | Crop reference data; `?season=`, `?category=`, `?max_duration_days=` |
 | `GET`  | `/api/v1/crops/{crop_id}` | One crop — FAO stages, Kc, rooting depth, water need, tolerances |
 | `GET`  | `/api/v1/crops/{crop_id}/cycle?sowing_date=` | FAO stages projected onto real dates |
+| `GET`  | `/api/v1/crops/{crop_id}/activities?province=&water_regime=` | The crop's season steps from provincial guidance (`data/activity_templates.json`); 404 when none is transcribed, and the plan uses its generic schedule |
 | `GET`  | `/api/v1/calendar` | Calendar entries; `?province=`, `?crop_id=`, `?season=` |
 | `GET`  | `/api/v1/calendar/month/{month}` | What to sow (or harvest) this month; `?province=`, `?phase=` |
 | `POST` | `/api/v1/recommend` | **The pipeline.** Parcel in, ranked and costed crops out (`RECOMMEND_SERVICE_TOKEN`) |

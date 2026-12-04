@@ -1,0 +1,148 @@
+{
+  "meta": {
+    "dataset": "activity_templates",
+    "version": "1.0.0",
+    "description": "Crop-specific season activities (what to do, when, how much) for the seasonal plan, transcribed from provincial production-technology guidance. A crop and province with no template here gets the generic schedule in backend/src/modules/plans/plan.generator.js.",
+    "day_convention": "`day` counts from sowing. anchor 'sowing': the day is used as written (crown-root irrigation is 20-25 days after sowing however long the season runs). anchor 'season': the day is scaled by plan season length / reference_season_days, for stages that move with the crop's duration.",
+    "primary_sources": [
+      "Punjab Agriculture Department - Wheat Production Plan 2025-26 (agripunjab.gov.pk), as quoted by Pakistan Era (pakera.pk, updated 1 Nov 2026): sowing windows, seed rates, seed treatment, fertiliser totals by soil fertility",
+      "agri.pk - 'Wheat first irrigation at CRI in Pakistan' (Oct 2026), citing Punjab Agriculture Department advisories: crown-root irrigation timing, paddy-field exception, urea at CRI, tillering irrigation",
+      "Dawn - 'Technologies for increasing wheat crop' (30 Oct 2006): three critical irrigations (crown root, boot, milk)",
+      "Dawn - 'Increasing wheat yield' (5 Apr 2004): fertiliser split (all phosphate and half nitrogen at sowing, rest with first irrigation), weed control within 4-6 weeks after first irrigation, harvest at 16-17% grain moisture"
+    ],
+    "confidence_levels": {
+      "high": "Stated by the Punjab Agriculture Department plan, or agreed by several Pakistani sources.",
+      "medium": "From a single Pakistani press or extension source, or a department total split by a published rule.",
+      "low": "General extension practice not yet checked against the department plan. Shown to the user as general advice."
+    },
+    "caveats": [
+      "The department's own pages could not be read directly (expired certificate); its figures are taken from a press article that quotes the 2025-26 plan. Replace with the plan's own text when it can be read.",
+      "Doses are for average irrigated soil; the weak- and fertile-soil figures are given in the text. A soil test overrides them.",
+      "Irrigated wheat only. Barani (rainfed) wheat has different doses and no irrigation schedule and still gets the generic plan."
+    ]
+  },
+  "templates": [
+    {
+      "id": "wheat-punjab-irrigated",
+      "crop_id": "wheat",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated wheat - Punjab",
+      "reference_season_days": 150,
+      "source": "Punjab Agriculture Department Wheat Production Plan 2025-26, with Pakistani extension sources",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow wheat (40 kg seed per acre)",
+          "details": "40 kg of seed per acre for timely sowing (1-20 November); 45 kg if sown 21-30 November, 50 kg in early December. Treat the seed first: thiophanate-methyl 2-2.5 g per kg of seed, or imidacloprid + tebuconazole 2 ml per kg, against smut and Karnal bunt.",
+          "source": "Punjab Agriculture Department Wheat Production Plan 2025-26",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Fertiliser at sowing: DAP, potash and half the urea",
+          "details": "All the phosphate and potash and half the nitrogen go in at sowing. Average irrigated soil, per acre: 1.5 bags DAP + 1 bag SOP or MOP + about 0.9 bag urea. Weak soil: 2 bags DAP + 1 bag urea. Fertile soil: 1.25 bags DAP + 0.75 bag urea. A soil test from the district laboratory overrides these.",
+          "source": "Totals: Punjab Agriculture Department Wheat Production Plan 2025-26. Split: Dawn (2004), agri.pk",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 22,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "1st irrigation - crown-root stage",
+          "details": "20-25 days after sowing. The most important watering of the season: every week of delay costs grain. If the field came out of rice, wait until about 30-40 days after sowing.",
+          "source": "Punjab Agriculture Department advisory (via agri.pk); Dawn (2006)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 22,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Second half of the urea, with the 1st irrigation",
+          "details": "Broadcast on moist soil after the crown-root irrigation. Average soil: about 0.9 bag urea per acre (weak soil 1 bag, fertile soil 0.75 bag).",
+          "source": "Dawn (2004); agri.pk",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Weed control after the 1st irrigation",
+          "details": "Within 4-6 weeks of sowing, once the soil is at the right moisture after the 1st irrigation. Spray the recommended herbicide in about 120 litres of water per acre.",
+          "source": "Dawn (2004)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 42,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "2nd irrigation - tillering",
+          "details": "35-45 days after sowing. Skip it if good rain fell in the past week.",
+          "source": "agri.pk",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 75,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Check for yellow rust and aphids",
+          "details": "Walk the field and look for yellow-orange stripes of rust on the leaves and aphid colonies on the leaves and stems. Photograph anything unusual for a diagnosis before spraying.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 90,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "3rd irrigation - boot stage",
+          "details": "When the ear is swelling inside the top leaf sheath. A critical stage: water stress now reduces the number of grains.",
+          "source": "Dawn (2006)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 100,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Second rust and aphid check, at heading",
+          "details": "Aphids build up on the ears as the weather warms. Check again before deciding on a spray.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 115,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "4th irrigation - milk stage",
+          "details": "While the grain is filling and still milky when pressed. Avoid watering in strong wind, which lodges the crop. No irrigation after this: the field has to dry before harvest.",
+          "source": "Dawn (2006)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 150,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest wheat",
+          "details": "Harvest when the grain is hard and its moisture is about 16-17%. Dry it to 9-10% before storage.",
+          "source": "Dawn (2004)",
+          "confidence": "medium"
+        }
+      ]
+    }
+  ]
+}
