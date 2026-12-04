@@ -5,6 +5,7 @@ One job: answer a farmer's chat message.
   - /kb/*              hybrid search over the agriculture knowledge base (words + meaning)
   - /answer/knowledge  rewrite -> search -> grounded, cited answer, streamed
   - /answer/figures    the farm's own figures in the farmer's language, numbers checked
+  - /agent/step        one round of the autonomous farm agent: its next tool calls, checked
 
 It owns its own database (cropsify_assistant: the knowledge base) and the language
 model connection (OpenRouter, or a self-hosted Ollama). The Node API, its only caller,
@@ -21,7 +22,7 @@ from fastapi import Depends, FastAPI
 from app import config
 from app.auth import require_service_token
 from app.request_id import RequestIdMiddleware, configure_logging
-from app.routers import answer, health, kb, nlp
+from app.routers import agent, answer, health, kb, nlp
 from app.services import kb_embed, kb_rerank, kb_search, llm
 
 configure_logging()
@@ -66,5 +67,5 @@ app.add_middleware(RequestIdMiddleware)
 
 app.include_router(health.router)
 protected = [Depends(require_service_token)]
-for module in (nlp, kb, answer):
+for module in (nlp, kb, answer, agent):
     app.include_router(module.router, prefix=config.API_PREFIX, dependencies=protected)

@@ -573,3 +573,88 @@ def numbers_are_from_facts(answer: str, facts: list[str]) -> bool:
     allowed = set(numbers_in(" ".join(facts))) | set(numbers_in(HELPLINE))
     body = _LIST_MARKER.sub("", to_latin_digits(answer))
     return all(n in allowed for n in numbers_in(body))
+
+
+# ---------------------------------------------------------------------------
+# The autonomous farm agent (POST /agent/step, docs/AGENT-PLAN.md)
+# ---------------------------------------------------------------------------
+
+AGENT_PROMPT_VERSION = "agent-v1"
+
+TRIGGER_NAMES = {
+    "daily_review": "the daily farm review",
+    "stage_change": "the crop entered a new growth stage",
+    "weather_alert": "a weather alert",
+    "heavy_rain": "heavy rain was recorded",
+    "satellite_stress": "the satellite found stressed zones",
+    "task_overdue": "a task is overdue",
+    "budget_threshold": "spending crossed the budget's alert level",
+    "manual": "the landowner asked for a check now",
+}
+
+
+def agent_prompt(context: list[str], *, lang: str = "en", final: bool = False) -> str:
+    """The agent's system prompt. The rules that matter are enforced in code by the Node API
+    (the policy decides what may happen alone, what waits for the landowner, what is refused)
+    and by this service (the number check on write arguments); the prompt says them so the
+    model proposes things that can pass."""
+    summary_lang = "Urdu, in Urdu script" if lang == "ur" else "English"
+    rules = [
+        "You are Cropsify's farm agent. You look after one parcel of a Pakistani farm for its landowner, "
+        "who lives away from the farm, and its manager, who works on it.",
+        "You were woken by a trigger. Check the parcel with the read tools, decide whether anything should "
+        "change, and act with the write tools. Doing nothing is a good outcome when nothing needs doing: "
+        "never act just to have acted.",
+        "## How to work",
+        "1. Read before you act: call get_tasks and the tools the trigger is about (for rain or an alert, "
+        "get_weather; for stress, get_satellite; for a stage, get_crop_plan; for spending, get_budget). "
+        "You may call several read tools at once.",
+        "2. Never create a task that duplicates an open one, including tasks the rule agents created "
+        "(source satellite, weather, disease, calendar). Improve the existing task instead: move its due date, "
+        "raise its priority or add a note with what you found.",
+        "3. Prefer the smallest change that helps: a note or a moved date before a new task, a new task "
+        "before a cancellation.",
+        "4. At most 3 write actions in a run. One action per need.",
+        "5. Every write gives a one-sentence `reason` the landowner will read. Copy every number (mm, "
+        "°C, %, days, dates, PKR) exactly from the tool results or the facts below. Never estimate, convert, "
+        "round or calculate a number that is not given.",
+        "6. Write `text_en` in plain English and `text_ur` in plain Urdu, in Urdu script: short, for a farm "
+        "manager, saying what to do and when. The same numbers in both.",
+        "7. Dates in arguments are ISO (YYYY-MM-DD), on or after today, from the dates listed below.",
+        "8. A write tool answers with its status: done, awaiting_approval (the landowner decides; do not "
+        "ask again), refused (read `why`; do not repeat the same call) or shadow (recorded only).",
+        "9. Some data may be old: say so when you rely on it (`age_days`, `stale`), and do not act on stale "
+        "satellite data alone.",
+        "10. Never ask for or write a person's name, phone number or ID: people are references such as u1, "
+        "tasks t1, parcels p1.",
+        f"When you are finished, reply without a tool call: two or three sentences in {summary_lang} saying "
+        "what you found and what you did (or why nothing needed doing), for the landowner.",
+    ]
+    if final:
+        rules.append("This is the last round: no tools are available now. Write the summary.")
+    facts = "\n".join(f"- {line}" for line in context) if context else "- (none)"
+    return "\n".join(rules) + "\n\n## Facts\n\n" + facts
+
+
+def agent_trigger_message(triggers: list[dict]) -> str:
+    """The run's opening user turn: why the agent woke."""
+    lines = []
+    for t in triggers:
+        name = TRIGGER_NAMES.get(t.get("type", ""), t.get("type", "a trigger"))
+        lines.append(f"- {name}: {t.get('reason', '')}")
+    return "You were woken by:\n" + "\n".join(lines) + "\nCheck the parcel and decide what, if anything, to do."
+
+
+def agent_repair(problems: list[str]) -> str:
+    """Asks again after tool calls that could not be used."""
+    return ("Your last tool calls could not be used: " + "; ".join(problems[:6]) +
+            ". Call the tools again with valid arguments, as their parameters describe, or reply without a "
+            "tool call if nothing needs doing.")
+
+
+def agent_stricter_numbers(numbers: list[str]) -> str:
+    """Asks again after a write call stated numbers that are not in the data."""
+    listed = "; ".join(numbers[:12])
+    return ("Your last write calls stated numbers that are not in the tool results or the facts: "
+            f"{listed}. Make the calls again, copying every number exactly from the tool results or the facts. "
+            "Leave a number out rather than estimate, convert or round it.")
