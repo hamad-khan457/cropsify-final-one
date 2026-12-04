@@ -342,3 +342,117 @@ def test_the_finish_reason_is_kept_and_a_cut_off_answer_is_logged(mock, caplog):
     mock.on("openrouter", lambda r: httpx.Response(200, content=sse(
         "Done.", tail={"choices": [{"delta": {}, "finish_reason": "stop"}]})))
     assert llm.chat(HI).finish_reason == "stop"
+
+
+# ---------------------------------------------------------------------------
+# Tool calling (the farm agent, purpose "agent")
+# ---------------------------------------------------------------------------
+
+TOOLS = [{"type": "function", "function": {"name": "get_tasks", "description": "the parcel's tasks",
+                                           "parameters": {"type": "object", "properties": {}}}}]
+
+
+def tool_sse(*deltas: dict, finish: str = "tool_calls") -> bytes:
+    events = [{"choices": [{"delta": {"tool_calls": d}}]} for d in deltas]
+    events.append({"choices": [{"delta": {}, "finish_reason": finish}]})
+    return ("".join(f"data: {json.dumps(e)}\n\n" for e in events) + "data: [DONE]\n\n").encode()
+
+
+def tool_reply(*deltas: dict):
+    return lambda r: httpx.Response(200, content=tool_sse(*deltas), headers={"content-type": "text/event-stream"})
+
+
+@pytest.fixture()
+def agent_chain(mock, monkeypatch):
+    monkeypatch.setattr(config, "ASSISTANT_AGENT_CHAIN", f"{GEMINI},{GROQ}")
+    return mock
+
+
+def test_tools_and_tool_choice_are_sent_only_when_given(agent_chain):
+    agent_chain.on("gemini", ["ok"])
+    llm.chat(HI, purpose="agent", tools=TOOLS, tool_choice="auto")
+    body = agent_chain.body()
+    assert body["tools"] == TOOLS and body["tool_choice"] == "auto"
+    assert agent_chain.hosts == [host_of("gemini")]
+    llm.chat(HI, purpose="agent")
+    assert "tools" not in agent_chain.body(1) and "tool_choice" not in agent_chain.body(1)
+
+
+def test_split_tool_call_pieces_are_joined_by_index(agent_chain):
+    agent_chain.on("gemini", tool_reply(
+        [{"index": 0, "id": "c1", "type": "function", "function": {"name": "get_tasks", "arguments": ""}}],
+        [{"index": 0, "function": {"arguments": '{"parcel"'}}],
+        [{"index": 1, "id": "c2", "function": {"name": "get_weather", "arguments": '{"parcel": "p1"}'}}],
+        [{"index": 0, "function": {"arguments": ': "p1"}'}}],
+    ))
+    out = llm.chat(HI, purpose="agent", tools=TOOLS)
+    assert out.finish_reason == "tool_calls" and out.text == ""
+    assert [(c["id"], c["name"], c["arguments"], c["parse_error"]) for c in out.tool_calls] == [
+        ("c1", "get_tasks", {"parcel": "p1"}, False), ("c2", "get_weather", {"parcel": "p1"}, False)]
+
+
+def test_whole_calls_without_index_keep_their_extra_content(agent_chain):
+    signature = {"google": {"thought_signature": "sig=="}}
+    agent_chain.on("gemini", tool_reply(
+        [{"id": "a", "type": "function", "function": {"name": "get_tasks", "arguments": "{}"},
+          "extra_content": signature},
+         {"id": "b", "type": "function", "function": {"name": "get_budget", "arguments": "{}"}}]))
+    calls = llm.chat(HI, purpose="agent", tools=TOOLS).tool_calls
+    assert [c["name"] for c in calls] == ["get_tasks", "get_budget"]
+    assert calls[0]["extra_content"] == signature and calls[1]["extra_content"] is None
+
+
+def test_arguments_that_are_not_a_json_object_are_kept_raw_and_flagged(agent_chain, caplog):
+    agent_chain.on("gemini", tool_reply(
+        [{"index": 0, "id": "c1", "function": {"name": "create_task", "arguments": '{"title": "Scout'}}],
+        [{"index": 1, "id": "c2", "function": {"name": "get_tasks", "arguments": "[1]"}}],
+        [{"index": 2, "id": "c3", "function": {"name": "get_budget"}}]))
+    calls = llm.chat(HI, purpose="agent", tools=TOOLS).tool_calls
+    assert [(c["parse_error"], c["arguments"]) for c in calls] == [(True, {}), (True, {}), (False, {})]
+    assert calls[0]["raw_arguments"] == '{"title": "Scout'
+    assert "not a JSON object: create_task, get_tasks" in caplog.text
+
+
+def test_a_400_before_any_tool_call_falls_back_to_the_next_link(agent_chain):
+    agent_chain.on("gemini", 400)
+    agent_chain.on("groq", tool_reply([{"index": 0, "id": "g1", "function": {"name": "get_tasks", "arguments": "{}"}}]))
+    out = llm.chat(HI, purpose="agent", tools=TOOLS)
+    assert agent_chain.hosts == [host_of("gemini"), host_of("groq")]
+    assert out.model == GROQ and out.tool_calls[0]["name"] == "get_tasks"
+    assert agent_chain.body(1)["tools"] == TOOLS
+
+
+def test_a_started_tool_call_is_not_retried_on_another_model(agent_chain):
+    started = [{"index": 0, "id": "c1", "function": {"name": "get_tasks", "arguments": "{"}}]
+    body = (f"data: {json.dumps({'choices': [{'delta': {'tool_calls': started}}]})}\n\n"
+            f"data: {json.dumps({'error': {'message': 'overloaded'}})}\n\n").encode()
+    agent_chain.on("gemini", lambda r: httpx.Response(200, content=body))
+    with pytest.raises(llm.LlmError):
+        llm.chat(HI, purpose="agent", tools=TOOLS)
+    assert agent_chain.hosts == [host_of("gemini")]
+
+
+def test_the_agent_chain_is_its_own_purpose(mock, monkeypatch):
+    monkeypatch.setattr(config, "ASSISTANT_AGENT_CHAIN", "")
+    monkeypatch.setattr(config, "ASSISTANT_ANSWER_CHAIN", GROQ)
+    monkeypatch.setattr(config, "GEMINI_API_KEY", "")
+    assert llm._configured_chain("agent") is None
+    monkeypatch.setattr(config, "ASSISTANT_AGENT_CHAIN", GEMINI)
+    assert not llm.configured("agent")                    # its only link has no key
+    assert llm.status()["chains"]["agent"] == {"links": [], "skipped": [GEMINI]}
+
+
+def test_the_fake_can_make_tool_calls_and_records_what_it_was_sent():
+    llm.set_fake_responder(lambda messages, as_json: {"tool_calls": [
+        {"name": "get_tasks", "arguments": {}}, {"id": "x", "name": "notify", "arguments": '{"to": "manager"}'}]})
+    try:
+        out = llm.chat(HI, purpose="agent", tools=TOOLS, tool_choice="auto")
+        assert out.finish_reason == "tool_calls" and out.text == ""
+        assert [(c["id"], c["name"], c["arguments"]) for c in out.tool_calls] == [
+            ("call_1", "get_tasks", {}), ("x", "notify", {"to": "manager"})]
+        assert llm.fake_requests[-1]["tools"] == TOOLS and llm.fake_requests[-1]["purpose"] == "agent"
+        llm.set_fake_responder(lambda messages, as_json: "Nothing needs doing.")
+        out = llm.chat(HI, purpose="agent")
+        assert out.text == "Nothing needs doing." and out.tool_calls == [] and out.finish_reason == "stop"
+    finally:
+        llm.set_fake_responder(None)

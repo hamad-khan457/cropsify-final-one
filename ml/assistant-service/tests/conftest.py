@@ -18,7 +18,7 @@ import os
 os.environ.setdefault("KB_EMBED_WARMUP", "0")
 os.environ["LLM_PROVIDER"] = "fake"
 # A container configured for real use has these set; the tests start from the defaults.
-for _name in ("ASSISTANT_REWRITE_CHAIN", "ASSISTANT_ANSWER_CHAIN", "ASSISTANT_TRANSLATE_CHAIN",
+for _name in ("ASSISTANT_REWRITE_CHAIN", "ASSISTANT_ANSWER_CHAIN", "ASSISTANT_TRANSLATE_CHAIN", "ASSISTANT_AGENT_CHAIN",
               "ASSISTANT_REWRITE_V2", "ASSISTANT_USE_TWINS", "ASSISTANT_USE_DECOMPOSITION",
               "ASSISTANT_USE_HYDE", "ASSISTANT_NUMBER_CHECK"):
     os.environ.pop(_name, None)

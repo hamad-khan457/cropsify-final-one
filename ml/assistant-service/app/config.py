@@ -60,6 +60,8 @@ LLM_TIMEOUT_S = float(os.getenv("LLM_TIMEOUT_S", "30"))
 ASSISTANT_REWRITE_CHAIN = os.getenv("ASSISTANT_REWRITE_CHAIN", "")
 ASSISTANT_ANSWER_CHAIN = os.getenv("ASSISTANT_ANSWER_CHAIN", "")
 ASSISTANT_TRANSLATE_CHAIN = os.getenv("ASSISTANT_TRANSLATE_CHAIN", "")
+# The autonomous farm agent's tool-calling step (POST /agent/step, docs/AGENT-IMPLEMENTATION.md).
+ASSISTANT_AGENT_CHAIN = os.getenv("ASSISTANT_AGENT_CHAIN", "")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_BASE_URL = os.getenv("GEMINI_BASE_URL",
                             "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")

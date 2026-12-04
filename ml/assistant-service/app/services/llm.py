@@ -2,7 +2,7 @@
 
 Every provider speaks the OpenAI chat-completions protocol, so one streaming client serves all:
 
-    ASSISTANT_<PURPOSE>_CHAIN  per purpose (rewrite, answer, translate), comma-separated
+    ASSISTANT_<PURPOSE>_CHAIN  per purpose (rewrite, answer, translate, agent), comma-separated
                              `provider:model` links tried in order while no text has been
                              written: gemini (GEMINI_API_KEY), groq (GROQ_API_KEY), openrouter
                              (OPENROUTER_API_KEY), ollama. A link whose key is empty is skipped.
@@ -16,6 +16,12 @@ Every provider speaks the OpenAI chat-completions protocol, so one streaming cli
                              when it fails and a key is set
     LLM_PROVIDER=fake        deterministic answers built from what it was given (tests); wins
                              over any chain
+
+Tool calling (the farm agent, purpose "agent"): `tools` / `tool_choice` are sent as the
+OpenAI protocol defines them; the calls the model makes come back joined and parsed in
+`Completion.tool_calls`, each {"id", "name", "arguments", "raw_arguments", "parse_error",
+"extra_content"}. `extra_content` is opaque (Gemini 3 puts its thought signature there) and must
+be sent back with the call in the next round.
 
 Only what the caller puts in `messages` leaves the service: the question, retrieved
 passages and farm figures - never a user's CNIC, phone or email. No key is ever logged
@@ -37,7 +43,7 @@ from app.request_id import HEADER as REQUEST_ID_HEADER, current as current_reque
 
 log = logging.getLogger(__name__)
 
-PURPOSES = ("rewrite", "answer", "translate")
+PURPOSES = ("rewrite", "answer", "translate", "agent")
 # Groq sits behind Cloudflare, which answers Python's default User-Agent with HTTP 403
 # "error code: 1010". Sent to every provider.
 USER_AGENT = "cropsify-assistant/1.0"
@@ -68,7 +74,74 @@ class Completion:
     model: str | None = None
     usage: dict = field(default_factory=lambda: {"prompt": None, "completion": None})
     latency_ms: int | None = None
-    finish_reason: str | None = None    # "stop", or "length" when max_tokens cut the text off
+    finish_reason: str | None = None    # "stop", "tool_calls", or "length" when max_tokens cut it off
+    tool_calls: list[dict] = field(default_factory=list)   # see the module docstring
+
+
+def _written(out: Completion) -> bool:
+    """Something reached the caller (text, or the start of a tool call): no other model may
+    be tried, because its answer would not continue this one."""
+    return bool(out.text) or bool(out.tool_calls)
+
+
+class _ToolCallJoiner:
+    """Joins streamed `delta.tool_calls` pieces. OpenAI, Groq and OpenRouter send the id and the
+    name in the first piece of each call and the arguments in pieces after it, keyed by `index`;
+    Gemini sends each call whole and may leave `index` out."""
+
+    def __init__(self):
+        self.slots: list[dict] = []
+
+    def add(self, pieces: list) -> bool:
+        added = False
+        for n, piece in enumerate(pieces or []):
+            if not isinstance(piece, dict):
+                continue
+            slot = self._slot(piece, n)
+            fn = piece.get("function") or {}
+            if piece.get("id"):
+                slot["id"] = piece["id"]
+            if fn.get("name") and not slot["name"]:     # sent once, in the call's first piece
+                slot["name"] = fn["name"]
+            if isinstance(fn.get("arguments"), str):
+                slot["arguments"] += fn["arguments"]
+            elif isinstance(fn.get("arguments"), dict):      # some providers send an object
+                slot["arguments"] += json.dumps(fn["arguments"], ensure_ascii=False)
+            if piece.get("extra_content"):
+                slot["extra_content"] = piece["extra_content"]
+            added = True
+        return added
+
+    def _slot(self, piece: dict, n: int) -> dict:
+        index = piece.get("index")
+        if index is None:
+            known = next((s for s in self.slots if piece.get("id") and s["id"] == piece["id"]), None)
+            if known:
+                return known
+            index = len(self.slots) if piece.get("id") or not self.slots else len(self.slots) - 1
+        while len(self.slots) <= index:
+            self.slots.append({"id": "", "name": "", "arguments": "", "extra_content": None})
+        return self.slots[index]
+
+    def calls(self) -> list[dict]:
+        return [finish_tool_call(s, i) for i, s in enumerate(self.slots) if s["name"] or s["arguments"]]
+
+
+def finish_tool_call(slot: dict, i: int = 0) -> dict:
+    """One joined call with its arguments parsed. Arguments that are not a JSON object are kept
+    raw with `parse_error` set, so the caller can ask the model to repair them."""
+    raw = slot.get("arguments")
+    if isinstance(raw, dict):
+        raw = json.dumps(raw, ensure_ascii=False)
+    raw = raw or ""
+    try:
+        parsed = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        parsed = None
+    ok = isinstance(parsed, dict)
+    return {"id": slot.get("id") or f"call_{i + 1}", "name": (slot.get("name") or "").strip(),
+            "arguments": parsed if ok else {}, "raw_arguments": raw, "parse_error": not ok,
+            "extra_content": slot.get("extra_content")}
 
 
 # Reasoning ("thinking") models write their thinking from the same max_tokens as the answer.
@@ -221,15 +294,20 @@ def status() -> dict:
 # The fake: answers from what it was given, so tests can assert on the pipeline
 # ---------------------------------------------------------------------------
 
-Responder = Callable[[list[dict], bool], str]
+Responder = Callable[[list[dict], bool], "str | dict"]
 _fake_responder: Responder | None = None
+# Every request the fake received ({"messages", "tools", "tool_choice", "purpose"}), so tests
+# can assert on what would have been sent. Cleared by set_fake_responder.
+fake_requests: list[dict] = []
 
 
 def set_fake_responder(fn: Responder | None) -> None:
-    """Replace the fake's answer (tests). `fn(messages, json)` returns a string. With none
-    set, the fake cites the first passage it was shown, or says it has none."""
+    """Replace the fake's answer (tests). `fn(messages, json)` returns a string, or a dict
+    {"text": ..., "tool_calls": [{"name", "arguments" (dict or JSON string), "id"?}]} to make
+    tool calls. With none set, the fake cites the first passage it was shown, or says it has none."""
     global _fake_responder
     _fake_responder = fn
+    fake_requests.clear()
 
 
 def _default_fake(messages: list[dict], as_json: bool) -> str:
@@ -241,10 +319,18 @@ def _default_fake(messages: list[dict], as_json: bool) -> str:
             else "The knowledge base does not cover this.")
 
 
-def _fake_stream(messages: list[dict], as_json: bool, out: Completion) -> Iterator[str]:
-    text = (_fake_responder or _default_fake)(messages, as_json)
+def _fake_stream(messages: list[dict], as_json: bool, out: Completion, *, tools=None, tool_choice=None,
+                 purpose: str = "answer") -> Iterator[str]:
+    fake_requests.append({"messages": messages, "tools": tools, "tool_choice": tool_choice, "purpose": purpose})
+    reply = (_fake_responder or _default_fake)(messages, as_json)
     out.model, out.usage, out.latency_ms = "fake", {"prompt": 0, "completion": 0}, 0
-    for piece in re.findall(r"\S+\s*", text):
+    calls = []
+    if isinstance(reply, dict):
+        calls = reply.get("tool_calls") or []
+        reply = reply.get("text") or ""
+    out.tool_calls = [finish_tool_call(c, i) for i, c in enumerate(calls)]
+    out.finish_reason = "tool_calls" if out.tool_calls else "stop"
+    for piece in re.findall(r"\S+\s*", reply):
         out.text += piece
         yield piece
 
@@ -270,11 +356,15 @@ def _endpoint(attempt: _Attempt) -> tuple[str, dict]:
 
 
 def _body(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperature: float,
-          as_json: bool) -> dict:
+          as_json: bool, tools: list[dict] | None = None, tool_choice: str | dict | None = None) -> dict:
     body = {"model": attempt.model, "messages": messages, "max_tokens": max_tokens,
             "temperature": temperature, "stream": True}
     if as_json:
         body["response_format"] = {"type": "json_object"}
+    if tools:
+        body["tools"] = tools
+        if tool_choice:
+            body["tool_choice"] = tool_choice
     if attempt.provider == "ollama":
         body["stream_options"] = {"include_usage": True}
     elif attempt.provider == "gemini":
@@ -312,11 +402,14 @@ def _http_client() -> httpx.Client:
 
 
 def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperature: float,
-                 as_json: bool, out: Completion) -> Iterator[str]:
+                 as_json: bool, out: Completion, tools: list[dict] | None = None,
+                 tool_choice: str | dict | None = None) -> Iterator[str]:
     url, headers = _endpoint(attempt)
-    body = _body(attempt, messages, max_tokens=max_tokens, temperature=temperature, as_json=as_json)
+    body = _body(attempt, messages, max_tokens=max_tokens, temperature=temperature, as_json=as_json,
+                 tools=tools, tool_choice=tool_choice)
     started = time.monotonic()
     streamed = False
+    joiner = _ToolCallJoiner()
     try:
         with _http_client() as client, client.stream("POST", url, headers=headers, json=body) as res:
             if res.status_code >= 400:
@@ -352,11 +445,16 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
                 choices = event.get("choices") or [{}]
                 if (choices[0] or {}).get("finish_reason"):
                     out.finish_reason = choices[0]["finish_reason"]
-                piece = ((choices[0] or {}).get("delta") or {}).get("content")
+                delta = (choices[0] or {}).get("delta") or {}
+                piece = delta.get("content")
                 if piece:
                     streamed = True
                     out.text += piece
                     yield piece
+                if delta.get("tool_calls") and joiner.add(delta["tool_calls"]):
+                    # A started call counts as written: another model would not continue it.
+                    streamed = True
+                    out.tool_calls = joiner.calls()
                 # Groq puts the counts of a stream under x_groq in its last chunk.
                 found = event.get("usage") or (event.get("x_groq") or {}).get("usage")
                 if found:
@@ -366,6 +464,10 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
                        else "The assistant could not reach its language model.",
                        status=502 if streamed else 503, retryable=not streamed,
                        detail=type(exc).__name__, link=attempt.name) from exc
+    out.tool_calls = joiner.calls()
+    bad = [c["name"] or "?" for c in out.tool_calls if c["parse_error"]]
+    if bad:
+        log.warning("%s sent tool-call arguments that are not a JSON object: %s", attempt.name, ", ".join(bad))
     out.model = attempt.name
     out.usage = {"prompt": (usage or {}).get("prompt_tokens"),
                  "completion": (usage or {}).get("completion_tokens")}
@@ -376,12 +478,14 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
 
 
 def stream(messages: list[dict], out: Completion, *, purpose: str = "answer", max_tokens: int = 700,
-           temperature: float = 0.2, as_json: bool = False) -> Iterator[str]:
+           temperature: float = 0.2, as_json: bool = False, tools: list[dict] | None = None,
+           tool_choice: str | dict | None = None) -> Iterator[str]:
     """One chat completion, yielded as it is written; `out` holds the whole text, the
-    model that wrote it ("provider:model" for a chain) and the token counts once the
-    iterator is exhausted. `purpose` picks the chain: rewrite, answer or translate."""
+    model that wrote it ("provider:model" for a chain), the tool calls it made (when `tools`
+    were given) and the token counts once the iterator is exhausted. `purpose` picks the
+    chain: rewrite, answer, translate or agent."""
     if provider() == "fake":
-        yield from _fake_stream(messages, as_json, out)
+        yield from _fake_stream(messages, as_json, out, tools=tools, tool_choice=tool_choice, purpose=purpose)
         return
     chain = _chain(purpose)
     if not chain:
@@ -393,15 +497,15 @@ def stream(messages: list[dict], out: Completion, *, purpose: str = "answer", ma
         try:
             try:
                 yield from _stream_once(attempt, messages, max_tokens=max_tokens, temperature=temperature,
-                                        as_json=as_json, out=out)
+                                        as_json=as_json, out=out, tools=tools, tool_choice=tool_choice)
             except LlmError as err:
-                if out.text or not _reasoning_refused(attempt, err):
+                if _written(out) or not _reasoning_refused(attempt, err):
                     raise
                 yield from _stream_once(attempt, messages, max_tokens=max_tokens, temperature=temperature,
-                                        as_json=as_json, out=out)
+                                        as_json=as_json, out=out, tools=tools, tool_choice=tool_choice)
         except LlmError as err:
-            # Text already shown to the user cannot be retried on another model.
-            if not err.retryable or out.text or i == len(chain) - 1:
+            # Text already shown to the user (or a started tool call) cannot be retried on another model.
+            if not err.retryable or _written(out) or i == len(chain) - 1:
                 raise
             log.error("falling back from %s:%s to %s:%s", attempt.provider, attempt.model,
                       chain[i + 1].provider, chain[i + 1].model)
