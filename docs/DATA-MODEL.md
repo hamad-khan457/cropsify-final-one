@@ -341,6 +341,26 @@ sending, so overlapping runs cannot mail twice), `last_sent_at`, `last_error`. S
   `risk_type`s `<raw_label>`, `disease_watch`, `irrigation_check`, `not_recovered`), `tasks`,
   `plan_activities` and `task_events` (`action = 'zone_scanned'`).
 
+### AI farm agent (migration 068)
+
+- **`agent_runs`** — one run of the agent for one parcel: `triggers` (JSONB `[{type, reason, values, at}]`;
+  triggers for a parcel whose run is still queued within the hour are merged into it), `mode`
+  (`shadow|live`, set when it starts), `simulated`, `requested_by`, `status`
+  (`queued|running|done|failed|skipped`), `not_before` (event runs wait 5 min so one job tick's
+  triggers merge), `summary`, `error`, `rounds`, `model`, `prompt_version`, token counts, `latency_ms`,
+  timestamps. Claimed with `FOR UPDATE SKIP LOCKED`, one at a time, with an advisory lock per parcel.
+- **`agent_run_keys`** — `run_key` (PK) → `run_id`: a trigger queues once per parcel, type (and key, e.g.
+  the task) and Pakistan day; "Run now" once per 10 minutes. Keys of a merged trigger point at the run it joined.
+- **`agent_steps`** — every model round and tool call: `seq`, `kind` (`model|tool`), `tool`, `arguments`,
+  `result`, `ok`, `error`, `latency_ms`. **Append-only** (trigger `agent_steps_immutable`).
+- **`agent_actions`** — every write the model proposed: `kind` (`create_task|update_task|cancel_task|notify`),
+  `category`, `task_id`, `payload`, `reason`, `text_en`, `text_ur`, `verdict` (`auto|approval|refused`),
+  `why`, `status` (`done|shadow|awaiting_approval|approved|rejected|expired|refused|failed`),
+  `task_updated_at` (snapshot: approval is refused as stale when the task changed), `decided_by`,
+  `decided_at`, `decision_note`, `expires_at`. Trigger `agent_actions_guard`: the proposal never changes;
+  status moves only out of `awaiting_approval`; `task_id` may be filled in when an approved create runs.
+- `tasks.source` gains `ai_agent`.
+
 ### AI assistant (migration 057)
 
 `assistant_sessions` — one conversation per row: `user_id`, `title` (the first question), `parcel_id`,

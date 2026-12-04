@@ -618,6 +618,25 @@ They act through the services above and file to the Risk Log; each has an admin 
 | Disease early warning | job `disease_watch`, daily | when 2 of the next 3 days favour the crop's disease (weather advisory rule): `risk_log` `weather` / `disease_watch` and a `Scout for <disease>` task (`source: weather`), at most one per parcel, crop and week, none while one is open |
 | Satellite recovery check | job `verify_satellite_recoveries`, 6-hourly | for a satellite risk resolved, or whose task was approved, in the last 60 days: one `satellite_verifications` row from the first clear pass after. `recovered` → an open risk is closed by the system (`resolved_by` NULL) and `satellite_verified` is sent; `not_recovered` → `risk_log` `agent` / `not_recovered` plus a `Re-check the stressed patch` task (`source: satellite`) unless the satellite job already re-opened the patch, and `satellite_anomaly`; `unreadable` (fewer than 4 clear pixels, or no crop on the calendar) → nothing else |
 
+## AI farm agent — `/agents` (migration 068)
+
+One language-model agent on top of the rule agents ([AGENT-PLAN.md](AGENT-PLAN.md)). Triggers queue a run
+per parcel; the job `process_agent_runs` runs it through the assistant service's `/agent/step`; every write
+it proposes passes `agents.policy.js`: done alone, sent to the landowner, or refused. Off until an admin
+switches on `ai_agent_enabled`; until `ai_agent_live` is also on, it runs in **shadow** (verdicts recorded,
+nothing carried out).
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/agents/run` | landowner, manager with write access | `{ parcelId }` → 201 `{ runId, live }`: queues a `manual` run. **409** `AGENT_OFF`; **429** `AGENT_RECENTLY_RUN` (`errors[parcelId]`) once per parcel per 10 min |
+| GET | `/agents/inbox` | landowner, manager | `?parcelId=` (else every parcel the caller can read) → `{ pending, recent }`. Each action: `id, parcelId, parcelName, kind` (`create_task\|update_task\|cancel_task\|notify`), `category, summary, reason, message` (the text for the manager, in the reader's language), `taskId, taskTitle, dueDate, verdict` (`auto\|approval`), `why` (the policy's reason), `status` (`done\|shadow\|awaiting_approval\|approved\|rejected\|expired\|failed`), `mode, simulated, triggers, createdAt, expiresAt, canDecide` (true only for the landowner). Refused proposals are not listed |
+| POST | `/agents/actions/:id/approve` | landowner (owner of the parcel) | **`Idempotency-Key` required.** Carries the action out as the landowner → `{ action }`. **409** `ACTION_DECIDED`, `ACTION_EXPIRED` (24 h, or the end of the task's date), `ACTION_STALE` (the task changed since the proposal); 404 for another landowner's action |
+| POST | `/agents/actions/:id/reject` | landowner | `{ note? }` (≤ 500) → `{ action }` |
+
+Notifications: `agent_approval` to the landowner for every proposal waiting (entity = the parcel),
+`agent_action` for what the agent did; a task the agent makes has `source: ai_agent`. Admin side:
+[AI farm agent (admin)](#ai-farm-agent-admin--adminagents).
+
 ## Dashboard — `/dashboard`
 
 `GET /dashboard` · `/dashboard/briefing` · `/dashboard/briefings`.
@@ -791,6 +810,18 @@ Settings: `sms_alerts_enabled`, `satellite_job_enabled`, `weather_polling_enable
 (flags — a switched-off job still records a skipped run, and `/admin/insights/jobs` reports `switchedOff`);
 `budget_alert_default_pct` (80), `overdue_escalation_hours` (24), `auto_checkout_hour_pkt` (18),
 `scan_low_confidence_pct` (60 — also used by `/scan/insights`).
+
+Agent settings (group *Agents*): `ai_agent_enabled`, `ai_agent_live` (flags, both off),
+`ai_agent_rain_mm` (10), `ai_agent_review_hour_pkt` (6), `ai_agent_max_actions` (3 per run),
+`ai_agent_max_notifications` (3 per parcel per day).
+
+### AI farm agent (admin) — `/admin/agents`
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/admin/agents/runs` | `?parcelId=&status=&limit=&offset=` → `{ runs, enabled, live }`. A run: `id, parcelId, parcelName, triggers [{type, reason, values, at}], mode, simulated, status` (`queued\|running\|done\|failed\|skipped`), `summary, error, rounds, model, promptVersion, promptTokens, completionTokens, latencyMs, createdAt, startedAt, finishedAt, actions {auto, approval, refused}` |
+| GET | `/admin/agents/runs/:id` | the run plus `steps [{seq, kind: model\|tool, tool, arguments, result, ok, error, latencyMs}]` and `actions [{…, verdict, why, textEn, textUr, status}]` |
+| POST | `/admin/agents/simulate` | `{ parcelId, trigger, values?, reason? }` → 201 `{ runId, live }`. Queues a run marked `simulated` that starts at once; the reason is written from `values` when not given (`heavy_rain` `{rain_mm: 18}` → "rain 18 mm recorded yesterday…"). 409 `AGENT_OFF` |
 
 ### Announcements (admin) — `/admin/announcements` (FR10.14)
 

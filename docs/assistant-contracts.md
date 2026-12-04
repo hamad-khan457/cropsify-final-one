@@ -156,7 +156,11 @@ provider that answered is logged and returned):
 ASSISTANT_REWRITE_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,openrouter:openrouter/free
 ASSISTANT_ANSWER_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b,openrouter:openrouter/free
 ASSISTANT_TRANSLATE_CHAIN=gemini:gemini-3.5-flash-lite,groq:openai/gpt-oss-120b
+ASSISTANT_AGENT_CHAIN=gemini:gemini-3.5-flash-lite,gemini:gemini-3.1-flash-lite
 ```
+The agent chain (purpose `agent`, section 13) carries `tools` and `tool_choice`; tool-call pieces count as
+streamed, so there is no fallback after part of a call arrived. Gemini 3's `extra_content` (the thought
+signature) on a call is kept and sent back with it.
 Unset → today's behaviour (`ASSISTANT_MODEL` / `ASSISTANT_FALLBACK_MODEL` on OpenRouter), so nothing changes until
 the chain is configured. Reasoning per provider as in section 0. The client is importable by
 `scripts/translate_kb.py` (`from app.services import llm`).
@@ -240,3 +244,33 @@ is left out of a decomposed answer, so a broad answer can return fewer than 8 re
 work, `TOPIC_QUOTA`). For evaluating HyDE only,
 hypothetical passages are kept in a separate local file beside the v2 cache (`<cache>.hyde.jsonl`), never in the
 cache itself. `/kb/search` does not expose the new arguments: the answer pipeline calls the search in process.
+
+## 13. Agent step - `POST /agent/step` (as built, 2026-12-05)
+
+One round of the autonomous farm agent ([AGENT-IMPLEMENTATION.md](AGENT-IMPLEMENTATION.md)). Stateless: the
+backend runs the loop (at most 4 rounds), holds the transcript and carries out nothing the policy refuses.
+Service token required. Three things differ from the first draft in AGENT-IMPLEMENTATION.md: `triggers`
+is a list (a run merges triggers), the transcript holds up to 24 entries, and the final round is sent with
+`tool_choice: "none"` (the tools stay declared, so the model sees what it called).
+
+Request (`app/models_agent.py`): `triggers` 1-6 `[{type, reason, at?}]`, `lang` `en|ur` (the summary's
+language), `context` ≤ 30 lines (the parcel as references p1/t1/u1, today and the next 7 days with
+weekdays, the policy in one line), `tools` 1-10 `[{name, description, parameters, write}]`, `transcript`
+≤ 24 entries (`assistant` with `tool_calls`, or `tool` with `tool_call_id`, `name`, `content` ≤ 4,000
+characters), `final`.
+
+Response: `{type: "tool_calls"|"done", calls [{id, name, arguments, extra_content?}], summary, model,
+usage {prompt, completion}, latency_ms, prompt_version, repaired, removed, dropped}`. At most 6 calls per
+round; ids are made unique (`r{round}_{i}`).
+
+Checks, in order:
+- **Schema:** an unknown tool, arguments that are not an object or miss a required field get one repair
+  round; still wrong → **422** `AGENT_BAD_TOOL_CALL`.
+- **Numbers on write calls** (`write: true`): every number in the free-text fields (`reason`, `title`,
+  `instructions`, `add_note`, `text_en`, `text_ur`) must appear in the context or a tool result; ISO dates in
+  the source also count as "8 December 2026" and "December 8". One stricter retry, then the sentence with
+  the number is removed (`removed`); a call whose required text is emptied is dropped (`dropped`).
+- **Summary:** unsupported numbers are cut; an empty summary becomes a fixed sentence in `en` or `ur`.
+
+**503** `LLM_NOT_CONFIGURED` when the `agent` purpose has no chain; model failures as the other routes.
+Tests: `tests/test_agent.py` (fake model, no network).

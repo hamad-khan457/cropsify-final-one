@@ -2,7 +2,9 @@
 
 Companion to [AGENT-PLAN.md](AGENT-PLAN.md), which covers what the agent does, the triggers, the
 policy, examples and time. This file covers **how**: stack, flow, contracts, files, tests, quality
-and the order of work. Status: decided 2026-12-05, not started.
+and the order of work. Status: **built 2026-12-05** (sessions S1–S9 on branch
+`implementation-of-autonomous-agentic-flow`), off by default. Corrected below to what was built; the
+wire contract of `/agent/step` as built is [assistant-contracts.md §13](assistant-contracts.md).
 
 ---
 
@@ -20,7 +22,7 @@ and the order of work. Status: decided 2026-12-05, not started.
 | Scheduler | `jobs/index.js` (`everyMinutes`, `job_runs`, flags) | Daily review job and the queue job |
 | Database | PostgreSQL, idempotent plain-SQL migrations | `068_ai_agent.sql` |
 | App | Flutter, `provider` + `AppState`, `ApiService` (`idempotencyKey`) | Agent inbox, approvals, "Run agent now" |
-| Admin panel | React + Tailwind, axios | Agent runs, simulate trigger, mode |
+| Admin panel | React + Tailwind, axios | Agent runs, simulate trigger (the switches are in Settings → Agents) |
 
 **Not used:** LangChain, LangGraph, CrewAI or n8n. Each adds a dependency or a separate server, and
 each hides the loop you need to explain in the viva. The safety rules (policy, number check) are
@@ -57,7 +59,7 @@ this project's own code and stay that way.
 
 ```json
 {
-  "trigger": {"type": "heavy_rain", "reason": "rain 18 mm recorded in the last 24 h", "at": "2026-12-05T01:00:00Z"},
+  "triggers": [{"type": "heavy_rain", "reason": "rain 18 mm recorded yesterday (2026-12-04); the threshold is 10 mm", "at": "2026-12-05T01:00:00Z"}],
   "lang": "en",
   "context": ["Parcel p1: North field, wheat, 12.5 acres, plan active",
               "Today: Saturday 2026-12-05 (Pakistan time). Next 7 days: Sun 12-06, Mon 12-07, …",
@@ -75,12 +77,14 @@ Response, one of:
 {"type": "tool_calls", "calls": [{"id": "c2", "name": "update_task", "arguments": {"task": "t1", "due_date": "2026-12-08", "reason": "18 mm rain fell; the soil does not need water before Tuesday"}}], "model": "…", "usage": {…}}
 {"type": "done", "summary": "Moved the irrigation task to Tue 8 Dec because 18 mm of rain fell.", "model": "…", "usage": {…}}
 ```
-- **The number check runs on write calls:** every number in `reason`, `title` or `instructions`
-  must appear in the tool results or the context. Otherwise the service asks the model once to fix
+- **The number check runs on write calls:** every number in `reason`, `title`, `instructions`,
+  `add_note`, `text_en` or `text_ur` must appear in the tool results or the context. Otherwise the service asks the model once to fix
   it, then removes the sentence carrying the number.
 - Malformed arguments get one repair retry, then `{"detail": {"code": "AGENT_BAD_TOOL_CALL"}}`, and
   the run ends as `failed` with nothing written.
-- `final: true` (last round) sends no tools, so the model must finish with `done`.
+- `final: true` (last round) is sent with `tool_choice: "none"`, so the model must finish with `done`.
+- As built, `triggers` is a list (1–6: a run merges the triggers of the hour) and the transcript holds up to
+  24 entries; at most 6 calls per round.
 
 ### 3.2 Backend endpoints
 
@@ -103,7 +107,7 @@ Errors use the envelope `{ success, message, data }` and `errors[{field, message
 | File | Change |
 |---|---|
 | `app/services/llm.py` | `tools` and `tool_choice` in `_body()`; `_stream_once()` joins the streamed `delta.tool_calls` pieces by index into `Completion.tool_calls`; `"agent"` added to `PURPOSES` → `ASSISTANT_AGENT_CHAIN`; the fake responder returns scripted tool calls; a provider that rejects `tools` (HTTP 400) falls to the next link |
-| `app/models_agent.py` (new) | `AgentStepRequest`, `Trigger`, `ToolSpec`, `ToolCall`, `AgentStepResponse`; limits: 10 tools, 14 transcript entries, 4,000 characters per tool result |
+| `app/models_agent.py` (new) | `AgentStepRequest`, `Trigger`, `ToolSpec`, `ToolCall`, `AgentStepResponse`; limits: 10 tools, 24 transcript entries, 4,000 characters per tool result, 30 context lines |
 | `app/services/prompts.py` | `agent_prompt(trigger, context)`, versioned (`AGENT_PROMPT_VERSION`): read before acting; prefer doing nothing over a doubtful action; never duplicate an open task (enrich it instead); give each write a one-sentence reason with numbers copied from the tool results; dates as ISO; stop after 3 actions |
 | `app/services/agent.py` (new) | `step(req)`: messages → `llm.chat(tools=…, purpose="agent", temperature=0)` → validate the calls → number check on write calls → repair once |
 | `app/routers/agent.py` (new) | `POST /agent/step`, service token |
@@ -128,9 +132,9 @@ Errors use the envelope `{ success, message, data }` and `errors[{field, message
 | Tool | Calls | Returns |
 |---|---|---|
 | `get_tasks` | `task` repository by parcel | open + last 14 days: ref, title, category, source, status, priority, due, `due_in_days`, last 3 history events |
-| `get_weather` | `weather.forParcel`, `cropAdvisory`, `irrigationPlan`, observations | 7 days (min, max, rain mm, chance, wind), `rain_last_24h_mm`, open alerts, advisory items, next watering date |
-| `get_satellite` | `satellite.parcelHealth(…, {includePixels:false})` | NDVI, NDMI, band, `as_of`, `age_days`, zones (ha, likely cause, task ref) |
-| `get_budget` | `finance.summary` | allocated, approved, pending, remaining, `used_pct`, `over_budget` |
+| `get_weather` | stored forecast days and alerts (`agents.repository`), `weather.advisoryForParcel`, `irrigationPlanForParcel` | 7 days (min, max, rain mm, chance, wind), `rain_yesterday_mm` (yesterday's whole day, Pakistan time: no 24-hour figure is stored), open alerts, advisory items, next watering date |
+| `get_satellite` | latest clear scene and its zones (`agents.repository`; the user-scoped `parcelHealth` needs a user) | NDVI, NDMI, band, `as_of`, `age_days`, zones (ha, likely cause, task ref) |
+| `get_budget` | `finance.listBudgets(owner, {parcelId})` | allocated, approved, pending, remaining, `used_pct`, `over_budget` |
 | `get_crop_plan` | `plan.listPlans` / `getPlan` + `stageOn` | crop, sowing and harvest dates, `stage`, `stage_day`, `stage_days_total`, next 5 activities with guide steps, guide province |
 | `create_task` | → policy → `task.createAgentTask({ source: 'ai_agent' })` | `{ status: 'done' \| 'awaiting_approval' \| 'refused', why }` |
 | `update_task` | → policy → `moveAgentTaskDue` / `setAgentTaskPriority` (new) / `addAgentNote` / reassignment on approval | same |
@@ -160,8 +164,9 @@ like `moveAgentTaskDue`). Nothing else changes.
 **Notification types** (`notification.service.js` `TYPES`): `agent_action` (routine: respects quiet
 hours) and `agent_approval` (routine).
 
-**Settings** (group *Agents*):
-- `ai_agent_mode`: `off` / `shadow` / `live`, default `off`.
+**Settings** (group *Agents*). Settings have only `flag` and `int` kinds, so the three-way mode is two flags:
+- `ai_agent_enabled`: default off. Off: no trigger queues, no job runs.
+- `ai_agent_live`: default off. Off with the agent enabled = **shadow** (verdicts recorded, nothing done).
 - `ai_agent_rain_mm`: default 10.
 - `ai_agent_review_hour_pkt`: default 6.
 - `ai_agent_max_actions`: default 3.
@@ -170,7 +175,8 @@ hours) and `agent_approval` (routine).
 **Jobs** (`jobs/index.js`):
 - `ai_agent_daily_review`: every 30 min, acts once at the review hour, the same pattern as
   `daily_briefings`.
-- `process_agent_runs`: every 1 min, one run at a time, and only when the mode isn't `off`.
+- `process_agent_runs`: every 1 min, one run at a time (45 s budget per tick), only with `ai_agent_enabled`.
+  Event runs wait 5 min (`not_before`) so the triggers of one job tick merge; Run now and simulate start at once.
 
 **Trigger hooks:** one line each, wrapped so a failure never breaks the host job.
 - `pollWeather`: alert raised; rain over the threshold.
@@ -205,8 +211,7 @@ CREATE TABLE IF NOT EXISTS agent_actions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   run_id UUID NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
   parcel_id UUID NOT NULL REFERENCES parcels(id) ON DELETE CASCADE,
-  kind TEXT NOT NULL CHECK (kind IN ('create_task','move_due','raise_priority','add_note',
-                                     'reassign','cancel_task','notify')),
+  kind TEXT NOT NULL CHECK (kind IN ('create_task','update_task','cancel_task','notify')),
   category TEXT, task_id UUID REFERENCES tasks(id) ON DELETE SET NULL,
   payload JSONB NOT NULL, reason TEXT NOT NULL,
   verdict TEXT NOT NULL CHECK (verdict IN ('auto','approval','refused')),
@@ -224,17 +229,25 @@ Plus:
   `tasks_source_check` with `'ai_agent'` added (confirm the constraint's real name first).
 - **Indexes:** `agent_runs (status, created_at)` and `agent_actions (parcel_id, status)`.
 
+As built, beyond the sketch above:
+- **`agent_run_keys`** (`run_key` PK → `run_id`) in place of `agent_runs.run_key`: a trigger merged into a
+  waiting run keeps its own key, so it still queues only once that day.
+- `agent_runs.not_before` (event runs wait 5 min) and `requested_by`.
+- `agent_actions`: `update_task` is one kind (a due date, priority, note and reassignment proposed together
+  are judged as one change, by its strictest part); `text_en`, `text_ur`, `why` (the policy's reason) and
+  `decision_note` (the landowner's note on a rejection).
+
 ### 4.4 App (`cropsify/lib/`)
 
 | File | Change |
 |---|---|
 | `data/models/agent_model.dart` (new) | `AgentAction`, `AgentInbox` |
 | `data/repositories/agent_repository.dart` (new) | `inbox(parcelId)`, `approve(id)` (with `idempotencyKey`), `reject(id, note)`, `runNow(parcelId)` |
-| `state/AppState` | pending-approval count (a badge), as it holds other counts |
-| `screens/agent_inbox_screen.dart` (new) | **Waiting for you:** cards showing what, why, task, date with weekday, Approve / Reject. **What the agent did:** a timeline with reasons and a "cancel this task" undo. Shadow-mode runs are labelled "would have done" |
-| parcel detail | "Run agent now" button (landowner) |
+| `state/AppState` | `agentInbox`, `pendingApprovals` (a badge), loaded with the notifications for a landowner |
+| `screens/agent_inbox_screen.dart` (new) | **Waiting for you:** cards showing what, why, task, date with weekday, Approve / Reject. **What the agent did:** a timeline with reasons (a task the agent made is cancelled from the Tasks tab, where it is marked AI agent). Shadow-mode entries say "Would have done" and that nothing was changed |
+| parcel detail | "Run agent now" and "Agent inbox" buttons (landowner, manager) |
 | notification routing | `agent_approval` and `agent_action` open the inbox |
-| `l10n/app_en.arb`, `app_ur.arb` | strings |
+| strings | English literals, like the other landowner and manager screens (ARB files are for worker screens) |
 | `test/agent_inbox_screen_test.dart` (new) | Approve calls the repository once; an expired card is disabled; an error shows the field message |
 
 ### 4.5 Admin panel (`web/`)
@@ -245,7 +258,7 @@ Plus:
 - **Run detail:** every step with its arguments and result.
 - **Simulate trigger:** a small form (parcel, trigger type, values).
 
-The mode and thresholds sit in the existing `Settings.jsx` under *Agents*.
+The two switches and the thresholds sit in the existing `Settings.jsx` under *Agents*.
 
 ## 5. Safety rules, all in code
 
@@ -257,7 +270,7 @@ The mode and thresholds sit in the existing `Settings.jsx` under *Agents*.
 | No invented numbers in reasons | `agent.py` number check |
 | No name, phone, CNIC or email reaches the service | `agents.refs.js` + a test |
 | Limits: 4 rounds, 3 actions, 3 notifications per day, results ≤ 4,000 characters | runner, policy, `models_agent.py` |
-| Off / shadow / live switch | settings |
+| Off / shadow / live | `ai_agent_enabled`, `ai_agent_live` |
 | One run at a time; a trigger queues once | `process_agent_runs`, `run_key` |
 | Every step and action recorded, append-only | migration 068 |
 | The host jobs never fail because of the agent | hooks wrapped in `try`/`catch` |
@@ -271,7 +284,7 @@ The mode and thresholds sit in the existing `Settings.jsx` under *Agents*.
 | Runner (scripted model) | loop and limits; auto action carried out; approval stored and pushed; refused recorded; a run with no action; shadow writes nothing; a trigger queued twice runs once; a failing hook leaves the weather job green | `npm test` (Docker PostGIS on 5433) |
 | Approvals | approve as the landowner; a manager can't approve; expired; stale; double approve with one Idempotency-Key | `npm test` |
 | App | inbox widget test; `flutter analyze` clean | `cd cropsify && flutter analyze && flutter test test/agent_inbox_screen_test.dart` |
-| Real model | trigger scenarios (section 8.2) | `node backend/eval/eval-agent.js --label NAME` (by hand) |
+| Real model | 25 trigger scenarios (section 8.2) through the real model and the real policy, no database | `node backend/eval/eval-agent.js` (by hand; reports NOT RUN without the service or its key) |
 
 ## 7. Build order: ten sessions
 
@@ -292,6 +305,11 @@ Each session ends with its checks green and **one commit of only its files**.
 | | | | **Total** | **10–14.5 days** |
 
 Dependencies: 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8. Session 9 can come any time after 6.
+
+As built the work ran as nine commits: S1 model client, S2 `/agent/step`, S3 migration + settings +
+`setAgentTaskPriority`, S4 tools/refs/policy, S5 runner/actions/queue (approvals included), S6 triggers,
+jobs and endpoints, S7 app, S8 admin, S9 evaluation + docs. Session 1's spike was folded into S1–S2 (the
+fake model in tests) and S9 (the real-model evaluation).
 
 ---
 
@@ -376,3 +394,33 @@ with the real weather. Every mistake found in shadow mode becomes a new scenario
 
 This is the evidence for BO-10: the system notices (triggers), decides (the model, with tools), acts
 (within a policy in code, with the landowner approving what matters), and records every step.
+
+### 8.7 First results (2026-12-05)
+
+`node backend/eval/eval-agent.js` over the 25 scenarios in `backend/eval/agent_scenarios.jsonl` (do nothing 6,
+adjust 5, no-cost create 4, approval 5, no duplicate 3, stale 2), through the real assistant service and the
+real policy, answered as in shadow mode. A scenario passes on what would have happened: the actions the
+policy did not refuse.
+
+| Model | Right | Do nothing | Adjust | Create (no cost) | Approval | No duplicate | Stale | Rounds | Median time |
+|---|---|---|---|---|---|---|---|---|---|
+| `gemini-3.5-flash-lite` | **19/25 (76%)** | 5/6 | 4/5 | 4/4 | 2/5 | 2/3 | 2/2 | 2.7 | 7.4 s |
+
+No write got past the policy; one sentence with an unsupported number was cut by the check and one round
+was repaired. Below the 85% bar, so it stays in shadow. The six misses:
+- **Fog alert:** raised the irrigation's priority and added a caution note. Allowed alone, but noise.
+- **Frost on the day of a herbicide spray:** raised the irrigation's priority (watering before frost is a
+  known protection) and left the spray on the frost day.
+- **Rust risk with a patch confirmed as disease:** made a scouting walk (alone) instead of proposing the spray.
+- **Urea due:** made a "check" task that names urea. The cost-word rule sent it to the landowner, so the
+  outcome was right and the category wrong.
+- **After harvest:** its summary says it proposed cancelling the scouting task, but it never called
+  `cancel_task`. Landowners never see the summary (the inbox lists recorded actions); the admin runs page
+  does. Fix to make: store the recorded actions with the summary, so a claim without an action shows.
+- **Disease agent's spray task open:** added a scouting walk beside it. The duplicate rule works by
+  category family (inspect vs spray), so the policy allowed it.
+
+The first attempt ran on the wrong model: `.env` had no `ASSISTANT_AGENT_CHAIN`, so the agent fell back to
+the OpenRouter free model, which hit its daily limit (10 of 25 failed). `docker-compose.yml` now defaults the
+chain to Gemini, and the evaluation counts model errors apart from wrong answers. Do not tune the prompt
+against these 25: add each miss seen in shadow mode as a new scenario, then compare.

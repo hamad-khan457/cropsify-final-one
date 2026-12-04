@@ -1,6 +1,8 @@
 # Plan: the autonomous farm agent (SRS BO-7, BO-10)
 
-Status: **decided 2026-12-05, not started.** The chat assistant (M9) is built and is not part of
+Status: **built 2026-12-05, off by default.** Switch it on in Settings → Agents (`ai_agent_enabled`;
+it runs in shadow until `ai_agent_live` is on too); approved plan: one week in shadow first. Evaluation:
+19 of 25 scenarios right (76%) on Gemini 3.5 Flash-Lite, below the 85% bar for live (AGENT-IMPLEMENTATION.md §8.7). The chat assistant (M9) is built and is not part of
 this plan. How it is built (stack, contracts, files, sessions):
 [AGENT-IMPLEMENTATION.md](AGENT-IMPLEMENTATION.md). Read with [GOAL.md](GOAL.md) and
 [SRS-COVERAGE.md](SRS-COVERAGE.md) (section *Farm agents*).
@@ -152,7 +154,7 @@ If the model or its key is unavailable, the agent simply doesn't run. The rule a
 | Number check | `ml/assistant-service/app/services/number_check.py` |
 | Safe retries | `middleware/idempotency.middleware.js` |
 
-## 9. What is missing
+## 9. What was missing (all built 2026-12-05)
 
 - **Tool calling in the model client:** `llm.py` sends no `tools` and reads only text.
 - **A service endpoint for one agent step:** `POST /agent/step`.

@@ -347,6 +347,27 @@ scan does the same; the recovery check judges whether the satellite task's fix h
 recovery check needs a clear pass and a crop on the calendar, so a cloudy month or a harvested field waits
 or is recorded `unreadable` rather than guessed.
 
+## AI farm agent (migration 068) — 2026-12-05
+
+The agentic claim of BO-7 and BO-10: **one language-model agent** woken by triggers, on top of the four
+rule agents. Plan: [AGENT-PLAN.md](AGENT-PLAN.md); build: [AGENT-IMPLEMENTATION.md](AGENT-IMPLEMENTATION.md).
+
+| Part | What | Code |
+|---|---|---|
+| Triggers | daily review at 06:00 PKT (with crop stage change), warning/severe weather alert, rain ≥ 10 mm yesterday, new satellite stress zone, task overdue, budget alert crossed, Run now (app), simulate (admin) | `agents.triggers.js`, `agents.queue.js`, hooks in the weather, satellite, task and finance code |
+| Reasoning | at most 4 rounds of tool calling through the assistant service (`POST /agent/step`, Gemini Flash-Lite chain) | `agents.llm.js`, `ml/assistant-service/app/services/agent.py` |
+| Tools | read: tasks, weather, satellite, budget, crop plan with stage and guide; write: create / update / cancel a task, notify | `agents.tools.js` |
+| Policy, in code | alone: no-cost check/scouting tasks, moves ≤ 3 days, raised priority, notes, ≤ 3 messages a day; landowner approves: anything that costs money, longer moves, lowered priority, cancel, reassign, every new task when over budget; refused: duplicates (enrich the open task instead), past dates, finished tasks, a 4th action | `agents.policy.js` |
+| Approval | push `agent_approval`, Agent inbox in the app (Approve with an Idempotency-Key, Reject with a note), expiry, stale check | `agents.actions.js`, `agent_inbox_screen.dart` |
+| Oversight | every round and tool call recorded (append-only); admin runs page with step detail and simulate trigger; shadow mode | `agent_steps`, `web/src/pages/AgentRuns.jsx` |
+
+Off by default (`ai_agent_enabled`), then shadow (`ai_agent_live` off) before live. Tests:
+`backend/tests/ai-agent.test.js` (41), `ml/assistant-service/tests/test_agent.py` (21) and the agent tests in
+`test_llm.py`, `cropsify/test/agent_inbox_screen_test.dart` (7). Real-model evaluation:
+`backend/eval/eval-agent.js` over 25 scenarios: 19 right (76%) on Gemini 3.5 Flash-Lite, 2026-12-05, below the 85% bar for live; no write
+got past the policy. Not yet done: the week in shadow on real farms, and the misses in
+[AGENT-IMPLEMENTATION.md §8.7](AGENT-IMPLEMENTATION.md).
+
 ## App wiring — corrected 2026-10-02
 
 An audit found the manager and worker sides of the app far less wired than this file claimed. Fixed:

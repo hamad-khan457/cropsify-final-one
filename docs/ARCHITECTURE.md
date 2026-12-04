@@ -162,11 +162,26 @@ alembic/   migrations for agro_kb (database cropsify_agro)
 ### Assistant service (`ml/assistant-service/app/`)
 
 ```
-routers/   nlp (classify) · kb (search, documents, passage) · answer (knowledge SSE, figures) · health
-services/  nlp · kb_search · kb_embed · kb_crops · prompts · llm · answer
+routers/   nlp (classify) · kb (search, documents, passage) · answer (knowledge SSE, figures) · agent (step) · health
+services/  nlp · kb_search · kb_embed · kb_crops · prompts · llm · answer · agent
 tables.py  kb_documents, kb_chunks, kb_loads (SQLAlchemy Core)
 alembic/   migrations for assistant_kb (database cropsify_assistant)
 ```
+
+### AI farm agent (backend `modules/agents/agents.*.js` + assistant `/agent/step`)
+
+```
+trigger hooks (weather, satellite, overdue, budget jobs; daily review; Run now; simulate)
+   └─▶ agents.queue  ── agent_runs (one per parcel/trigger/day) ──▶ job process_agent_runs (1/min)
+         agents.llm: ≤ 4 rounds ──▶ assistant POST /agent/step (stateless: one model call with tools,
+                                    schema repair, number check on write calls)
+            read tool  ─▶ agents.tools ─▶ agents.repository / other modules' services
+            write tool ─▶ agents.policy.decide (code) ─▶ agents.actions: done │ awaiting_approval │ refused │ shadow
+```
+
+The model only proposes; the backend decides in code and carries out through `task.service` and
+`notifications`. The service sees references (p1, t1, u1), never an id, name or phone. Every round and
+tool call is in `agent_steps`. Details: [AGENT-IMPLEMENTATION.md](AGENT-IMPLEMENTATION.md).
 
 ## Offline
 
