@@ -17,6 +17,7 @@ import '../data/offline/local_store.dart';
 import '../data/offline/outbox.dart';
 import '../data/offline/sync_service.dart';
 import '../data/push/push_service.dart';
+import '../data/models/agent_model.dart';
 import '../data/models/auth_user.dart';
 import '../data/models/billing.dart';
 import '../data/models/farm_models.dart';
@@ -40,6 +41,7 @@ import '../data/models/task_template_model.dart';
 import '../data/models/worker_performance_model.dart';
 import '../data/models/worker_model.dart';
 import '../data/models/assistant_model.dart';
+import '../data/repositories/agent_repository.dart';
 import '../data/repositories/assistant_repository.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/repositories/billing_repository.dart';
@@ -100,8 +102,10 @@ class AppState extends ChangeNotifier {
     SupportRepository? support,
     PlatformRepository? platform,
     AssistantRepository? assistant,
+    AgentRepository? agents,
     SpeechService? speech,
   })  : _speech = speech ?? SpeechService(),
+        _agents = agents ?? AgentRepository(),
         _assistant = assistant ?? AssistantRepository(),
         _auth = auth ?? AuthRepository(),
         _parcels = parcels ?? ParcelRepository(),
@@ -140,6 +144,7 @@ class AppState extends ChangeNotifier {
   final PriceRepository _prices;
   final BillingRepository _billingRepo;
   final PayoutRepository _payouts;
+  final AgentRepository _agents;
   final SupportRepository _supportRepo;
   final PlatformRepository _platformRepo;
   final AssistantRepository _assistant;
@@ -1233,6 +1238,55 @@ class AppState extends ChangeNotifier {
     myNotifications = result.items;
     _serverUnread = result.unreadCount;
     notifyListeners();
+    // The agent's approvals ride along: their badge is the landowner's to clear.
+    if (role == 'landowner') {
+      try {
+        await loadAgentInbox();
+      } catch (_) {
+        // The inbox is a convenience here; its own screen reports a failure.
+      }
+    }
+  }
+
+  // ── The AI farm agent ───────────────────────────────────────────────────────
+
+  /// Every parcel's agent inbox (null until loaded): approvals and what it did.
+  AgentInbox? agentInbox;
+
+  /// Proposals waiting for the signed-in landowner: the inbox badge.
+  int get pendingApprovals => agentInbox?.decidable ?? 0;
+
+  /// One parcel's inbox when [parcelId] is given; otherwise every parcel's, kept for the badge.
+  Future<AgentInbox> loadAgentInbox({String? parcelId}) async {
+    final inbox = await _agents.inbox(parcelId: parcelId);
+    if (parcelId == null) {
+      agentInbox = inbox;
+      notifyListeners();
+    }
+    return inbox;
+  }
+
+  Future<AgentAction> approveAgentAction(String id) async {
+    final action = await _agents.approve(id);
+    await _refreshAgentInbox();
+    return action;
+  }
+
+  Future<AgentAction> rejectAgentAction(String id, {String? note}) async {
+    final action = await _agents.reject(id, note: note);
+    await _refreshAgentInbox();
+    return action;
+  }
+
+  /// "Run agent now": the server queues a check of the parcel.
+  Future<AgentRunStarted> runAgentNow(String parcelId) => _agents.runNow(parcelId);
+
+  Future<void> _refreshAgentInbox() async {
+    try {
+      await loadAgentInbox();
+    } catch (_) {
+      // The decision went through; the badge catches up on the next load.
+    }
   }
 
   Future<void> markAllNotifsRead() async {

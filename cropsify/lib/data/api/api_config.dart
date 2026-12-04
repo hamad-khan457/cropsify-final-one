@@ -249,6 +249,13 @@ class ApiConfig {
   static String get notificationsUnread      => '$base/notifications/unread-count';
   static String get notificationDevices      => '$base/notifications/devices';
 
+  // ── The AI farm agent: its inbox, approvals and "Run agent now" ─────────────
+  static String agentInbox({String? parcelId}) =>
+      '$base/agents/inbox${parcelId == null ? '' : '?parcelId=$parcelId'}';
+  static String agentApprove(String id)      => '$base/agents/actions/$id/approve';
+  static String agentReject(String id)       => '$base/agents/actions/$id/reject';
+  static String get agentRun                 => '$base/agents/run';
+
   // ── Dashboard, briefing and the risk log ────────────────────────────────────
   static String get dashboard                => '$base/dashboard';
   static String get briefing                 => '$base/dashboard/briefing';

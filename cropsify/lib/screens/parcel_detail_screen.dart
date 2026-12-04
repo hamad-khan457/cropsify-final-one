@@ -19,6 +19,7 @@ import '../widgets/common.dart';
 import '../widgets/satellite_field_map.dart';
 import '../widgets/user_avatar.dart';
 import 'add_parcel_screen.dart';
+import 'agent_inbox_screen.dart';
 import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
 import 'satellite_fullscreen_screen.dart';
@@ -71,6 +72,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   SeasonalPlan? get _livePlan => _plans?.where((p) => p.isLive).firstOrNull;
 
   bool _replanning = false;
+  bool _agentAsking = false;
 
   /// The next-crop suggestion made when the last season ended (FR2.14), if the
   /// landowner has not answered it yet.
@@ -349,6 +351,36 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
         onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => WeatherScreen(parcelId: widget.parcel.id))),
       ),
+      // The AI farm agent: ask it to look at this parcel now, and see what it did.
+      if (context.read<AppState>().isAuthenticated) ...[
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(
+            child: OutlineActionButton(
+              label: _agentAsking ? 'Asking...' : 'Run agent now',
+              icon: Icons.smart_toy_outlined,
+              height: 48,
+              fontSize: 10,
+              color: AppColors.forest,
+              borderColor: AppColors.hair,
+              onTap: _agentAsking ? null : _runAgentNow,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlineActionButton(
+              label: 'Agent inbox',
+              icon: Icons.inbox_outlined,
+              height: 48,
+              fontSize: 10,
+              color: AppColors.forest,
+              borderColor: AppColors.hair,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => AgentInboxScreen(parcelId: widget.parcel.id, parcelName: p.name))),
+            ),
+          ),
+        ]),
+      ],
       // Signed in, "active" means an accepted plan on the server — not that the
       // crop's name happens to match one of the sample schedules.
       if (_plans != null ? _livePlan != null
@@ -523,6 +555,24 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
             'crop. A new AI plan is made from the parcel as it is now.'),
       ],
     ];
+  }
+
+  /// Queue a check of this parcel by the AI farm agent; its findings arrive in the inbox.
+  Future<void> _runAgentNow() async {
+    setState(() => _agentAsking = true);
+    try {
+      final started = await context.read<AppState>().runAgentNow(widget.parcel.id);
+      if (!mounted) return;
+      showToast(
+          context,
+          started.live
+              ? 'The agent is checking this parcel. Its findings will appear in the Agent inbox.'
+              : 'The agent is checking this parcel in shadow mode: it records what it would do, and changes nothing.');
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.errorFor('parcelId') ?? e.message);
+    } finally {
+      if (mounted) setState(() => _agentAsking = false);
+    }
   }
 
   Future<void> _changeCrop(SeasonalPlan plan) async {

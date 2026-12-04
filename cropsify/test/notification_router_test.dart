@@ -68,6 +68,14 @@ void main() {
     });
   });
 
+  test('the AI farm agent opens its inbox; a worker has none', () {
+    for (final type in ['agent_approval', 'agent_action']) {
+      expect(screen(targetFor(type, 'landowner')), ScreenKind.agentInbox);
+      expect(screen(targetFor(type, 'manager')), ScreenKind.agentInbox);
+      expect(targetFor(type, 'worker'), isA<NoTarget>());
+    }
+  });
+
   test('a reply from support opens the requests, for every role', () {
     for (final role in ['landowner', 'manager', 'worker']) {
       expect(screen(targetFor('support_reply', role)), ScreenKind.support);

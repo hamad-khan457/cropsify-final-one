@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import 'agent_inbox_screen.dart';
 import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
 import 'managers_screen.dart';
@@ -22,7 +23,7 @@ class TabTarget extends NotificationTarget {
   const TabTarget(this.index);
 }
 
-enum ScreenKind { messages, weather, healthMap, managers, support, moderation }
+enum ScreenKind { messages, weather, healthMap, managers, support, moderation, agentInbox }
 
 class ScreenTarget extends NotificationTarget {
   final ScreenKind screen;
@@ -79,6 +80,8 @@ NotificationTarget targetFor(String? type, String role) {
     // A next-crop suggestion without its id: the Land tab, where the parcel is.
     'crop_suggestion' => worker ? const NoTarget() : const TabTarget(1),
     'daily_briefing' => const TabTarget(0),
+    // The AI farm agent: an approval to give, or what it did, in its inbox.
+    'agent_approval' || 'agent_action' => worker ? const NoTarget() : const ScreenTarget(ScreenKind.agentInbox),
     'support_reply' || 'support_resolved' => const ScreenTarget(ScreenKind.support),
     // A moderator's decision about the user's own content, where they can appeal.
     'moderation_warning' || 'moderation_hidden' || 'moderation_appeal_decided' =>
@@ -124,6 +127,13 @@ void openNotification(
     return;
   }
 
+  // The agent's news is about one parcel (its entity): that parcel's inbox.
+  if ((type == 'agent_approval' || type == 'agent_action') && app.role != 'worker'
+      && entityId != null && entityId.isNotEmpty) {
+    navigator.push(MaterialPageRoute(builder: (_) => AgentInboxScreen(parcelId: entityId)));
+    return;
+  }
+
   final target = targetFor(type, app.role);
   switch (target) {
     case TabTarget(:final index):
@@ -145,6 +155,7 @@ void openNotification(
           ScreenKind.managers => const ManagersScreen(),
           ScreenKind.support => const SupportTicketsScreen(),
           ScreenKind.moderation => const ModerationNoticesScreen(),
+          ScreenKind.agentInbox => const AgentInboxScreen(),
         },
       ));
     case NoTarget():

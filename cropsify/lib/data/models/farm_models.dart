@@ -1054,6 +1054,8 @@ class NotificationModel {
         'crop_suggestion' => (icon: Icons.autorenew, tone: AppColors.moss, tag: 'NEXT CROP'),
         'daily_briefing' => (icon: Icons.wb_sunny_outlined, tone: AppColors.brassDeep, tag: 'BRIEFING'),
         'manager_assigned' => (icon: Icons.person_add_alt, tone: AppColors.forest, tag: 'MANAGER'),
+        'agent_approval' => (icon: Icons.smart_toy_outlined, tone: AppColors.brassDeep, tag: 'AGENT'),
+        'agent_action' => (icon: Icons.smart_toy_outlined, tone: AppColors.forest, tag: 'AGENT'),
         _ => (icon: Icons.notifications_none, tone: AppColors.moss, tag: 'UPDATE'),
       };
 
