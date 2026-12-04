@@ -38,9 +38,9 @@ function StatusBadge({ status }) {
 /**
  * Manager payouts. A landowner pays Cropsify through Safepay; Cropsify pays
  * the manager out to their wallet or bank. Everything that could not finish by
- * itself lands in "Needs attention", and the admin resolves it here: retry
- * through the payout network, pay by hand with a reference and slip, or close
- * the issue (e.g. the network confirms the money did arrive).
+ * itself lands in "Needs attention", and the admin acts on it here: retry
+ * through the payout network, or email the manager (or the landowner) to get
+ * it moving — "add your payout details", "check your number".
  */
 export default function Payouts() {
   const [view, setView] = useState('attention');
@@ -82,7 +82,7 @@ export default function Payouts() {
             A landowner pays Cropsify through <b className="text-ink font-semibold">Safepay</b>, and Cropsify sends the
             money to the manager&apos;s Easypaisa, JazzCash, Raast ID or bank account. Failed payouts, managers with no
             payout details and payments a manager says never arrived come to <b className="text-ink font-semibold">Needs
-            attention</b> — retry, pay by hand with a reference, or close the issue. Sandbox money: nothing real moves.
+            attention</b> — retry the payout, or email the manager or landowner about it. Sandbox money: nothing real moves.
           </>
         )}
       />
@@ -178,16 +178,23 @@ export default function Payouts() {
 function PayoutDetail({ id, onClose, onChanged }) {
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState(null); // 'manual' | 'resolve' | 'retry'
-  const [reference, setReference] = useState('');
+  const [mode, setMode] = useState(null); // 'retry' | 'email'
   const [note, setNote] = useState('');
-  const [slip, setSlip] = useState(null);
+  const [to, setTo] = useState('manager');
+  const [message, setMessage] = useState('');
 
   useEffect(() => {
     if (!id) { setD(null); return; }
-    setMode(null); setReference(''); setNote(''); setSlip(null);
+    setMode(null); setNote(''); setTo('manager'); setMessage('');
     adminApi.getPayout(id).then(setD).catch((err) => toast.error(err.response?.data?.message || err.message));
   }, [id]);
+
+  // A ready message for who it goes to and what is wrong; the admin edits it.
+  const startEmail = (recipient) => {
+    setMode('email');
+    setTo(recipient);
+    setMessage(emailDraft(d.transfer, recipient));
+  };
 
   const errorOf = (err) => err.response?.data?.errors?.[0]?.message || err.response?.data?.message || err.message;
 
@@ -198,16 +205,12 @@ function PayoutDetail({ id, onClose, onChanged }) {
       if (mode === 'retry') {
         next = await adminApi.retryPayout(id, note.trim());
         toast.success('Payout sent to the network again');
-      } else if (mode === 'manual') {
-        const slipAttachmentId = slip ? await adminApi.uploadPayoutSlip(slip) : null;
-        next = await adminApi.payPayoutManually(id, { reference: reference.trim(), note: note.trim(), slipAttachmentId });
-        toast.success('Recorded as paid by hand — the manager and landowner were told');
-      } else if (mode === 'resolve') {
-        next = await adminApi.resolvePayout(id, note.trim());
-        toast.success('Issue closed');
+      } else if (mode === 'email') {
+        next = await adminApi.emailPayout(id, { to, message: message.trim() });
+        toast.success(`Email sent to the ${to}`);
       }
       setD(next);
-      setMode(null); setReference(''); setNote(''); setSlip(null);
+      setMode(null); setNote(''); setMessage('');
       onChanged();
     } catch (err) {
       toast.error(errorOf(err));
@@ -278,47 +281,47 @@ function PayoutDetail({ id, onClose, onChanged }) {
             </ol>
           </div>
 
-          {(d.actions.retry || d.actions.manual || d.actions.resolve) && (
+          {(d.actions.retry || d.actions.email) && (
             <div className="border-t border-line pt-5 flex flex-col gap-4">
               <div className="flex flex-wrap gap-2.5">
                 {d.actions.retry && <button className={mode === 'retry' ? 'btn-primary' : 'btn-secondary'} onClick={() => setMode('retry')}>Retry payout</button>}
-                {d.actions.manual && <button className={mode === 'manual' ? 'btn-primary' : 'btn-secondary'} onClick={() => setMode('manual')}>I paid it by hand</button>}
-                {d.actions.resolve && <button className={mode === 'resolve' ? 'btn-primary' : 'btn-secondary'} onClick={() => setMode('resolve')}>Close issue</button>}
+                {d.actions.email && <button className={mode === 'email' ? 'btn-primary' : 'btn-secondary'} onClick={() => startEmail('manager')}>Send email</button>}
               </div>
 
               {mode === 'retry' && (
                 <p className="text-muted">Sends it through the payout network again, to the manager&apos;s <b>current</b> account. Use it
                   once the manager has fixed their details or the network is back.</p>
               )}
-              {mode === 'manual' && (
+              {mode === 'retry' && (
+                <div>
+                  <label className="label" htmlFor="note">Note (optional)</label>
+                  <textarea id="note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
+                </div>
+              )}
+              {mode === 'email' && (
                 <>
-                  <p className="text-muted">Send {pkr(t.amountPkr)} from Cropsify&apos;s own wallet or bank to the account above, then
-                    record the transaction ID here. The manager is asked to confirm it arrived.</p>
-                  <div>
-                    <label className="label" htmlFor="ref">Transaction ID</label>
-                    <input id="ref" className="input" value={reference} onChange={(e) => setReference(e.target.value)}
-                      placeholder="e.g. EP-88231907" />
+                  <p className="text-muted">Emails them from Cropsify support. The payout itself does not change; the email
+                    is added to the timeline.</p>
+                  <div className="flex flex-wrap gap-2.5">
+                    {[['manager', d.manager], ['landowner', d.owner]].map(([key, person]) => (
+                      <button key={key} type="button" disabled={!person?.email}
+                        className={to === key ? 'btn-primary' : 'btn-secondary'} onClick={() => startEmail(key)}>
+                        To the {key}{person?.email ? ` · ${person.email}` : ' · no email'}
+                      </button>
+                    ))}
                   </div>
                   <div>
-                    <label className="label" htmlFor="slip">Payment slip (optional — photo or PDF)</label>
-                    <input id="slip" type="file" accept="image/jpeg,image/png,application/pdf"
-                      onChange={(e) => setSlip(e.target.files?.[0] || null)} />
+                    <label className="label" htmlFor="message">Message</label>
+                    <textarea id="message" className="input" rows={6} value={message}
+                      onChange={(e) => setMessage(e.target.value)} />
                   </div>
                 </>
               )}
-              {mode === 'resolve' && (
-                <p className="text-muted">Closes the issue without paying again — for example the network confirms the money did
-                  arrive. Your note is shown to the manager.</p>
-              )}
               {mode && (
                 <>
-                  <div>
-                    <label className="label" htmlFor="note">{mode === 'resolve' ? 'How was it resolved?' : 'Note (optional)'}</label>
-                    <textarea id="note" className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
-                  </div>
                   <div className="flex gap-2.5">
-                    <button className="btn-primary" disabled={busy} onClick={act}>
-                      {busy ? 'Working…' : { retry: 'Retry now', manual: 'Record payment', resolve: 'Close issue' }[mode]}
+                    <button className="btn-primary" disabled={busy || (mode === 'email' && message.trim().length < 10)} onClick={act}>
+                      {busy ? 'Working…' : { retry: 'Retry now', email: 'Send email' }[mode]}
                     </button>
                     <button className="btn-ghost" disabled={busy} onClick={() => setMode(null)}>Cancel</button>
                   </div>
@@ -330,6 +333,34 @@ function PayoutDetail({ id, onClose, onChanged }) {
       )}
     </Modal>
   );
+}
+
+/**
+ * The first draft of an email about this payout, for the person it goes to and
+ * the issue that is open. Plain words: the admin reads it and edits it first.
+ */
+function emailDraft(t, to) {
+  const amount = pkr(t.amountPkr);
+  if (to === 'landowner') {
+    return `Your payment of ${amount} for ${t.managerName} reached Cropsify and is safe with us. `
+      + (t.issue?.type === 'no_account'
+        ? `We cannot send it on yet because ${t.managerName} has not added payout details in the app. We have asked them to, and the money goes out as soon as they do.`
+        : 'We are sorting out a problem with sending it to the manager and will tell you as soon as it has gone through.');
+  }
+  switch (t.issue?.type) {
+    case 'no_account':
+      return `The landowner has paid your ${amount} through Cropsify, but we cannot send it because your payout details are missing.\n\n`
+        + 'Please open the Cropsify app → Menu → Payout details and add your Easypaisa, JazzCash, Raast ID or bank account. '
+        + 'We send the money as soon as it is added.';
+    case 'payout_failed':
+      return `We tried to send your ${amount}, but the payment did not go through — the account details may be wrong.\n\n`
+        + 'Please check your payout details in the Cropsify app (Menu → Payout details) and correct them. We will send it again once they are fixed.';
+    case 'not_received':
+      return `Thank you for telling us that your ${amount} has not arrived. We are checking it with the payout network now `
+        + 'and will write again as soon as we know more.';
+    default:
+      return `This is about your payment of ${amount}. `;
+  }
 }
 
 function Fact({ label, value, hint }) {

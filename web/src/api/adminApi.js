@@ -63,6 +63,11 @@ export const adminApi = {
     const { data } = await api.post(`/admin/payouts/${id}/resolve`, { note });
     return data.data;
   },
+  // Email the manager or the landowner about this payout; it changes nothing else.
+  emailPayout: async (id, { to, message }) => {
+    const { data } = await api.post(`/admin/payouts/${id}/email`, { to, message });
+    return data.data;
+  },
   // A photo or PDF of the transfer the admin made by hand; returns its id.
   uploadPayoutSlip: async (file) => {
     const form = new FormData();
