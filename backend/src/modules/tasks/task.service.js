@@ -202,6 +202,21 @@ async function moveAgentTaskDue(taskId, dueAt, note) {
 }
 
 /**
+ * Change a system-made or agent-touched task's priority (the AI farm agent raising
+ * an overdue spray before a heatwave). A finished task is left alone; the change
+ * is logged on the task's history with the reason.
+ */
+async function setAgentTaskPriority(taskId, priority, note) {
+  const task = await repo.findById(taskId);
+  if (!task || TERMINAL.includes(task.status) || task.status === 'done') return null;
+  if (task.priority === priority) return task;
+  const updated = await repo.updateFields(taskId, { priority });
+  await repo.addEvent(taskId, { action: 'priority_changed', fromStatus: task.status,
+                                toStatus: task.status, note: note || `priority ${task.priority} -> ${priority}` });
+  return updated;
+}
+
+/**
  * An agent's note on a task's history (the append-only trail): what the
  * disease model saw when the satellite task's patch was scanned. The status is
  * untouched — the note is evidence for whoever reviews the task, not a decision.
@@ -816,7 +831,7 @@ async function canSeeTask(userId, taskId) {
 
 module.exports = {
   listComments, addComment, canSeeTask,
-  createTask, createAgentTask, moveAgentTaskDue, addAgentNote, listTasks, getTask, updateTask,
+  createTask, createAgentTask, moveAgentTaskDue, setAgentTaskPriority, addAgentNote, listTasks, getTask, updateTask,
   changeStatus, submitForReview, approve, reject,
   addSubtask, updateSubtask, removeSubtask, mySubtasks, attachProof, removeProof, deleteTask,
   completeJobStep, attachJobProof, jobSteps,

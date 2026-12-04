@@ -83,6 +83,9 @@ const TYPES = {
   satellite_verified:   { severity: 'routine' },
   disease_detected:     { severity: 'urgent'  },
   daily_briefing:       { severity: 'routine' },
+  // The AI farm agent (migration 068): what it did, and what waits for approval.
+  agent_action:         { severity: 'routine' },
+  agent_approval:       { severity: 'routine' },
   security_alert:       { severity: 'urgent'  },
   // Billing & plan
   billing_activated:    { severity: 'routine' },

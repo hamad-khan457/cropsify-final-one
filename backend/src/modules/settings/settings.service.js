@@ -63,6 +63,40 @@ const DEFINITIONS = {
     description: 'A stressed patch marked fixed is checked on the next clear satellite pass; if it is '
       + 'still stressed the landowner is told and the manager is sent back.',
   },
+  // The autonomous farm agent (migration 068, docs/AGENT-PLAN.md): one language-model
+  // agent woken by triggers. Off by default; on but not live, it records what it
+  // would do (shadow mode) and changes nothing.
+  ai_agent_enabled: {
+    kind: 'flag', default: false, group: 'Agents', label: 'AI farm agent',
+    description: 'Triggers (daily review, crop stage, weather alert, heavy rain, satellite stress, overdue '
+      + 'task, budget) queue a run that checks the parcel and proposes changes. Needs ASSISTANT_AGENT_CHAIN '
+      + 'and its key.',
+  },
+  ai_agent_live: {
+    kind: 'flag', default: false, group: 'Agents', label: 'AI farm agent: live',
+    description: 'Off = shadow mode: every run and verdict is recorded, nothing is changed or sent. On = '
+      + 'allowed changes happen, the rest wait for the landowner\'s approval.',
+  },
+  ai_agent_rain_mm: {
+    kind: 'int', default: 10, min: 1, max: 100, unit: 'mm', group: 'Agents',
+    label: 'AI agent: heavy rain',
+    description: 'Rain recorded yesterday at or above this wakes the agent for the parcel.',
+  },
+  ai_agent_review_hour_pkt: {
+    kind: 'int', default: 6, min: 0, max: 23, unit: 'hour, PKT', group: 'Agents',
+    label: 'AI agent: daily review',
+    description: 'From this hour the agent reviews each parcel with an active crop plan, once a day.',
+  },
+  ai_agent_max_actions: {
+    kind: 'int', default: 3, min: 1, max: 5, unit: 'actions', group: 'Agents',
+    label: 'AI agent: actions per run',
+    description: 'Changes one run may propose; more are refused.',
+  },
+  ai_agent_max_notifications: {
+    kind: 'int', default: 3, min: 1, max: 10, unit: 'per day', group: 'Agents',
+    label: 'AI agent: messages per parcel',
+    description: 'Messages the agent may send about one parcel in a day.',
+  },
   budget_alert_default_pct: {
     kind: 'int', default: 80, min: 1, max: 100, unit: '%', group: 'Parameters',
     label: 'Default budget alert',
