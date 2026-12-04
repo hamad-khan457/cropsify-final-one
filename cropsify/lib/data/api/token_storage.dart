@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Access/refresh tokens and a little user metadata, held in the platform
@@ -18,6 +20,10 @@ class TokenStorage {
   static const _kUserId   = 'cropsify.userId';
   static const _kUserRole = 'cropsify.userRole';
   static const _kUserName = 'cropsify.userName';
+
+  /// This install's id, sent with every sign-in. Kept through sign-out.
+  static const _kDeviceId = 'cropsify.deviceId';
+  static String? _deviceId;
 
   static Future<void> saveTokens({
     required String accessToken,
@@ -55,12 +61,32 @@ class TokenStorage {
   static Future<String?> getUserRole()     => _read(_kUserRole);
   static Future<String?> getUserName()     => _read(_kUserName);
 
+  /// A random id made the first time it is asked for and kept for the life of
+  /// the install, signed in or not. The server uses it to tell this phone
+  /// signing in again from a new phone, so Security & devices lists it once.
+  /// It names no person and no hardware.
+  static Future<String> deviceId() async {
+    final known = _deviceId ?? await _read(_kDeviceId);
+    if (known != null && known.isNotEmpty) return _deviceId = known;
+    final rng = Random.secure();
+    final made = List.generate(16, (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+    try {
+      await _storage.write(key: _kDeviceId, value: made);
+    } catch (_) {
+      // Keystore unavailable: the id still holds for this run.
+    }
+    return _deviceId = made;
+  }
+
   static Future<bool> get hasSession async =>
       (await getRefreshToken())?.isNotEmpty ?? false;
 
   static Future<void> clear() async {
+    // Signing out is not a new phone: the install id survives the wipe.
+    final id = await deviceId();
     try {
       await _storage.deleteAll();
+      await _storage.write(key: _kDeviceId, value: id);
     } catch (_) {
       // Nothing to clear, or the keystore is unavailable — either way the
       // caller's intent (be signed out) still holds.

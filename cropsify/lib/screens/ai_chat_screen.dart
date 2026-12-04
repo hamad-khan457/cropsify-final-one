@@ -171,8 +171,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   child: Row(
                     children: [
                       // The photo is read by the on-device model, so only a signed-in
-                      // user (whose scan can be recorded) is offered it.
-                      if (app.isAuthenticated)
+                      // user (whose scan can be recorded) is offered it, and never the
+                      // landowner, who does not scan.
+                      if (app.isAuthenticated && app.canScan)
                         ChatPhotoButton(onTap: app.aiTyping ? null : _attachPhoto),
                       Expanded(
                         child: TextField(

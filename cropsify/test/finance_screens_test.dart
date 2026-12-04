@@ -252,7 +252,7 @@ void main() {
       final finance = _FakeFinance()..budgetRows.add(budgetJson('b1'));
       await _pump(tester, finance, const FinanceTab());
 
-      await tester.tap(find.text('EMAIL ME THIS REPORT'));
+      await tester.tap(find.text('EMAIL REPORT'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('East block').last);
       await tester.tap(find.text('Rabi 2026-27'));
@@ -267,7 +267,7 @@ void main() {
       final finance = _FakeFinance();
       await _pump(tester, finance, const FinanceTab());
 
-      await tester.tap(find.text('EMAIL ME THIS REPORT'));
+      await tester.tap(find.text('EMAIL REPORT'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('PDF'));
       await tester.tap(find.text('SEND REPORT'));
@@ -282,7 +282,7 @@ void main() {
             statusCode: 422);
       await _pump(tester, finance, const FinanceTab());
 
-      await tester.tap(find.text('EMAIL ME THIS REPORT'));
+      await tester.tap(find.text('EMAIL REPORT'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('SEND REPORT'));
       await tester.pumpAndSettle();

@@ -9,6 +9,7 @@ import '../data/models/farm_models.dart';
 import '../data/models/manager_model.dart';
 import '../data/models/parcel_model.dart';
 import '../data/models/satellite_model.dart';
+import '../data/models/scan_result_model.dart';
 import '../data/models/scan_treatment_model.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
@@ -20,12 +21,11 @@ import '../widgets/user_avatar.dart';
 import 'add_parcel_screen.dart';
 import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
-import 'manager_performance_screen.dart';
-import 'managers_screen.dart';
-import 'parcel_manager_screen.dart';
 import 'satellite_fullscreen_screen.dart';
+import 'parcel_issues_screen.dart';
 import 'scan_history_screen.dart';
 import 'seasonal_calendar_screen.dart';
+import 'task_report_screen.dart';
 import 'weather_screen.dart';
 
 /// One parcel, in detail.
@@ -38,7 +38,9 @@ import 'weather_screen.dart';
 /// that person's scorecard.
 ///
 /// Both now come from the server: `GET /parcels/:id` carries `crop_history`, and
-/// `GET /managers/assignments?parcelId=` is who is actually on it.
+/// the Manager tab is who manages it (`GET /managers/assignments?parcelId=`),
+/// photo and name, above the field's task report (`GET /tasks/reports?parcelId=`).
+/// The Health tab draws the satellite NDVI / NDMI map in place, not a link to it.
 ///
 /// The Details tab is where a parcel registered wrongly is put right: the
 /// boundary redrawn (the server measures the area again), the soil, pH, NPK and
@@ -56,6 +58,8 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
 
   /// The full row, fetched because the list row carries no crop history.
   ParcelModel? detail;
+
+  /// Who manages the parcel, for the photo and name above the Manager tab's report.
   List<ManagerModel>? managers;
   String? _loadError;
 
@@ -96,14 +100,14 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     try {
       final results = await Future.wait([
         app.parcelDetail(widget.parcel.id),
-        app.managersOnParcel(widget.parcel.id),
         app.plans(parcelId: widget.parcel.id),
+        app.managersOnParcel(widget.parcel.id),
       ]);
       if (!mounted) return;
       setState(() {
         detail = results[0] as ParcelModel;
-        managers = results[1] as List<ManagerModel>;
-        _plans = results[2] as List<SeasonalPlan>;
+        _plans = results[1] as List<SeasonalPlan>;
+        managers = results[2] as List<ManagerModel>;
       });
     } on AppException catch (e) {
       if (mounted) setState(() => _loadError = e.message);
@@ -205,7 +209,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
                 children: [
                   if (tab == 'overview') ..._overview(p),
                   if (tab == 'managers') ..._managers(),
-                  if (tab == 'health') ..._health(p),
+                  if (tab == 'health') ..._health(),
                   if (tab == 'details') ..._details(),
                 ],
               ),
@@ -388,40 +392,13 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     );
   }
 
-  List<Widget> _health(Parcel p) {
-    return [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 30, horizontal: 10),
-        child: Column(
-          children: [
-            const Icon(Icons.show_chart, size: 34, color: AppColors.brass),
-            const SizedBox(height: 14),
-            Text('Vegetation trend, 30 days', style: AppText.serif(size: 22)),
-            const SizedBox(height: 8),
-            Text(
-                'Open the crop-health map for the full satellite overlay and flagged anomaly zones.',
-                textAlign: TextAlign.center,
-                style: AppText.sans(
-                    size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
-            const SizedBox(height: 18),
-            // `padding:13px 20px` on an intrinsic-width button — not a
-            // full-width action bar.
-            OutlinedButton(
-              onPressed: _openHealth,
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: AppColors.hair),
-                shape: context.corners.border,
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              child: Text('OPEN HEALTH MAP',
-                  style: AppText.kicker(color: AppColors.forest, size: 9.5, letterSpacing: .2)),
-            ),
-          ],
-        ),
-      ),
-    ];
+  /// The satellite NDVI / NDMI map and its report, right in the tab: the same
+  /// view as the crop-health map screen, without its page around it.
+  List<Widget> _health() {
+    if (!context.read<AppState>().isAuthenticated) {
+      return [_note("Sign in to see this parcel's satellite NDVI and NDMI.")];
+    }
+    return [HealthMapScreen(parcelId: widget.parcel.id, embedded: true)];
   }
 
   // ── Details: correct what was registered ────────────────────────────────────
@@ -662,128 +639,45 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     );
   }
 
+  /// The Manager tab is this field's report: how the work on it is going,
+  /// every figure from `GET /tasks/reports?parcelId=`. Who manages the parcel,
+  /// their pay and hiring live on the Managers tab.
   List<Widget> _managers() {
-    final app = context.watch<AppState>();
-
-    // Recent work on this parcel, from the tasks the app already holds. Real, and
-    // more use than a fixed list of sentences: it is what actually happened.
-    final activity = app.tasks.where((t) => t.parcel == widget.parcel.name).take(6).toList();
-
+    if (!context.read<AppState>().isAuthenticated) {
+      return [_note("Sign in to see this field's report.")];
+    }
+    final list = managers;
     return [
-      const Kicker('Managers on this parcel', size: 9, track: .2),
-      const SizedBox(height: 10),
-      if (!app.isAuthenticated)
-        _note('Sign in to see who manages this parcel.')
-      else if (_loadError != null)
-        _note(_loadError!)
-      else if (managers == null)
+      // Who runs the field first: photo and name, then the report below.
+      if (list == null && _loadError == null)
         _note('Loading...')
-      else if (managers!.isEmpty) ...[
-        _note('Nobody is assigned to this parcel yet - an absent landowner with no '
-            'manager has nobody to act on a task.'),
-        // The directory of every manager; a profile's Assign button hands this
-        // parcel over. Reloaded on return, so a hire shows here at once.
-        PrimaryButton(
-          label: 'Hire a manager',
-          height: 48,
-          fontSize: 10,
-          track: .22,
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const ManagersScreen()))
-              .then((_) => _load()),
-        ),
-      ] else
-        for (final mgr in managers!)
-          InkWell(
-            // An assignment row: open the manager as they are on this parcel —
-            // salary, payments, tasks, reviews, removal. The scorecard is one tap on.
-            onTap: () => Navigator.of(context)
-                .push(MaterialPageRoute(
-                    builder: (_) => mgr.assignmentId == null
-                        ? ManagerPerformanceScreen(manager: mgr)
-                        : ParcelManagerScreen(
-                            manager: mgr,
-                            assignmentId: mgr.assignmentId!,
-                            parcelId: widget.parcel.id,
-                            parcelName: widget.parcel.name,
-                          )))
-                .then((_) => _load()),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-              decoration:
-                  const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
-              child: Row(
-                children: [
-                  UserAvatar(
-                      photoId: mgr.photoId, initials: mgr.initials, size: 46, initialsSize: 14),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(mgr.fullName, style: AppText.serif(size: 19, height: 1.1)),
-                        const SizedBox(height: 3),
-                        Text(
-                          [
-                            // The one setting a landowner chooses; levels are not shown.
-                            mgr.maxExpenseAmount == null
-                                ? 'no spending limit'
-                                : 'limit PKR ${mgr.maxExpenseAmount!.toStringAsFixed(0)}',
-                            mgr.avgRating == null
-                                ? 'unrated'
-                                : 'rating ${mgr.avgRating!.toStringAsFixed(1)}',
-                          ].join(' - ').toUpperCase(),
-                          style: AppText.kicker(size: 9, letterSpacing: .12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right, size: 14, color: Color(0xFFC3CBC4)),
-                ],
-              ),
-            ),
-          ),
-      const SizedBox(height: 22),
-      const SectionHeaderRow(title: 'Recent tasks on this field', titleSize: 20),
-      const SizedBox(height: 4),
-      if (activity.isEmpty) _note('No tasks on this parcel yet.'),
-      ...activity.map((a) => Container(
-            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
-            decoration:
-                const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      else if (list == null || list.isEmpty)
+        _note('No manager is assigned to this parcel yet.')
+      else
+        for (final mgr in list)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.brass),
-                  ),
-                ),
-                const SizedBox(width: 13),
+                UserAvatar(photoId: mgr.photoId, initials: mgr.initials, size: 56, initialsSize: 17),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(a.title, style: AppText.sans(size: 13, weight: FontWeight.w600)),
-                      const SizedBox(height: 3),
-                      Kicker(
-                        [
-                          a.status.label,
-                          if (a.due.isNotEmpty) 'due ${a.due}',
-                          if (a.mgr.isNotEmpty) a.mgr,
-                        ].join(' - '),
-                        size: 9,
-                        track: .1,
-                      ),
+                      const Kicker('Manager', size: 8.5, track: .18),
+                      const SizedBox(height: 4),
+                      Text(mgr.fullName, style: AppText.serif(size: 21, height: 1.1)),
                     ],
                   ),
                 ),
               ],
             ),
-          )),
+          ),
+      const SizedBox(height: 10),
+      const ThinDivider(),
+      const SizedBox(height: 18),
+      TaskReportScreen(parcelId: widget.parcel.id, embedded: true),
     ];
   }
 }
@@ -1001,9 +895,10 @@ class _SatelliteTexture extends CustomPainter {
   bool shouldRepaint(_SatelliteTexture oldDelegate) => false;
 }
 
-/// The parcel's disease record (FR6.5, M6 FE-5/6): what keeps coming back and
-/// how to prevent it, from `/scan/insights` and `/scan/prevention`, with a way
-/// into the full scan and treatment history. Loads on its own so a slow or
+/// The parcel's disease record (FR6.5, M6 FE-5/6): a card for each scan the
+/// manager took here (disease, when, confidence), opening the treatment
+/// Cropsify suggests, then what keeps coming back and how to prevent it, from
+/// `/scan/insights` and `/scan/prevention`. Loads on its own so a slow or
 /// failed answer never holds up the rest of the parcel.
 class _DiseaseRecordSection extends StatefulWidget {
   final String parcelId;
@@ -1017,7 +912,15 @@ class _DiseaseRecordSection extends StatefulWidget {
 class _DiseaseRecordSectionState extends State<_DiseaseRecordSection> {
   List<ScanInsight> _insights = const [];
   PreventionAdvice _advice = const PreventionAdvice();
+
+  /// The parcel's scans that found something, newest first. A healthy leaf is
+  /// not a disease to record.
+  List<ScanResultModel> _scans = const [];
+  bool _showAll = false;
   bool _loaded = false;
+
+  /// Cards shown before "Show all".
+  static const _firstCards = 5;
   String? _error;
 
   @override
@@ -1036,11 +939,13 @@ class _DiseaseRecordSectionState extends State<_DiseaseRecordSection> {
       final r = await Future.wait([
         app.scanInsights(parcelId: widget.parcelId),
         app.scanPrevention(parcelId: widget.parcelId),
+        app.parcelScanHistory(widget.parcelId),
       ]);
       if (!mounted) return;
       setState(() {
         _insights = r[0] as List<ScanInsight>;
         _advice = r[1] as PreventionAdvice;
+        _scans = (r[2] as List<ScanResultModel>).where((s) => s.status != ScanStatus.healthy).toList();
         _loaded = true;
       });
     } on AppException catch (e) {
@@ -1059,8 +964,19 @@ class _DiseaseRecordSectionState extends State<_DiseaseRecordSection> {
         const SizedBox(height: 10),
         if (!_loaded) Text('Loading...', style: muted),
         if (_error != null) Text(_error!, style: muted.copyWith(color: AppColors.clay)),
-        if (_loaded && _error == null && _insights.isEmpty)
-          Text('No confirmed disease on this parcel yet.', style: muted),
+        if (_loaded && _error == null && _scans.isEmpty)
+          Text('No disease scanned on this parcel yet.', style: muted),
+        for (final s in _showAll ? _scans : _scans.take(_firstCards)) ScanIssueCard(scan: s),
+        if (!_showAll && _scans.length > _firstCards)
+          InkWell(
+            onTap: () => setState(() => _showAll = true),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Text('Show all ${_scans.length} scans',
+                  style: AppText.sans(size: 12, color: AppColors.brassDeep, weight: FontWeight.w600)),
+            ),
+          ),
+        if (recurring.isNotEmpty) const SizedBox(height: 8),
         for (final i in recurring)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -1071,19 +987,6 @@ class _DiseaseRecordSectionState extends State<_DiseaseRecordSection> {
           const SizedBox(height: 8),
           PreventionSection(advice: _advice),
         ],
-        const SizedBox(height: 14),
-        OutlineActionButton(
-          label: 'Scans & treatments',
-          icon: Icons.history,
-          height: 46,
-          fontSize: 10,
-          color: AppColors.forest,
-          onTap: () async {
-            await Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => ScanHistoryScreen(parcelId: widget.parcelId, parcelName: widget.parcelName)));
-            if (mounted) _load();
-          },
-        ),
       ],
     );
   }

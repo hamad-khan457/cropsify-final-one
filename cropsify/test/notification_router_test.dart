@@ -9,12 +9,12 @@ void main() {
   int? tab(NotificationTarget t) => t is TabTarget ? t.index : null;
   ScreenKind? screen(NotificationTarget t) => t is ScreenTarget ? t.screen : null;
 
-  group('landowner (Home · Land · Tasks · Ledger · Advisor)', () {
+  group('landowner (Home · Land · Tasks · Managers · Ledger)', () {
     test('tasks open the Tasks tab, money opens the Ledger', () {
       expect(tab(targetFor('task_submitted', 'landowner')), 2);
       expect(tab(targetFor('task_escalated', 'landowner')), 2);
-      expect(tab(targetFor('expense_submitted', 'landowner')), 3);
-      expect(tab(targetFor('budget_threshold', 'landowner')), 3);
+      expect(tab(targetFor('expense_submitted', 'landowner')), 4);
+      expect(tab(targetFor('budget_threshold', 'landowner')), 4);
     });
 
     test('alerts open their own screen', () {
@@ -24,12 +24,26 @@ void main() {
       expect(screen(targetFor('satellite_verified', 'landowner')), ScreenKind.healthMap);
       expect(screen(targetFor('satellite_verified', 'manager')), ScreenKind.healthMap);
       expect(screen(targetFor('message_received', 'landowner')), ScreenKind.messages);
-      expect(screen(targetFor('manager_assigned', 'landowner')), ScreenKind.managers);
     });
 
     test('the briefing opens Home', () {
       expect(tab(targetFor('daily_briefing', 'landowner')), 0);
     });
+
+    test('manager news opens the Managers tab', () {
+      expect(tab(targetFor('manager_assigned', 'landowner')), 3);
+      expect(tab(targetFor('salary_change_accepted', 'landowner')), 3);
+      expect(tab(targetFor('salary_change_declined', 'landowner')), 3);
+      expect(tab(targetFor('payout_sent', 'landowner')), 3);
+      // Picking a manager for a season still opens the directory.
+      expect(screen(targetFor('plan_awaiting_manager', 'landowner')), ScreenKind.managers);
+    });
+  });
+
+  test('a salary offer opens the manager\'s Ledger, where My pay is', () {
+    expect(tab(targetFor('salary_change_proposed', 'manager')), 3);
+    expect(tab(targetFor('salary_change_withdrawn', 'manager')), 3);
+    expect(targetFor('salary_change_accepted', 'manager'), isA<NoTarget>());
   });
 
   group('manager (Today · Tasks · Workers · Ledger · Field)', () {

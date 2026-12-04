@@ -8,6 +8,7 @@ import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/ui_kit.dart';
 
 /// Create and assign a task (FR5.1, ER14).
 ///
@@ -234,9 +235,11 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final choices = app.parcelChoices;
     final selected = _selectedChoice(app);
     final blocked = selected != null && !selected.canCreateTasks;
+    // The landowner's form is grouped into numbered cards; the manager's keeps
+    // its single column (the manager app is not part of this redesign).
+    final grouped = app.role == 'landowner';
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -248,150 +251,7 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
                 children: [
-                  if (app.isAuthenticated) ...[
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: OutlinedButton.icon(
-                        onPressed: _saving ? null : _openTemplates,
-                        icon: const Icon(Icons.bookmarks_outlined, size: 16, color: AppColors.forest),
-                        label: Text('Use a template',
-                            style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest)),
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: AppColors.line2),
-                          shape: context.corners.border,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                  ],
-                  UnderlineField(
-                    label: 'Task title',
-                    hint: 'e.g. Apply potassium spray',
-                    controller: title,
-                  ),
-                  const SizedBox(height: 22),
-
-                  const FieldLabel('Instructions'),
-                  const SizedBox(height: 8),
-                  _multiline(details, 'Quantities, method, anything the manager needs…', 4),
-                  const SizedBox(height: 22),
-
-                  // Separate from the instructions because the review flow turns
-                  // on it: FR5.9 lets the landowner reject work, and a reviewer
-                  // who cannot see what "done" meant is guessing.
-                  const FieldLabel('What does done look like?'),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Shown to whoever reviews the work. Optional, but a task '
-                    'without it can only be judged on how it looks in a photo.',
-                    style: AppText.sans(
-                        size: 11.5, color: AppColors.muted,
-                        weight: FontWeight.w400, height: 1.55),
-                  ),
-                  const SizedBox(height: 8),
-                  _multiline(criteria, 'e.g. All 12 acres sprayed, no runoff into the channel', 2),
-                  const SizedBox(height: 22),
-
-                  const FieldLabel('Parcel'),
-                  const SizedBox(height: 10),
-                  if (choices.isEmpty)
-                    _hint(app.parcelsLoading
-                        ? 'Loading your parcels…'
-                        : 'No parcels yet. Register one before creating tasks.')
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: choices.map((c) {
-                        return _chip(c.name, parcelId == c.id, () {
-                          setState(() => parcelId = c.id);
-                          _loadManagers(c.id);
-                        });
-                      }).toList(),
-                    ),
-
-                  if (blocked) ...[
-                    const SizedBox(height: 12),
-                    _notice('Your landowner has not given you permission to create '
-                        'tasks on ${selected.name}.'),
-                  ],
-
-                  const SizedBox(height: 22),
-                  const FieldLabel('Assign to'),
-                  const SizedBox(height: 10),
-                  _assigneePicker(),
-
-                  const SizedBox(height: 22),
-                  const FieldLabel('Priority'),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: Priority.values.map((p) {
-                      return _chip(p.label, priority == p,
-                          () => setState(() => priority = p), wide: true);
-                    }).toList(),
-                  ),
-
-                  const SizedBox(height: 22),
-                  const FieldLabel('Due'),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      _chip(dueAt == null ? 'Pick a date' : _dayLabel(dueAt!),
-                          dueAt != null, _pickDue),
-                      if (dueAt != null) ...[
-                        const SizedBox(width: 8),
-                        _chip('Clear', false, () => setState(() => dueAt = null)),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  _hint(dueAt == null
-                      ? 'Without a due date nothing is ever overdue, so this task '
-                        'can never be escalated.'
-                      : 'If it is still open 24 hours past this date, the '
-                        'landowner and the assignee are both told.'),
-
-                  const SizedBox(height: 22),
-                  const FieldLabel('Repeat'),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _recurrences.map((r) {
-                      return _chip(r == 'none' ? 'Once' : _titleCase(r),
-                          recurrence == r, () => setState(() => recurrence = r));
-                    }).toList(),
-                  ),
-                  if (recurrence != 'none') ...[
-                    const SizedBox(height: 6),
-                    _hint(dueAt == null
-                        ? 'The next one appears once this is approved or cancelled. '
-                          'Without a due date it is counted from that moment, so '
-                          'the schedule drifts — set a date to keep it fixed.'
-                        : 'The next one appears once this is approved or '
-                          'cancelled, counted forward from the due date above so a '
-                          'late approval does not drag the schedule with it.'),
-                  ],
-
-                  if (app.isAuthenticated) ...[
-                    const SizedBox(height: 22),
-                    Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton.icon(
-                        onPressed: _savingTemplate || _saving ? null : _saveAsTemplate,
-                        icon: _savingTemplate
-                            ? const SizedBox(width: 14, height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2))
-                            : const Icon(Icons.bookmark_add_outlined, size: 16, color: AppColors.forest),
-                        label: Text('Save as template',
-                            style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest)),
-                      ),
-                    ),
-                    _hint('Keeps the title, instructions, definition of done and priority '
-                        'for next time. The parcel, person and date are chosen each time.'),
-                  ],
-
+                  ...(grouped ? _groupedForm(app, blocked) : _flatForm(app, blocked)),
                   if (_error != null) ...[
                     const SizedBox(height: 18),
                     _notice(_error!),
@@ -417,6 +277,200 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
       ),
     );
   }
+
+  /// Landowner: templates on top, then three numbered cards — what, where and
+  /// who, when.
+  List<Widget> _groupedForm(AppState app, bool blocked) => [
+        if (app.isAuthenticated) ...[
+          Row(children: [
+            Expanded(child: _useTemplateButton()),
+            const SizedBox(width: 10),
+            Expanded(child: _saveTemplateButton(outlined: true)),
+          ]),
+          const SizedBox(height: 8),
+          _hint('A template keeps the title, instructions, definition of done and priority. '
+              'The parcel, person and date are chosen each time.'),
+          const SizedBox(height: 16),
+        ],
+        _formCard(1, 'What needs doing', [
+          ..._whatFields(),
+        ]),
+        const SizedBox(height: 14),
+        _formCard(2, 'Where and who', [
+          ..._whereFields(app, blocked),
+        ]),
+        const SizedBox(height: 14),
+        _formCard(3, 'When', [
+          ..._whenFields(),
+        ]),
+      ];
+
+  /// Manager: the original single column.
+  List<Widget> _flatForm(AppState app, bool blocked) => [
+        if (app.isAuthenticated) ...[
+          Align(alignment: AlignmentDirectional.centerStart, child: _useTemplateButton()),
+          const SizedBox(height: 18),
+        ],
+        ..._whatFields(),
+        const SizedBox(height: 22),
+        ..._whereFields(app, blocked),
+        const SizedBox(height: 22),
+        ..._whenFields(),
+        if (app.isAuthenticated) ...[
+          const SizedBox(height: 22),
+          Align(alignment: AlignmentDirectional.centerStart, child: _saveTemplateButton(outlined: false)),
+          _hint('Keeps the title, instructions, definition of done and priority '
+              'for next time. The parcel, person and date are chosen each time.'),
+        ],
+      ];
+
+  Widget _formCard(int number, String title, List<Widget> children) => AppCard(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          StepHeader(number: number, title: title),
+          const SizedBox(height: 16),
+          ...children,
+        ]),
+      );
+
+  Widget _useTemplateButton() => OutlinedButton.icon(
+        onPressed: _saving ? null : _openTemplates,
+        icon: const Icon(Icons.bookmarks_outlined, size: 16, color: AppColors.forest),
+        label: Text('Use a template', style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(44, 46),
+          side: const BorderSide(color: AppColors.hair),
+          shape: context.corners.border,
+        ),
+      );
+
+  Widget _saveTemplateButton({required bool outlined}) {
+    final icon = _savingTemplate
+        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+        : const Icon(Icons.bookmark_add_outlined, size: 16, color: AppColors.forest);
+    final label =
+        Text('Save as template', style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest));
+    final onPressed = _savingTemplate || _saving ? null : _saveAsTemplate;
+    if (!outlined) return TextButton.icon(onPressed: onPressed, icon: icon, label: label);
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: icon,
+      label: label,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(44, 46),
+        side: const BorderSide(color: AppColors.hair),
+        shape: context.corners.border,
+      ),
+    );
+  }
+
+  /// Title, instructions, and what done looks like.
+  List<Widget> _whatFields() => [
+        UnderlineField(
+          label: 'Task title',
+          hint: 'e.g. Apply potassium spray',
+          controller: title,
+        ),
+        const SizedBox(height: 22),
+        const FieldLabel('Instructions'),
+        const SizedBox(height: 8),
+        _multiline(details, 'Quantities, method, anything the manager needs…', 4),
+        const SizedBox(height: 22),
+        // Separate from the instructions because the review flow turns
+        // on it: FR5.9 lets the landowner reject work, and a reviewer
+        // who cannot see what "done" meant is guessing.
+        const FieldLabel('What does done look like?'),
+        const SizedBox(height: 6),
+        Text(
+          'Shown to whoever reviews the work. Optional, but a task '
+          'without it can only be judged on how it looks in a photo.',
+          style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
+        ),
+        const SizedBox(height: 8),
+        _multiline(criteria, 'e.g. All 12 acres sprayed, no runoff into the channel', 2),
+      ];
+
+  /// Parcel and assignee.
+  List<Widget> _whereFields(AppState app, bool blocked) {
+    final choices = app.parcelChoices;
+    final selected = _selectedChoice(app);
+    return [
+      const FieldLabel('Parcel'),
+      const SizedBox(height: 10),
+      if (choices.isEmpty)
+        _hint(app.parcelsLoading ? 'Loading your parcels…' : 'No parcels yet. Register one before creating tasks.')
+      else
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: choices.map((c) {
+            return _chip(c.name, parcelId == c.id, () {
+              setState(() => parcelId = c.id);
+              _loadManagers(c.id);
+            });
+          }).toList(),
+        ),
+      if (blocked) ...[
+        const SizedBox(height: 12),
+        _notice('Your landowner has not given you permission to create '
+            'tasks on ${selected!.name}.'),
+      ],
+      const SizedBox(height: 22),
+      const FieldLabel('Assign to'),
+      const SizedBox(height: 10),
+      _assigneePicker(),
+    ];
+  }
+
+  /// Priority, due date and repeat.
+  List<Widget> _whenFields() => [
+        const FieldLabel('Priority'),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          children: Priority.values.map((p) {
+            return _chip(p.label, priority == p, () => setState(() => priority = p), wide: true);
+          }).toList(),
+        ),
+        const SizedBox(height: 22),
+        const FieldLabel('Due'),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            _chip(dueAt == null ? 'Pick a date' : _dayLabel(dueAt!), dueAt != null, _pickDue),
+            if (dueAt != null) ...[
+              const SizedBox(width: 8),
+              _chip('Clear', false, () => setState(() => dueAt = null)),
+            ],
+          ],
+        ),
+        const SizedBox(height: 6),
+        _hint(dueAt == null
+            ? 'Without a due date nothing is ever overdue, so this task '
+                'can never be escalated.'
+            : 'If it is still open 24 hours past this date, the '
+                'landowner and the assignee are both told.'),
+        const SizedBox(height: 22),
+        const FieldLabel('Repeat'),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _recurrences.map((r) {
+            return _chip(r == 'none' ? 'Once' : _titleCase(r), recurrence == r, () => setState(() => recurrence = r));
+          }).toList(),
+        ),
+        if (recurrence != 'none') ...[
+          const SizedBox(height: 6),
+          _hint(dueAt == null
+              ? 'The next one appears once this is approved or cancelled. '
+                  'Without a due date it is counted from that moment, so '
+                  'the schedule drifts — set a date to keep it fixed.'
+              : 'The next one appears once this is approved or '
+                  'cancelled, counted forward from the due date above so a '
+                  'late approval does not drag the schedule with it.'),
+        ],
+      ];
 
   Widget _assigneePicker() {
     if (parcelId == null) {

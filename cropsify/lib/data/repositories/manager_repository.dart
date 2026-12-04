@@ -229,14 +229,27 @@ class ManagerRepository {
     return SalarySuggestion.fromJson(res['data'] as Map<String, dynamic>);
   }
 
-  /// A new salary from today, with the reason the manager will see - or, with
-  /// [followScale], back onto the admin's scale.
-  Future<void> setSalary(String assignmentId,
-          {double? monthlySalaryPkr, String? reason, bool followScale = false}) =>
-      _api.authPut(ApiConfig.managerSalary(assignmentId), {
-        if (followScale) 'followScale': true,
-        if (monthlySalaryPkr != null) 'monthlySalaryPkr': monthlySalaryPkr,
-        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+  /// Propose a new salary, with the reason the manager will see - or, with
+  /// [followScale], a return to the admin's scale. Nothing changes until the
+  /// manager accepts it.
+  Future<SalaryProposal> proposeSalary(String assignmentId,
+      {double? monthlySalaryPkr, String? reason, bool followScale = false}) async {
+    final res = await _api.authPut(ApiConfig.managerSalary(assignmentId), {
+      if (followScale) 'followScale': true,
+      if (monthlySalaryPkr != null) 'monthlySalaryPkr': monthlySalaryPkr,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    return SalaryProposal.fromJson((res['data'] as Map<String, dynamic>)['proposal'] as Map<String, dynamic>);
+  }
+
+  /// The landowner takes back a proposal the manager has not answered.
+  Future<void> withdrawSalaryProposal(String assignmentId) =>
+      _api.authDelete(ApiConfig.managerSalaryProposal(assignmentId));
+
+  /// The manager accepts or declines the pending proposal.
+  Future<void> answerSalaryProposal(String assignmentId, {required bool accept, String? note}) =>
+      _api.authPost('${ApiConfig.managerSalaryProposal(assignmentId)}/${accept ? 'accept' : 'decline'}', {
+        if (!accept && note != null && note.trim().isNotEmpty) 'note': note.trim(),
       });
 
   /// Upload a photo of a salary receipt; returns the attachment id.

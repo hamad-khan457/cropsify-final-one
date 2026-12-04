@@ -72,6 +72,9 @@ typedef MyManager = ({
   ManagerModel manager,
   List<String> parcelIds,
   List<String> parcelNames,
+  // The assignment on each of those parcels, in the same order — what the
+  // manager's pay and salary are keyed on.
+  List<String> assignmentIds,
 });
 
 /// Global reactive state shared across the app shell — the pieces of the
@@ -179,6 +182,10 @@ class AppState extends ChangeNotifier {
         'worker' => workerName,
         _ => ownerName,
       };
+
+  /// The landowner does not run the disease model: they are not on the land to
+  /// photograph a leaf, and only read what was found and what Cropsify suggests.
+  bool get canScan => role != 'landowner';
 
   String get roleLabel => switch (role) {
         'manager' => 'Manager',
@@ -1858,10 +1865,12 @@ class AppState extends ChangeNotifier {
 
       final byId = <String, ManagerModel>{};
       final parcelsFor = <String, List<ParcelChoice>>{};
+      final assignmentsFor = <String, List<String>>{};
       for (final entry in lists) {
         for (final m in entry.managers) {
           byId[m.id] = m;
           (parcelsFor[m.id] ??= <ParcelChoice>[]).add(entry.parcel);
+          (assignmentsFor[m.id] ??= <String>[]).add(m.assignmentId ?? '');
         }
       }
       myManagers = byId.values.map((m) {
@@ -1870,6 +1879,7 @@ class AppState extends ChangeNotifier {
           manager: m,
           parcelIds: [for (final p in parcels) p.id],
           parcelNames: [for (final p in parcels) p.name],
+          assignmentIds: assignmentsFor[m.id] ?? const <String>[],
         );
       }).toList()
         ..sort((a, b) => b.parcelNames.length.compareTo(a.parcelNames.length));
@@ -1962,10 +1972,17 @@ class AppState extends ChangeNotifier {
   Future<List<TaskModel>> managerTasksOnParcel(String managerId, String parcelId, {int limit = 5}) =>
       _tasks.list(parcelId: parcelId, assignedTo: managerId, limit: limit);
 
-  Future<void> setManagerSalary(String assignmentId,
+  /// A salary change is a proposal: it applies once the manager accepts it.
+  Future<SalaryProposal> proposeManagerSalary(String assignmentId,
           {double? monthlySalaryPkr, String? reason, bool followScale = false}) =>
-      _managers.setSalary(assignmentId,
+      _managers.proposeSalary(assignmentId,
           monthlySalaryPkr: monthlySalaryPkr, reason: reason, followScale: followScale);
+
+  Future<void> withdrawSalaryProposal(String assignmentId) => _managers.withdrawSalaryProposal(assignmentId);
+
+  /// The signed-in manager accepts or declines a landowner's salary change.
+  Future<void> answerSalaryProposal(String assignmentId, {required bool accept, String? note}) =>
+      _managers.answerSalaryProposal(assignmentId, accept: accept, note: note);
 
   Future<void> recordManagerPayment(String assignmentId, {
     required double amountPkr,

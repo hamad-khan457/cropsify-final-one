@@ -26,7 +26,11 @@ import 'plan_limit_prompt.dart';
 class InviteManagerScreen extends StatefulWidget {
   /// Pre-selects the parcel when opened from one.
   final String? parcelId;
-  const InviteManagerScreen({super.key, this.parcelId});
+
+  /// Fills the mobile number, when it was typed before opening this screen
+  /// (the Managers tab's invite panel).
+  final String? phone;
+  const InviteManagerScreen({super.key, this.parcelId, this.phone});
 
   @override
   State<InviteManagerScreen> createState() => _InviteManagerScreenState();
@@ -52,6 +56,7 @@ class _InviteManagerScreenState extends State<InviteManagerScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.phone != null) phone.text = widget.phone!;
     final app = context.read<AppState>();
     final choices = app.parcelChoices;
     final initial = widget.parcelId ?? (choices.length == 1 ? choices.first.id : null);

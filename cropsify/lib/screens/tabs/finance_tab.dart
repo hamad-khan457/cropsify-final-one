@@ -1,12 +1,13 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/ui_kit.dart';
 import '../../data/api/app_exception.dart';
 import '../budget_editor_screen.dart';
+import '../expense_decision.dart';
 import '../expense_screen.dart';
 import '../parcel_budget_screen.dart';
 import '../profit_loss_screen.dart';
@@ -26,11 +27,19 @@ Color _categoryColor(String category) => switch (category) {
       'pesticide' => AppColors.clay,
       'seed' => AppColors.brass,
       'labour' => AppColors.slate,
-      'irrigation' => const Color(0xFF3E7C8A),
+      'irrigation' => AppColors.teal,
       'machinery' => const Color(0xFF6B5B8A),
       'transport' => AppColors.amber,
       _ => AppColors.faint,
     };
+
+/// "412k", "1.26M" — the short amounts on the parcel rows.
+String _short(num pkr) {
+  final v = pkr.abs();
+  if (v >= 1e6) return '${(pkr / 1e6).toStringAsFixed(2).replaceAll(RegExp(r'\.?0+$'), '')}M';
+  if (v >= 1e3) return '${(pkr / 1e3).round()}k';
+  return '${pkr.round()}';
+}
 
 class FinanceTab extends StatelessWidget {
   const FinanceTab({super.key});
@@ -38,271 +47,333 @@ class FinanceTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final pending = app.expenses.where((x) => x.status == 'Pending').toList();
+    final pendingTotal = pending.fold<int>(0, (sum, x) => sum + x.amount);
 
     final summary = app.financeSummary;
-    final allocated = summary?.allocatedPkr ?? 0;
-    final committed = (summary?.approvedPkr ?? 0) + (summary?.pendingPkr ?? 0);
-    // A budget of zero is not 0% used, it is "no budget set" — dividing would
-    // print 0% and read as plenty of room.
-    final utilisation = allocated > 0 ? (committed / allocated).clamp(0.0, 1.0) : null;
-
-    // The server computes each share so every client draws the same donut.
+    final budgetLines = app.budgets.map((b) => b.toBudgetLine()).toList();
     final slices = (summary?.byCategory ?? const [])
         .where((c) => c.pct > 0)
-        .map((c) => DonutSlice(
-              label: c.category,
-              pct: c.pct,
-              color: _categoryColor(c.category),
-            ))
+        .map((c) => DonutSlice(label: c.category, pct: c.pct, color: _categoryColor(c.category)))
         .toList();
-
-    final budgetLines = app.budgets.map((b) => b.toBudgetLine()).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
       children: [
-        const Kicker('Season 2026', track: .24),
-        const SizedBox(height: 9),
-        Text('Ledger', style: AppText.serif(size: 31, height: 1.16)),
+        const PageTitle(kicker: 'Season 2026', title: 'Ledger'),
         const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 22),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                  allocated > 0
-                      ? 'COMMITTED OF ${money(allocated.round())}'
-                      : 'COMMITTED',
-                  style: AppText.kicker(size: 8.5, letterSpacing: .18)),
-              const SizedBox(height: 10),
-              Text(money(committed.round()),
-                  style: AppText.serif(size: 42, color: AppColors.forest, height: 1)),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                      child: ProgressLine(
-                          pct: utilisation ?? 0,
-                          color: AppColors.brass,
-                          track: const Color(0xFFE7E1D3),
-                          thickness: 2)),
-                  const SizedBox(width: 14),
-                  Text(utilisation == null ? '—' : '${(utilisation * 100).round()}%',
-                      style: AppText.serif(size: 17, color: AppColors.brass)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                  allocated > 0
-                      ? '${money((summary?.remainingPkr ?? 0).round())} remains for the season'
-                      : 'No season budget set yet, so there is nothing to measure '
-                          'spending against.',
-                  style: AppText.sans(
-                      size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
-            ],
+        _SummaryCard(
+          allocated: summary?.allocatedPkr ?? 0,
+          remaining: summary?.remainingPkr ?? 0,
+        ),
+
+        SectionHeader(
+          'Needs your approval',
+          trailing: pending.isEmpty ? null : SoftPill('${pending.length} · ${money(pendingTotal)}'),
+        ),
+        if (pending.isEmpty)
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+            child: Column(children: [
+              Text('All settled', style: AppText.serif(size: 20, color: AppColors.muted)),
+              const SizedBox(height: 6),
+              Text('No expenses to review.',
+                  style: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w400)),
+            ]),
           ),
-        ),
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 26),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 118,
-                height: 118,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CustomPaint(size: const Size(118, 118), painter: _DonutPainter(slices)),
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('INPUTS', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8, letterSpacing: .16)),
-                        Text('${slices.length}', style: AppText.serif(size: 22, height: 1.1)),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 22),
-              Expanded(
-                child: Column(
-                  children: (slices.isEmpty
-                          ? const <DonutSlice>[]
-                          : slices)
-                      .map((d) => Container(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
-                            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDE8DD)))),
-                            child: Row(
-                              children: [
-                                Container(width: 14, height: 2, color: d.color),
-                                const SizedBox(width: 10),
-                                Expanded(child: Text(d.label.toUpperCase(), style: AppText.kicker(color: AppColors.moss, size: 10.5, letterSpacing: .1))),
-                                Text('${d.pct}%', style: AppText.serif(size: 15)),
-                              ],
-                            ),
-                          ))
-                      .toList(),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (slices.isEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Text('Nothing approved yet, so there is no breakdown to show.',
-                style: AppText.sans(
-                    size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-          ),
-        const SizedBox(height: 18),
-        // M7 FE-4: what each crop cycle cost and earned.
-        OutlineActionButton(
-          label: 'Profit & loss',
-          icon: Icons.query_stats,
-          height: 44,
-          fontSize: 9.5,
-          color: AppColors.forest,
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const ProfitLossScreen())),
-        ),
-        const SizedBox(height: 10),
-        OutlineActionButton(
-          label: 'Vendors',
-          icon: Icons.storefront_outlined,
-          height: 44,
-          fontSize: 9.5,
-          color: AppColors.forest,
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const VendorsScreen())),
-        ),
-        const SizedBox(height: 10),
-        OutlineActionButton(
-          label: 'Email me this report',
-          icon: Icons.mail_outline,
-          height: 44,
-          fontSize: 9.5,
-          color: AppColors.forest,
-          onTap: () => showModalBottomSheet(
-            context: context,
-            isScrollControlled: true,
-            backgroundColor: AppColors.paper,
-            builder: (_) => const _EmailReportSheet(),
-          ),
-        ),
-        const SizedBox(height: 26),
-        SectionHeaderRow(
-          title: 'By parcel',
+        for (final x in pending) _ExpenseCard(key: ValueKey(x.id), expense: x),
+
+        SectionHeader(
+          'By parcel',
           trailing: TextButton.icon(
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const BudgetEditorScreen())),
-            icon: const Icon(Icons.add, size: 14, color: AppColors.brass),
-            label: Text('BUDGET',
-                style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .16)),
+            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BudgetEditorScreen())),
+            icon: const Icon(Icons.add, size: 14, color: AppColors.brassDeep),
+            label: Text('BUDGET', style: AppText.kicker(color: AppColors.brassDeep, size: 9, letterSpacing: .16)),
           ),
         ),
         if (budgetLines.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 22),
-            child: Text(
-                'No budgets allocated yet. Set one per parcel and season to see '
-                'spending measured against it.',
-                style: AppText.sans(
-                    size: 12.5, color: AppColors.muted,
-                    weight: FontWeight.w400, height: 1.55)),
+          Text(
+              'No budgets allocated yet. Set one per parcel and season to see '
+              'spending measured against it.',
+              style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55))
+        else
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              for (var i = 0; i < budgetLines.length; i++) ...[
+                if (i > 0) const Divider(height: 1, color: AppColors.line),
+                _BudgetRow(line: budgetLines[i]),
+              ],
+            ]),
           ),
-        ...budgetLines.map((b) => InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParcelBudgetScreen(budget: b))),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(b.name, style: AppText.sans(size: 12.5, weight: FontWeight.w700)),
-                      Text('${money(b.spent)} / ${money(b.cap)}', style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                    ],
-                  ),
-                  const SizedBox(height: 11),
-                  Row(
-                    children: [
-                      Expanded(child: ProgressLine(pct: b.pct / 100, color: b.color, track: const Color(0xFFE7E1D3), thickness: 1.5)),
-                      const SizedBox(width: 12),
-                      Text('${b.pct}%', style: AppText.serif(size: 14, color: b.color)),
-                      const SizedBox(width: 12),
-                      const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),
-                    ],
-                  ),
-                ],
+
+        const SectionHeader('Where the money went'),
+        if (slices.isEmpty)
+          Text('Nothing approved yet, so there is no breakdown to show.',
+              style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400))
+        else
+          _SpendBreakdown(slices: slices),
+
+        const SizedBox(height: 22),
+        Row(children: [
+          Expanded(
+            child: _ReportTile(
+              icon: Icons.query_stats,
+              label: 'Profit & loss',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfitLossScreen())),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _ReportTile(
+              icon: Icons.storefront_outlined,
+              label: 'Vendors',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VendorsScreen())),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: _ReportTile(
+              icon: Icons.mail_outline,
+              label: 'Email report',
+              onTap: () => showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: AppColors.paper,
+                builder: (_) => const _EmailReportSheet(),
               ),
             ),
-          )),
-        const SizedBox(height: 26),
-        const SectionHeaderRow(title: 'Awaiting approval'),
-        if (pending.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 44, horizontal: 10),
-            child: Column(
-              children: [
-                Text('All settled', style: AppText.serif(size: 20, color: AppColors.muted)),
-                const SizedBox(height: 6),
-                Text('No expenses to review.', style: AppText.sans(size: 11.5, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
-              ],
-            ),
           ),
-        ...pending.map((x) => _ExpenseCard(expense: x)),
+        ]),
       ],
     );
   }
 }
 
-class _ExpenseCard extends StatelessWidget {
-  final ExpenseItem expense;
-  const _ExpenseCard({required this.expense});
+/// What is left of the season's budget, on the dark card. Every figure is the
+/// server's: spent is the allocation less what the server says remains.
+class _SummaryCard extends StatelessWidget {
+  final double allocated;
+  final double remaining;
+  const _SummaryCard({required this.allocated, required this.remaining});
+
   @override
   Widget build(BuildContext context) {
+    final spent = allocated - remaining;
+    final pct = allocated > 0 ? (spent / allocated).clamp(0.0, 1.0) : 0.0;
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
+      child: allocated <= 0
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('LEFT TO SPEND', style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
+              const SizedBox(height: 10),
+              Text('No season budget set yet', style: AppText.serif(size: 26, color: AppColors.cream)),
+              const SizedBox(height: 8),
+              Text('Set a budget under By parcel to see spending measured against it.',
+                  style: AppText.sans(size: 12, color: AppColors.cream.withOpacity(.75), weight: FontWeight.w400)),
+            ])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('LEFT TO SPEND', style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
+              const SizedBox(height: 10),
+              Text(money(remaining.round()), style: AppText.serif(size: 44, color: AppColors.cream, height: 1)),
+              const SizedBox(height: 18),
+              BarMeter(pct: pct, color: AppColors.brass, track: AppColors.cream.withOpacity(.14), height: 6),
+              const SizedBox(height: 16),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: _figure('Spent · ${(pct * 100).round()}%', money(spent.round()), CrossAxisAlignment.start),
+                ),
+                Expanded(child: _figure('Season budget', money(allocated.round()), CrossAxisAlignment.end)),
+              ]),
+            ]),
+    );
+  }
+
+  Widget _figure(String label, String value, CrossAxisAlignment align) => Column(
+        crossAxisAlignment: align,
+        children: [
+          Text(label.toUpperCase(),
+              style: AppText.kicker(color: AppColors.cream.withOpacity(.6), size: 8.5, letterSpacing: .16)),
+          const SizedBox(height: 4),
+          Text(value, style: AppText.serif(size: 18, color: AppColors.cream)),
+        ],
+      );
+}
+
+/// A claim waiting for the landowner, decided right here. Tapping the card
+/// still opens the full expense with its receipt.
+class _ExpenseCard extends StatefulWidget {
+  final ExpenseItem expense;
+  const _ExpenseCard({super.key, required this.expense});
+
+  @override
+  State<_ExpenseCard> createState() => _ExpenseCardState();
+}
+
+class _ExpenseCardState extends State<_ExpenseCard> {
+  bool _busy = false;
+
+  Future<void> _decide(Future<bool> Function(BuildContext, ExpenseItem) flow) async {
+    setState(() => _busy = true);
+    await flow(context, widget.expense);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final x = widget.expense;
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExpenseScreen(expense: x))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const IconTile(Icons.receipt_long_outlined),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(x.cat.toUpperCase(), style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .18)),
+              const SizedBox(height: 4),
+              Text(x.title, style: AppText.serif(size: 20, height: 1.25)),
+              const SizedBox(height: 4),
+              Text('${x.mgr} — ${x.date}',
+                  style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
+              if (x.dup) ...[
+                const SizedBox(height: 8),
+                const SoftPill('Possible duplicate',
+                    background: AppColors.clayWash, foreground: AppColors.clay, icon: Icons.warning_amber_outlined),
+              ],
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Text(x.amountStr, style: AppText.serif(size: 19)),
+        ]),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: AppButton.outline('Reject',
+                color: AppColors.clay, expand: true, onTap: _busy ? null : () => _decide(rejectExpenseFlow)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: AppButton.primary('Approve',
+                expand: true, loading: _busy, onTap: _busy ? null : () => _decide(approveExpenseFlow)),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// One parcel's budget: what is spent of it, the bar, and what is left.
+class _BudgetRow extends StatelessWidget {
+  final BudgetLine line;
+  const _BudgetRow({required this.line});
+
+  @override
+  Widget build(BuildContext context) {
+    final left = line.cap - line.spent;
     return InkWell(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExpenseScreen(expense: expense))),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParcelBudgetScreen(budget: line))),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(expense.cat.toUpperCase(), style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .18)),
-                  const SizedBox(height: 6),
-                  Text(expense.title, style: AppText.serif(size: 20, height: 1.26)),
-                  const SizedBox(height: 4),
-                  Text('${expense.mgr} — ${expense.date}', style: AppText.sans(size: 11, color: const Color(0xFF9AA095), weight: FontWeight.w400)),
-                  if (expense.dup) ...[
-                    const SizedBox(height: 9),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.warning_amber_outlined, size: 12, color: AppColors.clay),
-                        const SizedBox(width: 7),
-                        Text('POSSIBLE DUPLICATE', style: AppText.kicker(color: AppColors.clay, size: 8.5, letterSpacing: .16)),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
+              child: Text(line.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.sans(size: 13, weight: FontWeight.w700)),
             ),
+            Text('PKR ${_short(line.spent)} of ${_short(line.cap)}',
+                style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: BarMeter(pct: line.pct / 100, color: line.color)),
             const SizedBox(width: 12),
-            Text(expense.amountStr, style: AppText.serif(size: 19)),
-          ],
-        ),
+            Text('${line.pct}%', style: AppText.serif(size: 15, color: line.color)),
+          ]),
+          const SizedBox(height: 6),
+          Text(left >= 0 ? '${_short(left)} left' : '${_short(-left)} over',
+              style: AppText.sans(
+                  size: 11, color: left >= 0 ? AppColors.moss : AppColors.clay, weight: FontWeight.w600)),
+        ]),
       ),
+    );
+  }
+}
+
+/// Approved spending by input: a stacked bar and a two-column legend.
+class _SpendBreakdown extends StatelessWidget {
+  final List<DonutSlice> slices;
+  const _SpendBreakdown({required this.slices});
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <List<DonutSlice>>[
+      for (var i = 0; i < slices.length; i += 2) slices.sublist(i, i + 2 > slices.length ? slices.length : i + 2),
+    ];
+    return AppCard(
+      child: Column(children: [
+        Semantics(
+          label: slices.map((s) => '${s.label} ${s.pct}%').join(', '),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: SizedBox(
+              height: 14,
+              child: Row(children: [
+                for (final s in slices) Expanded(flex: s.pct, child: ColoredBox(color: s.color)),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        for (final pair in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(children: [
+              for (var i = 0; i < 2; i++) ...[
+                if (i > 0) const SizedBox(width: 16),
+                Expanded(child: i < pair.length ? _legend(pair[i]) : const SizedBox()),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _legend(DonutSlice s) => Row(children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: s.color, borderRadius: BorderRadius.circular(2))),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(s.label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.kicker(color: AppColors.moss, size: 9.5, letterSpacing: .1)),
+        ),
+        Text('${s.pct}%', style: AppText.serif(size: 15)),
+      ]);
+}
+
+/// A small square link to a report: gold icon over an uppercase label.
+class _ReportTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _ReportTile({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      child: Column(children: [
+        Icon(icon, size: 20, color: AppColors.brass),
+        const SizedBox(height: 9),
+        Text(label.toUpperCase(),
+            textAlign: TextAlign.center,
+            style: AppText.kicker(color: AppColors.forest, size: 8.5, letterSpacing: .14)),
+      ]),
     );
   }
 }
@@ -431,32 +502,4 @@ class _EmailReportSheetState extends State<_EmailReportSheet> {
       ),
     );
   }
-}
-
-class _DonutPainter extends CustomPainter {
-  final List<DonutSlice> slices;
-  _DonutPainter(this.slices);
-  @override
-  void paint(Canvas canvas, Size size) {
-    // `<circle cx=59 cy=59 r=52 stroke-width=7>` — the ring sits 7px in.
-    final rect = Rect.fromLTWH(7, 7, size.width - 14, size.height - 14);
-    final track = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 7
-      ..color = const Color(0xFFE7E1D3);
-    canvas.drawArc(rect, 0, 2 * math.pi, false, track);
-    double start = -math.pi / 2;
-    for (final s in slices) {
-      final sweep = s.pct / 100 * 2 * math.pi;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 7
-        ..color = s.color;
-      canvas.drawArc(rect, start, sweep, false, paint);
-      start += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DonutPainter oldDelegate) => false;
 }

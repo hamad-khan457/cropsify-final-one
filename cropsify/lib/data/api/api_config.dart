@@ -130,6 +130,8 @@ class ApiConfig {
   // Salary (one assignment = one manager on one parcel)
   static String managerPay(String assignmentId)        => '$base/managers/assignments/$assignmentId/pay';
   static String managerSalary(String assignmentId)     => '$base/managers/assignments/$assignmentId/salary';
+  static String managerSalaryProposal(String assignmentId) =>
+      '$base/managers/assignments/$assignmentId/salary-proposal';
   static String managerPayments(String assignmentId)   => '$base/managers/assignments/$assignmentId/payments';
   static String managerPaymentVoid(String assignmentId, String paymentId) =>
       '$base/managers/assignments/$assignmentId/payments/$paymentId/void';

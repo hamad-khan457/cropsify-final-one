@@ -53,6 +53,7 @@ class AuthRepository {
       'otpType': _otpTypeRegistration,
       // Signing up signs this phone in: Security & devices lists it by name.
       'deviceName': await DeviceLabel.get(),
+      'deviceId': await TokenStorage.deviceId(),
     });
     final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
     await _persist(session);
@@ -76,6 +77,8 @@ class AuthRepository {
       'password': password,
       // "Samsung Galaxy A51 · Android 13" — how Security & devices names it.
       'deviceName': await DeviceLabel.get(),
+      // Signing in again on this phone replaces its old entry, not adds one.
+      'deviceId': await TokenStorage.deviceId(),
     });
     final session = AuthSession.fromJson(res['data'] as Map<String, dynamic>);
     await _persist(session);

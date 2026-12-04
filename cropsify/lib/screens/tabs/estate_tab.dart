@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/farm_models.dart';
 import '../../data/sample_data.dart';
-import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
 import '../../widgets/announcement_banner.dart';
 import '../../widgets/common.dart';
-import '../add_parcel_screen.dart';
 import '../health_map_screen.dart';
 import '../managers_screen.dart';
 import '../market_prices_screen.dart';
@@ -63,33 +61,29 @@ class EstateTab extends StatelessWidget {
         const SizedBox(height: 9),
         Text(headline, style: AppText.serif(size: 31, height: 1.16)),
         const SizedBox(height: 20),
-        Container(
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line)),
-          ),
-          // `flex:1;padding:16px 0 15px;border-left:1px solid #E2DBCC;padding-left:14px`
-          // — the rule runs the full height of the padded cell, so the inset is
-          // padding (not margin) and the row stretches its children.
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: stats.map((e) {
-                return Expanded(
+        // Parcels · Acres · Alerts as three separate, slightly rounded boxes.
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < stats.length; i++) ...[
+                if (i > 0) const SizedBox(width: _kGap),
+                Expanded(
                   child: Container(
-                    padding: const EdgeInsets.fromLTRB(14, 16, 0, 15),
-                    decoration: const BoxDecoration(border: Border(left: BorderSide(color: AppColors.line))),
+                    padding: const EdgeInsets.fromLTRB(14, 16, 10, 15),
+                    decoration: _boxDecoration,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(e.$1, style: AppText.serif(size: 28, color: AppColors.forest, height: 1)),
+                        Text(stats[i].$1, style: AppText.serif(size: 28, color: AppColors.forest, height: 1)),
                         const SizedBox(height: 7),
-                        Kicker(e.$2, size: 8.5, track: .18),
+                        Kicker(stats[i].$2, size: 8.5, track: .18),
                       ],
                     ),
                   ),
-                );
-              }).toList(),
-            ),
+                ),
+              ],
+            ],
           ),
         ),
         if (app.showBriefing) ...[
@@ -126,28 +120,10 @@ class EstateTab extends StatelessWidget {
         const Kicker('Shortcuts', track: .24),
         const SizedBox(height: 14),
         _Shortcuts(
-          onAdd: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddParcelScreen())),
           onWeather: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const WeatherScreen())),
           onPrices: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MarketPricesScreen())),
+          onManagers: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagersScreen())),
         ),
-        _TeamRow(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManagersScreen())),
-        ),
-        const SizedBox(height: 30),
-        const SectionHeaderRow(title: 'Field log'),
-        // What actually happened, from the notification feed. The old list was
-        // four fixed sentences that never changed however the farm was running.
-        if (signedIn && app.notifs.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text('No activity recorded yet.',
-                style: AppText.sans(
-                    size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
-          ),
-        ...(signedIn
-                ? app.notifs.take(6).map(_activityFromNotif)
-                : SampleData.activity)
-            .map((f) => _FieldLogRow(entry: f)),
       ],
       ),
     );
@@ -186,13 +162,15 @@ class EstateTab extends StatelessWidget {
   );
 }
 
-/// A notification in the shape the field-log row renders.
-ActivityEntry _activityFromNotif(NotifItem n) => ActivityEntry(
-      who: n.title,
-      act: n.body,
-      t: n.time,
-      i: n.title.isEmpty ? '?' : n.title.characters.first.toUpperCase(),
-    );
+/// Space between the dashboard's boxes.
+const double _kGap = 10;
+
+/// A box on the overview: card ground, hairline border, a little rounded.
+final BoxDecoration _boxDecoration = BoxDecoration(
+  color: AppColors.card,
+  borderRadius: BorderRadius.circular(10),
+  border: Border.all(color: AppColors.line),
+);
 
 class _MorningBriefing extends StatelessWidget {
   final VoidCallback onReview;
@@ -336,37 +314,30 @@ class _KpiGrid extends StatelessWidget {
                     : 'of PKR ${_thousands(d.allocatedPkr)}',
                 Icons.payments_outlined),
           ];
-    // `grid-template-columns:1fr 1fr;gap:1px;background:line;border:1px solid
-    // line` — the 1px padding draws the outer rule, the gaps the inner ones.
-    // Rows are intrinsically sized so each pair hugs its content, as CSS grid
-    // rows do; a single childAspectRatio cannot reproduce that.
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: AppColors.line, borderRadius: context.corners.br),
-      padding: const EdgeInsets.all(1),
-      child: Column(
-        children: [
-          for (var row = 0; row < 2; row++) ...[
-            if (row > 0) const SizedBox(height: 1),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(child: _tile(kpis[row * 2])),
-                  const SizedBox(width: 1),
-                  Expanded(child: _tile(kpis[row * 2 + 1])),
-                ],
-              ),
+    // A 2×2 grid of separate rounded boxes. Rows are intrinsically sized so
+    // each pair shares the taller tile's height.
+    return Column(
+      children: [
+        for (var row = 0; row < 2; row++) ...[
+          if (row > 0) const SizedBox(height: _kGap),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _tile(kpis[row * 2])),
+                const SizedBox(width: _kGap),
+                Expanded(child: _tile(kpis[row * 2 + 1])),
+              ],
             ),
-          ],
+          ),
         ],
-      ),
+      ],
     );
   }
 
   Widget _tile((String, String, String, IconData) k) {
     return Container(
-      color: AppColors.card,
+      decoration: _boxDecoration,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,145 +409,51 @@ class _AlertCard extends StatelessWidget {
   }
 }
 
+/// Weather · Mandi prices · Managers — one row of separate, slightly rounded
+/// boxes.
 class _Shortcuts extends StatelessWidget {
-  final VoidCallback onAdd;
   final VoidCallback onWeather;
   final VoidCallback onPrices;
-  const _Shortcuts({required this.onAdd, required this.onWeather, required this.onPrices});
+  final VoidCallback onManagers;
+  const _Shortcuts({required this.onWeather, required this.onPrices, required this.onManagers});
   @override
   Widget build(BuildContext context) {
     final items = [
-      ('Register parcel', Icons.add, onAdd),
       ('Weather', Icons.wb_sunny_outlined, onWeather),
       ('Mandi prices', Icons.storefront_outlined, onPrices),
+      ('Managers', Icons.groups_outlined, onManagers),
     ];
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: context.corners.br,
-        color: AppColors.line,
-        border: Border.all(color: AppColors.line),
-      ),
+    return IntrinsicHeight(
       child: Row(
-        children: items
-            .map((it) => Expanded(
-                  child: Container(
-                    color: AppColors.card,
-                    margin: EdgeInsets.only(right: it == items.last ? 0 : 1),
-                    child: InkWell(
-                      onTap: it.$3,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
-                        child: Column(
-                          children: [
-                            Icon(it.$2, size: 20, color: AppColors.forest),
-                            const SizedBox(height: 11),
-                            Text(it.$1.toUpperCase(),
-                                textAlign: TextAlign.center,
-                                style: AppText.sans(size: 8.5, color: AppColors.moss, weight: FontWeight.w600, height: 1.5, letterSpacing: 8.5 * .14)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ))
-            .toList(),
-      ),
-    );
-  }
-}
-
-/// "Team → View all managers" row that hangs off the bottom of the shortcut
-/// grid, matching the mock's border-top:0 attachment.
-class _TeamRow extends StatelessWidget {
-  final VoidCallback onTap;
-  const _TeamRow({required this.onTap});
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(top: 1),
-        padding: const EdgeInsets.all(16),
-        decoration: const BoxDecoration(
-          color: AppColors.card,
-          border: Border(
-            left: BorderSide(color: AppColors.line),
-            right: BorderSide(color: AppColors.line),
-            bottom: BorderSide(color: AppColors.line),
-          ),
-        ),
-        child: Row(
-          children: [
-            const Icon(Icons.groups_outlined, size: 20, color: AppColors.forest),
-            const SizedBox(width: 14),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const SizedBox(width: _kGap),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Kicker('Team', size: 8.5, track: .16),
-                  const SizedBox(height: 2),
-                  Text('View all managers', style: AppText.serif(size: 18)),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, size: 15, color: Color(0xFFC3CBC4)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// One "Field log" entry: roman numeral, bold actor + sentence, timestamp and
-/// the trailing chevron the mock puts on every row.
-class _FieldLogRow extends StatelessWidget {
-  final ActivityEntry entry;
-  const _FieldLogRow({required this.entry});
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {},
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 22,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 1),
-                child: Text(entry.i, style: AppText.serif(size: 14, color: AppColors.brass)),
-              ),
-            ),
-            const SizedBox(width: 15),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  RichText(
-                    text: TextSpan(
-                      style: AppText.sans(size: 12.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.6),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: items[i].$3,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Ink(
+                    decoration: _boxDecoration,
+                    padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 8),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        TextSpan(text: entry.who, style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
-                        TextSpan(text: ' ${entry.act}'),
+                        Icon(items[i].$2, size: 20, color: AppColors.forest),
+                        const SizedBox(height: 11),
+                        Text(items[i].$1.toUpperCase(),
+                            textAlign: TextAlign.center,
+                            style: AppText.sans(size: 8.5, color: AppColors.moss, weight: FontWeight.w600, height: 1.5, letterSpacing: 8.5 * .14)),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Text(entry.t.toUpperCase(),
-                      style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8.5, letterSpacing: .16)),
-                ],
+                ),
               ),
             ),
-            const SizedBox(width: 15),
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: Icon(Icons.chevron_right, size: 14, color: Color(0xFFC3CBC4)),
-            ),
           ],
-        ),
+        ],
       ),
     );
   }

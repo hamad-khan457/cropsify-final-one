@@ -6,6 +6,9 @@ class TaskReport {
   final int total;
   final int approved;
   final int cancelled;
+
+  /// Finished by the manager, waiting for the landowner's review.
+  final int inReview;
   final int overdue;
   final int escalated;
 
@@ -25,6 +28,7 @@ class TaskReport {
     required this.total,
     this.approved = 0,
     this.cancelled = 0,
+    this.inReview = 0,
     this.overdue = 0,
     this.escalated = 0,
     this.completionRate,
@@ -37,6 +41,7 @@ class TaskReport {
         total: _i(j['total']) ?? 0,
         approved: _i(j['approved']) ?? 0,
         cancelled: _i(j['cancelled']) ?? 0,
+        inReview: _i(j['inReview']) ?? 0,
         overdue: _i(j['overdue']) ?? 0,
         escalated: _i(j['escalated']) ?? 0,
         completionRate: _i(j['completionRate']),

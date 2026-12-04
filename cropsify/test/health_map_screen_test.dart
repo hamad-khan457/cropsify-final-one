@@ -55,20 +55,36 @@ void main() {
   // No network in a widget test: draw the measured pixels without the photo.
   setUpAll(() => SatelliteFieldMap.loadImagery = false);
 
-  testWidgets('draws the measured field, the zone with its task, and the limitations', (tester) async {
+  testWidgets('reads as an article: headline, what changed, what to do, short zone card', (tester) async {
     await _pump(tester, _FakeSatellite(payload: healthJson()));
 
     expect(find.textContaining('SENTINEL-2 · 2026-10-06'), findsOneWidget);
-    expect(find.text('0.07'), findsWidgets); // mean NDVI stat (and the history row)
-    expect(find.textContaining('half an acre'), findsOneWidget);
+    // Only one clear pass in the history, so there is nothing to compare yet.
+    expect(find.text('A first clear look at this field, with one patch to check.'), findsOneWidget);
+    expect(find.textContaining('Average greenness (NDVI) was 0.07'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('No earlier clear pass to compare with yet.'), 200);
+    await tester.scrollUntilVisible(find.text('Check that irrigation reaches zone 1.'), 200);
+    await tester.scrollUntilVisible(find.text('Latest pass'), 200);
 
     await tester.scrollUntilVisible(find.text('Zone 1'), 200);
     expect(find.text('CRITICAL'), findsOneWidget);
-    expect(find.text('INVESTIGATION TASK · PENDING · BILAL'), findsOneWidget);
+    expect(find.text('Greenness down 83% since 29 Sep'), findsOneWidget);
     expect(find.text('Likely water stress'), findsOneWidget);
+    expect(find.text('INVESTIGATION TASK · PENDING · BILAL'), findsOneWidget);
+    expect(find.text('OPEN IN MAPS'), findsNothing);
+    // The measurement detail is one tap away, not on the card.
+    expect(find.textContaining('Confirmed: NDVI'), findsNothing);
+    await tester.tap(find.text('DETAILS'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Confirmed: NDVI'), findsOneWidget);
 
-    await tester.scrollUntilVisible(find.textContaining('cloud — field not visible'), 200);
-    expect(find.textContaining('88% cloud'), findsOneWidget);
+    // The limitations are folded away at the end.
+    await tester.scrollUntilVisible(find.text('About this map'), 200);
+    expect(find.textContaining('half an acre'), findsNothing);
+    await tester.tap(find.text('About this map'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('half an acre'), findsOneWidget);
   });
 
   testWidgets('the map is drawn over the photo layer and opens full screen on tap', (tester) async {
@@ -91,6 +107,7 @@ void main() {
     await _pump(tester, _FakeSatellite(payload: healthJson()));
     await tester.tap(find.text('MOISTURE · NDMI'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.textContaining('water-stress signature'), 100);
     expect(find.textContaining('water-stress signature'), findsOneWidget);
   });
 

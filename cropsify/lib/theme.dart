@@ -28,6 +28,12 @@ class AppColors {
   static const stone = Color(0xFFCFC9B8);
   static const cream = Color(0xFFF6F2E7);
   static const linen = Color(0xFFF6F3EC);
+
+  /// Empty part of a progress bar.
+  static const track = Color(0xFFE7E1D3);
+
+  /// Irrigation, in the spending charts.
+  static const teal = Color(0xFF3E7C8A);
 }
 
 /// The face behind [AppText.serif]: titles, section headings and headline

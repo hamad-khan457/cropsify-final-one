@@ -18,6 +18,9 @@ import 'payout_account_screen.dart';
 /// what the landowner should have paid up to yesterday. Every payment the
 /// landowner recorded is listed, including any they voided and why.
 ///
+/// A salary change the landowner proposes shows at the top until the manager
+/// accepts it (it then applies from that day) or declines it.
+///
 /// Payments through Cropsify are listed with where they stand — paid by the
 /// landowner, sent to the payout account, received — and the manager confirms
 /// each one arrived, or reports that it did not (which goes to Cropsify
@@ -33,6 +36,9 @@ class _MyPayScreenState extends State<MyPayScreen> {
   MyPay? pay;
   String? error;
   bool loading = true;
+
+  /// The assignment whose salary offer is being answered.
+  String? _answering;
 
   @override
   void initState() {
@@ -91,6 +97,11 @@ class _MyPayScreenState extends State<MyPayScreen> {
                     const SizedBox(height: 8),
                     Text('A day is paid once it is over: earned runs up to yesterday.',
                         style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+                    for (final a in p.assignments)
+                      if (a.salaryProposal != null && a.isActive) ...[
+                        const SizedBox(height: 16),
+                        _offerCard(a, a.salaryProposal!),
+                      ],
                     const SizedBox(height: 16),
                     _accountRow(p.payoutAccount),
                     if (p.transfers.isNotEmpty) ...[
@@ -131,6 +142,99 @@ class _MyPayScreenState extends State<MyPayScreen> {
           for (final pm in a.payments) _payment(pm),
         ],
       ];
+
+  /// A salary change the landowner proposed. Nothing changes until it is
+  /// accepted; it then applies from today.
+  Widget _offerCard(ManagerPay a, SalaryProposal o) {
+    final busy = _answering == a.assignmentId;
+    final current = a.salary;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: AppColors.amberWash,
+        border: Border.all(color: AppColors.amber.withOpacity(.4)),
+        borderRadius: context.corners.br,
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Kicker('New salary offered · ${a.parcelName}', size: 8.5, color: AppColors.amber),
+        const SizedBox(height: 8),
+        Text('${money(o.monthlyPkr.round())} a month', style: AppText.serif(size: 26, height: 1.1)),
+        const SizedBox(height: 4),
+        Text(
+          [
+            if (current != null) 'Now ${money(current.monthlyPkr.round())}',
+            if (o.fromScale) 'the admin scale',
+          ].join(' · '),
+          style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400),
+        ),
+        if (o.reason != null && o.reason!.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('“${o.reason}”', style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w500, height: 1.4)),
+        ],
+        const SizedBox(height: 6),
+        Text('If you accept, it applies from today. Days already worked stay at the current salary.',
+            style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.4)),
+        const SizedBox(height: 14),
+        Row(children: [
+          Expanded(
+            child: OutlineActionButton(
+              label: 'Decline',
+              height: 46,
+              color: AppColors.clay,
+              borderColor: AppColors.clay.withOpacity(.45),
+              onTap: busy ? null : () => _decline(a),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: PrimaryButton(
+              label: 'Accept',
+              height: 46,
+              loading: busy,
+              onTap: busy ? null : () => _answer(a, accept: true),
+            ),
+          ),
+        ]),
+      ]),
+    );
+  }
+
+  Future<void> _decline(ManagerPay a) async {
+    final note = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Decline the new salary?'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Your salary stays as it is. The landowner is told.'),
+          TextField(controller: note, decoration: const InputDecoration(hintText: 'Why? (optional, they see it)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Decline')),
+        ],
+      ),
+    );
+    final text = note.text;
+    note.dispose();
+    if (ok == true && mounted) await _answer(a, accept: false, note: text);
+  }
+
+  Future<void> _answer(ManagerPay a, {required bool accept, String? note}) async {
+    setState(() => _answering = a.assignmentId);
+    try {
+      await context.read<AppState>().answerSalaryProposal(a.assignmentId, accept: accept, note: note);
+      if (mounted) {
+        showToast(context, accept ? 'Accepted — your new salary applies from today' : 'Declined — your salary stays as it is');
+      }
+    } on AppException catch (e) {
+      // Withdrawn by the landowner meanwhile: the reload shows it has gone.
+      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when you are online' : e.message);
+    } finally {
+      if (mounted) setState(() => _answering = null);
+    }
+    _load();
+  }
 
   Widget _line(String label, String value, {bool strong = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),

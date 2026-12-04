@@ -7,9 +7,9 @@ import '../data/models/satellite_model.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import '../widgets/maps_link.dart';
 import '../widgets/satellite_field_map.dart';
 import 'satellite_fullscreen_screen.dart';
+import 'satellite_report.dart';
 import 'settings_detail_screen.dart';
 
 /// Satellite crop-health map (SRS Module 3, FR3.1–FR3.4).
@@ -31,7 +31,11 @@ class HealthMapScreen extends StatefulWidget {
   /// Defaults to the user's first parcel when not given — the landowner's own,
   /// or the first one assigned to a manager.
   final String? parcelId;
-  const HealthMapScreen({super.key, this.parcelId});
+
+  /// Drawn inside another screen's list (the parcel's Health tab): no page,
+  /// header or parcel chips, just the NDVI / NDMI map and its report.
+  final bool embedded;
+  const HealthMapScreen({super.key, this.parcelId, this.embedded = false});
 
   @override
   State<HealthMapScreen> createState() => _HealthMapScreenState();
@@ -93,6 +97,23 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
     final parcelName = parcels.where((p) => p.id == parcelId).map((p) => p.name).firstOrNull;
     final h = health;
     final scene = h?.scene;
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (loading && h == null && error == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: Center(
+                child: SizedBox(width: 26, height: 26,
+                    child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.forest)),
+              ),
+            ),
+          ..._body(h, scene),
+        ],
+      );
+    }
 
     return Scaffold(
       backgroundColor: AppColors.paper,
@@ -187,7 +208,7 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
           tone: AppColors.clay,
           wash: AppColors.clayWash,
           title: 'Could not load satellite data',
-          lines: [error!, 'Pull down to try again.'],
+          lines: [error!, if (!widget.embedded) 'Pull down to try again.'],
         ),
       ];
     }
@@ -204,20 +225,39 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
     }
     if (h == null) return const [];
 
-    final limits = _Notice(
-      tone: h.limitations.length > 1 ? AppColors.clay : AppColors.muted,
-      wash: h.limitations.length > 1 ? AppColors.clayWash : AppColors.linen,
-      title: h.hasData ? 'What this map can and cannot show' : 'No satellite map yet',
-      lines: h.limitations,
-    );
     if (!h.hasData || scene == null) {
-      return [limits, if (history.isNotEmpty) ...[const SizedBox(height: 24), _History(scenes: history)]];
+      return [
+        _Notice(
+          tone: h.limitations.length > 1 ? AppColors.clay : AppColors.muted,
+          wash: h.limitations.length > 1 ? AppColors.clayWash : AppColors.linen,
+          title: 'No satellite map yet',
+          lines: h.limitations,
+        ),
+      ];
     }
 
+    final report = SatelliteReport.from(h, history);
+    final boundary = parcelId == null ? const <LatLng>[] : context.read<AppState>().boundaryFor(parcelId!);
+
     return [
+      // The article: headline, lede, then the map as its figure.
+      Text(report.headline, style: AppText.serif(size: 27, height: 1.2)),
+      const SizedBox(height: 10),
+      Text(report.lede,
+          style: AppText.sans(size: 13.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.6)),
+      if (h.stale) ...[
+        const SizedBox(height: 12),
+        _Notice(
+          tone: AppColors.clay,
+          wash: AppColors.clayWash,
+          title: 'This map is ${h.ageDays ?? 'several'} days old',
+          lines: const ['Newer passes were cloudy or missing — the field may have changed since.'],
+        ),
+      ],
+      const SizedBox(height: 22),
       Container(
         padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
+        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: _r),
         child: Row(
           children: [
             Expanded(child: _layerBtn('Vegetation · NDVI', 'ndvi')),
@@ -226,35 +266,47 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
           ],
         ),
       ),
-      const SizedBox(height: 14),
-      _fieldMap(h, scene),
+      const SizedBox(height: 10),
+      ClipRRect(borderRadius: _r, child: _fieldMap(h, scene)),
+      const SizedBox(height: 8),
+      Text(
+        'Sentinel-2 · ${shortDate(scene.acquiredOn)}'
+        '${scene.cloudPct == null ? '' : ' · ${scene.cloudPct!.round()}% cloud'} · tap the map to enlarge',
+        style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)
+            .copyWith(fontStyle: FontStyle.italic),
+      ),
       const SizedBox(height: 12),
       _Legend(layer: layer, health: h),
-      const SizedBox(height: 18),
-      Row(
-        children: [
-          Expanded(child: _stat('Mean NDVI', scene.ndviMean?.toStringAsFixed(2) ?? '—')),
-          const SizedBox(width: 10),
-          Expanded(child: _stat('Below ${h.stressedBelow.toStringAsFixed(2)}',
-              scene.stressedPct == null ? '—' : '${scene.stressedPct!.round()}%')),
-          const SizedBox(width: 10),
-          Expanded(child: _stat('Cloud', scene.cloudPct == null ? '—' : '${scene.cloudPct!.round()}%')),
-        ],
-      ),
-      const SizedBox(height: 18),
-      limits,
-      const SizedBox(height: 24),
+      const SizedBox(height: 30),
+      const SectionHeaderRowLite(title: 'What changed'),
+      const SizedBox(height: 6),
+      ...report.changes.map((c) => _ChangeLine(change: c)),
+      const SizedBox(height: 28),
+      const SectionHeaderRowLite(title: 'What to do'),
+      const SizedBox(height: 6),
+      for (var i = 0; i < report.actions.length; i++) _ActionLine(no: i + 1, text: report.actions[i]),
+      if (report.recent.isNotEmpty) ...[
+        const SizedBox(height: 28),
+        SectionHeaderRowLite(
+            title: report.recent.length == 1 ? 'Latest pass' : 'Last ${report.recent.length} passes'),
+        const SizedBox(height: 14),
+        _Trend(report: report, health: h),
+      ],
+      const SizedBox(height: 28),
       const SectionHeaderRowLite(title: 'Stressed zones'),
+      const SizedBox(height: 12),
       if (h.zones.isEmpty)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.only(bottom: 4),
           child: Text(
             'No stressed patch large enough to act on in this pass.',
             style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400),
           ),
         ),
-      ...h.zones.map((z) => _ZoneTile(zone: z)),
-      if (history.isNotEmpty) ...[const SizedBox(height: 24), _History(scenes: history)],
+      for (final z in h.zones)
+        _ZoneCard(zone: z, where: whereInField(z.lat, z.lng, boundary)),
+      const SizedBox(height: 18),
+      _AboutMap(lines: h.limitations),
     ];
   }
 
@@ -300,26 +352,14 @@ class _HealthMapScreenState extends State<HealthMapScreen> {
     );
   }
 
-  Widget _stat(String label, String value) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label.toUpperCase(), style: AppText.kicker(size: 8, letterSpacing: .12)),
-            const SizedBox(height: 6),
-            Text(value, style: AppText.serif(size: 20)),
-          ],
-        ),
-      );
-
   Widget _layerBtn(String label, String id) {
     final on = layer == id;
     return InkWell(
       onTap: () => setState(() => layer = id),
+      borderRadius: BorderRadius.circular(7),
       child: Container(
         height: 38,
-        decoration: BoxDecoration(color: on ? AppColors.forest : Colors.transparent, borderRadius: context.corners.brSmall),
+        decoration: BoxDecoration(color: on ? AppColors.forest : Colors.transparent, borderRadius: BorderRadius.circular(7)),
         alignment: Alignment.center,
         child: Text(label.toUpperCase(),
             style: AppText.kicker(color: on ? AppColors.cream : AppColors.muted, size: 9, letterSpacing: .12)),
@@ -394,77 +434,261 @@ class _Legend extends StatelessWidget {
 // Zones, history, notices
 // ═══════════════════════════════════════════════════════════════════════════
 
-class _ZoneTile extends StatelessWidget {
-  final SatelliteZone zone;
-  const _ZoneTile({required this.zone});
+/// The screen's boxes: a little rounded, whatever the role's theme.
+final BorderRadius _r = BorderRadius.circular(10);
+
+Color _toneColor(ChangeTone t) => switch (t) {
+      ChangeTone.better => AppColors.moss,
+      ChangeTone.worse => AppColors.clay,
+      ChangeTone.same => AppColors.muted,
+    };
+
+IconData _toneIcon(ChangeTone t) => switch (t) {
+      ChangeTone.better => Icons.arrow_upward,
+      ChangeTone.worse => Icons.arrow_downward,
+      ChangeTone.same => Icons.remove,
+    };
+
+/// One "What changed" line: a coloured arrow and a single sentence.
+class _ChangeLine extends StatelessWidget {
+  final ReportChange change;
+  const _ChangeLine({required this.change});
 
   @override
   Widget build(BuildContext context) {
-    final z = zone;
-    final muted = AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400);
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-      child: Column(
+    final c = _toneColor(change.tone);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Zone ${z.zoneNo}', style: AppText.serif(size: 18)),
-              Text(z.severity.toUpperCase(),
-                  style: AppText.kicker(color: z.severityColor, size: 8.5, letterSpacing: .18)),
-            ],
+          Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(color: c.withOpacity(.12), shape: BoxShape.circle),
+            child: Icon(_toneIcon(change.tone), size: 13, color: c),
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 14,
-            runSpacing: 4,
-            children: [
-              Text(z.areaLabel, style: muted),
-              Text.rich(TextSpan(style: muted, children: [
-                const TextSpan(text: 'NDVI '),
-                TextSpan(text: z.meanNdvi.toStringAsFixed(2),
-                    style: TextStyle(color: z.severityColor, fontWeight: FontWeight.w600)),
-                if (z.restMeanNdvi != null) TextSpan(text: ' vs ${z.restMeanNdvi!.toStringAsFixed(2)} around it'),
-              ])),
-              if (z.ndviDropPct != null && z.ndviDropPct! > 0)
-                Text('down ${z.ndviDropPct!.round()}% since ${z.prevAcquiredOn}', style: muted),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(z.causeLabel, style: AppText.sans(size: 12.5, color: AppColors.ink, weight: FontWeight.w500)),
-          const SizedBox(height: 4),
-          Text(z.confirmation, style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.4)),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Icon(z.investigationTask ? Icons.check_circle_outline : Icons.visibility_outlined,
-                  size: 12, color: z.investigationTask ? AppColors.moss : AppColors.brassDeep),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  _action(z).toUpperCase(),
-                  style: AppText.kicker(
-                      color: z.investigationTask ? AppColors.moss : AppColors.brassDeep,
-                      size: 8.5, letterSpacing: .14),
-                ),
-              ),
-              if (z.mapsUrl.isNotEmpty)
-                InkWell(
-                  onTap: () => openMapsLink(context, z.mapsUrl),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                    child: Text('OPEN IN MAPS',
-                        style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .14)),
-                  ),
-                ),
-            ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(change.text,
+                  style: AppText.sans(size: 13, color: AppColors.ink, weight: FontWeight.w400, height: 1.45)),
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+/// One numbered "What to do" line.
+class _ActionLine extends StatelessWidget {
+  final int no;
+  final String text;
+  const _ActionLine({required this.no, required this.text});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(width: 22, child: Text('$no.', style: AppText.serif(size: 16, color: AppColors.brass))),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Text(text,
+                    style: AppText.sans(size: 13, color: AppColors.ink, weight: FontWeight.w500, height: 1.45)),
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// Average greenness over the last five clear passes, oldest on the left.
+class _Trend extends StatelessWidget {
+  final SatelliteReport report;
+  final SatelliteHealth health;
+  const _Trend({required this.report, required this.health});
+
+  @override
+  Widget build(BuildContext context) {
+    const barMax = 90.0;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 16, 14, 12),
+      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line), borderRadius: _r),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final s in report.recent)
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(s.ndviMean!.toStringAsFixed(2),
+                          style: AppText.sans(size: 11, color: AppColors.ink, weight: FontWeight.w600)),
+                      const SizedBox(height: 5),
+                      Container(
+                        width: 22,
+                        height: 6 + (barMax - 6) * s.ndviMean!.clamp(0.0, 1.0),
+                        decoration: BoxDecoration(
+                          color: ndviColor(s.ndviMean!, health),
+                          borderRadius: BorderRadius.circular(5),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      Text(shortDate(s.acquiredOn),
+                          style: AppText.sans(size: 10, color: AppColors.muted, weight: FontWeight.w500)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Average greenness (NDVI) of each clear pass'
+            '${report.cloudySkipped == 0 ? '' : ' · ${report.cloudySkipped} cloudy '
+                '${report.cloudySkipped == 1 ? 'pass' : 'passes'} skipped'}.',
+            style: AppText.sans(size: 10.5, color: AppColors.faint, weight: FontWeight.w400),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A stressed zone in three lines — how it moved, why, what to do — with the
+/// measurement detail one tap away.
+class _ZoneCard extends StatefulWidget {
+  final SatelliteZone zone;
+
+  /// 'North-east', 'Centre'… null when the parcel has no boundary on the phone.
+  final String? where;
+  const _ZoneCard({required this.zone, this.where});
+
+  @override
+  State<_ZoneCard> createState() => _ZoneCardState();
+}
+
+class _ZoneCardState extends State<_ZoneCard> {
+  bool open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final z = widget.zone;
+    final drop = z.ndviDropPct;
+    final (ChangeTone tone, String moved) = drop == null || z.prevAcquiredOn == null
+        ? (ChangeTone.same, 'No earlier pass to compare with')
+        : drop >= 1
+            ? (ChangeTone.worse, 'Greenness down ${drop.round()}% since ${shortDate(z.prevAcquiredOn!)}')
+            : drop <= -1
+                ? (ChangeTone.better, 'Greenness up ${(-drop).round()}% since ${shortDate(z.prevAcquiredOn!)}')
+                : (ChangeTone.same, 'Unchanged since ${shortDate(z.prevAcquiredOn!)}');
+    final todo = switch (z.likelyCause) {
+      'water_stress' => 'Check that irrigation reaches this patch',
+      'rapid_decline' => 'Look for pest or disease damage',
+      _ => 'Check fertiliser and germination',
+    };
+    final taskColor = z.investigationTask ? AppColors.moss : AppColors.brassDeep;
+    final small = AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.45);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line), borderRadius: _r),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: _r,
+          onTap: () => setState(() => open = !open),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('Zone ${z.zoneNo}', style: AppText.serif(size: 18)),
+                    if (widget.where != null)
+                      Text(' · ${widget.where}', style: AppText.serif(size: 18, color: AppColors.muted)),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: z.severityColor.withOpacity(.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(z.severity.toUpperCase(),
+                          style: AppText.kicker(color: z.severityColor, size: 8.5, letterSpacing: .16)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(z.areaLabel, style: small),
+                const SizedBox(height: 10),
+                _zoneLine(_toneIcon(tone), _toneColor(tone), moved),
+                _zoneLine(Icons.info_outline, AppColors.ink, z.causeLabel),
+                _zoneLine(Icons.arrow_forward, AppColors.brassDeep, todo, bold: true),
+                if (open) ...[
+                  const SizedBox(height: 6),
+                  Text.rich(TextSpan(style: small, children: [
+                    TextSpan(text: 'NDVI ${z.meanNdvi.toStringAsFixed(2)}'),
+                    if (z.restMeanNdvi != null)
+                      TextSpan(text: ' against ${z.restMeanNdvi!.toStringAsFixed(2)} in the rest of the field'),
+                    if (z.meanNdmi != null) TextSpan(text: ' · moisture ${z.meanNdmi!.toStringAsFixed(2)}'),
+                    const TextSpan(text: '.'),
+                  ])),
+                  if (z.confirmation.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(z.confirmation, style: small),
+                  ],
+                ],
+                const SizedBox(height: 10),
+                Container(height: 1, color: AppColors.line),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Icon(z.investigationTask ? Icons.check_circle_outline : Icons.visibility_outlined,
+                        size: 12, color: taskColor),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(_action(z).toUpperCase(),
+                          style: AppText.kicker(color: taskColor, size: 8.5, letterSpacing: .14)),
+                    ),
+                    Text(open ? 'LESS' : 'DETAILS',
+                        style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .14)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _zoneLine(IconData icon, Color color, String text, {bool bold = false}) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(padding: const EdgeInsets.only(top: 2), child: Icon(icon, size: 13, color: color)),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(text,
+                  style: AppText.sans(
+                      size: 12.5,
+                      color: AppColors.ink,
+                      weight: bold ? FontWeight.w600 : FontWeight.w400,
+                      height: 1.4)),
+            ),
+          ],
+        ),
+      );
 
   /// FR3.4's badge, saying only what is true.
   static String _action(SatelliteZone z) {
@@ -477,47 +701,52 @@ class _ZoneTile extends StatelessWidget {
   }
 }
 
-class _History extends StatelessWidget {
-  final List<SatelliteScene> scenes;
-  const _History({required this.scenes});
+/// The server's limitations, folded away at the end of the article.
+class _AboutMap extends StatefulWidget {
+  final List<String> lines;
+  const _AboutMap({required this.lines});
+
+  @override
+  State<_AboutMap> createState() => _AboutMapState();
+}
+
+class _AboutMapState extends State<_AboutMap> {
+  bool open = false;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SectionHeaderRowLite(title: 'Every pass'),
-        ...scenes.take(12).map((s) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 86,
-                    child: Text(s.acquiredOn,
-                        style: AppText.sans(size: 11.5, color: AppColors.ink, weight: FontWeight.w500)),
-                  ),
-                  Expanded(
-                    child: s.isCloudy || s.ndviMean == null
-                        ? Text('${s.cloudPct?.round() ?? '?'}% cloud — field not visible',
-                            style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400))
-                        : ProgressLine(
-                            pct: s.ndviMean!.clamp(0.0, 1.0),
-                            color: s.ndviMean! < 0.4 ? ndviLow : ndviFair,
-                            track: const Color(0xFFE7E1D3),
-                            thickness: 3,
-                          ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 34,
-                    child: Text(s.isCloudy || s.ndviMean == null ? '—' : s.ndviMean!.toStringAsFixed(2),
-                        textAlign: TextAlign.right,
-                        style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w500)),
-                  ),
-                ],
-              ),
-            )),
-      ],
+    if (widget.lines.isEmpty) return const SizedBox.shrink();
+    return Container(
+      decoration: BoxDecoration(color: AppColors.linen, border: Border.all(color: AppColors.line), borderRadius: _r),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: _r,
+          onTap: () => setState(() => open = !open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.info_outline, size: 14, color: AppColors.muted),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('About this map', style: AppText.sans(size: 12.5, color: AppColors.moss, weight: FontWeight.w600))),
+                    Icon(open ? Icons.expand_less : Icons.expand_more, size: 18, color: AppColors.muted),
+                  ],
+                ),
+                if (open)
+                  for (final l in widget.lines)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(l, style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
+                    ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -51,6 +51,48 @@ class SalarySuggestion {
       );
 }
 
+/// A salary change the landowner proposed. It takes effect only when the
+/// manager accepts it, from that day. [status] is `pending`, `accepted`,
+/// `declined` or `withdrawn`.
+class SalaryProposal {
+  final String id;
+  final double monthlyPkr;
+  final String basis;
+  final String? reason;
+  final String status;
+  final DateTime? createdAt;
+  final DateTime? respondedAt;
+  final String? responseNote;
+
+  const SalaryProposal({
+    required this.id,
+    required this.monthlyPkr,
+    required this.basis,
+    required this.status,
+    this.reason,
+    this.createdAt,
+    this.respondedAt,
+    this.responseNote,
+  });
+
+  bool get isPending => status == 'pending';
+  bool get isDeclined => status == 'declined';
+  bool get fromScale => basis == 'scale';
+
+  static SalaryProposal? maybe(dynamic v) => v is Map ? SalaryProposal.fromJson(_map(v)) : null;
+
+  factory SalaryProposal.fromJson(Map<String, dynamic> j) => SalaryProposal(
+        id: '${j['id']}',
+        monthlyPkr: _d(j['monthlyPkr']) ?? 0,
+        basis: '${j['basis'] ?? 'landowner'}',
+        reason: j['reason'] as String?,
+        status: '${j['status'] ?? 'pending'}',
+        createdAt: _date(j['createdAt']),
+        respondedAt: _date(j['respondedAt']),
+        responseNote: j['responseNote'] as String?,
+      );
+}
+
 class SalaryRate {
   final String id;
   final double monthlyPkr;
@@ -157,6 +199,12 @@ class ManagerPay {
   /// Only for the landowner.
   final SalarySuggestion? suggested;
 
+  /// A change waiting for the manager's answer; null when there is none.
+  final SalaryProposal? salaryProposal;
+
+  /// The last change that was accepted, declined or withdrawn.
+  final SalaryProposal? lastSalaryProposal;
+
   final double earnedPkr;
   final double paidPkr;
   final double owedPkr;
@@ -195,6 +243,8 @@ class ManagerPay {
     this.areaAcres,
     this.salary,
     this.suggested,
+    this.salaryProposal,
+    this.lastSalaryProposal,
     this.months = const [],
     this.rates = const [],
     this.payments = const [],
@@ -227,6 +277,8 @@ class ManagerPay {
       salary: j['salary'] is Map ? CurrentSalary.fromJson(_map(j['salary'])) : null,
       // The pay view nests the scale's figure as { monthlySalaryPkr, areaAcres, ... }.
       suggested: j['suggested'] is Map ? SalarySuggestion.fromJson(_map(j['suggested'])) : null,
+      salaryProposal: SalaryProposal.maybe(j['salaryProposal']),
+      lastSalaryProposal: SalaryProposal.maybe(j['lastSalaryProposal']),
       earnedPkr: _d(j['earnedPkr']) ?? 0,
       paidPkr: _d(j['paidPkr']) ?? 0,
       owedPkr: _d(j['owedPkr']) ?? 0,

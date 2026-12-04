@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../theme.dart';
-import '../../widgets/common.dart';
+import '../../widgets/ui_kit.dart';
 import '../new_task_screen.dart';
 import '../task_report_screen.dart';
 import '../task_review_screen.dart';
@@ -33,100 +33,69 @@ class _TasksTabState extends State<TasksTab> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final tasks = app.tasks.where((t) => switch (filter) {
-          'all' => true,
-          'review' => t.status == TaskStatus.pendingReview,
-          'assigned' => _withManager(app, t),
-          _ => t.status != TaskStatus.pendingReview && !_withManager(app, t),
-        }).toList();
-    final assigned = app.tasks.where((t) => _withManager(app, t)).length;
+    final all = app.tasks;
+    final tasks = all.where((t) => _group(app, t) == filter || filter == 'all').toList();
+    final assigned = all.where((t) => _withManager(app, t)).length;
+    final waiting = all.where((t) => t.status == TaskStatus.pendingReview).toList();
+    const filters = ['all', 'assigned', 'review', 'done'];
 
     return RefreshIndicator(
       onRefresh: _refresh,
       color: AppColors.forest,
       child: ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Kicker('Operations', track: .24),
-                const SizedBox(height: 9),
-                Text('Tasks', style: AppText.serif(size: 31, height: 1.16)),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TaskReportScreen())),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFCFC7B6)),
-                    shape: context.corners.border,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  ),
-                  child: Text('REPORT', style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen())),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFFCFC7B6)),
-                    shape: context.corners.border,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                  ),
-                  child: Text('NEW', style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
-                ),
-              ],
-            ),
+        padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          PageTitle(
+            kicker: 'Operations',
+            title: 'Tasks',
+            actions: [
+              AppButton.outline('Report',
+                  onTap: () =>
+                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TaskReportScreen()))),
+              AppButton.primary('New',
+                  icon: Icons.add,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen()))),
+            ],
+          ),
+          if (waiting.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _ReviewBanner(tasks: waiting),
           ],
-        ),
-        const SizedBox(height: 24),
-        // The active tab's 1.5px rule sits *over* the strip's hairline
-        // (`margin-bottom:-1px` in the mock), so the hairline is painted behind.
-        Stack(
-          children: [
-            const Positioned(bottom: 0, left: 0, right: 0, child: ThinDivider()),
-            // Scrolls sideways on a narrow phone rather than squeezing four labels.
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+          const SizedBox(height: 18),
+          UnderlineTabs(
+            labels: ['All · ${all.length}', 'Assigned · $assigned', 'Review · ${app.reviewCount}', 'Closed'],
+            selected: filters.indexOf(filter),
+            onChanged: (i) => setState(() => filter = filters[i]),
+          ),
+          const SizedBox(height: 14),
+          if (tasks.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 20),
+              child: Column(
                 children: [
-                  _tab('all', 'All · ${app.tasks.length}'),
-                  const SizedBox(width: 22),
-                  _tab('assigned', 'Assigned · $assigned'),
-                  const SizedBox(width: 22),
-                  _tab('review', 'Review · ${app.reviewCount}'),
-                  const SizedBox(width: 22),
-                  _tab('done', 'Closed'),
+                  const Icon(Icons.checklist_outlined, size: 30, color: Color(0xFFC3CBC4)),
+                  const SizedBox(height: 16),
+                  Text(filter == 'all' ? 'No tasks yet' : 'Nothing here',
+                      style: AppText.serif(size: 21, color: AppColors.muted)),
+                  const SizedBox(height: 6),
+                  Text(filter == 'all' ? 'Tap NEW to give your manager a task.' : 'Tasks at this stage will appear here.',
+                      style: AppText.sans(size: 12, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
                 ],
               ),
             ),
-          ],
-        ),
-        if (tasks.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 64, horizontal: 20),
-            child: Column(
-              children: [
-                const Icon(Icons.checklist_outlined, size: 30, color: Color(0xFFC3CBC4)),
-                const SizedBox(height: 16),
-                Text(filter == 'all' ? 'No tasks yet' : 'Nothing here', style: AppText.serif(size: 21, color: AppColors.muted)),
-                const SizedBox(height: 6),
-                Text(filter == 'all' ? 'Tap NEW to give your manager a task.' : 'Tasks at this stage will appear here.', style: AppText.sans(size: 12, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
-              ],
-            ),
-          ),
-        ...tasks.map((t) => _TaskCard(task: t)),
-      ],
+          for (final t in tasks) _TaskCard(task: t, closed: _group(app, t) == 'done'),
+        ],
       ),
     );
   }
+
+  /// Which filter a task falls under.
+  static String _group(AppState app, TaskItem t) => t.status == TaskStatus.pendingReview
+      ? 'review'
+      : _withManager(app, t)
+          ? 'assigned'
+          : 'done';
 
   /// Work still in the manager's hands: new (`pending` reads as assigned), started,
   /// marked done but not yet submitted, or sent back for redo. A sent-back task
@@ -137,77 +106,115 @@ class _TasksTabState extends State<TasksTab> {
         TaskStatus.rejected => app.taskModelFor(t)?.status == 'needs_redo',
         TaskStatus.pendingReview || TaskStatus.approved => false,
       };
+}
 
-  Widget _tab(String id, String label) {
-    final on = filter == id;
-    return InkWell(
-      onTap: () => setState(() => filter = id),
-      child: Container(
-        padding: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? AppColors.ink : Colors.transparent, width: 1.5))),
-        child: Text(label.toUpperCase(), style: AppText.kicker(color: on ? AppColors.ink : AppColors.faint, size: 9.5, letterSpacing: .16)),
+/// The tasks waiting on the landowner, at the top of the list.
+class _ReviewBanner extends StatelessWidget {
+  final List<TaskItem> tasks;
+  const _ReviewBanner({required this.tasks});
+
+  @override
+  Widget build(BuildContext context) {
+    final first = tasks.first;
+    final n = tasks.length;
+    return Material(
+      color: AppColors.brassWash,
+      shape: RoundedRectangleBorder(
+          borderRadius: context.corners.br, side: BorderSide(color: AppColors.brass.withOpacity(.35))),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskReviewScreen(task: first))),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          child: Row(children: [
+            const IconTile(Icons.image_search_outlined, background: AppColors.card),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(n == 1 ? '1 task is waiting for your review' : '$n tasks are waiting for your review',
+                    style: AppText.sans(size: 13, weight: FontWeight.w700, color: AppColors.ink)),
+                const SizedBox(height: 3),
+                Text('${first.title} · ${first.proof} proof photo${first.proof == 1 ? '' : 's'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.sans(size: 11.5, color: AppColors.brassDeep, weight: FontWeight.w500)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.brassDeep),
+          ]),
+        ),
       ),
     );
   }
 }
 
+/// One task: status and priority, title, where and who, and what can be done
+/// with it now.
 class _TaskCard extends StatelessWidget {
   final TaskItem task;
-  const _TaskCard({required this.task});
+
+  /// Approved or cancelled: nothing left to do.
+  final bool closed;
+  const _TaskCard({required this.task, required this.closed});
+
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskReviewScreen(task: task))),
-      child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 2),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text(task.priority.label.toUpperCase(), style: AppText.kicker(color: task.priority.color, size: 8.5, letterSpacing: .18)),
-              const SizedBox(width: 10),
-              Container(width: 14, height: 1, color: AppColors.line2),
-              const SizedBox(width: 10),
-              Text(task.status.label.toUpperCase(), style: AppText.kicker(color: task.status.color, size: 8.5, letterSpacing: .18)),
-            ],
-          ),
-          const SizedBox(height: 9),
-          Text(task.title, style: AppText.serif(size: 22, height: 1.24)),
-          const SizedBox(height: 7),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Flexible(
-                child: Text('${task.parcel.toUpperCase()} — ${task.mgr.toUpperCase()}',
-                    style: AppText.kicker(size: 10.5, letterSpacing: .13)),
+    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskReviewScreen(task: task)));
+    final review = task.status == TaskStatus.pendingReview;
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      onTap: open,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          StatusChip(label: task.status.label, color: task.status.color),
+          const Spacer(),
+          Text('${task.priority.label.toUpperCase()} PRIORITY',
+              style: AppText.kicker(color: task.priority.color, size: 8.5, letterSpacing: .16)),
+        ]),
+        const SizedBox(height: 12),
+        Text(task.title, style: AppText.serif(size: 21, height: 1.24)),
+        const SizedBox(height: 10),
+        MetaLine(Icons.place_outlined, task.parcel),
+        const SizedBox(height: 6),
+        MetaLine(Icons.person_outline, task.mgr),
+        const SizedBox(height: 14),
+        if (review)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Row(children: [
+              Expanded(
+                flex: 3,
+                child: AppButton.primary('Review proof · ${task.proof}',
+                    icon: Icons.image_search_outlined, expand: true, onTap: open),
               ),
               const SizedBox(width: 10),
-              Text('DETAILS ›', style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .14)),
-            ],
-          ),
-          if (task.status == TaskStatus.pendingReview) ...[
-            const SizedBox(height: 15),
-            InkWell(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskReviewScreen(task: task))),
-              child: Container(
-                padding: const EdgeInsets.only(bottom: 5),
-                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.brass))),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.image_search_outlined, size: 13, color: AppColors.brassDeep),
-                    const SizedBox(width: 9),
-                    Text('REVIEW PROOF · ${task.proof}', style: AppText.kicker(color: AppColors.brassDeep, size: 9.5, letterSpacing: .16)),
-                  ],
-                ),
-              ),
+              Expanded(flex: 2, child: AppButton.outline('Details', expand: true, onTap: open)),
+            ]),
+          )
+        else if (closed && task.status == TaskStatus.approved)
+          Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+            child: Row(children: [
+              const Icon(Icons.lock_outline, size: 13, color: AppColors.faint),
+              const SizedBox(width: 8),
+              Text('APPROVED — LOCKED', style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16)),
+            ]),
+          )
+        else
+          InkWell(
+            onTap: open,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+              child: Row(children: [
+                Text('VIEW DETAILS ›', style: AppText.kicker(color: AppColors.brassDeep, size: 9, letterSpacing: .16)),
+              ]),
             ),
-          ],
-        ],
-      ),
-      ),
+          ),
+      ]),
     );
   }
 }

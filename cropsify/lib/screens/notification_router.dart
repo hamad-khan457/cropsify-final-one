@@ -41,7 +41,7 @@ class NoTarget extends NotificationTarget {
 /// once fell through to "go back". Pure, so it is tested on its own.
 ///
 /// Tabs, per shell:
-///   landowner  0 Home · 1 Land · 2 Tasks · 3 Ledger · 4 Advisor
+///   landowner  0 Home · 1 Land · 2 Tasks · 3 Managers · 4 Ledger (the advisor is a header button)
 ///   manager    0 Today · 1 Tasks · 2 Workers · 3 Ledger · 4 Field
 ///   worker     0 Today · 1 Tasks · 2 Attendance · 3 Wallet
 NotificationTarget targetFor(String? type, String role) {
@@ -52,7 +52,7 @@ NotificationTarget targetFor(String? type, String role) {
   // A worker finishing a job (FR5.21) is news about the manager's task.
   if (t.startsWith('task_') || t == 'job_completed') return TabTarget(worker || manager ? 1 : 2);
   if (t.startsWith('expense_') || t == 'budget_threshold') {
-    return worker ? const NoTarget() : const TabTarget(3);
+    return worker ? const NoTarget() : TabTarget(manager ? 3 : 4);
   }
   return switch (t) {
     'message_received' => const ScreenTarget(ScreenKind.messages),
@@ -61,15 +61,18 @@ NotificationTarget targetFor(String? type, String role) {
     // The recovery agent's verdict on a patch someone marked fixed.
     'satellite_verified' => worker ? const NoTarget() : const ScreenTarget(ScreenKind.healthMap),
     'disease_detected' => TabTarget(manager ? 4 : 1),
-    'manager_assigned' || 'manager_invited' || 'manager_unassigned' =>
-      manager ? const TabTarget(4) : const ScreenTarget(ScreenKind.managers),
+    'manager_assigned' || 'manager_invited' || 'manager_unassigned' => TabTarget(manager ? 4 : 3),
     // Salary news: the manager's Ledger tab, where My pay sits.
-    'salary_paid' || 'salary_changed' => manager ? const TabTarget(3) : const NoTarget(),
+    'salary_paid' || 'salary_changed' || 'salary_change_proposed' || 'salary_change_withdrawn' =>
+      manager ? const TabTarget(3) : const NoTarget(),
+    // The manager's answer to a salary change: the landowner's Managers tab.
+    'salary_change_accepted' || 'salary_change_declined' =>
+      worker || manager ? const NoTarget() : const TabTarget(3),
     // Paying a manager through Cropsify: the manager's My pay (Ledger tab), the
-    // landowner's managers list, where the manager's page shows the payment.
+    // landowner's Managers tab, where the manager's Payments show it.
     'payout_collected' || 'payout_incoming' || 'payout_sent' || 'payout_issue' || 'payout_resolved' ||
     'payout_payment_failed' || 'payout_account_changed' =>
-      worker ? const NoTarget() : manager ? const TabTarget(3) : const ScreenTarget(ScreenKind.managers),
+      worker ? const NoTarget() : const TabTarget(3),
     'calendar_activity_due' || 'calendar_rescheduled' || 'plan_started' => TabTarget(manager ? 4 : 0),
     // A season waiting for its manager: the landowner's next step is to pick one.
     'plan_awaiting_manager' => const ScreenTarget(ScreenKind.managers),

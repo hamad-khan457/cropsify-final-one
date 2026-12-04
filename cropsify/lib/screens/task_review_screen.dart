@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/task_comments.dart';
 import '../widgets/maps_link.dart';
+import '../widgets/task_instructions.dart';
 import '../widgets/proof_photos.dart';
 
 /// The landowner's view of one task, whatever stage it is at.
@@ -290,21 +291,14 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
                     ),
                     if ((d?.instructions ?? t.details).isNotEmpty) ...[
                       const SizedBox(height: 14),
-                      const Kicker('Instructions given', size: 9, track: .2),
+                      Row(
+                        children: [
+                          const Expanded(child: Kicker('Instructions given', size: 9, track: .2)),
+                          if (findMapsLink(d?.instructions ?? t.details) case final maps?) MapsChip(url: maps),
+                        ],
+                      ),
                       const SizedBox(height: 8),
-                      Text(d?.instructions ?? t.details,
-                          style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-                      if (findMapsLink(d?.instructions ?? t.details) case final maps?) ...[
-                        const SizedBox(height: 12),
-                        OutlineActionButton(
-                          label: 'Open in Google Maps',
-                          height: 46,
-                          icon: Icons.map_outlined,
-                          color: AppColors.forest,
-                          borderColor: const Color(0xFFCFC7B6),
-                          onTap: () => openMapsLink(context, maps),
-                        ),
-                      ],
+                      TaskInstructions(text: d?.instructions ?? t.details),
                     ],
                     if (d != null && d.subtasks.isNotEmpty) ...[
                       const SizedBox(height: 20),

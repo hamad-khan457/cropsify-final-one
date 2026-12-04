@@ -2,10 +2,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../l10n/l10n.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/profile_avatar.dart';
+import 'ai_chat_screen.dart';
+import 'edit_profile_screen.dart';
 import 'messages_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -13,7 +16,7 @@ import 'tabs/estate_tab.dart';
 import 'tabs/portfolio_tab.dart';
 import 'tabs/tasks_tab.dart';
 import 'tabs/finance_tab.dart';
-import 'tabs/advisor_tab.dart';
+import 'tabs/managers_tab.dart';
 
 class LandownerShell extends StatefulWidget {
   const LandownerShell({super.key});
@@ -26,8 +29,9 @@ class _LandownerShellState extends State<LandownerShell> {
     (Icons.home_outlined, 'Home'),
     (Icons.layers_outlined, 'Land'),
     (Icons.task_alt_outlined, 'Tasks'),
+    // The advisor is the gold button in the header, as in the manager app.
+    (Icons.groups_outlined, 'Managers'),
     (Icons.account_balance_wallet_outlined, 'Ledger'),
-    (Icons.auto_awesome_outlined, 'Advisor'),
   ];
 
   @override
@@ -45,18 +49,41 @@ class _LandownerShellState extends State<LandownerShell> {
               padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
               child: Row(
                 children: [
-                  const ProfileAvatar(size: 40, initialsSize: 15),
-                  const SizedBox(width: 14),
+                  // The landowner's picture and name, on every main page: a tap
+                  // opens Edit profile, as tapping the name in the menu does.
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Kicker(app.headerRole, size: 9),
-                        const SizedBox(height: 2),
-                        Text(app.displayName, style: AppText.serif(size: 20, height: 1.2)),
-                      ],
+                    child: InkWell(
+                      onTap: () => app.isAuthenticated
+                          ? Navigator.of(context)
+                              .push(MaterialPageRoute(builder: (_) => const EditProfileScreen()))
+                          : showToast(context, AppLocalizations.of(context).menuSignInToEditProfile),
+                      borderRadius: context.corners.br,
+                      child: Row(
+                        children: [
+                          const ProfileAvatar(size: 40, initialsSize: 15),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Kicker(app.headerRole, size: 9),
+                                const SizedBox(height: 2),
+                                Text(app.displayName,
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.serif(size: 20, height: 1.2)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
+                  // Keeps a long name, cut short with "…", off the first button.
+                  const SizedBox(width: 10),
+                  // Same order as the manager app: advisor, messages, notifications, menu.
+                  _iconBtn(Icons.auto_awesome_outlined,
+                      iconColor: AppColors.brass,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
+                  const SizedBox(width: 14),
                   _iconBtn(Icons.mail_outline, badge: app.unreadMessages > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
                   const SizedBox(width: 14),
                   _iconBtn(Icons.notifications_none,
@@ -75,8 +102,8 @@ class _LandownerShellState extends State<LandownerShell> {
                   EstateTab(),
                   PortfolioTab(),
                   TasksTab(),
+                  ManagersTab(),
                   FinanceTab(),
-                  AdvisorTab(),
                 ],
               ),
             ),
@@ -113,7 +140,7 @@ class _LandownerShellState extends State<LandownerShell> {
     );
   }
 
-  Widget _iconBtn(IconData icon, {bool badge = false, VoidCallback? onTap}) {
+  Widget _iconBtn(IconData icon, {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {
     return SizedBox(
       width: 38,
       height: 38,
@@ -127,7 +154,7 @@ class _LandownerShellState extends State<LandownerShell> {
               side: const BorderSide(color: AppColors.line2),
               shape: context.corners.border,
             ),
-            child: Icon(icon, size: 18, color: AppColors.ink),
+            child: Icon(icon, size: 18, color: iconColor),
           ),
           if (badge)
             Positioned(

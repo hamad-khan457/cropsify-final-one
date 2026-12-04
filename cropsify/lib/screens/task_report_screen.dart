@@ -14,14 +14,21 @@ import '../widgets/common.dart';
 /// Every number is the server's (GET /tasks/reports); nothing is counted on the
 /// phone, so the report agrees with the admin panel's insights.
 class TaskReportScreen extends StatefulWidget {
-  const TaskReportScreen({super.key});
+  /// The parcel to open on; null for all parcels.
+  final String? parcelId;
+
+  /// Drawn inside another screen's list (the parcel's Manager tab): no page,
+  /// header or parcel picker, just this parcel's report.
+  final bool embedded;
+
+  const TaskReportScreen({super.key, this.parcelId, this.embedded = false});
 
   @override
   State<TaskReportScreen> createState() => _TaskReportScreenState();
 }
 
 class _TaskReportScreenState extends State<TaskReportScreen> {
-  String? _parcelId;
+  late String? _parcelId = widget.parcelId;
   TaskReport? _report;
   String? _error;
   bool _loading = true;
@@ -61,6 +68,10 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
     final parcels = context.watch<AppState>().parcelChoices;
     final r = _report;
 
+    if (widget.embedded) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _content(r));
+    }
+
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
@@ -88,22 +99,7 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
                       ),
                       const SizedBox(height: 18),
                     ],
-                    if (_loading && r == null)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 40),
-                        child: Center(
-                          child: SizedBox(width: 26, height: 26,
-                              child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass)),
-                        ),
-                      ),
-                    if (_error != null) _notice(_error!),
-                    if (r != null && r.total == 0)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 24),
-                        child: Text('No tasks yet, so there is nothing to report.',
-                            style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
-                      ),
-                    if (r != null && r.total > 0) ..._body(r),
+                    ..._content(r),
                   ],
                 ),
               ),
@@ -113,6 +109,26 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
       ),
     );
   }
+
+  /// Loading, error, empty or the figures: the part [TaskReportScreen.embedded] shows.
+  List<Widget> _content(TaskReport? r) => [
+        if (_loading && r == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 40),
+            child: Center(
+              child: SizedBox(width: 26, height: 26,
+                  child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass)),
+            ),
+          ),
+        if (_error != null) _notice(_error!),
+        if (r != null && r.total == 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
+            child: Text('No tasks yet, so there is nothing to report.',
+                style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+          ),
+        if (r != null && r.total > 0) ..._body(r),
+      ];
 
   List<Widget> _body(TaskReport r) => [
         Row(

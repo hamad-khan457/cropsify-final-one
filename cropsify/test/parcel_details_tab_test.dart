@@ -8,10 +8,12 @@ import 'package:cropsify/data/models/farm_models.dart';
 import 'package:cropsify/data/models/manager_model.dart';
 import 'package:cropsify/data/models/parcel_model.dart';
 import 'package:cropsify/data/models/satellite_model.dart';
+import 'package:cropsify/data/models/task_report_model.dart';
 import 'package:cropsify/data/repositories/farm_repository.dart';
 import 'package:cropsify/data/repositories/manager_repository.dart';
 import 'package:cropsify/data/repositories/parcel_repository.dart';
 import 'package:cropsify/data/repositories/satellite_repository.dart';
+import 'package:cropsify/data/repositories/task_repository.dart';
 import 'package:cropsify/screens/parcel_detail_screen.dart';
 import 'package:cropsify/state/app_state.dart';
 import 'package:cropsify/theme.dart';
@@ -30,8 +32,11 @@ class _FakeParcels extends ParcelRepository {
 }
 
 class _FakeManagers extends ManagerRepository {
+  final List<ManagerModel> onParcel;
+  _FakeManagers([this.onParcel = const []]);
+
   @override
-  Future<List<ManagerModel>> assignmentsFor(String parcelId) async => const [];
+  Future<List<ManagerModel>> assignmentsFor(String parcelId) async => onParcel;
 
   /// The directory the Managers screen lists.
   @override
@@ -50,6 +55,17 @@ class _FakeSatellite extends SatelliteRepository {
   @override
   Future<SatelliteHealth> health(String parcelId, {bool pixels = true}) async =>
       throw const AppException('No pass yet');
+  @override
+  Future<List<SatelliteScene>> history(String parcelId, {int limit = 26}) async => const [];
+}
+
+class _FakeTasks extends TaskRepository {
+  final asked = <String?>[];
+  @override
+  Future<TaskReport> report({String? parcelId}) async {
+    asked.add(parcelId);
+    return const TaskReport(total: 4, approved: 3, overdue: 1, completionRate: 75);
+  }
 }
 
 class _FakeFarm extends FarmRepository {
@@ -78,15 +94,16 @@ class _FakeFarm extends FarmRepository {
       const [];
 }
 
-Future<void> _openDetails(WidgetTester tester, _FakeFarm farm, {String tab = 'DETAILS'}) async {
+Future<void> _openDetails(WidgetTester tester, _FakeFarm farm,
+    {String tab = 'DETAILS', _FakeTasks? tasks, List<ManagerModel> managers = const []}) async {
   // Wider than a phone: the test font draws every glyph a full em wide, which
   // overflows headings and button labels that fit on a device.
   tester.view.physicalSize = const Size(640, 2200);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
   final app = AppState(
-      parcels: _FakeParcels(), managers: _FakeManagers(),
-      satellite: _FakeSatellite(), farm: farm)
+      parcels: _FakeParcels(), managers: _FakeManagers(managers),
+      satellite: _FakeSatellite(), farm: farm, tasks: tasks ?? _FakeTasks())
     ..user = const AuthUser(id: 'u1', fullName: 'Owner', email: 'o@x.test', role: 'landowner');
   // As in the app: a parcel is opened from the parcel list, so it is loaded.
   await app.loadParcels();
@@ -139,14 +156,31 @@ void main() {
     expect(find.textContaining('can no longer be changed'), findsOneWidget);
   });
 
-  testWidgets('a parcel with no manager offers to hire one from the managers list',
+  testWidgets("the manager tab is the manager's photo and name, then the field's report",
       (tester) async {
-    await _openDetails(tester, _FakeFarm(started: false), tab: 'MANAGER');
+    final tasks = _FakeTasks();
+    await _openDetails(tester, _FakeFarm(started: false), tab: 'MANAGER', tasks: tasks,
+        managers: const [ManagerModel(id: 'm1', fullName: 'Ghina Ijaz', assignmentId: 'a1')]);
 
-    await tester.tap(find.text('HIRE A MANAGER'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Managers'), findsOneWidget);
+    expect(tasks.asked, ['p1']);
     expect(find.text('Ghina Ijaz'), findsOneWidget);
+    expect(find.text('GI'), findsOneWidget); // no photo: the avatar shows initials
+    expect(tester.getTopLeft(find.text('Ghina Ijaz')).dy,
+        lessThan(tester.getTopLeft(find.text('75%')).dy));
+    expect(find.text('75%'), findsOneWidget);
+    expect(find.text('3 of 4 approved'), findsOneWidget);
+    expect(find.text('HIRE A MANAGER'), findsNothing);
+    expect(find.text('Recent tasks on this field'), findsNothing);
+  });
+
+  testWidgets('the health tab shows the satellite view in place, not a link to it',
+      (tester) async {
+    await _openDetails(tester, _FakeFarm(started: false), tab: 'HEALTH');
+
+    expect(find.text('OPEN HEALTH MAP'), findsNothing);
+    // The fake has no pass, so the embedded map says why instead of drawing one.
+    expect(find.text('COULD NOT LOAD SATELLITE DATA'), findsOneWidget);
+    expect(find.text('Pull down to try again.'), findsNothing);
+    expect(find.text('Crop-health map'), findsNothing);
   });
 }
