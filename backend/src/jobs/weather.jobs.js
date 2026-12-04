@@ -16,6 +16,7 @@ const { query } = require('../config/database');
 const notifications = require('../modules/notifications/notification.service');
 const riskService = require('../modules/risks/risk.service');
 const { protectionFor } = require('../modules/weather/weather.advisory');
+const agentTriggers = require('../modules/agents/agents.triggers');
 
 /**
  * ER28: fetch every parcel's weather and store it.
@@ -47,6 +48,8 @@ async function pollWeather({
 
       result.polled += 1;
       result.alertsRaised += await raiseAlertsFor(parcel, forecast, now, { cropLoader });
+      // The AI farm agent: rain yesterday over the admin's threshold (never throws).
+      await agentTriggers.onHeavyRain(parcel, now);
     } catch (err) {
       result.failed += 1;
       result.errors.push({ parcelId: parcel.id, message: err.message });
@@ -85,6 +88,7 @@ async function raiseAlertsFor(parcel, forecast, now, { cropLoader = weatherServi
     if (!alert) continue; // already raised for this parcel, event and day
 
     raised += 1;
+    await agentTriggers.onWeatherAlert(parcel, candidate, alert); // the AI farm agent; never throws
 
     // The Risk Log is the ledger of what the system spotted and what it did
     // about it (FR3.5). Weather is its first producer; satellite and disease

@@ -29,6 +29,7 @@ const satelliteClient = require('../utils/satellite.client');
 const { managersOfParcel } = require('../modules/parcels/parcel.access');
 const notifications = require('../modules/notifications/notification.service');
 const riskService = require('../modules/risks/risk.service');
+const agentTriggers = require('../modules/agents/agents.triggers');
 
 const DEFAULTS = {
   intervalDays: 7,     // FR3.1: weekly
@@ -214,6 +215,8 @@ async function actOnZone(parcel, scene, zone) {
     entityType: 'satellite_zone',
     entityId: zone.id,
   });
+  // The AI farm agent reads the new zone with the weather and the stage (never throws).
+  await agentTriggers.onSatelliteStress(parcel, scene, zone);
   return Boolean(risk.task_id);
 }
 

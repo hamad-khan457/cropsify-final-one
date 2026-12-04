@@ -524,17 +524,6 @@ async function findRun(id) {
   return { ...run, steps, actions };
 }
 
-/** Did this parcel's crop change stage since yesterday? The daily review asks once a day. */
-async function lastRunFor(parcelId, triggerType) {
-  const { rows } = await query(
-    `SELECT r.id, r.created_at FROM agent_runs r
-     WHERE r.parcel_id = $1 AND r.triggers @> $2::jsonb
-     ORDER BY r.created_at DESC LIMIT 1`,
-    [parcelId, JSON.stringify([{ type: triggerType }])],
-  );
-  return rows[0] || null;
-}
-
 const prefixedCols = (cols, alias) => cols.split(/,\s*/).map((c) => c.trim()).filter(Boolean)
   .map((c) => `${alias}.${c}`).join(', ');
 const prefixedAction = (alias) => prefixedCols(ACTION_COLUMNS, alias);
@@ -547,5 +536,5 @@ module.exports = {
   agentParcel, agentTasks, agentTask, agentWeatherDays, agentOpenAlerts, agentSatellite, agentPlan,
   recentAgentActions, agentNotificationsToday, langOf,
   enqueueRun, claimNextRun, finishRun, insertStep, insertAction, findAction, decideAction, expireApprovals,
-  actionsForParcels, listRuns, findRun, lastRunFor,
+  actionsForParcels, listRuns, findRun,
 };

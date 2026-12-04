@@ -13,6 +13,7 @@ const repo = require('../modules/tasks/task.repository');
 const { ESCALATION_GRACE_HOURS } = require('../modules/tasks/task.service');
 const { query } = require('../config/database');
 const notifications = require('../modules/notifications/notification.service');
+const agentTriggers = require('../modules/agents/agents.triggers');
 
 /**
  * FR5.5 / ER15: a task more than 24 hours past due is flagged and the landowner
@@ -51,6 +52,7 @@ async function escalateOverdueTasks({ graceHours = ESCALATION_GRACE_HOURS } = {}
         entityId: task.id,
       },
     );
+    await agentTriggers.onTaskOverdue(task, graceHours); // the AI farm agent; never throws
     escalated.push(task.id);
   }
   return { checked: candidates.length, escalated: escalated.length, ids: escalated };

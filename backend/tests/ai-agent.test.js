@@ -18,7 +18,12 @@
  *     task waits for the landowner, who alone can approve it, once, in time,
  *     and only while the task is as proposed. Nothing identifying is sent.
  *  7. The queue: a trigger queues once a day; triggers within the hour merge.
+ *  8. The triggers fire from the real jobs, and a failing hook never breaks
+ *     its job; the daily review notices a stage change.
+ *  9. The endpoints: run now, the inbox, approve (once, with a key) and
+ *     reject, the admin's runs and simulate, end to end through the service.
  */
+const http = require('http');
 const request = require('supertest');
 const app = require('../src/app');
 const { pool } = require('../src/config/database');
@@ -410,9 +415,10 @@ describe('the read tools', () => {
 
 /** settings.get with the agent switched on (shadow unless live) and anything else as defined. */
 function agentSettings(over = {}) {
-  const real = settings.get.getMockImplementation ? null : settings.get.bind(settings);
+  const real = settings.get.bind(settings);
   const values = { ai_agent_enabled: true, ai_agent_live: false, ...over };
-  return jest.spyOn(settings, 'get').mockImplementation((key) => (key in values ? values[key] : real(key)));
+  // async, like the real one: a forgotten await would read a Promise as "on"
+  return jest.spyOn(settings, 'get').mockImplementation(async (key) => (key in values ? values[key] : real(key)));
 }
 
 /**
@@ -653,5 +659,225 @@ describe('the queue', () => {
     expect(await queue.trigger({ parcelId: parcel.id, type: 'manual', reason: 'asked', now: new Date('2026-12-05T05:08:00Z') })).toBeNull();
     const out = await queue.processNext({ parcelIds: [parcel.id], step: scripted({ type: 'done', summary: 'All fine.' }).step });
     expect(out).toMatchObject({ status: 'done', summary: 'All fine.' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 8. Triggers and jobs
+// ---------------------------------------------------------------------------
+
+describe('triggers', () => {
+  const weatherJobs = require('../src/jobs/weather.jobs');
+  const agentTriggers = require('../src/modules/agents/agents.triggers');
+  let spy;
+  afterEach(() => { if (spy) spy.mockRestore(); jest.restoreAllMocks(); });
+
+  const runsOf = async (parcelId) => (await pool.query(
+    'SELECT triggers, simulated FROM agent_runs WHERE parcel_id = $1 ORDER BY created_at', [parcelId])).rows;
+  const storm = () => ({
+    isConfigured: () => true,
+    fetchForPoint: async () => ({
+      current: { observedAt: new Date(), tempC: 23, humidityPct: 58, windKmh: 14, rainMm: 0, condition: 'rain',
+                 conditionCode: 'Rain', raw: {} },
+      forecast: [{ forecastDate: day(1), minC: 14, maxC: 27, humidityPct: 90, windKmh: 50, rainMm: 60,
+                   rainProbabilityPct: 95, condition: 'heavy rain', conditionCode: 'Rain', raw: {} }],
+    }),
+  });
+
+  test('a weather alert from the poll queues a run; nothing when the agent is off', async () => {
+    const off = await makeParcel('Off storm field');
+    await weatherJobs.pollWeather({ parcelIds: [off.id], provider: storm(), cropLoader: async () => null });
+    expect(await runsOf(off.id)).toEqual([]);
+
+    spy = agentSettings();
+    const parcel = await makeParcel('Storm field');
+    const res = await weatherJobs.pollWeather({ parcelIds: [parcel.id], provider: storm(), cropLoader: async () => null });
+    expect(res.alertsRaised).toBeGreaterThan(0);
+    const [run] = await runsOf(parcel.id);
+    expect(run.triggers[0]).toMatchObject({ type: 'weather_alert', reason: expect.stringContaining(day(1)) });
+  });
+
+  test('a failing hook leaves the weather job green', async () => {
+    spy = agentSettings();
+    jest.spyOn(queue, 'trigger').mockRejectedValue(new Error('queue down'));
+    const parcel = await makeParcel('Green storm field');
+    const res = await weatherJobs.pollWeather({ parcelIds: [parcel.id], provider: storm(), cropLoader: async () => null });
+    expect(res).toMatchObject({ polled: 1, failed: 0 });
+    expect(res.alertsRaised).toBeGreaterThan(0);
+  });
+
+  test("yesterday's rain at the threshold wakes the agent; below it does not", async () => {
+    spy = agentSettings({ ai_agent_rain_mm: 10 });
+    const wet = await makeParcel('Wet field');
+    const dry = await makeParcel('Dry field');
+    for (const [p, mm] of [[wet, 18], [dry, 9]]) {
+      await pool.query(
+        `INSERT INTO weather_forecasts (parcel_id, forecast_date, rain_mm) VALUES ($1, $2, $3)
+         ON CONFLICT (parcel_id, forecast_date) DO UPDATE SET rain_mm = $3`, [p.id, day(-1), mm]);
+      await agentTriggers.onHeavyRain({ id: p.id });
+    }
+    expect((await runsOf(wet.id))[0].triggers[0]).toMatchObject({
+      type: 'heavy_rain', reason: `rain 18 mm recorded yesterday (${day(-1)}); the threshold is 10 mm` });
+    expect(await runsOf(dry.id)).toEqual([]);
+  });
+
+  test('the daily review queues once a day and carries a stage change with it', async () => {
+    spy = agentSettings({ ai_agent_review_hour_pkt: 6 });
+    const parcel = await makeParcel('Review field');
+    await pool.query(
+      `INSERT INTO seasonal_plans (parcel_id, crop_id, crop_name, season, sowing_date, harvest_date, generated_from)
+       VALUES ($1, 'wheat', 'Wheat', 'rabi', $2, $3, $4)`,
+      [parcel.id, day(-50), day(100), JSON.stringify({ stageBoundaries: BOUNDARIES })]);
+    const before = await agentTriggers.dailyReview({ parcelIds: [parcel.id], now: new Date(`${today()}T00:30:00Z`) });
+    expect(before).toMatchObject({ queued: 0, skipped: 'before 6:00 PKT' });
+
+    const out = await agentTriggers.dailyReview({ parcelIds: [parcel.id], force: true });
+    expect(out).toMatchObject({ parcels: 1, queued: 1, stageChanges: 1 });
+    const again = await agentTriggers.dailyReview({ parcelIds: [parcel.id], force: true });
+    expect(again).toMatchObject({ queued: 0, stageChanges: 0 });
+    const runs = await runsOf(parcel.id);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].triggers.map((t) => t.type)).toEqual(['stage_change', 'daily_review']);
+    expect(runs[0].triggers[0].reason).toBe('Wheat moved from development to mid-season today (day 51 of the season, day 1 of the stage)');
+  });
+
+  test('an overdue escalation and a crossed budget queue runs', async () => {
+    spy = agentSettings();
+    const parcel = await makeParcel('Escalation field');
+    const task = await taskService.createAgentTask({ parcelId: parcel.id, title: 'Spray for aphids', source: 'disease',
+      priority: 'medium', dueAt: new Date(Date.now() - 3 * 86400000) });
+    await agentTriggers.onTaskOverdue({ ...task, parcel_id: parcel.id }, 24);
+    await agentTriggers.onBudgetThreshold(parcel.id, { pct: 84.6, thresholdPct: 80, season: 'rabi 2026' });
+    const [run] = await runsOf(parcel.id);
+    expect(run.triggers.map((t) => t.reason)).toEqual([
+      'the task "Spray for aphids" is still pending, more than 24 hours past its deadline',
+      'approved spending reached 85% of the rabi 2026 budget (alert at 80%)']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 9. The endpoints, end to end through a stub assistant service
+// ---------------------------------------------------------------------------
+
+describe('the endpoints', () => {
+  const { processAgentRuns } = require('../src/jobs/agent.jobs');
+  let stub; let received; let admin; let spy;
+
+  /** The stub service: read the tasks, then propose a costly task, then finish. */
+  function reply(body) {
+    const tool = body.transcript.filter((e) => e.role === 'tool');
+    if (!tool.length) return { type: 'tool_calls', calls: [{ id: 'a1', name: 'get_tasks', arguments: {} }] };
+    if (tool.length === 1) {
+      return { type: 'tool_calls', calls: [{ id: 'a2', name: 'create_task', arguments: {
+        category: 'spray', title: 'Spray for aphids before the heat', due_date: day(1),
+        text_en: 'Spray before 9 AM.', text_ur: 'صبح 9 بجے سے پہلے سپرے کریں۔',
+        reason: 'A heatwave alert says 41 °C; spraying before it protects the crop.' } }] };
+    }
+    return { type: 'done', summary: 'Proposed a spray before the heat; it waits for the landowner.' };
+  }
+
+  beforeAll(async () => {
+    received = [];
+    stub = http.createServer((req, res) => {
+      let raw = '';
+      req.on('data', (c) => { raw += c; });
+      req.on('end', () => {
+        const body = JSON.parse(raw || '{}');
+        received.push({ url: req.url, token: req.headers['x-service-token'], body });
+        res.writeHead(req.url === '/api/v1/agent/step' ? 200 : 404, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ model: 'stub', prompt_version: 'agent-v1', usage: { prompt: 100, completion: 20 },
+                                 latency_ms: 5, ...reply(body) }));
+      });
+    });
+    await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve));
+    process.env.ASSISTANT_SERVICE_URL = `http://127.0.0.1:${stub.address().port}`;
+    require('../src/utils/assistant.client').breaker.reset();
+    admin = await makeUser('admin');
+  });
+
+  afterAll(async () => {
+    process.env.ASSISTANT_SERVICE_URL = 'http://127.0.0.1:9';
+    await new Promise((resolve) => stub.close(resolve));
+  });
+
+  afterEach(() => spy && spy.mockRestore());
+
+  test('run now: the parcel\'s people only, once in ten minutes, never when switched off', async () => {
+    const parcel = await makeParcel('Run now field');
+    spy = agentSettings({ ai_agent_enabled: false });
+    const off = await as(parcel.owner).post('/api/v1/agents/run', { parcelId: parcel.id });
+    expect(off.status).toBe(409);
+    spy.mockRestore();
+
+    spy = agentSettings();
+    const first = await as(parcel.owner).post('/api/v1/agents/run', { parcelId: parcel.id });
+    expect(first.status).toBe(202);
+    expect(first.body.data).toMatchObject({ runId: expect.any(String), live: false });
+    expect((await as(manager).post('/api/v1/agents/run', { parcelId: parcel.id })).status).toBe(429);
+    const stranger = await makeUser('landowner');
+    expect((await as(stranger).post('/api/v1/agents/run', { parcelId: parcel.id })).status).toBe(404);
+    expect((await as(parcel.owner).post('/api/v1/agents/run', { parcelId: 'nope' })).status).toBe(422);
+  });
+
+  test('simulate → the run goes through the service → approve once with a key', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const parcel = await makeParcel('Demo field');
+    const sim = await as(admin).post('/api/v1/admin/agents/simulate',
+      { parcelId: parcel.id, trigger: 'weather_alert', values: { severity: 'warning', event: 'heatwave', max_c: 41 } });
+    expect(sim.status).toBe(202);
+
+    const tick = await processAgentRuns({ parcelIds: [parcel.id] });
+    expect(tick).toMatchObject({ ran: 1, done: 1 });
+    expect(received.every((r) => r.url === '/api/v1/agent/step' && r.token === 'test-assistant-token')).toBe(true);
+    const last = received[received.length - 1].body;
+    expect(last.triggers[0]).toMatchObject({ type: 'weather_alert', reason: 'warning heatwave alert for tomorrow: up to 41 °C' });
+    expect(last.tools.map((t) => t.name)).toEqual(['get_tasks', 'get_weather', 'get_satellite', 'get_budget',
+      'get_crop_plan', 'create_task', 'update_task', 'cancel_task', 'notify']);
+
+    const runs = await as(admin).get(`/api/v1/admin/agents/runs?parcelId=${parcel.id}`);
+    expect(runs.body.data.runs[0]).toMatchObject({ simulated: true, status: 'done', mode: 'live', rounds: 3,
+      actions: { auto: 0, approval: 1, refused: 0 }, summary: expect.stringContaining('waits for the landowner') });
+    const detail = await as(admin).get(`/api/v1/admin/agents/runs/${sim.body.data.runId}`);
+    expect(detail.body.data.run.steps.map((st) => st.tool || st.kind)).toEqual(
+      ['model', 'get_tasks', 'model', 'create_task', 'model']);
+    expect((await as(parcel.owner).get('/api/v1/admin/agents/runs')).status).toBe(403);
+
+    const inbox = await as(parcel.owner).get(`/api/v1/agents/inbox?parcelId=${parcel.id}`);
+    const [pending] = inbox.body.data.pending;
+    expect(pending).toMatchObject({ kind: 'create_task', category: 'spray', canDecide: true, simulated: true,
+                                    reason: expect.stringContaining('41 °C') });
+
+    const url = `/api/v1/agents/actions/${pending.id}/approve`;
+    expect((await as(parcel.owner).post(url, {})).status).toBe(422);          // no key
+    const key = require('crypto').randomUUID();
+    const send = () => request(app).post(url).set('Authorization', `Bearer ${parcel.owner.token}`)
+      .set('Idempotency-Key', key).send({});
+    const once = await send();
+    expect(once.status).toBe(200);
+    const twice = await send();
+    expect(twice.status).toBe(200);
+    expect(twice.headers['idempotent-replay']).toBe('true');
+    const { rows } = await pool.query(`SELECT COUNT(*)::int AS n FROM tasks WHERE parcel_id = $1 AND source = 'ai_agent'`,
+      [parcel.id]);
+    expect(rows[0].n).toBe(1);
+    const again = await request(app).post(url).set('Authorization', `Bearer ${parcel.owner.token}`)
+      .set('Idempotency-Key', require('crypto').randomUUID()).send({});
+    expect(again.status).toBe(409);
+    expect((await request(app).post(url).set('Authorization', `Bearer ${manager.token}`)
+      .set('Idempotency-Key', require('crypto').randomUUID()).send({})).status).toBe(403);
+  });
+
+  test('reject records the decision and does nothing', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const parcel = await makeParcel('Reject field');
+    await as(admin).post('/api/v1/admin/agents/simulate', { parcelId: parcel.id, trigger: 'manual' });
+    await processAgentRuns({ parcelIds: [parcel.id] });
+    const [pending] = (await as(parcel.owner).get(`/api/v1/agents/inbox?parcelId=${parcel.id}`)).body.data.pending;
+    const res = await as(parcel.owner).post(`/api/v1/agents/actions/${pending.id}/reject`, { note: 'Too hot to spray' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.action.status).toBe('rejected');
+    const { rows } = await pool.query('SELECT decision_note FROM agent_actions WHERE id = $1', [pending.id]);
+    expect(rows[0].decision_note).toBe('Too hot to spray');
+    expect((await tasksOn(parcel.id)).filter((t) => t.source === 'ai_agent')).toEqual([]);
   });
 });

@@ -90,7 +90,7 @@ async function runAgent(run, { step = serviceStep, now = new Date() } = {}) {
   const record = (s) => repo.insertStep({ runId: run.id, seq: (seq += 1), ...s })
     .catch((err) => console.error('[ai-agent] could not record a step', err.message));
 
-  if (!settings.get('ai_agent_enabled')) {
+  if (!(await settings.get('ai_agent_enabled'))) {
     await repo.finishRun(run.id, { status: 'skipped', error: 'the AI farm agent is switched off' });
     return { status: 'skipped' };
   }
@@ -100,15 +100,15 @@ async function runAgent(run, { step = serviceStep, now = new Date() } = {}) {
     return { status: 'skipped' };
   }
 
-  const live = Boolean(settings.get('ai_agent_live'));
+  const live = Boolean(await settings.get('ai_agent_live'));
   const ctx = {
     run, parcel, now, live,
     refs: new Refs(),
     today: weatherService.karachiDate(now),
     cache: new Map(),
     managers: await managersOfParcel(parcel.id),
-    maxActions: settings.get('ai_agent_max_actions'),
-    maxNotifications: settings.get('ai_agent_max_notifications'),
+    maxActions: await settings.get('ai_agent_max_actions'),
+    maxNotifications: await settings.get('ai_agent_max_notifications'),
     actionsSoFar: 0,
   };
   ctx.propose = (action) => actions.propose(ctx, action);

@@ -34,7 +34,7 @@ function runKey({ parcelId, type, key, simulated, now }) {
 async function trigger({ parcelId, type, reason, values = {}, key = null, simulated = false,
                          requestedBy = null, now = new Date() }) {
   if (!TRIGGERS.includes(type)) throw new Error(`unknown agent trigger ${type}`);
-  if (!settings.get('ai_agent_enabled')) return null;
+  if (!(await settings.get('ai_agent_enabled'))) return null;
   const immediate = simulated || type === 'manual';
   return repo.enqueueRun({
     parcelId,

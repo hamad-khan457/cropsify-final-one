@@ -41,6 +41,8 @@ const payoutPublicRoutes    = require('./modules/payouts/payouts.public.routes')
 const payoutAdminRoutes     = require('./modules/payouts/payouts.admin.routes');
 const wageRoutes            = require('./modules/wages/wages.routes');
 const wageAdminRoutes       = require('./modules/wages/wages.admin.routes');
+const agentRoutes = require('./modules/agents/agents.routes');
+const agentAdminRoutes = require('./modules/agents/agents.admin.routes');
 const assistantRoutes       = require('./modules/assistant/assistant.routes');
 const { errorHandler, notFoundHandler } = require('./middleware/error.middleware');
 const { assignRequestId, bindRequestId } = require('./middleware/requestId.middleware');
@@ -116,6 +118,7 @@ app.use('/api/v1/admin/settings', settingsAdminRoutes);
 app.use('/api/v1/admin/announcements', announcementAdminRoutes);
 app.use('/api/v1/admin/payouts', payoutAdminRoutes);
 app.use('/api/v1/admin/wage-payouts', wageAdminRoutes);
+app.use('/api/v1/admin/agents', agentAdminRoutes);
 app.use('/api/v1/admin', reportAdminRoutes);
 app.use('/api/v1/admin',   adminRoutes);
 
@@ -126,6 +129,7 @@ app.use('/api/v1/notifications', notificationRoutes);
 app.use('/api/v1/attachments', attachmentRoutes);
 app.use('/api/v1/managers', managerRoutes);
 app.use('/api/v1/tasks', taskRoutes);
+app.use('/api/v1/agents', agentRoutes);
 app.use('/api/v1/finance', financeRoutes);
 app.use('/api/v1/workers', workerRoutes);
 app.use('/api/v1/messages', messageRoutes);

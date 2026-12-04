@@ -30,7 +30,9 @@ const { requestRescans } = require('./scan.jobs');
 const { closeFinishedSeasons } = require('./rotation.jobs');
 const { runPayouts } = require('../modules/payouts/transfers.service');
 const { runWagePayouts } = require('../modules/wages/wages.payouts.service');
-const { runIrrigationAgent, runDiseaseWatch, verifySatelliteRecoveries } = require('./agent.jobs');
+const {
+  runIrrigationAgent, runDiseaseWatch, verifySatelliteRecoveries, aiAgentDailyReview, processAgentRuns,
+} = require('./agent.jobs');
 
 /**
  * name → { everyMinutes, run, flag? }
@@ -101,6 +103,11 @@ const JOBS = {
   // Same cycle as the satellite job, so a new clear pass is judged the day it lands.
   verify_satellite_recoveries: { everyMinutes: 360, run: () => verifySatelliteRecoveries(),
                                  flag: 'satellite_verify_enabled' },
+  // The AI farm agent (migration 068). The review checks every half hour and
+  // queues once a day per parcel from the review hour; the queue is worked one
+  // run at a time, every minute, so the model's rate limits hold.
+  ai_agent_daily_review:  { everyMinutes: 30, run: () => aiAgentDailyReview(), flag: 'ai_agent_enabled' },
+  process_agent_runs:     { everyMinutes: 1, run: () => processAgentRuns(), flag: 'ai_agent_enabled' },
 };
 
 const timers = [];

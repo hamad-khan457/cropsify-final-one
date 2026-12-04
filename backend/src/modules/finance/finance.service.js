@@ -499,6 +499,9 @@ async function warnIfBudgetThresholdCrossed(expense) {
       entityType: 'budget',
       entityId: budget.id,
     });
+    // The AI farm agent weighs the open tasks against what is left (never throws).
+    await require('../agents/agents.triggers').onBudgetThreshold(expense.parcel_id, {
+      pct, thresholdPct: budget.alert_threshold_pct, season: budget.season });
   }
 }
 
