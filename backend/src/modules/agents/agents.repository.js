@@ -168,8 +168,165 @@ async function insertVerification(v) {
   return rows[0] || null;
 }
 
+// ---------------------------------------------------------------------------
+// The AI farm agent's reads (migration 068). What a decision needs, worked out
+// in SQL where that is simplest; dates are Pakistan dates (UTC+5, no DST).
+// ---------------------------------------------------------------------------
+
+const PKT_DATE = (col) => `to_char((${col} AT TIME ZONE 'Asia/Karachi')::date, 'YYYY-MM-DD')`;
+
+/** The parcel the agent looks after: what the facts and the policy need. */
+async function agentParcel(parcelId) {
+  const { rows } = await query(
+    `SELECT p.id, p.name, p.owner_id, p.area_acres, p.irrigation, p.soil_type, p.is_active,
+            o.lang AS owner_lang
+     FROM parcels p JOIN users o ON o.id = p.owner_id
+     WHERE p.id = $1`,
+    [parcelId],
+  );
+  return rows[0] || null;
+}
+
+/** Open tasks and those closed in the last `days`, newest due first, each with its last 3 events. */
+async function agentTasks(parcelId, { days = 14, limit = 25 } = {}) {
+  const { rows } = await query(
+    `SELECT t.id, t.title, t.instructions, t.priority, t.status, t.source, t.assigned_to,
+            t.due_at, ${PKT_DATE('t.due_at')} AS due, t.updated_at, t.created_at,
+            COALESCE((SELECT json_agg(e ORDER BY e.created_at DESC) FROM (
+               SELECT ev.action, ev.note, ${PKT_DATE('ev.created_at')} AS on_date, ev.created_at
+               FROM task_events ev WHERE ev.task_id = t.id
+               ORDER BY ev.created_at DESC LIMIT 3) e), '[]'::json) AS events
+     FROM tasks t
+     WHERE t.parcel_id = $1
+       AND (t.status NOT IN ('approved','cancelled') OR t.updated_at > NOW() - make_interval(days => $2))
+     ORDER BY (t.status IN ('approved','cancelled')), t.due_at NULLS LAST, t.created_at
+     LIMIT $3`,
+    [parcelId, days, limit],
+  );
+  return rows;
+}
+
+/** One task of the parcel (a write call names it), or null if it is another parcel's. */
+async function agentTask(parcelId, taskId) {
+  const { rows } = await query(
+    `SELECT id, title, instructions, priority, status, source, assigned_to, due_at,
+            ${PKT_DATE('due_at')} AS due, updated_at
+     FROM tasks WHERE id = $1 AND parcel_id = $2`,
+    [taskId, parcelId],
+  );
+  return rows[0] || null;
+}
+
+/** Yesterday through the next six days of weather, as stored by the poll. */
+async function agentWeatherDays(parcelId, fromDate, toDate) {
+  const { rows } = await query(
+    `SELECT to_char(forecast_date, 'YYYY-MM-DD') AS date, min_c, max_c, rain_mm,
+            rain_probability_pct, humidity_pct, wind_kmh, condition, source
+     FROM weather_forecasts
+     WHERE parcel_id = $1 AND forecast_date BETWEEN $2::date AND $3::date
+     ORDER BY forecast_date`,
+    [parcelId, fromDate, toDate],
+  );
+  return rows;
+}
+
+/** Weather alerts for today or later that nobody acknowledged. */
+async function agentOpenAlerts(parcelId, today) {
+  const { rows } = await query(
+    `SELECT event_type, severity, to_char(forecast_date, 'YYYY-MM-DD') AS date, headline
+     FROM weather_alerts
+     WHERE parcel_id = $1 AND forecast_date >= $2::date AND acknowledged_at IS NULL
+     ORDER BY forecast_date, severity DESC LIMIT 5`,
+    [parcelId, today],
+  );
+  return rows;
+}
+
+/** The latest satellite pass (any status) and the latest clear one, with its zones. */
+async function agentSatellite(parcelId) {
+  const scene = async (usableOnly) => (await query(
+    `SELECT id, to_char(acquired_on, 'YYYY-MM-DD') AS acquired_on, status, cloud_pct,
+            ndvi_mean, ndmi_mean, stressed_pct
+     FROM satellite_scenes
+     WHERE parcel_id = $1 AND ($2::boolean IS FALSE OR status = 'usable')
+     ORDER BY acquired_on DESC LIMIT 1`,
+    [parcelId, usableOnly],
+  )).rows[0] || null;
+  const [latest, usable] = await Promise.all([scene(false), scene(true)]);
+  let zones = [];
+  if (usable) {
+    ({ rows: zones } = await query(
+      `SELECT z.zone_no, z.area_ha, z.mean_ndvi, z.mean_ndmi, z.ndvi_drop_pct, z.severity,
+              z.likely_cause, z.confirmed, r.status AS risk_status, r.task_id, t.status AS task_status
+       FROM satellite_zones z
+       LEFT JOIN risk_log r ON r.id = z.risk_id
+       LEFT JOIN tasks t    ON t.id = r.task_id
+       WHERE z.scene_id = $1
+       ORDER BY z.confirmed DESC, z.mean_ndvi ASC LIMIT 6`,
+      [usable.id],
+    ));
+  }
+  return { latest, usable, zones };
+}
+
+/** The parcel's active season and its activities from `fromDate` on (and those overdue). */
+async function agentPlan(parcelId, fromDate) {
+  const { rows: [plan] } = await query(
+    `SELECT id, crop_id, crop_name, season, to_char(sowing_date, 'YYYY-MM-DD') AS sowing_date,
+            to_char(harvest_date, 'YYYY-MM-DD') AS harvest_date, area_acres, status,
+            generated_from->>'schedule' AS schedule, generated_from->'template'->>'title' AS guide_title,
+            generated_from->'template'->>'basedOnProvince' AS guide_borrowed_from
+     FROM seasonal_plans
+     WHERE parcel_id = $1 AND status = 'active'
+     ORDER BY created_at DESC LIMIT 1`,
+    [parcelId],
+  );
+  if (!plan) return null;
+  const { rows: activities } = await query(
+    `SELECT activity_type, title, details, stage, to_char(scheduled_date, 'YYYY-MM-DD') AS date,
+            status, task_id
+     FROM plan_activities
+     WHERE plan_id = $1 AND status IN ('pending','task_created')
+       AND scheduled_date >= $2::date - 14
+     ORDER BY scheduled_date, sort_order LIMIT 8`,
+    [plan.id, fromDate],
+  );
+  return { ...plan, activities };
+}
+
+/** The agent's own actions on a parcel in the last `days`: the duplicate check. */
+async function recentAgentActions(parcelId, days) {
+  const { rows } = await query(
+    `SELECT kind, category, status, task_id, created_at
+     FROM agent_actions
+     WHERE parcel_id = $1 AND created_at > NOW() - make_interval(days => $2)
+     ORDER BY created_at DESC`,
+    [parcelId, days],
+  );
+  return rows;
+}
+
+/** Messages the agent sent (or would have, in shadow) about a parcel today, Pakistan time. */
+async function agentNotificationsToday(parcelId) {
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS n FROM agent_actions
+     WHERE parcel_id = $1 AND kind = 'notify' AND status IN ('done','shadow')
+       AND (created_at AT TIME ZONE 'Asia/Karachi')::date = (NOW() AT TIME ZONE 'Asia/Karachi')::date`,
+    [parcelId],
+  );
+  return rows[0].n;
+}
+
+/** A person's chosen language ('en', 'ur' or null), for the agent's messages. */
+async function langOf(userId) {
+  const { rows } = await query('SELECT lang, role FROM users WHERE id = $1', [userId]);
+  return rows[0] || null;
+}
+
 module.exports = {
   parcelBasics, parcelsWithActivePlan,
   verificationCandidates, firstUsableSceneAfter, planOn, measurePatch, openRiskOverPatch,
   insertVerification,
+  agentParcel, agentTasks, agentTask, agentWeatherDays, agentOpenAlerts, agentSatellite, agentPlan,
+  recentAgentActions, agentNotificationsToday, langOf,
 };

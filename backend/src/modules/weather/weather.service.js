@@ -427,6 +427,20 @@ async function advisoryForParcel(parcelId, { cropLoader = loadCrop } = {}) {
 }
 
 /**
+ * Where the parcel's crop is on `date` (YYYY-MM-DD, Pakistan time): the stage of
+ * its active season and the day counts the AI farm agent reports, or null without
+ * a season. `stage` may be 'before_sowing' or 'after_harvest'.
+ */
+async function cropStageOn(parcelId, date) {
+  const plan = await repo.activePlanContext(parcelId);
+  if (!plan) return null;
+  const s = advisory.stageOn(plan, date);
+  if (!s) return null;
+  return { ...s, planId: plan.planId, cropId: plan.cropId, cropName: plan.cropName,
+           sowingDate: plan.sowingDate, harvestDate: plan.harvestDate };
+}
+
+/**
  * The disease weather watch for one parcel, for the disease early-warning
  * agent: is the coming weather what this crop's main disease needs?
  *
@@ -800,7 +814,7 @@ module.exports = {
   irrigationPlan, scheduleIrrigation,
   // The agents' entry points: the same computations, without a caller to check.
   advisoryForParcel, irrigationPlanForParcel, scheduleIrrigationFor, diseaseWatchForParcel,
-  refreshParcel, evaluateAlerts, rateSprayWindow, toForecast, karachiDate, addDays, loadCrop,
+  cropStageOn, refreshParcel, evaluateAlerts, rateSprayWindow, toForecast, karachiDate, addDays, loadCrop,
   thisSeasonVsNormal,
   ALERT_RULES, ALERT_HORIZON_DAYS, SPRAY, STALE_AFTER_MINUTES,
   REFRESH_AFTER_MINUTES, REFRESH_THROTTLE_MINUTES, HISTORY_MAX_DAYS, SEASON_WINDOWS,

@@ -7,12 +7,31 @@
  *     once, to its outcome. Deleting the parcel still cleans everything up.
  *  2. Tasks may carry the source 'ai_agent'; the agent can raise a task's
  *     priority with the change on the task's history.
+ *  3. The policy, row by row: what the agent does alone, what waits for the
+ *     landowner, what is refused. Cost is read from the words, not the label.
+ *  4. The model sees references (t1, u1), never ids or names, and can only
+ *     name a record it was shown.
+ *  5. The read tools give worked-out numbers: due_in_days, rain yesterday,
+ *     stage day, budget used %.
  */
 const request = require('supertest');
 const app = require('../src/app');
 const { pool } = require('../src/config/database');
 const { signAccessToken } = require('../src/utils/jwt.utils');
 const taskService = require('../src/modules/tasks/task.service');
+const weatherService = require('../src/modules/weather/weather.service');
+const policy = require('../src/modules/agents/agents.policy');
+const tools = require('../src/modules/agents/agents.tools');
+const { Refs } = require('../src/modules/agents/agents.refs');
+
+const BOUNDARIES = [
+  { stage: 'initial', startDay: 0, endDay: 20 },
+  { stage: 'development', startDay: 20, endDay: 50 },
+  { stage: 'mid_season', startDay: 50, endDay: 110 },
+  { stage: 'late_season', startDay: 110, endDay: 150 },
+];
+const today = () => weatherService.karachiDate(new Date());
+const day = (n) => weatherService.addDays(today(), n);
 
 const SQUARE = [
   { lat: 33.5990, lng: 72.9990 }, { lat: 33.5990, lng: 73.0010 },
@@ -171,5 +190,208 @@ describe('agent tasks', () => {
 
     await pool.query(`UPDATE tasks SET status = 'cancelled' WHERE id = $1`, [task.id]);
     expect(await taskService.setAgentTaskPriority(task.id, 'low')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 3. The policy (pure)
+// ---------------------------------------------------------------------------
+
+describe('the policy', () => {
+  const T = '2026-12-05';
+  const ctx = (over = {}) => ({
+    today: T, actionsSoFar: 0, maxActions: 3, notificationsToday: 0, maxNotifications: 3,
+    overBudget: false, hasManager: true, openTasks: [], recentActions: [], ...over,
+  });
+  const create = (over = {}) => ({ kind: 'create_task', category: 'scouting', title: 'Scout for aphids',
+                                   instructions: 'Walk the field edges', dueDate: '2026-12-06', ...over });
+  const task = (over = {}) => ({ ref: 't1', status: 'pending', priority: 'medium', due: '2026-12-06', ...over });
+  const update = (over = {}) => ({ kind: 'update_task', task: task(), ...over });
+  const verdict = (a, c = ctx()) => policy.decide(a, c).verdict;
+
+  test('a no-cost check or scouting task is made alone', () => {
+    expect(verdict(create())).toBe('auto');
+    expect(verdict(create({ category: 'check', title: 'Check the watercourse inlet' }))).toBe('auto');
+  });
+
+  test('tasks that cost money wait for the landowner, whatever the model calls them', () => {
+    for (const category of ['irrigation', 'spray', 'fertiliser', 'labour', 'other']) {
+      expect(verdict(create({ category, title: 'Do it' }))).toBe('approval');
+    }
+    expect(verdict(create({ category: 'check', title: 'Check and apply urea' }))).toBe('approval');
+    expect(verdict(create({ category: 'scouting', title: 'Scout', instructions: 'then spray if needed' }))).toBe('approval');
+    expect(verdict(create({ category: 'check', title: 'Check', textUr: 'یوریا ڈالیں' }))).toBe('approval');
+    expect(verdict(create({ category: 'check', title: 'Check', textUr: 'مزدور بلائیں' }))).toBe('approval');
+    expect(policy.decide(create({ category: 'check', title: 'Hire labour to check' }), ctx()).why).toMatch(/labour/i);
+  });
+
+  test('over budget, every new task waits', () => {
+    expect(verdict(create(), ctx({ overBudget: true }))).toBe('approval');
+  });
+
+  test('a duplicate of an open task is refused with a hint to enrich it', () => {
+    const open = [{ ref: 't3', title: 'Investigate stressed patch', source: 'satellite' }];
+    const d = policy.decide(create({ category: 'check', title: 'Check the low NDVI area' }), ctx({ openTasks: open }));
+    expect(d).toMatchObject({ verdict: 'refused', hint: expect.stringContaining('enrich t3') });
+    // check and scouting are one family
+    expect(verdict(create({ category: 'scouting' }), ctx({ openTasks: open }))).toBe('refused');
+    // another category is not a duplicate
+    expect(verdict(create({ category: 'spray', title: 'Spray' }), ctx({ openTasks: open }))).toBe('approval');
+  });
+
+  test("the agent's own proposal in the last week counts as a duplicate, unless it was turned down", () => {
+    const recent = [{ kind: 'create_task', category: 'scouting', status: 'awaiting_approval' }];
+    expect(verdict(create(), ctx({ recentActions: recent }))).toBe('refused');
+    expect(verdict(create(), ctx({ recentActions: [{ ...recent[0], status: 'rejected' }] }))).toBe('auto');
+  });
+
+  test('due-date moves: up to 3 days alone, more with approval, never into the past', () => {
+    expect(verdict(update({ dueDate: '2026-12-09' }))).toBe('auto');        // +3
+    expect(verdict(update({ dueDate: '2026-12-10' }))).toBe('approval');    // +4
+    expect(verdict(update({ dueDate: '2026-12-04' }))).toBe('refused');     // past
+    expect(verdict(update({ dueDate: '2026-12-06' }))).toBe('refused');     // no change
+    expect(verdict(update({ task: task({ due: null }), dueDate: '2026-12-07' }))).toBe('approval');
+  });
+
+  test('raising a priority and adding a note are alone; lowering and reassigning need approval', () => {
+    expect(verdict(update({ priority: 'high' }))).toBe('auto');
+    expect(verdict(update({ priority: 'low' }))).toBe('approval');
+    expect(verdict(update({ priority: 'medium' }))).toBe('refused');
+    expect(verdict(update({ note: 'No rain for 9 days: check the watercourse first.' }))).toBe('auto');
+    expect(verdict(update({ reassignTo: 'u-2' }))).toBe('approval');
+    // the strictest part decides the whole change
+    expect(verdict(update({ priority: 'high', dueDate: '2026-12-12' }))).toBe('approval');
+    expect(verdict(update({ priority: 'high', dueDate: '2026-12-01' }))).toBe('refused');
+  });
+
+  test('cancelling always needs approval; a finished task cannot be touched', () => {
+    expect(verdict({ kind: 'cancel_task', task: task() })).toBe('approval');
+    for (const status of ['approved', 'cancelled', 'done']) {
+      expect(verdict({ kind: 'cancel_task', task: task({ status }) })).toBe('refused');
+      expect(verdict(update({ task: task({ status }), note: 'x' }))).toBe('refused');
+    }
+    expect(verdict({ kind: 'cancel_task', task: null })).toBe('refused');
+  });
+
+  test('messages are alone up to the daily cap, and only to someone who exists', () => {
+    expect(verdict({ kind: 'notify', to: 'manager' })).toBe('auto');
+    expect(verdict({ kind: 'notify', to: 'landowner' }, ctx({ notificationsToday: 3 }))).toBe('refused');
+    expect(verdict({ kind: 'notify', to: 'manager' }, ctx({ hasManager: false }))).toBe('refused');
+  });
+
+  test('the action limit refuses a fourth action, and there is no tool for money', () => {
+    expect(verdict(create(), ctx({ actionsSoFar: 3 }))).toBe('refused');
+    expect(verdict({ kind: 'approve_expense' })).toBe('refused');
+  });
+
+  test('categories come from the words, then from the rule agent that made the task', () => {
+    expect(policy.categoryOf({ title: 'Second irrigation' })).toBe('irrigation');
+    expect(policy.categoryOf({ title: 'یوریا کی دوسری قسط' })).toBe('fertiliser');
+    expect(policy.categoryOf({ title: 'Investigate patch 2', source: 'satellite' })).toBe('check');
+    expect(policy.categoryOf({ title: 'Wheat yellow rust', source: 'disease' })).toBe('spray');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 4. References
+// ---------------------------------------------------------------------------
+
+describe('references', () => {
+  test('one reference per record, resolved only for its own kind', () => {
+    const refs = new Refs();
+    const a = '11111111-1111-1111-1111-111111111111';
+    expect(refs.ref('task', a)).toBe('t1');
+    expect(refs.ref('task', a)).toBe('t1');
+    expect(refs.ref('task', 'other')).toBe('t2');
+    expect(refs.ref('user', a)).toBe('u1');
+    expect(refs.ref('user', null)).toBeNull();
+    expect(refs.resolve('T1', 'task')).toBe(a);
+    expect(refs.resolve('t1', 'user')).toBeNull();
+    expect(refs.resolve('t9', 'task')).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 5. The read tools
+// ---------------------------------------------------------------------------
+
+describe('the read tools', () => {
+  let parcel; let ctx;
+
+  beforeAll(async () => {
+    parcel = await makeParcel('Tools field');
+    const { rows: [plan] } = await pool.query(
+      `INSERT INTO seasonal_plans (parcel_id, crop_id, crop_name, season, sowing_date, harvest_date, generated_from)
+       VALUES ($1, 'wheat', 'Wheat', 'rabi', $2, $3, $4) RETURNING id`,
+      [parcel.id, day(-61), day(89), JSON.stringify({ stageBoundaries: BOUNDARIES, schedule: 'generic' })]);
+    await pool.query(
+      `INSERT INTO plan_activities (plan_id, activity_type, title, details, stage, scheduled_date, original_date)
+       VALUES ($1, 'fertilisation', 'Second urea dose', 'Broadcast 1 bag urea per acre after irrigation.',
+               'mid_season', $2, $2)`, [plan.id, day(2)]);
+    for (let i = -1; i < 7; i += 1) {
+      await pool.query(
+        `INSERT INTO weather_forecasts (parcel_id, forecast_date, min_c, max_c, rain_mm, rain_probability_pct)
+         VALUES ($1, $2, 10, $3, $4, 40)
+         ON CONFLICT (parcel_id, forecast_date) DO UPDATE SET max_c = $3, rain_mm = $4`,
+        [parcel.id, day(i), i === 3 ? 41 : 24, i === -1 ? 18 : 0]);
+    }
+    await taskService.createAgentTask({ parcelId: parcel.id, title: 'Irrigate North field', source: 'calendar',
+                                        priority: 'medium', dueAt: new Date(`${day(1)}T09:00:00Z`) });
+    const late = await taskService.createAgentTask({ parcelId: parcel.id, title: 'Spray for aphids',
+      source: 'disease', priority: 'medium', dueAt: new Date(`${day(-2)}T09:00:00Z`) });
+    await taskService.addAgentNote(late.id, { action: 'zone_scanned', note: 'aphids seen on 3 plants' });
+    const repo = require('../src/modules/agents/agents.repository');
+    ctx = { parcel: await repo.agentParcel(parcel.id), refs: new Refs(), today: today(), cache: new Map(),
+            managers: [manager.id] };
+  });
+
+  test('get_tasks: references, due_in_days, overdue and history, and no ids or names', async () => {
+    const out = await tools.BY_NAME.get('get_tasks').run(ctx);
+    expect(out.open_count).toBe(2);
+    expect(out.overdue_count).toBe(1);
+    const spray = out.tasks.find((t) => t.title === 'Spray for aphids');
+    expect(spray).toMatchObject({ category: 'spray', source: 'disease', due_in_days: -2, overdue: true,
+                                  assigned_to: 'u1' });
+    expect(spray.history[0]).toMatchObject({ action: 'zone_scanned', note: 'aphids seen on 3 plants' });
+    expect(out.tasks.find((t) => t.title === 'Irrigate North field')).toMatchObject({ category: 'irrigation', due_in_days: 1 });
+    const text = JSON.stringify(out);
+    expect(text).not.toContain(manager.id);
+    expect(text).not.toContain(parcel.id);
+    expect(text).not.toContain('manager ai');
+  });
+
+  test('get_weather: rain yesterday, the hottest day ahead, the 7 days', async () => {
+    const out = await tools.BY_NAME.get('get_weather').run(ctx);
+    expect(out.rain_yesterday_mm).toBe(18);
+    expect(out.hottest_next_7_days_c).toBe(41);
+    expect(out.days[0]).toMatchObject({ date: today(), in_days: 0, rain_chance_pct: 40 });
+    expect(out.days).toHaveLength(7);
+  });
+
+  test('get_crop_plan: the stage with its day count and the guide steps of what comes next', async () => {
+    const out = await tools.BY_NAME.get('get_crop_plan').run(ctx);
+    expect(out).toMatchObject({ crop: 'Wheat', stage: 'mid_season', season_day: 62, stage_day: 12,
+                                stage_days_total: 60, days_to_harvest: 89, season_days_total: 150 });
+    expect(out.next_activities[0]).toMatchObject({ title: 'Second urea dose', in_days: 2,
+                                                   guide_steps: expect.stringContaining('1 bag urea') });
+  });
+
+  test('get_budget and get_satellite say plainly when there is nothing', async () => {
+    expect(await tools.BY_NAME.get('get_budget').run(ctx)).toMatchObject({ budget: null, over_budget: false });
+    expect(await tools.BY_NAME.get('get_satellite').run(ctx)).toMatchObject({ available: false });
+  });
+
+  test('a write call can only name a task it was shown, on this parcel', async () => {
+    const update = tools.BY_NAME.get('update_task');
+    await expect(update.parse({ task: 't9', reason: 'rain fell yesterday', add_note: 'x' }, ctx))
+      .rejects.toThrow(/not a task reference/);
+    const parsed = await update.parse({ task: 't1', priority: 'high', reason: '18 mm rain fell yesterday' }, ctx);
+    expect(parsed).toMatchObject({ kind: 'update_task', priority: 'high', task: { ref: 't1' } });
+    await expect(update.parse({ task: 't1', reason: '18 mm rain fell yesterday' }, ctx))
+      .rejects.toThrow(/at least one/);
+    await expect(update.parse({ task: 't1', due_date: day(-1), reason: '18 mm rain fell yesterday' }, ctx))
+      .rejects.toThrow(/before today/);
+    await expect(tools.BY_NAME.get('create_task').parse({ category: 'check', title: 'Check', due_date: day(1),
+      text_en: 'Check the inlet', reason: 'rain fell yesterday' }, ctx)).rejects.toThrow(/text_ur/);
   });
 });
