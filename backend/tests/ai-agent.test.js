@@ -13,6 +13,11 @@
  *     name a record it was shown.
  *  5. The read tools give worked-out numbers: due_in_days, rain yesterday,
  *     stage day, budget used %.
+ *  6. A run (model scripted): shadow records and changes nothing; live carries
+ *     out what is allowed and tells the manager in their language; a costly
+ *     task waits for the landowner, who alone can approve it, once, in time,
+ *     and only while the task is as proposed. Nothing identifying is sent.
+ *  7. The queue: a trigger queues once a day; triggers within the hour merge.
  */
 const request = require('supertest');
 const app = require('../src/app');
@@ -23,6 +28,9 @@ const weatherService = require('../src/modules/weather/weather.service');
 const policy = require('../src/modules/agents/agents.policy');
 const tools = require('../src/modules/agents/agents.tools');
 const { Refs } = require('../src/modules/agents/agents.refs');
+const settings = require('../src/modules/settings/settings.service');
+const queue = require('../src/modules/agents/agents.queue');
+const agentActions = require('../src/modules/agents/agents.actions');
 
 const BOUNDARIES = [
   { stage: 'initial', startDay: 0, endDay: 20 },
@@ -57,13 +65,13 @@ const as = (u) => ({
   post: (p, b) => request(app).post(p).set('Authorization', `Bearer ${u.token}`).send(b),
 });
 
-async function makeParcel(name, { withManager = true } = {}) {
+async function makeParcel(name, { withManager = true, managerUser = null } = {}) {
   const landowner = await makeUser('landowner');
   const res = await as(landowner).post('/api/v1/parcels',
     { name, coordinates: SQUARE, soilType: 'sandy', irrigation: 'canal' });
   const id = res.body.data.parcel.id;
   if (withManager) {
-    await as(landowner).post('/api/v1/managers/assignments', { parcelId: id, managerId: manager.id });
+    await as(landowner).post('/api/v1/managers/assignments', { parcelId: id, managerId: (managerUser || manager).id });
   }
   return { id, owner: landowner };
 }
@@ -393,5 +401,257 @@ describe('the read tools', () => {
       .rejects.toThrow(/before today/);
     await expect(tools.BY_NAME.get('create_task').parse({ category: 'check', title: 'Check', due_date: day(1),
       text_en: 'Check the inlet', reason: 'rain fell yesterday' }, ctx)).rejects.toThrow(/text_ur/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 6. Runs, with the model scripted
+// ---------------------------------------------------------------------------
+
+/** settings.get with the agent switched on (shadow unless live) and anything else as defined. */
+function agentSettings(over = {}) {
+  const real = settings.get.getMockImplementation ? null : settings.get.bind(settings);
+  const values = { ai_agent_enabled: true, ai_agent_live: false, ...over };
+  return jest.spyOn(settings, 'get').mockImplementation((key) => (key in values ? values[key] : real(key)));
+}
+
+/**
+ * A scripted model: each round answers with the next entry; an entry may be a
+ * function of the request (to read a task reference out of the transcript).
+ * Every request is kept in `sent`.
+ */
+function scripted(...rounds) {
+  const sent = [];
+  let n = 0;
+  const step = async (body) => {
+    sent.push(JSON.parse(JSON.stringify(body)));
+    const entry = rounds[n] ?? { type: 'done', summary: 'Nothing else to do.' };
+    n += 1;
+    const out = typeof entry === 'function' ? entry(body) : entry;
+    return { model: 'scripted', prompt_version: 'agent-v1', usage: { prompt: 10, completion: 5 }, latency_ms: 1, ...out };
+  };
+  return { step, sent };
+}
+
+const calls = (...list) => ({ type: 'tool_calls', calls: list.map((c, i) => ({ id: `c${Math.random()}${i}`, ...c })) });
+/** The reference get_tasks gave the task with this title, read from the transcript. */
+function refOf(body, title) {
+  for (const entry of body.transcript) {
+    if (entry.role !== 'tool' || entry.name !== 'get_tasks') continue;
+    const hit = JSON.parse(entry.content).tasks.find((t) => t.title === title);
+    if (hit) return hit.ref;
+  }
+  throw new Error(`no task "${title}" in the transcript`);
+}
+
+async function runFor(parcelId, step, type = 'heavy_rain', reason = 'rain 18 mm recorded yesterday') {
+  const queued = await queue.trigger({ parcelId, type, reason, simulated: true });
+  expect(queued).toBeTruthy();
+  return queue.processNext({ step, parcelIds: [parcelId] });
+}
+
+const actionsOf = async (parcelId) => (await pool.query(
+  `SELECT id, kind, category, verdict, status, task_id, reason, payload, expires_at FROM agent_actions
+   WHERE parcel_id = $1 ORDER BY created_at`, [parcelId])).rows;
+const tasksOn = async (parcelId) => (await pool.query(
+  `SELECT id, title, source, assigned_to, priority, instructions FROM tasks WHERE parcel_id = $1 ORDER BY created_at`,
+  [parcelId])).rows;
+const dueOf = async (taskId) => (await pool.query(
+  `SELECT to_char((due_at AT TIME ZONE 'Asia/Karachi')::date, 'YYYY-MM-DD') AS due, status, priority
+   FROM tasks WHERE id = $1`, [taskId])).rows[0];
+const notesFor = async (userId, type) => (await pool.query(
+  'SELECT title, body FROM notifications WHERE user_id = $1 AND type = $2 ORDER BY created_at', [userId, type])).rows;
+
+describe('a run', () => {
+  let spy;
+  afterEach(() => spy && spy.mockRestore());
+
+  async function rainyParcel(opts) {
+    const parcel = await makeParcel(`Rain field ${Math.random().toString(36).slice(2, 6)}`, opts);
+    const task = await taskService.createAgentTask({ parcelId: parcel.id, title: 'Irrigate North field',
+      source: 'calendar', priority: 'medium', dueAt: new Date(`${day(1)}T04:00:00Z`) });
+    return { parcel, task };
+  }
+  const moveIrrigation = (shift) => (body) => calls({ name: 'update_task', arguments: {
+    task: refOf(body, 'Irrigate North field'), due_date: day(1 + shift),
+    reason: '18 mm of rain fell yesterday, so the field does not need water yet.',
+    text_en: 'Rain fell: irrigate later.', text_ur: 'بارش ہوئی ہے: پانی بعد میں لگائیں۔' } });
+
+  test('in shadow mode the verdict is recorded and nothing changes', async () => {
+    spy = agentSettings();
+    const { parcel, task } = await rainyParcel();
+    const model = scripted(calls({ name: 'get_tasks', arguments: {} }), moveIrrigation(2),
+                           { type: 'done', summary: 'Moved the irrigation by 2 days.' });
+    const out = await runFor(parcel.id, model.step);
+    expect(out).toMatchObject({ status: 'done', summary: 'Moved the irrigation by 2 days.' });
+
+    expect(await actionsOf(parcel.id)).toEqual([expect.objectContaining({ kind: 'update_task', verdict: 'auto', status: 'shadow' })]);
+    expect((await dueOf(task.id)).due).toBe(day(1));
+    expect(await notesFor(manager.id, 'agent_action')).toEqual([]);
+
+    const { rows: [run] } = await pool.query(
+      'SELECT status, mode, rounds, prompt_tokens, model, prompt_version FROM agent_runs WHERE id = $1', [out.runId]);
+    expect(run).toEqual({ status: 'done', mode: 'shadow', rounds: 3, prompt_tokens: 30, model: 'scripted',
+                          prompt_version: 'agent-v1' });
+    const { rows: steps } = await pool.query('SELECT kind, tool, ok FROM agent_steps WHERE run_id = $1 ORDER BY seq',
+      [out.runId]);
+    expect(steps.map((s) => `${s.kind}:${s.tool || ''}`)).toEqual(['model:', 'tool:get_tasks', 'model:', 'tool:update_task', 'model:']);
+    // the model was told the shadow verdict
+    const toolResult = JSON.parse(model.sent[2].transcript[3].content);
+    expect(toolResult).toMatchObject({ status: 'shadow', would_be: 'done' });
+  });
+
+  test('live, a short move is carried out and the manager is told in their own language', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const urduManager = await makeUser('manager', { lang: 'ur' });
+    const { parcel, task } = await rainyParcel({ managerUser: urduManager });
+    const model = scripted(calls({ name: 'get_tasks', arguments: {} }), moveIrrigation(2));
+    await runFor(parcel.id, model.step);
+
+    expect(await actionsOf(parcel.id)).toEqual([expect.objectContaining({ verdict: 'auto', status: 'done', task_id: task.id })]);
+    expect((await dueOf(task.id)).due).toBe(day(3));
+    const told = await notesFor(urduManager.id, 'agent_action');
+    expect(told).toEqual([{ title: 'فارم ایجنٹ', body: 'بارش ہوئی ہے: پانی بعد میں لگائیں۔' }]);
+    const { rows: events } = await pool.query(
+      `SELECT action, note FROM task_events WHERE task_id = $1 AND action = 'rescheduled'`, [task.id]);
+    expect(events[0].note).toMatch(/^AI agent: 18 mm of rain/);
+  });
+
+  test('a costly task waits for the landowner, who alone approves it, once', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const { parcel } = await rainyParcel();
+    const model = scripted(calls({ name: 'get_tasks', arguments: {} }), calls({ name: 'create_task', arguments: {
+      category: 'fertiliser', title: 'Apply urea after the rain', due_date: day(2),
+      text_en: 'Broadcast urea once the soil drains.', text_ur: 'زمین خشک ہونے پر یوریا ڈالیں۔',
+      reason: 'The guide calls for urea at this stage and 18 mm of rain fell yesterday.' } }));
+    await runFor(parcel.id, model.step);
+
+    const [action] = await actionsOf(parcel.id);
+    expect(action).toMatchObject({ kind: 'create_task', verdict: 'approval', status: 'awaiting_approval', task_id: null });
+    expect(new Date(action.expires_at).getTime()).toBeLessThanOrEqual(Date.now() + 24 * 3600 * 1000 + 1000);
+    expect((await tasksOn(parcel.id)).map((t) => t.title)).toEqual(['Irrigate North field']);
+    expect(await notesFor(parcel.owner.id, 'agent_approval')).toEqual([
+      expect.objectContaining({ body: expect.stringContaining('Apply urea after the rain') })]);
+
+    // the manager can see it but not decide it; a stranger is told it does not exist
+    const inbox = await agentActions.inbox(manager.id, { parcelId: parcel.id });
+    expect(inbox.pending[0]).toMatchObject({ id: action.id, canDecide: false });
+    await expect(agentActions.approve(manager.id, action.id)).rejects.toMatchObject({ statusCode: expect.any(Number) });
+    const stranger = await makeUser('landowner');
+    await expect(agentActions.approve(stranger.id, action.id)).rejects.toMatchObject({ statusCode: 404 });
+
+    const owners = await agentActions.inbox(parcel.owner.id, { parcelId: parcel.id });
+    expect(owners.pending[0]).toMatchObject({ canDecide: true, summary: expect.stringContaining('fertiliser task') });
+    const approved = await agentActions.approve(parcel.owner.id, action.id);
+    expect(approved.status).toBe('approved');
+    const made = (await tasksOn(parcel.id)).find((t) => t.title === 'Apply urea after the rain');
+    expect(made).toMatchObject({ source: 'ai_agent', assigned_to: manager.id });
+    expect(made.instructions).toContain('Broadcast urea once the soil drains.');
+    expect(made.instructions).toContain('Why: The guide calls for urea');
+    await expect(agentActions.approve(parcel.owner.id, action.id)).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  test('a duplicate of an open task is refused and the model is told to enrich it', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const { parcel } = await rainyParcel();
+    const model = scripted(calls({ name: 'get_tasks', arguments: {} }), calls({ name: 'create_task', arguments: {
+      category: 'irrigation', title: 'Water the field', due_date: day(2), text_en: 'Water the field.',
+      text_ur: 'کھیت کو پانی دیں۔', reason: 'The crop needs water in mid-season.' } }));
+    await runFor(parcel.id, model.step);
+    expect(await actionsOf(parcel.id)).toEqual([expect.objectContaining({ verdict: 'refused', status: 'refused' })]);
+    expect(JSON.parse(model.sent[2].transcript[3].content)).toMatchObject({
+      status: 'refused', hint: expect.stringMatching(/^enrich t\d/) });
+  });
+
+  test('an approval is refused once expired, or when the task changed since', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const { parcel, task } = await rainyParcel();
+    const cancel = (body) => calls({ name: 'cancel_task', arguments: {
+      task: refOf(body, 'Irrigate North field'), reason: '18 mm of rain fell yesterday: no watering needed.' } });
+    await runFor(parcel.id, scripted(calls({ name: 'get_tasks', arguments: {} }), cancel).step);
+    const [stale] = await actionsOf(parcel.id);
+    expect(stale).toMatchObject({ kind: 'cancel_task', status: 'awaiting_approval' });
+
+    await taskService.setAgentTaskPriority(task.id, 'high', 'changed by someone');
+    await expect(agentActions.approve(parcel.owner.id, stale.id)).rejects.toMatchObject({
+      statusCode: 409, details: { code: 'ACTION_STALE' } });
+    expect((await dueOf(task.id)).status).not.toBe('cancelled');
+
+    await runFor(parcel.id, scripted(calls({ name: 'get_tasks', arguments: {} }), cancel).step);
+    const fresh = (await actionsOf(parcel.id)).find((a) => a.status === 'awaiting_approval');
+    // expiry is written once, when proposed: simulate the clock by settling it as the job would
+    await pool.query(`ALTER TABLE agent_actions DISABLE TRIGGER trg_agent_actions_guard`);
+    await pool.query(`UPDATE agent_actions SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1`, [fresh.id]);
+    await pool.query(`ALTER TABLE agent_actions ENABLE TRIGGER trg_agent_actions_guard`);
+    await expect(agentActions.approve(parcel.owner.id, fresh.id)).rejects.toMatchObject({
+      statusCode: 409, details: { code: 'ACTION_EXPIRED' } });
+  });
+
+  test('the service is never sent an id, a name or a phone number', async () => {
+    spy = agentSettings();
+    const { parcel } = await rainyParcel();
+    await pool.query(`UPDATE users SET phone = '+923001234567' WHERE id = $1`, [manager.id]).catch(() => {});
+    const model = scripted(calls({ name: 'get_tasks', arguments: {} }, { name: 'get_crop_plan', arguments: {} },
+                                 { name: 'get_weather', arguments: {} }));
+    await runFor(parcel.id, model.step);
+    const everything = JSON.stringify(model.sent);
+    for (const secret of [parcel.id, parcel.owner.id, manager.id, 'Rain field', 'manager ai', 'landowner ai',
+                          '3001234567', '@example.test']) {
+      expect(everything).not.toContain(secret);
+    }
+    expect(model.sent[0].context[0]).toMatch(/^Parcel p1: /);
+    expect(model.sent[0].context[1]).toBe('Manager: u1 (tasks go to u1).');
+  });
+
+  test('when the service fails the run fails and nothing changes', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const { parcel } = await rainyParcel();
+    const failing = async () => { throw Object.assign(new Error('The assistant is not available'), { statusCode: 503 }); };
+    const out = await runFor(parcel.id, failing);
+    expect(out).toMatchObject({ status: 'failed', error: 'The assistant is not available' });
+    expect(await actionsOf(parcel.id)).toEqual([]);
+  });
+
+  test('switched off, nothing queues', async () => {
+    spy = agentSettings({ ai_agent_enabled: false });
+    const { parcel } = await rainyParcel();
+    expect(await queue.trigger({ parcelId: parcel.id, type: 'heavy_rain', reason: 'rain' })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 7. The queue
+// ---------------------------------------------------------------------------
+
+describe('the queue', () => {
+  let spy;
+  afterEach(() => spy && spy.mockRestore());
+
+  test('the same trigger queues once a day; others within the hour join the waiting run', async () => {
+    spy = agentSettings();
+    const parcel = await makeParcel('Queue field');
+    const first = await queue.trigger({ parcelId: parcel.id, type: 'heavy_rain', reason: 'rain 18 mm' });
+    expect(first).toMatchObject({ merged: false });
+    expect(await queue.trigger({ parcelId: parcel.id, type: 'heavy_rain', reason: 'rain 18 mm again' })).toBeNull();
+    const second = await queue.trigger({ parcelId: parcel.id, type: 'weather_alert', key: 'storm', reason: 'storm warning' });
+    expect(second).toEqual({ runId: first.runId, merged: true });
+
+    const { rows } = await pool.query('SELECT triggers, status, not_before > NOW() AS waits FROM agent_runs WHERE parcel_id = $1',
+      [parcel.id]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].triggers.map((t) => t.type)).toEqual(['heavy_rain', 'weather_alert']);
+    expect(rows[0]).toMatchObject({ status: 'queued', waits: true });
+    // an event run waits a few minutes, so nothing is due yet
+    expect(await queue.processNext({ parcelIds: [parcel.id], step: scripted().step })).toBeNull();
+  });
+
+  test('run now goes at once, at most once in ten minutes', async () => {
+    spy = agentSettings();
+    const parcel = await makeParcel('Manual field');
+    const now = new Date('2026-12-05T05:01:00Z');
+    expect(await queue.trigger({ parcelId: parcel.id, type: 'manual', reason: 'asked', now })).toBeTruthy();
+    expect(await queue.trigger({ parcelId: parcel.id, type: 'manual', reason: 'asked', now: new Date('2026-12-05T05:08:00Z') })).toBeNull();
+    const out = await queue.processNext({ parcelIds: [parcel.id], step: scripted({ type: 'done', summary: 'All fine.' }).step });
+    expect(out).toMatchObject({ status: 'done', summary: 'All fine.' });
   });
 });

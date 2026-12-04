@@ -3,7 +3,7 @@
  * which the recovery agent owns; everything the agents *do* goes through the
  * owning module's service (risks, tasks, plans, notifications, satellite).
  */
-const { query } = require('../../config/database');
+const { query, transaction } = require('../../config/database');
 
 /** A parcel's name and owner, for the agents' notifications and headlines. */
 async function parcelBasics(parcelId) {
@@ -323,10 +323,229 @@ async function langOf(userId) {
   return rows[0] || null;
 }
 
+// ---------------------------------------------------------------------------
+// The AI farm agent's runs, steps and actions (migration 068)
+// ---------------------------------------------------------------------------
+
+const RUN_COLUMNS = `id, parcel_id, triggers, mode, simulated, requested_by, status, summary, error, rounds,
+       model, prompt_version, prompt_tokens, completion_tokens, latency_ms, not_before,
+       created_at, started_at, finished_at`;
+const ACTION_COLUMNS = `id, run_id, parcel_id, kind, category, task_id, payload, reason, text_en, text_ur,
+       verdict, why, status, error, task_updated_at, decided_by, decided_at, decision_note,
+       expires_at, created_at`;
+
+/**
+ * Queue a trigger: once per key, merged into a run of the same parcel still
+ * waiting from the last hour, otherwise a new run. One parcel at a time (an
+ * advisory lock), so two jobs firing together cannot make two runs.
+ * @returns {{ runId, merged } | null} null when the key already queued
+ */
+async function enqueueRun({ parcelId, runKey, trigger, simulated, requestedBy, delayMinutes, mergeMinutes }) {
+  return transaction(async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`agent_run:${parcelId}`]);
+    const seen = await client.query('SELECT 1 FROM agent_run_keys WHERE run_key = $1', [runKey]);
+    if (seen.rowCount) return null;
+
+    let runId = null;
+    let merged = false;
+    if (!simulated) {
+      const { rows } = await client.query(
+        `SELECT id FROM agent_runs
+         WHERE parcel_id = $1 AND status = 'queued' AND NOT simulated
+           AND created_at > NOW() - make_interval(mins => $2)
+         ORDER BY created_at LIMIT 1`,
+        [parcelId, mergeMinutes],
+      );
+      if (rows[0]) {
+        runId = rows[0].id;
+        merged = true;
+        await client.query(
+          `UPDATE agent_runs SET triggers = triggers || $2::jsonb,
+                                 not_before = LEAST(not_before, NOW() + make_interval(mins => $3))
+           WHERE id = $1`,
+          [runId, JSON.stringify([trigger]), delayMinutes],
+        );
+      }
+    }
+    if (!runId) {
+      const { rows } = await client.query(
+        `INSERT INTO agent_runs (parcel_id, triggers, simulated, requested_by, not_before)
+         VALUES ($1, $2::jsonb, $3, $4, NOW() + make_interval(mins => $5)) RETURNING id`,
+        [parcelId, JSON.stringify([trigger]), simulated, requestedBy, delayMinutes],
+      );
+      runId = rows[0].id;
+    }
+    await client.query('INSERT INTO agent_run_keys (run_key, run_id) VALUES ($1, $2)', [runKey, runId]);
+    return { runId, merged };
+  });
+}
+
+/**
+ * Take the oldest run that is due, marking it running (SKIP LOCKED: two
+ * processes never take the same run). A run left 'running' for 15 minutes by a
+ * crashed process is closed as failed first. `parcelIds` narrows it (tests).
+ */
+async function claimNextRun({ parcelIds = null } = {}) {
+  await query(
+    `UPDATE agent_runs SET status = 'failed', error = 'the run did not finish (process stopped)', finished_at = NOW()
+     WHERE status = 'running' AND started_at < NOW() - INTERVAL '15 minutes'`,
+  );
+  const { rows } = await query(
+    `UPDATE agent_runs SET status = 'running', started_at = NOW()
+     WHERE id = (SELECT id FROM agent_runs
+                 WHERE status = 'queued' AND not_before <= NOW()
+                   AND ($1::uuid[] IS NULL OR parcel_id = ANY($1::uuid[]))
+                 ORDER BY not_before, created_at LIMIT 1
+                 FOR UPDATE SKIP LOCKED)
+     RETURNING ${RUN_COLUMNS}`,
+    [parcelIds],
+  );
+  return rows[0] || null;
+}
+
+async function finishRun(id, f) {
+  await query(
+    `UPDATE agent_runs
+     SET status = $2, mode = COALESCE($3, mode), summary = $4, error = $5, rounds = $6, model = $7,
+         prompt_version = $8, prompt_tokens = $9, completion_tokens = $10, latency_ms = $11, finished_at = NOW()
+     WHERE id = $1`,
+    [id, f.status, f.mode ?? null, f.summary ?? null, f.error ?? null, f.rounds ?? 0, f.model ?? null,
+     f.promptVersion ?? null, f.promptTokens ?? null, f.completionTokens ?? null, f.latencyMs ?? null],
+  );
+}
+
+async function insertStep(s) {
+  await query(
+    `INSERT INTO agent_steps (run_id, seq, kind, tool, arguments, result, ok, error, latency_ms)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+    [s.runId, s.seq, s.kind, s.tool ?? null, s.arguments == null ? null : JSON.stringify(s.arguments),
+     s.result == null ? null : JSON.stringify(s.result), s.ok, s.error ?? null, s.latencyMs ?? null],
+  );
+}
+
+async function insertAction(a) {
+  const { rows } = await query(
+    `INSERT INTO agent_actions (run_id, parcel_id, kind, category, task_id, payload, reason, text_en, text_ur,
+                                verdict, why, status, error, task_updated_at, expires_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+     RETURNING ${ACTION_COLUMNS}`,
+    [a.runId, a.parcelId, a.kind, a.category ?? null, a.taskId ?? null, JSON.stringify(a.payload), a.reason,
+     a.textEn ?? null, a.textUr ?? null, a.verdict, a.why ?? null, a.status, a.error ?? null,
+     a.taskUpdatedAt ?? null, a.expiresAt ?? null],
+  );
+  return rows[0];
+}
+
+async function findAction(id) {
+  const { rows } = await query(
+    `SELECT ${prefixedAction('a')}, r.mode, r.simulated, r.triggers, p.owner_id, p.name AS parcel_name
+     FROM agent_actions a
+     JOIN agent_runs r ON r.id = a.run_id
+     JOIN parcels p    ON p.id = a.parcel_id
+     WHERE a.id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+/**
+ * Settle a pending approval, once: the row only moves if it is still pending,
+ * so a second decision (another device, a double tap) finds nothing to move.
+ */
+async function decideAction(id, { status, decidedBy = null, taskId = null, error = null, note = null }) {
+  const { rows } = await query(
+    `UPDATE agent_actions
+     SET status = $2, decided_by = $3, decided_at = NOW(), task_id = COALESCE($4, task_id),
+         error = $5, decision_note = $6
+     WHERE id = $1 AND status = 'awaiting_approval'
+     RETURNING ${ACTION_COLUMNS}`,
+    [id, status, decidedBy, taskId, error, note],
+  );
+  return rows[0] || null;
+}
+
+/** Approvals nobody answered in time. */
+async function expireApprovals() {
+  const { rows } = await query(
+    `UPDATE agent_actions SET status = 'expired', decided_at = NOW()
+     WHERE status = 'awaiting_approval' AND expires_at <= NOW()
+     RETURNING id`,
+  );
+  return rows.length;
+}
+
+/** The inbox: pending approvals and recent actions on these parcels. */
+async function actionsForParcels(parcelIds, { pendingOnly = false, limit = 30 } = {}) {
+  if (!parcelIds.length) return [];
+  const { rows } = await query(
+    `SELECT ${prefixedAction('a')}, r.mode, r.simulated, r.triggers, p.name AS parcel_name, p.owner_id,
+            t.title AS task_title, t.status AS task_status, ${PKT_DATE('t.due_at')} AS task_due
+     FROM agent_actions a
+     JOIN agent_runs r ON r.id = a.run_id
+     JOIN parcels p    ON p.id = a.parcel_id
+     LEFT JOIN tasks t ON t.id = a.task_id
+     WHERE a.parcel_id = ANY($1::uuid[])
+       AND ($2::boolean IS FALSE OR a.status = 'awaiting_approval')
+       AND ($2::boolean IS TRUE OR a.status <> 'awaiting_approval')
+     ORDER BY a.created_at DESC LIMIT $3`,
+    [parcelIds, pendingOnly, limit],
+  );
+  return rows;
+}
+
+/** For the admin page: runs with their action counts, newest first. */
+async function listRuns({ parcelId = null, status = null, limit = 50, offset = 0 } = {}) {
+  const { rows } = await query(
+    `SELECT ${prefixedRun('r')}, p.name AS parcel_name,
+            COUNT(a.id) FILTER (WHERE a.verdict = 'auto')::int     AS auto_count,
+            COUNT(a.id) FILTER (WHERE a.verdict = 'approval')::int AS approval_count,
+            COUNT(a.id) FILTER (WHERE a.verdict = 'refused')::int  AS refused_count
+     FROM agent_runs r
+     JOIN parcels p ON p.id = r.parcel_id
+     LEFT JOIN agent_actions a ON a.run_id = r.id
+     WHERE ($1::uuid IS NULL OR r.parcel_id = $1) AND ($2::text IS NULL OR r.status = $2)
+     GROUP BY r.id, p.name
+     ORDER BY r.created_at DESC LIMIT $3 OFFSET $4`,
+    [parcelId, status, limit, offset],
+  );
+  return rows;
+}
+
+async function findRun(id) {
+  const { rows: [run] } = await query(
+    `SELECT ${prefixedRun('r')}, p.name AS parcel_name FROM agent_runs r JOIN parcels p ON p.id = r.parcel_id
+     WHERE r.id = $1`, [id]);
+  if (!run) return null;
+  const [{ rows: steps }, { rows: actions }] = await Promise.all([
+    query(`SELECT id, seq, kind, tool, arguments, result, ok, error, latency_ms, created_at
+           FROM agent_steps WHERE run_id = $1 ORDER BY seq, id`, [id]),
+    query(`SELECT ${ACTION_COLUMNS} FROM agent_actions WHERE run_id = $1 ORDER BY created_at`, [id]),
+  ]);
+  return { ...run, steps, actions };
+}
+
+/** Did this parcel's crop change stage since yesterday? The daily review asks once a day. */
+async function lastRunFor(parcelId, triggerType) {
+  const { rows } = await query(
+    `SELECT r.id, r.created_at FROM agent_runs r
+     WHERE r.parcel_id = $1 AND r.triggers @> $2::jsonb
+     ORDER BY r.created_at DESC LIMIT 1`,
+    [parcelId, JSON.stringify([{ type: triggerType }])],
+  );
+  return rows[0] || null;
+}
+
+const prefixedCols = (cols, alias) => cols.split(/,\s*/).map((c) => c.trim()).filter(Boolean)
+  .map((c) => `${alias}.${c}`).join(', ');
+const prefixedAction = (alias) => prefixedCols(ACTION_COLUMNS, alias);
+const prefixedRun = (alias) => prefixedCols(RUN_COLUMNS, alias);
+
 module.exports = {
   parcelBasics, parcelsWithActivePlan,
   verificationCandidates, firstUsableSceneAfter, planOn, measurePatch, openRiskOverPatch,
   insertVerification,
   agentParcel, agentTasks, agentTask, agentWeatherDays, agentOpenAlerts, agentSatellite, agentPlan,
   recentAgentActions, agentNotificationsToday, langOf,
+  enqueueRun, claimNextRun, finishRun, insertStep, insertAction, findAction, decideAction, expireApprovals,
+  actionsForParcels, listRuns, findRun, lastRunFor,
 };

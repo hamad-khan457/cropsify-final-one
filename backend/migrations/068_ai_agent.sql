@@ -45,6 +45,10 @@ CREATE TABLE IF NOT EXISTS agent_runs (
   finished_at        TIMESTAMPTZ
 );
 
+-- An event run waits a few minutes so triggers from one job tick (an alert and the
+-- rain behind it; several stressed zones) merge into one run. Run now does not wait.
+ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS not_before TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE INDEX IF NOT EXISTS idx_agent_runs_queue  ON agent_runs (status, created_at);
 CREATE INDEX IF NOT EXISTS idx_agent_runs_parcel ON agent_runs (parcel_id, created_at DESC);
 
@@ -96,6 +100,9 @@ CREATE TABLE IF NOT EXISTS agent_actions (
   expires_at       TIMESTAMPTZ,
   created_at       TIMESTAMPTZ   NOT NULL DEFAULT NOW()
 );
+
+-- The landowner's note when rejecting (optional); written with the decision.
+ALTER TABLE agent_actions ADD COLUMN IF NOT EXISTS decision_note TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_agent_actions_parcel  ON agent_actions (parcel_id, status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_agent_actions_run     ON agent_actions (run_id);
