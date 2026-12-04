@@ -4,6 +4,43 @@ What changed in retrieval during the English-pivot plan (plan v2), and how to me
 `ml/assistant-service/scripts/eval_retrieval.py`. Newest entry first. Numbers come from the orchestrator's
 runs against the database; agents record what they changed and how to measure it.
 
+## 2026-12-04: Answer quality - measurement, history, prompt v2, expansion, reranking
+
+Why: Gate 2 answers were mostly right but thin. Recall@5 only says one gold passage was found, not that
+the answer could be complete, and the committed results predate rewrite v2. What changed (flags off by
+default, ml/assistant-service README "Answer quality"):
+
+- **Measurement.** `eval_retrieval.py --as-served` (the service's own limit), `gold_cov`, `noise`,
+  `--expand`/`--rerank on|off`, `--rerank-sweep`; `scripts/eval_answers.py` over
+  `data/eval/answer_questions.jsonl` (32 Gate 2 questions + 2 follow-ups with cited history).
+- **History** (always): the answer step gets the last 4 messages without old `[n]` markers.
+- `ASSISTANT_PROMPT_V2`, `ASSISTANT_ROMAN_FROM_URDU`, `ASSISTANT_USE_EXPAND`, `ASSISTANT_USE_RERANK`
+  (`BAAI/bge-reranker-v2-m3`), and two passages for heavy topics of a broad question (`MAX_BROAD` 10).
+
+How to measure (from `ml/assistant-service`, database up, the v2 rewrite cache from Gate 1 or a live run):
+
+```bash
+G="--gold data/eval/gold.json --as-served --live-rewrites-v2 artifacts/eval/rewrites_v2.jsonl --modes hybrid"
+python scripts/eval_retrieval.py $G --expand off --rerank off --out artifacts/eval/aq_base.json
+python scripts/eval_retrieval.py $G --expand on  --rerank off --out artifacts/eval/aq_expand.json
+python scripts/eval_retrieval.py $G --rerank-sweep --expand off --modes hybrid      # choose RERANK_MIN_SCORE
+RERANK_MIN_SCORE=<chosen> python scripts/eval_retrieval.py $G --expand on --rerank on --out artifacts/eval/aq_both.json
+python scripts/eval_retrieval.py --compare artifacts/eval/aq_base.json artifacts/eval/aq_both.json
+python scripts/eval_answers.py --label base
+ASSISTANT_PROMPT_V2=1 ASSISTANT_ROMAN_FROM_URDU=1 ASSISTANT_USE_EXPAND=1 ASSISTANT_USE_RERANK=1   RERANK_MIN_SCORE=<chosen> python scripts/eval_answers.py --label aq
+python scripts/eval_answers.py --compare base aq      # grade artifacts/eval/answers_base_vs_aq.md by hand
+```
+
+Accept a flag when `gold_cov` rises and `noise` falls with no recall@5 loss and declined 5/5 kept, and
+its graded answers are no worse on any of correct / complete / conditions / organised. Results:
+
+| run | recall@5 | strict@5 | gold_cov | noise | ms |
+|---|---|---|---|---|---|
+| base | | | | | |
+| + expand | | | | | |
+| + rerank | | | | | |
+| + both | | | | | |
+
 ## How to measure (Gate 1)
 
 Gate 1 compares wheat and rice questions, including their agro-reference ones:

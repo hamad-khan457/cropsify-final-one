@@ -57,7 +57,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 from app import tables as t
-from app.services import kb_crops, kb_embed, kb_topics
+from app.services import kb_crops, kb_embed, kb_rerank, kb_topics
 from app.text_tools import load_glossary, normalize_urdu
 
 MAX_TERMS = 16
@@ -117,8 +117,36 @@ DECOMPOSITION_FLAG = "ASSISTANT_USE_DECOMPOSITION"
 HYDE_FLAG = "ASSISTANT_USE_HYDE"
 FULL_GUIDE = ("varieties", "sowing_time", "seed_rate", "land_preparation", "fertilizer", "irrigation",
               "weeds", "pests", "diseases", "harvest")
-MAX_BROAD = 8         # results of a decomposed broad question, one per topic
+MAX_BROAD = 10        # results of a decomposed broad question (TOPIC_QUOTA per topic)
 SUB_LIMIT = 6         # how deep each topic's sub-search looks for its best passage
+# A broad question's heavy topics - schedules that run over several passages - take two.
+TOPIC_QUOTA = {"fertilizer": 2, "irrigation": 2, "pests": 2}
+
+# Neighbour expansion (ASSISTANT_USE_EXPAND): a Pakistani plan's passage brings the passages
+# just after and before it in the same section, so a schedule or table cut by the chunking
+# reaches the model whole. Bounded so a prompt stays bounded.
+EXPAND_FLAG = "ASSISTANT_USE_EXPAND"
+EXPAND_PER_HIT = 1800    # characters a result may gain
+EXPAND_TOTAL = 9000      # characters all results together may gain
+
+# Reranking (ASSISTANT_USE_RERANK, kb_rerank): RERANK_POOL fused candidates are read with the
+# question by the cross-encoder; those scoring RERANK_MIN_SCORE or more are kept (never fewer
+# than RERANK_MIN_KEEP, never more than the limit). Settings are read on each search, so an
+# evaluation can sweep them.
+RERANK_FLAG = "ASSISTANT_USE_RERANK"
+RERANK_TEXT_CHARS = 2000
+
+
+def rerank_enabled() -> bool:
+    return os.getenv(RERANK_FLAG, "0").strip() == "1"
+
+
+def rerank_settings() -> tuple[int, float | None, int]:
+    """(pool, threshold or None for no cut, minimum kept) from RERANK_POOL, RERANK_MIN_SCORE
+    and RERANK_MIN_KEEP."""
+    threshold = os.getenv("RERANK_MIN_SCORE", "").strip()
+    return (int(os.getenv("RERANK_POOL", "20")), float(threshold) if threshold else None,
+            int(os.getenv("RERANK_MIN_KEEP", "3")))
 
 
 def decomposition_enabled() -> bool:
@@ -127,6 +155,10 @@ def decomposition_enabled() -> bool:
 
 def hyde_enabled() -> bool:
     return os.getenv(HYDE_FLAG, "0").strip() == "1"
+
+
+def expand_enabled() -> bool:
+    return os.getenv(EXPAND_FLAG, "0").strip() == "1"
 
 
 @dataclass(frozen=True)
@@ -174,20 +206,27 @@ def topic_query(topic: str, crops: Sequence[str]) -> str:
 
 
 def merge_topic_results(per_topic: Sequence[tuple[str, dict]], max_results: int = MAX_BROAD) -> list[dict]:
-    """A broad question's results: in the order of the topics, the best result of each
-    topic's sub-search that is tagged with that topic and not already taken, with its
-    `topic`; a topic with no such result is left out. At most max_results."""
-    results: list[dict] = []
+    """A broad question's results: in the order of the topics, the best results of each
+    topic's sub-search that are tagged with that topic and not already taken (TOPIC_QUOTA
+    of them, else one), each with its `topic`; a topic with no such result is left out.
+    Every topic gets its first passage before any takes a second, so a quota never crowds a
+    later topic out. At most max_results."""
+    taken: dict[str, list[dict]] = {}
     seen: set[str] = set()
-    for topic, sub in per_topic:
-        if len(results) >= max_results:
-            break
-        for r in sub.get("results") or []:
-            if r["id"] not in seen and topic in (r.get("topics") or []):
-                results.append({**r, "topic": topic})
-                seen.add(r["id"])
+    total = 0
+    for round_ in (1, 2):
+        for topic, sub in per_topic:
+            if total >= max_results:
                 break
-    return results
+            if round_ > TOPIC_QUOTA.get(topic, 1) or len(taken.get(topic, [])) >= round_:
+                continue
+            for r in sub.get("results") or []:
+                if r["id"] not in seen and topic in (r.get("topics") or []):
+                    taken.setdefault(topic, []).append({**r, "topic": topic})
+                    seen.add(r["id"])
+                    total += 1
+                    break
+    return [r for topic, _ in per_topic for r in taken.get(topic, [])]
 
 
 def _boost_rankings(conn: Connection, queries: Sequence[str], where: str, params: dict, used: str,
@@ -223,7 +262,7 @@ def _boost_rankings(conn: Connection, queries: Sequence[str], where: str, params
 
 def _decomposed(conn: Connection, query: str, queries: list[str], terms: list[str],
                 topics: Sequence[str] | None, *, crops, lang, doc_types, countries, mode, twins,
-                prefer_crops, hypothetical, hyde) -> dict:
+                prefer_crops, hypothetical, hyde, rerank: bool = False) -> dict:
     """A broad question as one sub-search per topic (B6): the given topics, else the
     full-guide order; each sub-search adds "<crop> <topic>" as a phrasing and boosts the
     topic's passages; merge_topic_results keeps the best of each."""
@@ -234,7 +273,10 @@ def _decomposed(conn: Connection, query: str, queries: list[str], terms: list[st
         sub = search(conn, query, rewrites=[*queries[1:], topic_query(topic, in_play)], crops=crops,
                      lang=lang, doc_types=doc_types, countries=countries, mode=mode, limit=SUB_LIMIT,
                      twins=twins, prefer_crops=prefer_crops, topics=[topic], is_broad=False,
-                     hypothetical=hypothetical, hyde=hyde)
+                     hypothetical=hypothetical, hyde=hyde, expand=False,
+                     # Ten sub-searches: each reranks only its own SUB_LIMIT candidates, to keep a
+                     # broad question's CPU time bounded.
+                     rerank=rerank, rerank_pool=SUB_LIMIT)
         per_topic.append((topic, sub))
     results = merge_topic_results(per_topic)
     warnings = _unique(w for _, sub in per_topic for w in sub["warnings"] if w != NO_MATCH_WARNING)
@@ -283,7 +325,9 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
            mode: str = "hybrid", limit: int = 6, twins: bool | None = None,
            prefer_crops: list[str] | None = None, topics: list[str] | None = None,
            is_broad: bool = False, hypothetical: str | None = None,
-           decomposition: bool | None = None, hyde: bool | None = None) -> dict:
+           decomposition: bool | None = None, hyde: bool | None = None,
+           expand: bool | None = None, rerank: bool | None = None,
+           rerank_pool: int | None = None) -> dict:
     """Passages for the question. `rewrites` are other phrasings of it (the gateway's
     English and Urdu rewrite): each is searched like the question and every ranking fused.
     `twins`, `decomposition` and `hyde` override their flags (None: the flag decides).
@@ -296,7 +340,13 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
       passage of each, in the full-guide order, at most MAX_BROAD, each with its `topic`.
     - `hypothetical` (HyDE) with ASSISTANT_USE_HYDE: one more meaning ranking, made from
       the model's hypothetical passage. It is compared in memory only: never in a query
-      sent to the database, never in the response."""
+      sent to the database, never in the response.
+    - `expand` (ASSISTANT_USE_EXPAND): each Pakistani plan result is joined with its
+      neighbouring passages of the same section (expand_neighbours); the broad question's
+      results once, after merging.
+    - `rerank` (ASSISTANT_USE_RERANK), twin-grouped search only: the fused candidates
+      (`rerank_pool`, else RERANK_POOL) are scored by the cross-encoder (kb_rerank) and cut
+      at RERANK_MIN_SCORE; each result's `match.rerank` holds its score."""
     if mode not in MODES:
         raise ValueError(f"mode must be one of {MODES}")
     queries = _unique([query, *(r.strip() for r in rewrites or [] if r.strip())])
@@ -304,10 +354,12 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
     terms = _unique(w for ws in query_words for w in ws)[:MAX_TERMS]
     if not terms:
         raise EmptyQuery("the question has no searchable words")
+    expand_on = expand_enabled() if expand is None else expand
+    rerank_on = rerank_enabled() if rerank is None else rerank
     if is_broad and (decomposition_enabled() if decomposition is None else decomposition):
-        return _decomposed(conn, query, queries, terms, topics, crops=crops, lang=lang, doc_types=doc_types,
+        return _expanded(conn, expand_on, _decomposed(conn, query, queries, terms, topics, crops=crops, lang=lang, doc_types=doc_types,
                            countries=countries, mode=mode, twins=twins, prefer_crops=prefer_crops,
-                           hypothetical=hypothetical, hyde=hyde)
+                           hypothetical=hypothetical, hyde=hyde, rerank=rerank_on))
     where, params = _filters(crops, lang, doc_types, list(countries))
 
     # Crops the question names, when the caller did not filter by crop: hybrid adds a
@@ -321,8 +373,9 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
                   hypothetical=(hypothetical or "").strip()
                   if (hyde_enabled() if hyde is None else hyde) else "")
     if twins_enabled() if twins is None else twins:
-        found = _grouped(conn, queries, where, params, named, list(crops or named), mode, limit, boost)
-        return _response(conn, query, queries, terms, named, crops, countries, *found)
+        found = _grouped(conn, queries, where, params, named, list(crops or named), mode, limit, boost,
+                         rerank=rerank_on, rerank_pool=rerank_pool)
+        return _expanded(conn, expand_on, _response(conn, query, queries, terms, named, crops, countries, *found))
     # Without twins, search exactly as before they existed: translations are not searched.
     where += " AND NOT c.is_translation"
     used = mode
@@ -355,15 +408,110 @@ def search(conn: Connection, query: str, *, rewrites: list[str] | None = None,
     order = _diversify(conn, order, limit)
     rows = _rows(conn, [i for i, _ in order])
     hits = [(rows[i], score, None) for i, score in order]
-    return _response(conn, query, queries, terms, named, crops, countries, used, hits,
-                     _best_ranks(textual), _best_ranks(vector), _best_ranks(by_crop),
-                     _best_similarity(vector))
+    return _expanded(conn, expand_on, _response(conn, query, queries, terms, named, crops, countries, used, hits,
+                                                _best_ranks(textual), _best_ranks(vector), _best_ranks(by_crop),
+                                                _best_similarity(vector)))
+
+
+def _expanded(conn: Connection, on: bool, body: dict) -> dict:
+    if on and body.get("results"):
+        body["results"] = expand_neighbours(conn, body["results"])
+    return body
+
+
+def expandable(result: dict) -> bool:
+    """A Pakistani production plan or crop guide: its passages run on into each other."""
+    c = result["citation"]
+    return c["country"] == "PK" and c.get("doc_type") in PLAN_DOC_TYPES
+
+
+def expand_neighbours(conn: Connection, results: list[dict], per_hit: int = EXPAND_PER_HIT,
+                      total: int = EXPAND_TOTAL) -> list[dict]:
+    """The results, each expandable one joined with the original passages right after and
+    before it (seq + 1, then seq - 1) in the same document and section, in reading order.
+
+    - A neighbour already among the results is not joined: it is read there.
+    - A Urdu passage is joined only with neighbours that have an English twin when it has
+      one, so its Urdu and English texts still say the same.
+    - A result gains at most `per_hit` characters, all results together `total`.
+    - `id`, the citation's document and section stay the selected passage's; its pages
+      widen to cover the neighbours; `expanded_ids` lists them."""
+    wanted = [r for r in results if expandable(r)]
+    if not wanted:
+        return results
+    k = t.kb_chunks
+    own = conn.execute(text(f"""
+        SELECT id, document_slug, seq, section FROM {k.name} WHERE id = ANY(CAST(:ids AS text[]))
+    """), {"ids": [r["id"] for r in wanted]}).mappings().all()
+    place = {r["id"]: r for r in own}
+    slugs, seqs = [], []
+    for r in own:
+        for seq in (r["seq"] + 1, r["seq"] - 1):
+            slugs.append(r["document_slug"])
+            seqs.append(seq)
+    if not slugs:
+        return results
+    rows = conn.execute(text(f"""
+        SELECT c.id, c.document_slug, c.seq, c.section, c.lang, c.content, c.page_start, c.page_end, tw.content AS twin
+          FROM {k.name} c
+          JOIN unnest(CAST(:slugs AS text[]), CAST(:seqs AS int[])) AS w(slug, seq)
+            ON c.document_slug = w.slug AND c.seq = w.seq
+          LEFT JOIN {k.name} tw ON tw.twin_group_id = c.id AND tw.is_translation
+         WHERE NOT c.is_translation
+    """), {"slugs": slugs, "seqs": seqs}).mappings().all()
+    at = {(r["document_slug"], r["seq"]): r for r in rows}
+    shown = {r["id"] for r in results}
+    budget = total
+    out = []
+    for r in results:
+        me = place.get(r["id"]) if expandable(r) else None
+        if me is None:
+            out.append(r)
+            continue
+        before, after, used = [], [], 0
+        for seq, side in ((me["seq"] + 1, after), (me["seq"] - 1, before)):
+            n = at.get((me["document_slug"], seq))
+            if (n is None or n["id"] in shown or n["section"] != me["section"]
+                    or (r.get("lang") == "ur" and r.get("english_text") and not n["twin"])):
+                continue
+            size = len(n["content"])
+            if used + size > per_hit or size > budget:
+                continue
+            side.append(n)
+            used += size
+            budget -= size
+            shown.add(n["id"])
+        if not (before or after):
+            out.append(r)
+            continue
+        out.append(_joined(r, before, after))
+    return out
+
+
+def _joined(r: dict, before: list, after: list) -> dict:
+    """One result with its neighbours' text around its own, in each language it has."""
+    def join(own: str | None, key: str) -> str | None:
+        if own is None:
+            return None
+        return "\n".join([*(n[key] for n in before), own, *(n[key] for n in after)])
+
+    english_key = "content" if r.get("lang") == "en" else "twin"
+    pages = [p for n in (*before, *after) for p in (n["page_start"], n["page_end"]) if p is not None]
+    citation = dict(r["citation"])
+    if pages:
+        own_pages = [p for p in (citation.get("page_start"), citation.get("page_end")) if p is not None]
+        citation["page_start"], citation["page_end"] = min(pages + own_pages), max(pages + own_pages)
+    return {**r, "content": join(r["content"], "content"), "own_content": r["content"],
+            "urdu_text": join(r.get("urdu_text"), "content"),
+            "english_text": join(r.get("english_text"), english_key),
+            "citation": citation, "page": citation.get("page_start"),
+            "expanded_ids": [n["id"] for n in (*before, *after)]}
 
 
 def _response(conn: Connection, query: str, queries: list[str], terms: list[str], named: list[str],
               crops: list[str] | None, countries, used: str, hits: list[tuple],
               text_rank: dict[str, int], vector_rank: dict[str, int], crop_rank: dict[str, int],
-              similarity: dict[str, float]) -> dict:
+              similarity: dict[str, float], rerank: Mapping[str, float] | None = None) -> dict:
     """The search response: `hits` are (passage row, score, twin row or None), best first;
     the rank and similarity maps are keyed by the passage's id."""
     results = []
@@ -373,7 +521,8 @@ def _response(conn: Connection, query: str, queries: list[str], terms: list[str]
             **_passage(r, twin), "score": round(float(score), 6),
             "match": {"text_rank": text_rank.get(i), "vector_rank": vector_rank.get(i),
                       "crop_rank": crop_rank.get(i),
-                      "similarity": round(similarity[i], 4) if i in similarity else None},
+                      "similarity": round(similarity[i], 4) if i in similarity else None,
+                      **({"rerank": round(rerank[i], 4) if i in rerank else None} if rerank is not None else {})},
         })
 
     warnings = []
@@ -530,7 +679,8 @@ def _best_similarity(rankings: Sequence[Sequence[tuple[str, float]]]) -> dict[st
 
 
 def _grouped(conn: Connection, queries: list[str], where: str, params: dict, named: list[str],
-             asked: list[str], mode: str, limit: int, boost: "Boost | None" = None) -> tuple:
+             asked: list[str], mode: str, limit: int, boost: "Boost | None" = None, *,
+             rerank: bool = False, rerank_pool: int | None = None) -> tuple:
     """Search with twin groups. Returns what _response takes after `countries`."""
     english = [q for q in queries if not is_urdu_script(q)]
     urdu = [q for q in queries if is_urdu_script(q)]
@@ -570,15 +720,51 @@ def _grouped(conn: Connection, queries: list[str], where: str, params: dict, nam
     used, extra = _boost_rankings(conn, english or queries, where, params, used, boost)
     rankings = [r for r in rankings + extra if r]
     group_of, docs = _group_info(conn, {i for r in rankings for i, _ in r})
-    order = cap_per_document(fuse_groups(rankings, group_of), docs, asked, limit)
-    originals, twins = _group_rows(conn, [g for g, _ in order])
+    fused = fuse_groups(rankings, group_of)
+    scores: dict[str, float] | None = None
+    if rerank:
+        pool, threshold, min_keep = rerank_settings()
+        pool = max(limit, rerank_pool or pool)
+        order = cap_per_document(fused, docs, asked, pool)
+        originals, twins = _group_rows(conn, [g for g, _ in order])
+        order = [(g, s) for g, s in order if g in originals]
+        try:
+            order, scores = _reranked(english[0] if english else queries[0], order, originals, twins,
+                                      threshold=threshold, min_keep=min_keep)
+        except kb_rerank.RerankUnavailable:
+            scores = None
+        order = cap_per_document(order, docs, asked, limit)
+    else:
+        order = cap_per_document(fused, docs, asked, limit)
+        originals, twins = _group_rows(conn, [g for g, _ in order])
     hits = [(originals[g], score, twins.get(g)) for g, score in order if g in originals]
 
     def ranks(lists):
         return _best_ranks([group_scored(r, group_of) for r in lists])
 
     return (used, hits, ranks(textual), ranks(vector), ranks(by_crop),
-            _best_similarity([group_scored(r, group_of) for r in vector]))
+            _best_similarity([group_scored(r, group_of) for r in vector]), scores)
+
+
+def rerank_text(original: Mapping, twin: Mapping | None) -> str:
+    """What the cross-encoder reads of a twin group: the document title, the heading of an
+    English passage, and the English text (the twin's when the original is Urdu)."""
+    heading = original["section"] if original["lang"] == "en" and original["section"] else None
+    body = twin["content"] if twin is not None else original["content"]
+    head = " | ".join(x for x in (original["title"], heading) if x)
+    return f"{head}\n{body}"[:RERANK_TEXT_CHARS]
+
+
+def _reranked(query: str, order: list[tuple[str, float]], originals: Mapping, twins: Mapping, *,
+              threshold: float | None, min_keep: int) -> tuple[list[tuple[str, float]], dict[str, float]]:
+    """The fused candidates in the cross-encoder's order, cut at the threshold (kb_rerank.select),
+    each still with its fused score; and every candidate's rerank score."""
+    groups = [g for g, _ in order]
+    scored = list(zip(groups, kb_rerank.reranker().score(query, [rerank_text(originals[g], twins.get(g))
+                                                                  for g in groups])))
+    fused = dict(order)
+    kept = kb_rerank.select(scored, threshold=threshold, min_keep=min_keep, max_keep=len(scored))
+    return [(g, fused[g]) for g, _ in kept], dict(scored)
 
 
 def _group_info(conn: Connection, ids: set[str]) -> tuple[dict[str, str], dict[str, SourceDoc]]:

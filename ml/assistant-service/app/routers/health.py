@@ -15,7 +15,7 @@ from app import config
 from app import tables as t
 from app.auth import require_service_token
 from app.db import get_engine
-from app.services import kb_embed, llm
+from app.services import kb_embed, kb_rerank, llm
 
 router = APIRouter(tags=["meta"])
 
@@ -28,7 +28,8 @@ def _health() -> dict:
     except Exception as exc:  # noqa: BLE001 - reported, not raised
         passages, status = None, f"unhealthy: database ({type(exc).__name__})"
     return {"status": status, "service": config.SERVICE_NAME, "version": config.SERVICE_VERSION,
-            "passages": passages, "embeddings": kb_embed.status(), "llm": llm.status()}
+            "passages": passages, "embeddings": kb_embed.status(), "rerank": kb_rerank.status(),
+            "llm": llm.status()}
 
 
 def _respond() -> JSONResponse:

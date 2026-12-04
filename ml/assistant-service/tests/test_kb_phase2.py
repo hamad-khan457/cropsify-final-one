@@ -185,11 +185,22 @@ def test_the_best_result_of_each_topic_is_kept_in_topic_order():
                                                       ("e", "fertilizer")]
 
 
-def test_at_most_eight_results_come_back():
-    per_topic = [(t, _sub((t, [t]))) for t in kb_search.FULL_GUIDE]
+def test_at_most_max_broad_results_come_back():
+    per_topic = [(t, _sub((t, [t]), (t + "-2", [t]))) for t in kb_search.FULL_GUIDE]
     merged = kb_search.merge_topic_results(per_topic)
-    assert len(merged) == kb_search.MAX_BROAD == 8
-    assert [r["topic"] for r in merged] == list(kb_search.FULL_GUIDE[:8])
+    assert len(merged) == kb_search.MAX_BROAD == 10
+    # Every topic gets its first passage before a heavy topic takes a second.
+    assert {r["topic"] for r in merged} == set(kb_search.FULL_GUIDE)
+
+
+def test_heavy_topics_take_two_passages_in_topic_order():
+    per_topic = [("sowing_time", _sub(("s1", ["sowing_time"]), ("s2", ["sowing_time"]))),
+                 ("fertilizer", _sub(("f1", ["fertilizer"]), ("x", ["general"]), ("f2", ["fertilizer"]))),
+                 ("irrigation", _sub(("f1", ["fertilizer", "irrigation"]), ("i1", ["irrigation"])))]
+    merged = kb_search.merge_topic_results(per_topic)
+    assert [(r["id"], r["topic"]) for r in merged] == [("s1", "sowing_time"), ("f1", "fertilizer"),
+                                                      ("f2", "fertilizer"), ("i1", "irrigation")]
+    assert len(kb_search.merge_topic_results(per_topic, max_results=3)) == 3
 
 
 def test_a_broad_question_is_searched_topic_by_topic(monkeypatch):
@@ -209,7 +220,8 @@ def test_a_broad_question_is_searched_topic_by_topic(monkeypatch):
     assert [c["topics"] for c in calls] == [[t] for t in kb_search.FULL_GUIDE]
     assert all(c["is_broad"] is False and c["prefer_crops"] == ["wheat"] for c in calls)
     assert calls[1]["rewrites"] == ["wheat guide", "wheat sowing time"]
-    assert [r["topic"] for r in body["results"]] == list(kb_search.FULL_GUIDE[:8])
+    assert [r["topic"] for r in body["results"]] == list(kb_search.FULL_GUIDE)    # 10 topics, MAX_BROAD 10
+    assert all(c["expand"] is False for c in calls)  # sub-searches never expand: the merged results do, once
     assert body["warnings"] == []                    # a sub-search's "no match" is not the answer's
 
 
@@ -330,7 +342,8 @@ def test_v2_kwargs_come_from_the_service_when_it_has_them(monkeypatch):
 def test_topic_coverage_counts_topics_with_a_gold_passage_in_the_first_eight():
     gold = {"sowing_time": ["w:7"], "fertilizer": ["w:18", "w:19"], "harvest": ["w:37"], "pests": ["w:28"]}
     results = [{"id": i} for i in ["w:7", "x", "w:19", "y", "z", "q", "r", "s", "w:37"]]
-    assert ev.topic_coverage(results, gold) == 0.5          # w:37 is ninth
+    assert ev.topic_coverage(results, gold, k=8) == 0.5     # w:37 is ninth
+    assert ev.topic_coverage(results, gold) == 0.75         # within the MAX_BROAD (10) a broad question sends
     rows = [{"id": "b1", "topic_coverage": 0.5}, {"id": "b2", "topic_coverage": 1.0}, {"id": "n"}]
     assert ev.coverage(rows) == {"questions": 2, "topic_coverage": 0.75, "by_question": {"b1": 0.5, "b2": 1.0}}
 
@@ -359,3 +372,47 @@ def test_the_broad_questions_have_gold_for_every_topic_they_cover():
     for q in broad:
         assert set(q["topic_gold"]) <= set(kb_search.FULL_GUIDE), q["id"]
         assert set(gold[q["id"]]) == {i for ids in q["topic_gold"].values() for i in ids}, q["id"]
+
+
+def _hit(i, doc="d", expanded=()):
+    return {"id": i, "citation": {"document": doc}, "expanded_ids": list(expanded)}
+
+
+def test_gold_coverage_counts_the_gold_passages_the_model_reads():
+    gold = {"w:7", "w:8", "w:14"}
+    results = [_hit("w:7"), _hit("x", doc="other"), _hit("w:14")]
+    assert ev.gold_coverage(results, gold, k=3) == 0.667
+    assert ev.gold_coverage(results, gold, k=1) == 1.0          # one slot, one gold passage in it
+    assert ev.gold_coverage([_hit("w:7", expanded=["w:8"]), _hit("w:14")], gold, k=2) == 1.0
+    assert ev.gold_coverage(results, set(), k=3) is None
+
+
+def test_noise_is_the_share_read_that_is_neither_gold_nor_from_an_expected_document():
+    results = [_hit("w:7", doc="plan"), _hit("p:2", doc="plan"), _hit("z:1", doc="fao")]
+    assert ev.noise(results, {"w:7"}, {"plan"}, k=3) == 0.333
+    assert ev.noise(results, {"w:7"}, {"plan"}, k=2) == 0.0
+    assert ev.noise([], set(), {"plan"}, k=3) is None
+
+
+def test_as_served_searches_with_the_services_limit_and_measures_everything_returned(monkeypatch):
+    from app.services import answer
+    seen = []
+    results = [_hit(f"w:{n}", doc="plan") for n in range(6)]
+    monkeypatch.setattr(kb_search, "search", lambda conn, q, **kw: (seen.append(kw),
+                                                                    {"results": results, "mode": "hybrid"})[1])
+    questions = [{"id": "a", "lang": "en", "question": "qa", "expected": ["plan"]},
+                 {"id": "b", "lang": "en", "question": "qb", "expected": ["plan"], "broad": True}]
+    out = ev.run(None, questions, "hybrid", gold={"a": ["w:5", "w:0"]}, as_served=True, expand=True, rerank=False)
+    assert [kw["limit"] for kw in seen] == [answer.PASSAGES, answer.BROAD_PASSAGES]
+    assert all(kw["expand"] is True and kw["rerank"] is False for kw in seen)
+    a = out["rows"][0]
+    assert a["gold_cov"] == 1.0 and a["noise"] == 0.0 and a["read"] == 6
+    assert out["summary"]["all"]["gold_cov"] == 1.0
+
+
+def test_without_overrides_the_search_flags_decide(monkeypatch):
+    seen = []
+    monkeypatch.setattr(kb_search, "search", lambda conn, q, **kw: (seen.append(kw),
+                                                                    {"results": [], "mode": "hybrid"})[1])
+    ev.run(None, [{"id": "a", "lang": "en", "question": "qa", "expected": ["d"]}], "hybrid")
+    assert "expand" not in seen[0] and "rerank" not in seen[0] and seen[0]["limit"] == ev.K_MRR

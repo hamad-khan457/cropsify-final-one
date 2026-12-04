@@ -22,7 +22,7 @@ from app import config
 from app.auth import require_service_token
 from app.request_id import RequestIdMiddleware, configure_logging
 from app.routers import answer, health, kb, nlp
-from app.services import kb_embed, llm
+from app.services import kb_embed, kb_rerank, kb_search, llm
 
 configure_logging()
 log = logging.getLogger(config.SERVICE_NAME)
@@ -47,6 +47,11 @@ def _warm_embeddings() -> None:
         kb_embed.encoder()
     except kb_embed.EmbeddingsUnavailable:
         pass  # logged by kb_embed; search stays full-text
+    if config.flag(kb_search.RERANK_FLAG):
+        try:
+            kb_rerank.reranker()
+        except kb_rerank.RerankUnavailable:
+            pass  # logged by kb_rerank; search keeps the fused order
 
 
 app = FastAPI(

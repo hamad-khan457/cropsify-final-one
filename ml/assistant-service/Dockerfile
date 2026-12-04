@@ -24,7 +24,12 @@ ARG HF_HUB_DOWNLOAD_TIMEOUT=300
 ARG HF_HUB_ETAG_TIMEOUT=60
 ARG KB_EMBED_MODEL=intfloat/multilingual-e5-small
 RUN python -c "from sentence_transformers import SentenceTransformer as S; S('${KB_EMBED_MODEL}', device='cpu')"
+# The reranking model (ASSISTANT_USE_RERANK) only when asked for: BAAI/bge-reranker-v2-m3 adds
+# about 2 GB to the image. Without it, reranking is unavailable and search keeps the fused order.
+ARG KB_RERANK_MODEL=""
+RUN if [ -n "${KB_RERANK_MODEL}" ]; then       python -c "from sentence_transformers import CrossEncoder as C; C('${KB_RERANK_MODEL}', device='cpu')";     fi
 ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 KB_EMBED_MODEL=${KB_EMBED_MODEL}
+ENV KB_RERANK_MODEL=${KB_RERANK_MODEL}
 
 COPY alembic.ini .
 COPY alembic ./alembic

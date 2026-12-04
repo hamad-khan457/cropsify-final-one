@@ -1,6 +1,8 @@
 """The number check (app.services.number_check): pure, no model, no database."""
 from __future__ import annotations
 
+import pytest
+
 from app.services import number_check as nc
 from app.services import prompts
 
@@ -68,3 +70,10 @@ def test_dropping_keeps_the_rest_of_the_answer_in_shape():
     bad = nc.unsupported(answer, SOURCE)
     assert nc.drop(answer, bad) == "Wheat seed:\n\n1. Use certified seed [1].\n\nCall 0800-17000."
     assert nc.has_words("Use seed [1].") and not nc.has_words(" [1] [2]. ")
+
+
+@pytest.mark.parametrize("written", ["0800-17000", "0800\u201117000", "0800\u201317000", "0800 17000",
+                                     "0800\u202f-\u202f17000"])
+def test_the_helpline_is_not_a_claim_however_its_dash_is_written(written):
+    answer = f"For any doubt, call the agriculture helpline {written}."
+    assert nc.unsupported(answer, "Sow wheat in November.") == []

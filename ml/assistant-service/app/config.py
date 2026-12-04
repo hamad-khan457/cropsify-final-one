@@ -29,6 +29,10 @@ KB_VECTOR_MIN_SIMILARITY = os.getenv("KB_VECTOR_MIN_SIMILARITY", "")
 # Load the model at startup rather than on the first question. Off in tests.
 KB_EMBED_WARMUP = os.getenv("KB_EMBED_WARMUP", "1") == "1"
 
+# ── Knowledge base: the cross-encoder that reranks fused candidates (ASSISTANT_USE_RERANK) ──
+# Baked into the Docker image only when the build argument KB_RERANK_MODEL is set.
+KB_RERANK_MODEL = os.getenv("KB_RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
+
 # ── The language model ──────────────────────────────────────────────────────────
 #   openrouter  a cloud model through OpenRouter (default)
 #   ollama      a self-hosted model in the `ollama` container (compose profile `llm`),

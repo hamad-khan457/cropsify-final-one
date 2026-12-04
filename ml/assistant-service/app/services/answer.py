@@ -33,7 +33,7 @@ from app.services import kb_crops, kb_search, llm, number_check, prompts
 log = logging.getLogger(__name__)
 
 PASSAGES = 6
-BROAD_PASSAGES = 8         # a broad question: the best passage of each topic (contracts section 12)
+BROAD_PASSAGES = kb_search.MAX_BROAD   # a broad question: the best of each topic, two for heavy ones
 ANSWER_MAX_TOKENS = 1200   # a full step-by-step guide runs past the default 700
 BROAD_MAX_TOKENS = 1800
 KEEP_AFTER_DROP = 0.5      # the number check drops sentences only while at least half the answer stays
@@ -180,6 +180,10 @@ class KnowledgeTurn:
         self._hypothetical: str = ""
         self.is_broad = False
         self.result: dict | None = None
+        # Read once per answer, so one answer never mixes two settings.
+        self.finish_reason: str | None = None      # the model's, for the evaluation
+        self.prompt_v2 = config.flag("ASSISTANT_PROMPT_V2")
+        self.roman_from_urdu = config.flag("ASSISTANT_ROMAN_FROM_URDU")
 
     def prepare(self) -> None:
         req = self.req
@@ -230,8 +234,9 @@ class KnowledgeTurn:
         req = self.req
         system = prompts.knowledge_prompt(
             lang=req.lang, hits=self.hits, warnings=self.warnings, diagnosis=req.symptoms,
-            likely=req.likely, scan=req.scan.model_dump() if req.scan else None, is_broad=self.is_broad)
-        return [{"role": "system", "content": system + extra_system}, *self._history,
+            likely=req.likely, scan=req.scan.model_dump() if req.scan else None, is_broad=self.is_broad,
+            v2=self.prompt_v2, roman_from_urdu=self.roman_from_urdu)
+        return [{"role": "system", "content": system + extra_system}, *prompts.answer_history(self._history),
                 {"role": "user", "content": req.question}]
 
     def tokens(self) -> Iterator[str]:
@@ -253,8 +258,10 @@ class KnowledgeTurn:
             yield from self._extracts()
             return
 
+        self.finish_reason = out.finish_reason
         cited = prompts.cited_numbers(out.text, len(self.hits))
-        citations = [prompts.citation_of(self.hits[n - 1], n, req.lang) for n in cited]
+        citations = [prompts.citation_of(self.hits[n - 1], n, req.lang, roman_from_urdu=self.roman_from_urdu)
+                     for n in cited]
         warnings = [*self.warnings, *extra_warnings]
         if self.hits and not cited:
             warnings.append(prompts.UNCITED_WARNING)
@@ -266,7 +273,10 @@ class KnowledgeTurn:
 
     def _with_safety(self, content: str, cited: list[int]):
         """Yields the safety line's addition when spraying is involved; returns the content."""
-        if prompts.mentions_pesticides(content, *(self.hits[n - 1]["content"] for n in cited)):
+        # The cited passages' own text: a neighbour joined to one (ASSISTANT_USE_EXPAND) that
+        # mentions spraying does not make an answer about transplanting a spraying answer.
+        own = (self.hits[n - 1].get("own_content") or self.hits[n - 1]["content"] for n in cited)
+        if prompts.mentions_pesticides(content, *own):
             safe = prompts.with_safety(content, self.req.lang, force=True)
             if safe != content:
                 yield safe[len(content):]

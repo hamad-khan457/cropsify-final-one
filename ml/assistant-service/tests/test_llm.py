@@ -179,6 +179,7 @@ def test_each_provider_gets_its_own_reasoning_parameter(chains):
     llm.chat(HI, as_json=True)
     gemini, groq, openrouter = (chains.body(i) for i in range(3))
     assert "reasoning" not in gemini and "reasoning_effort" not in gemini    # "none" is a 400 there
+    assert gemini["max_tokens"] == 700 + llm.REASONING_ALLOWANCE            # Gemini 3 thinks from max_tokens
     assert gemini["response_format"] == {"type": "json_object"}
     assert gemini["stream_options"] == {"include_usage": True}               # else no token counts
     assert groq["reasoning_effort"] == "low"
@@ -216,7 +217,8 @@ def test_a_chain_with_no_key_at_all_is_not_configured(chains, monkeypatch):
 def test_each_purpose_uses_its_own_chain(chains):
     assert llm.chat(HI, purpose="rewrite").model == GROQ
     assert llm.chat(HI, purpose="translate", temperature=0, max_tokens=900).model == GEMINI
-    assert chains.body(1)["temperature"] == 0 and chains.body(1)["max_tokens"] == 900
+    assert chains.body(1)["temperature"] == 0
+    assert chains.body(1)["max_tokens"] == 900 + llm.REASONING_ALLOWANCE     # Gemini: room to think
 
 
 def test_a_purpose_without_a_chain_keeps_the_older_settings(chains, monkeypatch):
@@ -297,3 +299,46 @@ def test_token_counts_are_read_from_the_stream(chains):
     chains.on("gemini", 503)
     chains.on("groq", lambda r: httpx.Response(200, content=sse("ok", tail=groq_style)))
     assert llm.chat(HI).usage == {"prompt": 11, "completion": 3}
+
+
+@pytest.fixture()
+def reasoning_memory(monkeypatch):
+    monkeypatch.setattr(llm, "_REASONING_REQUIRED", set())
+
+
+MANDATORY = '{"error":{"message":"Reasoning is mandatory for this endpoint and cannot be disabled.","code":400}}'
+
+
+def test_a_model_that_must_reason_is_asked_again_with_low_effort_and_room_for_it(mock, reasoning_memory):
+    def openrouter(request):
+        body = json.loads(request.content)
+        if body.get("reasoning") == {"enabled": False}:
+            return httpx.Response(400, text=MANDATORY)
+        return httpx.Response(200, content=sse("Sow in November."))
+    mock.on("openrouter", openrouter)
+    out = llm.chat(HI, max_tokens=100)
+    assert out.text == "Sow in November." and out.model == "main/model" and len(mock.seen) == 2
+    retry = mock.body(1)
+    assert retry["reasoning"] == {"effort": "low", "exclude": True}
+    assert retry["max_tokens"] == 100 + llm.REASONING_ALLOWANCE
+    mock.seen.clear()
+    llm.chat(HI, max_tokens=100)                       # remembered: asked with reasoning at once
+    assert len(mock.seen) == 1 and mock.body()["reasoning"] == {"effort": "low", "exclude": True}
+
+
+def test_any_other_400_still_falls_back_and_is_not_retried(mock, reasoning_memory):
+    mock.on("openrouter", lambda r: httpx.Response(400, text="bad request")
+            if json.loads(r.content)["model"] == "main/model" else httpx.Response(200, content=sse("ok")))
+    assert llm.chat(HI).model == "cheap/model" and len(mock.seen) == 2
+    assert llm._REASONING_REQUIRED == set()
+
+
+def test_the_finish_reason_is_kept_and_a_cut_off_answer_is_logged(mock, caplog):
+    mock.on("openrouter", lambda r: httpx.Response(200, content=sse(
+        "Sow in", tail={"choices": [{"delta": {}, "finish_reason": "length"}]})))
+    out = llm.chat(HI)
+    assert out.finish_reason == "length" and out.text == "Sow in"
+    assert "stopped at its token limit" in caplog.text
+    mock.on("openrouter", lambda r: httpx.Response(200, content=sse(
+        "Done.", tail={"choices": [{"delta": {}, "finish_reason": "stop"}]})))
+    assert llm.chat(HI).finish_reason == "stop"

@@ -198,6 +198,7 @@ search(conn, query, *, rewrites=None, crops=None, ...,   # crops stays a HARD fi
        prefer_crops: list[str] | None = None,            # soft: those crops' passages + passages with no crop tag
        topics: list[str] | None = None,                  # boost passages tagged with these topics (not when is_broad)
        is_broad: bool = False,                           # B6: one search per topic, best 1 per topic, max 8
+                                                         #     (later: 2 for fertilizer/irrigation/pests, max 10)
        hypothetical: str | None = None)                  # B7: one more vector list in the RRF, flag-gated
 ```
 - `prefer_crops` is the union of the crops **named in the question text** (`kb_crops.detect` on the question and its
@@ -235,6 +236,7 @@ it, not necessarily the passage cited next to it. The "no pesticide advice for a
 As built (B5-B7, merged at 5abcc84): `search` itself adds the crops named in the question and its rewrites to
 `prefer_crops` (with `kb_crops.ALSO`), so no caller can reintroduce the Gate 1 regression; `decomposition=` and
 `hyde=` override their flags (None = the flag decides); results may carry `topic`. A topic with no tagged passage
-is left out of a decomposed answer, so a broad answer can return fewer than 8 results. For evaluating HyDE only,
+is left out of a decomposed answer, so a broad answer can return fewer than 8 results (10 since the answer-quality
+work, `TOPIC_QUOTA`). For evaluating HyDE only,
 hypothetical passages are kept in a separate local file beside the v2 cache (`<cache>.hyde.jsonl`), never in the
 cache itself. `/kb/search` does not expose the new arguments: the answer pipeline calls the search in process.

@@ -43,7 +43,7 @@ def source_text(hits: list[dict]) -> str:
 
 def _claims(sentence: str) -> str:
     """The sentence with what is not a claim taken out: citation markers and the helpline."""
-    return _CITATION.sub(" ", sentence).replace(prompts.HELPLINE, " ")
+    return prompts.HELPLINE_PATTERN.sub(" ", _CITATION.sub(" ", sentence))
 
 
 def _segments(answer: str) -> list[tuple[str, str, list[str]]]:

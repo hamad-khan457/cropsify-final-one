@@ -41,9 +41,28 @@ own file beside the cache (CACHE stem + .hyde.jsonl), never in the cache. The ca
 the model that wrote each rewrite.
 
 Broad questions ("broad": true in questions.jsonl) carry "topic_gold": topic -> passage ids.
-Their topic coverage - the share of those topics with a gold passage in the first 8 results -
+Their topic coverage - the share of those topics with a gold passage in the first MAX_BROAD results -
 is reported apart ("broad"). Without a v2 understanding, a broad question's label stands in
 for the model's is_broad.
+
+--as-served searches with the limit the service itself sends the model (answer.PASSAGES,
+or answer.BROAD_PASSAGES for a broad question) instead of K_MRR, and measures coverage and
+noise over everything returned: what the model would read. Without it, they are measured
+over the first 5.
+
+  gold_cov   share of a question's gold passages (--gold) the model reads: |gold & read| /
+             min(|gold|, k). Read passages include the neighbours joined to a result
+             (`expanded_ids`, ASSISTANT_USE_EXPAND). gold.json lists every passage that
+             contains the answer, often several saying the same, so this is a proxy for
+             completeness; graded answers (scripts/eval_answers.py) are the ground truth.
+  noise      share of the passages read that are neither gold nor from an expected document
+
+--rerank-sweep searches with the reranker and no cut, RERANK_POOL candidates deep, then
+reports gold_cov and noise as if each RERANK_MIN_SCORE applied (kb_rerank.select, as the
+service keeps them, up to its own limit). Pick the threshold where noise falls without
+gold_cov falling, and set RERANK_MIN_SCORE to it.
+
+--expand on|off and --rerank on|off override ASSISTANT_USE_EXPAND and ASSISTANT_USE_RERANK.
 
 --only PREFIX... keeps the answerable questions whose id starts with one of the prefixes
 (Gate 1: --only wheat rice agro-wheat agro-after-rice); off-topic questions always run.
@@ -58,7 +77,8 @@ whether the passage was reached through its Urdu text or through its English twi
 the strict and lenient rank and the top 5 ids. It needs no database.
 
     python scripts/eval_retrieval.py [--modes text vector hybrid] [--twins on|off]
-        [--decomposition on|off] [--hyde on|off] [--only P ...]
+        [--decomposition on|off] [--hyde on|off] [--expand on|off] [--rerank on|off]
+        [--as-served] [--only P ...]
         [--rewrites FILE | --live-rewrites CACHE | --live-rewrites-v2 CACHE] [--gold FILE] [--out FILE]
     python scripts/eval_retrieval.py --compare OLD.json NEW.json
 """
@@ -66,6 +86,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from dataclasses import replace
@@ -80,7 +101,7 @@ from app.services import kb_embed, kb_search  # noqa: E402
 QUESTIONS = ROOT / "data" / "eval" / "questions.jsonl"
 K_RECALL, K_MRR = 5, 10
 V2_FIELDS = ("en", "crop", "topics", "is_broad", "model")   # never `hypothetical`
-BROAD_K = 8           # a broad question's topic coverage is measured in its first 8 results (MAX_BROAD)
+BROAD_K = kb_search.MAX_BROAD   # a broad question's topic coverage: within the results it sends (10)
 
 
 def read_questions(path: Path) -> list[dict]:
@@ -108,6 +129,36 @@ def first_gold(results: list[dict], gold: set[str]) -> int | None:
         if r["id"] in gold:
             return rank
     return None
+
+
+def read_ids(result: dict) -> list[str]:
+    """The passages a result puts in front of the model: its own and its joined neighbours'."""
+    return [result["id"], *(result.get("expanded_ids") or [])]
+
+
+def gold_coverage(results: list[dict], gold: set[str], k: int) -> float | None:
+    """Share of the gold passages among what the first k results put in front of the model,
+    out of at most k (k results cannot hold more than k gold passages of their own)."""
+    if not gold:
+        return None
+    read = {i for r in results[:k] for i in read_ids(r)}
+    return round(min(1.0, len(gold & read) / min(len(gold), k)), 3)
+
+
+def noise(results: list[dict], gold: set[str], expected: set[str], k: int) -> float | None:
+    """Share of the first k results that are neither gold nor from an expected document."""
+    shown = results[:k]
+    if not shown:
+        return None
+    off = [r for r in shown if r["id"] not in gold and r["citation"]["document"] not in expected]
+    return round(len(off) / len(shown), 3)
+
+
+def served_limit(question: dict, args: dict) -> int:
+    """How many passages the service sends the model for this question."""
+    from app.services import answer
+    broad = args.get("is_broad", bool(question.get("broad")))
+    return answer.BROAD_PASSAGES if broad else answer.PASSAGES
 
 
 def live_rewrites(questions: list[dict], cache: Path) -> dict[str, list[str] | None]:
@@ -243,19 +294,23 @@ def topic_coverage(results: list[dict], topic_gold: dict[str, list[str]], k: int
 def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] | None = None,
         gold: dict[str, list[str]] | None = None, crops: dict[str, list[str] | None] | None = None,
         twins: bool | None = None, kwargs: dict[str, dict] | None = None,
-        decomposition: bool | None = None, hyde: bool | None = None) -> dict:
+        decomposition: bool | None = None, hyde: bool | None = None, *, as_served: bool = False,
+        expand: bool | None = None, rerank: bool | None = None) -> dict:
     rows = []
+    # Passed only when set, so the search's own flags decide otherwise.
+    overrides = {k: v for k, v in (("expand", expand), ("rerank", rerank)) if v is not None}
     for q in questions:
         args = {"rewrites": (rewrites or {}).get(q["id"]), "crops": (crops or {}).get(q["id"]) or None}
         if kwargs is not None and q["id"] in kwargs:
             args.update(kwargs[q["id"]])
         elif q.get("broad"):
             args["is_broad"] = True          # no understanding: the question's label stands in for it
+        limit = served_limit(q, args) if as_served else K_MRR
         started = time.perf_counter()
         try:
-            body = kb_search.search(conn, q["question"], mode=mode, limit=K_MRR,
+            body = kb_search.search(conn, q["question"], mode=mode, limit=limit,
                                     countries=q.get("countries", list(kb_search.DEFAULT_COUNTRIES)),
-                                    twins=twins, decomposition=decomposition, hyde=hyde, **args)
+                                    twins=twins, decomposition=decomposition, hyde=hyde, **overrides, **args)
             results, used = body["results"], body["mode"]
         except kb_search.EmptyQuery:
             results, used = [], mode
@@ -267,8 +322,14 @@ def run(conn, questions: list[dict], mode: str, rewrites: dict[str, list[str]] |
                "top_ids": [r["id"] for r in results[:5]]}
         if rewrites is not None or kwargs is not None:
             row["rewritten"] = q["id"] in (kwargs if kwargs is not None else rewrites)
+        k = len(results) if as_served else K_RECALL
+        q_gold = set((gold or {}).get(q["id"], []))
         if gold is not None and q["id"] in gold:
-            row["strict_rank"] = first_gold(results, set(gold[q["id"]]))
+            row["strict_rank"] = first_gold(results, q_gold)
+            row["gold_cov"] = gold_coverage(results, q_gold, k)
+        if q["expected"]:
+            row["noise"] = noise(results, q_gold, set(q["expected"]), k)
+            row["read"] = sum(len(read_ids(r)) for r in results[:k])
         if q.get("topic_gold"):
             row["topic_coverage"] = topic_coverage(results, q["topic_gold"])
             row["topics_found"] = [r.get("topic") for r in results[:BROAD_K]]
@@ -301,6 +362,10 @@ def summarise(rows: list[dict]) -> dict:
                                         / len(graded), 3)
                 out["strict_mrr@10"] = round(sum(1 / r["strict_rank"] for r in graded if r["strict_rank"])
                                              / len(graded), 3)
+            for key in ("gold_cov", "noise"):
+                vals = [r[key] for r in subset if r.get(key) is not None]
+                if vals:
+                    out[key] = round(sum(vals) / len(vals), 3)
             out["ms"] = round(sum(r["ms"] for r in subset) / len(subset), 1)
         return out
     answerable = [r for r in rows if r["answerable"]]
@@ -342,6 +407,46 @@ def sweep(conn, questions: list[dict], floors: list[float], twins: bool | None =
     return out
 
 
+def rerank_sweep(conn, questions: list[dict], thresholds: list[float], gold: dict[str, list[str]] | None = None,
+                 kwargs: dict[str, dict] | None = None, twins: bool | None = None) -> list[dict]:
+    """Rerank with no cut, then gold_cov and noise of what would be kept at each threshold."""
+    from app.services import kb_rerank
+    pool, _, min_keep = kb_search.rerank_settings()
+    saved = os.environ.pop("RERANK_MIN_SCORE", None)
+    try:
+        scored = []
+        for q in (q for q in questions if q["expected"]):
+            args = dict((kwargs or {}).get(q["id"], {}))
+            args.pop("is_broad", None)                 # a broad question's sub-searches rerank alone
+            try:
+                body = kb_search.search(conn, q["question"], limit=pool, twins=twins, rerank=True, expand=False,
+                                        countries=q.get("countries", list(kb_search.DEFAULT_COUNTRIES)), **args)
+            except kb_search.EmptyQuery:
+                continue
+            scored.append((q, body["results"], served_limit(q, {})))
+    finally:
+        if saved is not None:
+            os.environ["RERANK_MIN_SCORE"] = saved
+    out = []
+    for threshold in thresholds:
+        covs, noises, kept_n = [], [], []
+        for q, results, limit in scored:
+            by_id = {r["id"]: r for r in results}
+            pairs = [(r["id"], r["match"].get("rerank") or 0.0) for r in results]
+            kept = [by_id[i] for i, _ in kb_rerank.select(pairs, threshold=threshold, min_keep=min_keep,
+                                                         max_keep=limit)]
+            q_gold = set((gold or {}).get(q["id"], []))
+            if q_gold:
+                covs.append(gold_coverage(kept, q_gold, len(kept) or 1) or 0.0)
+            n = noise(kept, q_gold, set(q["expected"]), len(kept))
+            if n is not None:
+                noises.append(n)
+            kept_n.append(len(kept))
+        mean = lambda xs: round(sum(xs) / len(xs), 3) if xs else None  # noqa: E731
+        out.append({"threshold": threshold, "gold_cov": mean(covs), "noise": mean(noises), "kept": mean(kept_n)})
+    return out
+
+
 def _at5(rank: int | None) -> bool:
     return bool(rank) and rank <= K_RECALL
 
@@ -364,6 +469,8 @@ def compare(old: dict, new: dict) -> list[str]:
                     verdict = ("gained @5" if _at5(b) and not _at5(a) else
                                "LOST @5" if _at5(a) and not _at5(b) else "moved")
                     notes.append(f"{label} {a or '-'} -> {b or '-'} ({verdict})")
+            if o.get("gold_cov") != r.get("gold_cov") and "gold_cov" in r:
+                notes.append(f"gold coverage {o.get('gold_cov', '-')} -> {r['gold_cov']}")
             if o.get("topic_coverage") != r.get("topic_coverage") and "topic_coverage" in r:
                 notes.append(f"topic coverage {o.get('topic_coverage', '-')} -> {r['topic_coverage']}")
             if not r["answerable"] and bool(o["found"]) != bool(r["found"]):
@@ -378,7 +485,7 @@ def compare(old: dict, new: dict) -> list[str]:
         gone_ids = sorted(set(before) - {r["id"] for r in new["modes"][mode]["rows"]})
         changed += [f"  {i}: not in the new run" for i in gone_ids]
         so, sn = old["modes"][mode].get("summary", {}).get("all", {}), new["modes"][mode]["summary"]["all"]
-        head = "  ".join(f"{k} {so.get(k, '-')} -> {sn[k]}" for k in sn if k not in ("ms", "questions"))
+        head = "  ".join(f"{k} {so.get(k, '-')} -> {sn[k]}" for k in sn if k not in ("questions",))
         lines.append(f"== {mode}: {head}")
         lines += changed or ["  no question changed"]
     return lines
@@ -389,6 +496,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--questions", type=Path, default=QUESTIONS)
     parser.add_argument("--modes", nargs="+", default=list(kb_search.MODES), choices=kb_search.MODES)
     parser.add_argument("--sweep", action="store_true", help="calibrate the vector similarity floor")
+    parser.add_argument("--rerank-sweep", action="store_true", help="calibrate RERANK_MIN_SCORE")
     parser.add_argument("--out", type=Path, help="write the full results as JSON")
     parser.add_argument("--rewrites", type=Path, help="JSONL of {id, en, ur} rewrites to send too")
     parser.add_argument("--live-rewrites", type=Path, metavar="CACHE",
@@ -401,6 +509,12 @@ def main(argv: list[str] | None = None) -> int:
                         help="broad questions topic by topic (default: ASSISTANT_USE_DECOMPOSITION)")
     parser.add_argument("--hyde", choices=("on", "off"),
                         help="add the v2 hypothetical passage as a meaning ranking (default: ASSISTANT_USE_HYDE)")
+    parser.add_argument("--as-served", action="store_true",
+                        help="search with the service's own limit and measure what the model reads")
+    parser.add_argument("--expand", choices=("on", "off"),
+                        help="join neighbouring passages (default: ASSISTANT_USE_EXPAND)")
+    parser.add_argument("--rerank", choices=("on", "off"),
+                        help="rerank with the cross-encoder (default: ASSISTANT_USE_RERANK)")
     parser.add_argument("--only", nargs="+", metavar="PREFIX",
                         help="only answerable questions whose id starts with one of these")
     parser.add_argument("--gold", type=Path, help="JSON {question id: [passage ids]} for the strict metric")
@@ -419,6 +533,8 @@ def main(argv: list[str] | None = None) -> int:
     twins = None if args.twins is None else args.twins == "on"
     decomposition = None if args.decomposition is None else args.decomposition == "on"
     hyde = None if args.hyde is None else args.hyde == "on"
+    expand = None if args.expand is None else args.expand == "on"
+    rerank = None if args.rerank is None else args.rerank == "on"
     hyde_on = kb_search.hyde_enabled() if hyde is None else hyde
     crops = kwargs = None
     rewrites = ({r["id"]: [r["en"], r["ur"]] for r in read_questions(args.rewrites)}
@@ -439,7 +555,8 @@ def main(argv: list[str] | None = None) -> int:
                     "twins": kb_search.twins_enabled() if twins is None else twins,
                     "twins_from": "flag" if twins is None else "--twins",
                     "decomposition": kb_search.decomposition_enabled() if decomposition is None else decomposition,
-                    "hyde": hyde_on,
+                    "hyde": hyde_on, "as_served": args.as_served,
+                    "expand": args.expand or "flag", "rerank": args.rerank or "flag",
                     "rewrite_models": sorted({u.get("model") or "?" for u in understood.values()})
                     if args.live_rewrites_v2 else None,
                     "gold": str(args.gold) if args.gold else None, "modes": {}}
@@ -454,8 +571,16 @@ def main(argv: list[str] | None = None) -> int:
             for row in report["sweep"]:
                 print(f"{row['floor']:.2f}   {row['recall@5']:.3f}     {row['rejected']:.3f}")
             print()
+        if args.rerank_sweep:
+            thresholds = [round(0.05 * n, 2) for n in range(1, 20)]
+            report["rerank_sweep"] = rerank_sweep(conn, questions, thresholds, gold, kwargs, twins)
+            print("threshold  gold_cov  noise  kept")
+            for row in report["rerank_sweep"]:
+                print(f"{row['threshold']:.2f}       {row['gold_cov']}     {row['noise']}  {row['kept']}")
+            print()
         for mode in args.modes:
-            result = run(conn, questions, mode, rewrites, gold, crops, twins, kwargs, decomposition, hyde)
+            result = run(conn, questions, mode, rewrites, gold, crops, twins, kwargs, decomposition, hyde,
+                         as_served=args.as_served, expand=expand, rerank=rerank)
             report["modes"][mode] = result
             used = {r["mode_used"] for r in result["rows"]}
             print(f"== {mode}" + (f" (ran as {', '.join(sorted(used))})" if used != {mode} else ""))

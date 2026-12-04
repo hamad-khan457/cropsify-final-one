@@ -744,3 +744,153 @@ def test_the_committed_build_is_consistent():
     # A pest row whose chemicals are unchecked says so in the text an LLM will read.
     unchecked = [r for r in chunks["kp-pest-disease-control"] if r["meta"].get("chemical_status") == "check"]
     assert unchecked and all("NOT VERIFIED" in r["content"] for r in unchecked)
+
+
+# --------------------------------------------------------------------------- #
+# Neighbour expansion (ASSISTANT_USE_EXPAND)
+# --------------------------------------------------------------------------- #
+
+PLAN_DOCS = [_doc("pk-fert-plan", crops=["wheat"]),
+             _doc("ur-fert-plan", language="ur", crops=["wheat"], title_ur="کھاد کا منصوبہ")]
+PLAN_CHUNKS = [
+    _chunk("pk-fert-plan", 1, "Weak soil: 2 bags DAP and 2 bags urea per acre.", section="Fertilizer", crops=["wheat"]),
+    _chunk("pk-fert-plan", 2, "Medium soil: 1.5 bags DAP and 1.5 bags urea per acre.", section="Fertilizer",
+           crops=["wheat"]),
+    _chunk("pk-fert-plan", 3, "Strong soil: 1 bag DAP and 1 bag urea per acre.", section="Fertilizer", crops=["wheat"]),
+    _chunk("pk-fert-plan", 4, "Give the first irrigation 20 to 25 days after sowing.", section="Irrigation",
+           crops=["wheat"]),
+    _chunk("ur-fert-plan", 1, "کمزور زمین: دو بوری ڈی اے پی", lang="ur", section="کھاد", crops=["wheat"]),
+    _chunk("ur-fert-plan", 2, "درمیانی زمین: ڈیڑھ بوری ڈی اے پی", lang="ur", section="کھاد", crops=["wheat"]),
+    _chunk("ur-fert-plan", 3, "زرخیز زمین: ایک بوری ڈی اے پی", lang="ur", section="کھاد", crops=["wheat"]),
+]
+PLAN_TWINS = [{**_chunk("ur-fert-plan", seq, english, lang="en", crops=["wheat"]),
+               "id": f"ur-fert-plan:{seq:04d}~en", "twin_group_id": f"ur-fert-plan:{seq:04d}",
+               "is_translation": True, "translation_model": "test:translator", "verified": False, "topics": []}
+              for seq, english in ((1, "Weak soil: two bags DAP."), (2, "Medium soil: one and a half bags DAP."))]
+
+
+@pytest.fixture()
+def plans(kb, corpus, tmp_path):
+    """The corpus plus two plans whose fertilizer schedule runs over several passages."""
+    load(kb, write_corpus(tmp_path / "plans", docs=DOCS + PLAN_DOCS, chunks=CHUNKS + PLAN_CHUNKS + PLAN_TWINS))
+    try:
+        yield
+    finally:
+        load(kb, corpus)
+
+
+def _result(chunk, *, doc_type="production_plan", country="PK", english=None):
+    return {"id": chunk["id"], "lang": chunk["lang"], "content": chunk["content"],
+            "urdu_text": chunk["content"] if chunk["lang"] == "ur" else None,
+            "english_text": chunk["content"] if chunk["lang"] == "en" else english,
+            "citation": {"document": chunk["document"], "country": country, "doc_type": doc_type,
+                         "page_start": chunk["page_start"], "page_end": chunk["page_end"],
+                         "section": chunk["section"]},
+            "page": chunk["page_start"]}
+
+
+def test_a_plan_passage_brings_its_neighbours_of_the_same_section(kb, plans):
+    with kb.connect() as conn:
+        (out,) = kb_search.expand_neighbours(conn, [_result(PLAN_CHUNKS[1])])
+    assert out["id"] == "pk-fert-plan:0002" and out["expanded_ids"] == ["pk-fert-plan:0001", "pk-fert-plan:0003"]
+    assert out["content"].split("\n") == [PLAN_CHUNKS[0]["content"], PLAN_CHUNKS[1]["content"],
+                                          PLAN_CHUNKS[2]["content"]]      # reading order
+    assert out["english_text"] == out["content"] and out["urdu_text"] is None
+    assert out["own_content"] == PLAN_CHUNKS[1]["content"]
+    assert (out["citation"]["page_start"], out["citation"]["page_end"], out["page"]) == (1, 3, 1)
+
+
+def test_another_section_a_passage_already_shown_and_other_sources_are_not_joined(kb, plans):
+    with kb.connect() as conn:
+        out = kb_search.expand_neighbours(conn, [_result(PLAN_CHUNKS[2]), _result(PLAN_CHUNKS[1]),
+                                                 _result(CHUNKS[2], country="IN", doc_type="package_of_practices")])
+    third, second, foreign = out
+    assert "expanded_ids" not in third            # 4 is Irrigation, 2 is shown already
+    assert second["expanded_ids"] == ["pk-fert-plan:0001"]               # 3 is shown already
+    assert "expanded_ids" not in foreign
+
+
+def test_a_urdu_passage_is_joined_only_where_its_english_can_follow(kb, plans):
+    urdu = _result(PLAN_CHUNKS[5], english="Medium soil: one and a half bags DAP.")
+    with kb.connect() as conn:
+        (out,) = kb_search.expand_neighbours(conn, [urdu])
+    assert out["expanded_ids"] == ["ur-fert-plan:0001"]                  # 3 has no twin
+    assert out["urdu_text"] == "کمزور زمین: دو بوری ڈی اے پی\nدرمیانی زمین: ڈیڑھ بوری ڈی اے پی"
+    assert out["english_text"] == "Weak soil: two bags DAP.\nMedium soil: one and a half bags DAP."
+
+
+def test_expansion_keeps_to_its_budgets(kb, plans):
+    with kb.connect() as conn:
+        assert "expanded_ids" not in kb_search.expand_neighbours(conn, [_result(PLAN_CHUNKS[1])], per_hit=10)[0]
+        (one,) = kb_search.expand_neighbours(conn, [_result(PLAN_CHUNKS[1])], per_hit=60)
+        assert len(one["expanded_ids"]) == 1
+        (none,) = kb_search.expand_neighbours(conn, [_result(PLAN_CHUNKS[1])], total=5)
+        assert "expanded_ids" not in none
+
+
+def test_search_expands_only_when_asked(kb, plans):
+    with kb.connect() as conn:
+        plain = kb_search.search(conn, "medium soil DAP urea", mode="text", limit=1, expand=False)
+        joined = kb_search.search(conn, "medium soil DAP urea", mode="text", limit=1, expand=True)
+    first = {r["id"]: r for r in joined["results"]}
+    assert all("expanded_ids" not in r for r in plain["results"])
+    assert any(r.get("expanded_ids") for r in first.values())
+    ids = [i for r in joined["results"] for i in [r["id"], *(r.get("expanded_ids") or [])]]
+    assert len(ids) == len(set(ids))                                     # nothing is read twice
+
+
+# --------------------------------------------------------------------------- #
+# Reranking (ASSISTANT_USE_RERANK), with a stand-in cross-encoder
+# --------------------------------------------------------------------------- #
+
+def _keyword_reranker(word: str, calls: list | None = None):
+    """Scores a passage 0.9 when it holds `word`, else 0.1."""
+    from app.services import kb_rerank
+
+    def score(query, passages):
+        if calls is not None:
+            calls.append((query, list(passages)))
+        return [0.9 if word in p.lower() else 0.1 for p in passages]
+    return kb_rerank.Reranker(name="test:keyword", score=score)
+
+
+@pytest.fixture()
+def reranker():
+    from app.services import kb_rerank
+    yield kb_rerank.use_reranker
+    kb_rerank.use_reranker(None)
+
+
+def test_reranking_reorders_by_the_cross_encoder_and_records_its_score(kb, plans, reranker, monkeypatch):
+    calls = []
+    reranker(_keyword_reranker("strong", calls))
+    monkeypatch.delenv("RERANK_MIN_SCORE", raising=False)
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "DAP urea per acre soil", mode="text", twins=True, limit=3,
+                                rerank=True, expand=False)
+    assert body["results"][0]["id"] == "pk-fert-plan:0003"
+    assert body["results"][0]["match"]["rerank"] == 0.9
+    assert calls and calls[0][0] == "DAP urea per acre soil"
+    assert all(p.split("\n", 1)[0].startswith(("Pk Fert Plan", "Ur Fert Plan", "Pk Wheat", "In Wheat", "Zz"))
+               for p in calls[0][1])                       # the title leads what it reads
+
+
+def test_the_threshold_cuts_what_the_model_reads_but_keeps_the_minimum(kb, plans, reranker, monkeypatch):
+    reranker(_keyword_reranker("strong"))
+    monkeypatch.setenv("RERANK_MIN_SCORE", "0.5")
+    monkeypatch.setenv("RERANK_MIN_KEEP", "1")
+    with kb.connect() as conn:
+        body = kb_search.search(conn, "DAP urea per acre soil", mode="text", twins=True, limit=6, rerank=True,
+                                expand=False)
+    assert [r["id"] for r in body["results"]] == ["pk-fert-plan:0003"]
+
+
+def test_without_a_model_the_fused_order_stands(kb, plans, reranker, monkeypatch):
+    from app.services import kb_rerank
+    monkeypatch.setattr(kb_rerank, "_load_model", lambda name: (_ for _ in ()).throw(OSError("offline")))
+    reranker(None)
+    with kb.connect() as conn:
+        plain = kb_search.search(conn, "DAP urea per acre soil", mode="text", twins=True, limit=3, rerank=False)
+        failed = kb_search.search(conn, "DAP urea per acre soil", mode="text", twins=True, limit=3, rerank=True)
+    assert [r["id"] for r in failed["results"]] == [r["id"] for r in plain["results"]]
+    assert "rerank" not in failed["results"][0]["match"]

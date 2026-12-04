@@ -16,6 +16,10 @@ python scripts/load_knowledge_base.py      # data/knowledge_base -> kb_documents
 python scripts/load_knowledge_base.py --export-embeddings   # after rebuilding the corpus
 python scripts/train_intent.py             # after editing data/nlp/intents.csv
 python scripts/eval_retrieval.py           # recall@5 / MRR, text vs vector vs hybrid
+python scripts/eval_retrieval.py --gold data/eval/gold.json --as-served   # + gold_cov / noise of what the model reads
+python scripts/eval_retrieval.py --rerank-sweep --gold data/eval/gold.json # choose RERANK_MIN_SCORE
+python scripts/eval_answers.py --label NAME # real answers to fixed questions (paid calls; by hand only)
+python scripts/eval_answers.py --compare A B
 ```
 
 From the host, the database is on **5433**, not 5432. `test_kb.py` needs the `assistant_kb_test` schema

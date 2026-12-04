@@ -108,6 +108,10 @@ def test_a_knowledge_answer_is_rewritten_searched_streamed_cited_and_made_safe(b
     assert "40 g per acre" not in system and prompts.DOSE_REMOVED in system
     assert "Roman Urdu" in system and "Some results are from India." in system
     assert answer_msgs[-1] == {"role": "user", "content": "aur tele ka kya karun?"}
+    # The earlier answer reaches the answer step without its citation marker (another turn's passage).
+    assert answer_msgs[1:3] == [{"role": "user", "content": "gandum ki bijai kab?"},
+                                {"role": "assistant", "content": "November."}]
+    assert rewrite_msgs[2]["content"] == "November [1]."      # the rewrite keeps the history as sent
 
 
 def test_an_answer_citing_nothing_is_flagged(bare_client, calls):
@@ -513,6 +517,36 @@ def test_urdu_replies_read_the_urdu_text(bare_client, calls):
     assert "گندم کی شرح بیج 50 کلو گرام" in system and "Keep the wheat seed rate" not in system
     assert "p. 6 (translated from Urdu)" not in system and "p. 6 · شرح بیج" in system
     assert done["citations"][0]["translated"] is False
+
+
+def test_a_joined_neighbour_about_spraying_does_not_add_the_safety_line(bare_client, calls):
+    joined = {**SEED, "content": SEED["content"] + "\nسپرے کریں", "own_content": SEED["content"],
+              "expanded_ids": ["pb-pp-wheat:0008"]}
+    calls["hits"] = [joined]
+    respond(calls, "Use 50 kg per acre [1].")
+    done = sse(bare_client.post(KNOWLEDGE, headers=AUTH, json={"question": "wheat seed rate?"}))[-1][1]
+    assert prompts.SAFETY_LINE["en"] not in done["content"]
+    calls["hits"] = [{**joined, "own_content": joined["content"]}]      # its own text mentions spraying
+    done = sse(bare_client.post(KNOWLEDGE, headers=AUTH, json={"question": "wheat seed rate?"}))[-1][1]
+    assert done["content"].endswith(prompts.SAFETY_LINE["en"])
+
+
+def test_prompt_v2_and_roman_urdu_from_urdu_follow_their_flags(bare_client, calls, monkeypatch):
+    calls["hits"] = [SEED]
+    respond(calls, "Beej 50 kilo fi acre rakhen [1].")
+    body = {"question": "gandum ka beej kitna?", "lang": "roman_ur"}
+    done = sse(bare_client.post(KNOWLEDGE, headers=AUTH, json=body))[-1][1]
+    system = calls["llm"][-1][0][0]["content"]
+    assert "How to write" not in system and "گندم کی شرح بیج" not in system      # both off by default
+    assert done["citations"][0]["translated"] is True
+
+    monkeypatch.setenv("ASSISTANT_PROMPT_V2", "1")
+    monkeypatch.setenv("ASSISTANT_ROMAN_FROM_URDU", "1")
+    done = sse(bare_client.post(KNOWLEDGE, headers=AUTH, json=body))[-1][1]
+    system = calls["llm"][-1][0][0]["content"]
+    assert "How to write" in system and "گندم کی شرح بیج 50 کلو گرام" in system
+    assert "Keep the wheat seed rate at 50 kg per acre." in system           # the translation, beside it
+    assert done["citations"][0]["translated"] is False and done["citations"][0]["chunkId"] == "pb-pp-wheat:0007"
 
 
 def test_a_broad_question_gets_a_longer_answer(bare_client, v2, monkeypatch):

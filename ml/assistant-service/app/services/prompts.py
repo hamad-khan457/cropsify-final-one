@@ -22,6 +22,13 @@ import json
 import re
 
 HELPLINE = "0800-17000"
+# The helpline as models write it: gpt-oss uses a non-breaking hyphen (U+2011) and some models a
+# thin space, which an exact match missed - the number check then called it a made-up number.
+HELPLINE_PATTERN = re.compile(r"0800[\s\u00a0\u202f]*[-\u2010-\u2015\u2212]?[\s\u00a0\u202f]*17000")
+
+
+def mentions_helpline(text: str) -> bool:
+    return bool(HELPLINE_PATTERN.search(text or ""))
 
 LANGUAGE_NAME = {
     "en": "English",
@@ -73,14 +80,23 @@ def redact_doses(text: str) -> str:
 TRANSLATED = "translated from Urdu"
 
 
-def passage_text(hit: dict, lang: str) -> tuple[str, bool]:
+ROMAN_REFERENCE = "English translation, for reference"
+
+
+def passage_text(hit: dict, lang: str, *, roman_from_urdu: bool = False) -> tuple[str, bool]:
     """The text of a passage the model reads when replying in `lang`, and whether it is a
     translation. en / roman_ur: the group's English text when it has one (an Urdu
     passage's English twin); ur: its Urdu text when it has one; otherwise the passage's
-    own text. A hit without the twin fields (twins off) is read as it is."""
+    own text. A hit without the twin fields (twins off) is read as it is.
+
+    `roman_from_urdu` (ASSISTANT_ROMAN_FROM_URDU): a Roman Urdu reply reads a Urdu passage
+    in its original words, with the English twin beside it for reference - Roman Urdu is
+    written from the Urdu, keeping the farmers' own terms, rather than from a translation."""
     english, urdu = hit.get("english_text"), hit.get("urdu_text")
     if lang == "ur":
         return (urdu or hit["content"]), False
+    if lang == "roman_ur" and roman_from_urdu and urdu:
+        return (f"{urdu}\n({ROMAN_REFERENCE}: {english})" if english else urdu), False
     if english:
         return english, hit.get("lang") == "ur"
     return hit["content"], False
@@ -102,26 +118,27 @@ def citation_label(hit: dict, *, translated: bool = False) -> str:
     return f"{c['country']} · {c['title']}{edition}{pages}{section}"
 
 
-def model_text(hit: dict, lang: str) -> str:
+def model_text(hit: dict, lang: str, *, roman_from_urdu: bool = False) -> str:
     """The passage text exactly as the model is shown it: chosen by reply language, and
     with every dose removed when the source is not Pakistani."""
-    body, _ = passage_text(hit, lang)
+    body, _ = passage_text(hit, lang, roman_from_urdu=roman_from_urdu)
     return body if hit["citation"]["country"] == "PK" else redact_doses(body)
 
 
-def format_passages(hits: list[dict], lang: str = "en") -> str:
+def format_passages(hits: list[dict], lang: str = "en", *, roman_from_urdu: bool = False) -> str:
     """The passages as the model sees them, numbered from 1, in the reply language's
     text. Non-Pakistani text is redacted here; what is returned is exactly what is sent.
     A broad question's passages carry the topic their sub-search answered."""
     out = []
     for i, hit in enumerate(hits, start=1):
-        _, translated = passage_text(hit, lang)
+        _, translated = passage_text(hit, lang, roman_from_urdu=roman_from_urdu)
         topic = f" (topic: {hit['topic']})" if hit.get("topic") else ""
-        out.append(f"[{i}] ({citation_label(hit, translated=translated)}){topic}\n{model_text(hit, lang).strip()}")
+        body = model_text(hit, lang, roman_from_urdu=roman_from_urdu).strip()
+        out.append(f"[{i}] ({citation_label(hit, translated=translated)}){topic}\n{body}")
     return "\n\n".join(out)
 
 
-def citation_of(hit: dict, n: int, lang: str | None = None) -> dict:
+def citation_of(hit: dict, n: int, lang: str | None = None, *, roman_from_urdu: bool = False) -> dict:
     """The citation snapshot the Node API stores with an answer (its stored shape). Always
     the original passage (`chunkId`) and page; `translated` when the model read its
     English twin (reply language `lang`)."""
@@ -130,7 +147,8 @@ def citation_of(hit: dict, n: int, lang: str | None = None) -> dict:
         "n": n, "chunkId": hit["id"], "document": c["document"], "title": c["title"],
         "publisher": c.get("publisher"), "country": c["country"], "edition": c.get("edition"),
         "pageStart": c.get("page_start"), "pageEnd": c.get("page_end"), "section": c.get("section"),
-        "lang": hit.get("lang"), "translated": bool(lang) and passage_text(hit, lang)[1],
+        "lang": hit.get("lang"),
+        "translated": bool(lang) and passage_text(hit, lang, roman_from_urdu=roman_from_urdu)[1],
     }
 
 
@@ -148,6 +166,33 @@ def normalize_citations(text: str) -> str:
     return _FULLWIDTH_CITATION.sub(lambda m: f"[{m.group(1)}]", text or "")
 
 
+ANSWER_HISTORY_MESSAGES = 4       # the last two exchanges
+ANSWER_HISTORY_CHARS = 600
+_SOURCES_TAIL = re.compile(r"\n\s*(?:Sources|ذرائع|Zaraye)\s*:.*\Z", re.S | re.I)
+
+
+def answer_history(history: list[dict]) -> list[dict]:
+    """The earlier turns as the answer step sees them. The rewrite has already used the
+    history to resolve "and its fertilizer?", so the answer needs only a little of it - and
+    never an earlier answer's citation markers, which point at that turn's passages, not
+    this one's. Assistant turns lose their [n] markers, a "Sources:" tail and the safety
+    line; every turn is cut to ANSWER_HISTORY_CHARS; only the last ANSWER_HISTORY_MESSAGES."""
+    out = []
+    for m in history[-ANSWER_HISTORY_MESSAGES:]:
+        content = m["content"]
+        if m["role"] == "assistant":
+            content = _CITATION.sub("", normalize_citations(content))
+            content = _SOURCES_TAIL.sub("", content)
+            for line in SAFETY_LINE.values():
+                content = content.replace(line, "")
+            content = re.sub(r"[ \t]+([.,;:،۔])", r"\1", content)
+            content = re.sub(r"[ \t]{2,}", " ", content).strip()
+        if len(content) > ANSWER_HISTORY_CHARS:
+            content = content[:ANSWER_HISTORY_CHARS].rsplit(" ", 1)[0] + " …"
+        out.append({"role": m["role"], "content": content})
+    return out
+
+
 def cited_numbers(answer: str, count: int) -> list[int]:
     """The passage numbers an answer cites, in order of first use, within 1..count."""
     seen: list[int] = []
@@ -163,14 +208,59 @@ def cited_numbers(answer: str, count: int) -> list[int]:
 # Prompts
 # ---------------------------------------------------------------------------
 
+# Prompt v2 (ASSISTANT_PROMPT_V2): what a good answer looks like, not only what is forbidden.
+# The shapes are placeholders in angle brackets and hold no number, so the model has nothing
+# to copy into an answer that the number check would then have to take out.
+ANSWER_SHAPE = {
+    "en": ("<the direct answer in one or two sentences: what to do and when, with the key figure> [n]\n"
+           "- **<first step or factor>:** <the quantity, timing or method exactly as the passage gives it> [n]\n"
+           "- **<next step or factor>:** <...> [n]\n"
+           "**Conditions:** <what changes the advice: irrigated or rainfed land, soil, previous crop, "
+           "late sowing, weather> [n]"),
+    "ur": ("<سیدھا جواب، ایک دو جملوں میں: کیا کرنا ہے اور کب، اہم مقدار کے ساتھ> [n]\n"
+           "- **<پہلا قدم>:** <مقدار، وقت یا طریقہ بالکل ویسا جیسا ماخذ میں ہے> [n]\n"
+           "- **<اگلا قدم>:** <...> [n]\n"
+           "**شرائط:** <کس صورت میں مشورہ بدلتا ہے: آبپاش یا بارانی زمین، زمین کی قسم، پچھلی فصل، پچھیتی کاشت، موسم> [n]"),
+    "roman_ur": ("<seedha jawab, ek do jumlon mein: kya karna hai aur kab, aham miqdar ke sath> [n]\n"
+                 "- **<pehla qadam>:** <miqdar, waqt ya tareeqa bilkul waisa jaisa passage mein hai> [n]\n"
+                 "- **<agla qadam>:** <...> [n]\n"
+                 "**Sharait:** <kis soorat mein mashwara badalta hai: aabpash ya barani zameen, zameen ki qism, "
+                 "pichli fasal, pichheti kasht, mausam> [n]"),
+}
+FARMER_WORDS = {
+    "en": "plain English a farmer uses",
+    "ur": "the plain Urdu of the Punjab production plans (کاشت، شرح بیج، کھاد، بوری، آبپاشی، سپرے، برداشت)",
+    "roman_ur": ("the farmer's own Roman Urdu words (kasht, bijai, beej, khad, bori, pani / aabpashi, spray, "
+                 "jari booti, keera, bimari, katai), spelled the way farmers type them; keep English product "
+                 "and variety names as they are"),
+}
+
+
+def _length(is_broad: bool, v2: bool) -> str:
+    if is_broad:
+        return ("The farmer asks for a full guide: go through the passages in the order given, one short "
+                f"section with a heading per topic, up to {500 if v2 else 450} words.")
+    if v2:
+        return ("About 220 words; up to 350 when the farmer asks for a full guide or a step-by-step plan. "
+                "Shorter when the question is simple.")
+    return ("Be short and practical: at most 150 words, numbered steps when there are steps. When the "
+            "farmer asks for a full guide or a step-by-step plan, up to 350 words.")
+
+
 def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagnosis: bool = False,
-                     likely: str | None = None, scan: dict | None = None, is_broad: bool = False) -> str:
-    length = ("The farmer asks for a full guide: go through the passages in the order given, one short "
-              "numbered section per topic, up to 450 words." if is_broad else
-              "Be short and practical: at most 150 words, numbered steps when there are steps. When the "
-              "farmer asks for a full guide or a step-by-step plan, up to 350 words.")
+                     likely: str | None = None, scan: dict | None = None, is_broad: bool = False,
+                     v2: bool = False, roman_from_urdu: bool = False) -> str:
+    """The answer step's system prompt. `v2` (ASSISTANT_PROMPT_V2) adds how to write - the
+    shape of a good answer, synthesis across passages, conditions - and names a source's
+    edition once instead of with every figure; every grounding rule is the same in both."""
+    length = _length(is_broad, v2)
+    edition = ("Name a source with its season or edition (in brackets after the title, for example 2023-24) "
+               "once, where you first use it - not again in every sentence." if v2 else
+               "When you give a variety, a date or a dose, say which source and season or edition it is from "
+               "(the edition is in brackets after the title, for example 2023-24).")
     rules = [
-        "You are the Cropsify farm assistant for farmers in Pakistan.",
+        ("You are the Cropsify farm assistant: an experienced agricultural extension officer in Pakistan "
+         "advising a farmer." if v2 else "You are the Cropsify farm assistant for farmers in Pakistan."),
         f"Reply in {language_name(lang)}. {length}",
         "Answer ONLY from the numbered passages below, and cite each fact with its number, like [2]. "
         "If they do not answer the question, say so plainly and give the agriculture helpline "
@@ -181,12 +271,32 @@ def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagno
         "Copy every quantity, date and dose exactly as the passage writes it, in the passage's units. Never "
         "convert units (bags to kilograms, maunds to kilograms, acres to hectares) unless a passage gives "
         "the conversion, and never add up or work out a number yourself.",
-        "When you give a variety, a date or a dose, say which source and season or edition it is from "
-        "(the edition is in brackets after the title, for example 2023-24).",
+        edition,
         f"Passages marked ({TRANSLATED}) are English translations of the original Urdu page; cite them "
         "like any other passage.",
         "If a passage says NOT VERIFIED, repeat that warning with what it applies to.",
     ]
+    if v2:
+        rules += [
+            "How to write:",
+            "- Start with the direct answer. Then the steps or quantities as a short list, in the order the "
+            "farmer will do them. Then the conditions that change the advice, and any warning.",
+            "- Combine the passages into one answer organised by what the farmer should do. Never go passage "
+            "by passage, and never talk about the passages, sources or search themselves: cite them as [n].",
+            "- Use only the passages that fit the question; leave the others out without remarking on them.",
+            "- Where passages give different figures for different conditions (soil, region, sowing date, "
+            "previous crop), give each figure with its condition instead of picking one.",
+            f"- Where a passage shows {DOSE_REMOVED}, say nothing about it if a PK passage gives the dose; if "
+            f"none does, say once that the local dose should be confirmed with the helpline {HELPLINE}.",
+            f"- Write in {FARMER_WORDS.get(lang, FARMER_WORDS['en'])}: confident and direct, no filler, "
+            "no apologies.",
+            "- The shape of a good answer (placeholders in angle brackets, not facts - never copy them):\n"
+            + ANSWER_SHAPE.get(lang, ANSWER_SHAPE["en"]),
+        ]
+        if roman_from_urdu and lang == "roman_ur":
+            rules.append(f"Urdu passages are given in their original Urdu with an {ROMAN_REFERENCE.lower()}: "
+                         "write your Roman Urdu from the Urdu wording, and use the translation only to check "
+                         "the meaning.")
     if diagnosis:
         rules.append("The farmer describes symptoms. Name the likely causes the passages support, what to "
                      "check to tell them apart, and what to do. Suggest a photo scan from the Scan screen for "
@@ -206,9 +316,12 @@ def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagno
             rules.append("The crop looks healthy: say so, and give the care the passages support (water, "
                          "fertilizer, what to watch for) rather than a treatment. Do not recommend any "
                          "pesticide, fungicide or spray: there is nothing to treat.")
-    if warnings:
+    if warnings and v2:
+        rules.append("Notes from the search, which the app already shows the farmer under your answer: "
+                     f"follow them, and mention one only where it changes your advice. {' '.join(warnings)}")
+    elif warnings:
         rules.append(f"Notes from the search, which you must pass on in your answer: {' '.join(warnings)}")
-    passages = format_passages(hits, lang) if hits else "(none found)"
+    passages = format_passages(hits, lang, roman_from_urdu=roman_from_urdu) if hits else "(none found)"
     return "\n".join(rules) + "\n\n## Passages\n\n" + passages
 
 
@@ -435,7 +548,7 @@ def with_safety(answer: str, lang: str, *, force: bool = False) -> str:
     """The answer, with the safety line when spraying is involved and it is not already there."""
     if not force and not mentions_pesticides(answer):
         return answer
-    if HELPLINE in answer:
+    if mentions_helpline(answer):
         return answer
     return f"{answer.strip()}\n\n{SAFETY_LINE.get(lang, SAFETY_LINE['en'])}"
 

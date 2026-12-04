@@ -4,6 +4,8 @@ Ported with the rules from the Node API's assistant.prompt.test.js.
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from app.services import prompts as p
@@ -202,3 +204,77 @@ def test_groq_style_citations_are_read_as_ordinary_ones():
     text = "Sow 35,000 plants per acre【2】. Kharif: 30,000【5†L31-L34】, see also [1]."
     assert p.normalize_citations(text) == "Sow 35,000 plants per acre[2]. Kharif: 30,000[5], see also [1]."
     assert p.cited_numbers(text, 6) == [2, 5, 1]
+
+
+def test_the_answer_history_drops_old_citations_sources_and_the_safety_line():
+    history = [{"role": "user", "content": f"q{n}"} for n in range(3)] + [
+        {"role": "assistant", "content": "Sow in November [1, 2] and spray at the threshold 【3†L1-L2】.\n\n"
+                                         + p.SAFETY_LINE["en"] + "\n\nSources: [1] Wheat plan, p. 6"},
+        {"role": "user", "content": "x" * 2000}]
+    out = p.answer_history(history)
+    assert len(out) == p.ANSWER_HISTORY_MESSAGES and out[0] == {"role": "user", "content": "q1"}
+    assert out[2] == {"role": "assistant", "content": "Sow in November and spray at the threshold."}
+    assert len(out[3]["content"]) <= p.ANSWER_HISTORY_CHARS + 2 and out[3]["content"].endswith("…")
+
+
+def test_the_answer_history_leaves_user_turns_and_numbers_alone():
+    out = p.answer_history([{"role": "user", "content": "I have 5 acres [1]"},
+                            {"role": "assistant", "content": "Use 2 bags per acre [1]."}])
+    assert out == [{"role": "user", "content": "I have 5 acres [1]"},
+                   {"role": "assistant", "content": "Use 2 bags per acre."}]
+    assert p.answer_history([]) == []
+
+
+def test_roman_urdu_reads_the_urdu_original_with_the_translation_beside_it():
+    twin = _twin_hit()
+    body, translated = p.passage_text(twin, "roman_ur", roman_from_urdu=True)
+    assert body.startswith("50 کلو فی ایکڑ") and "Sow 50 kg per acre." in body and p.ROMAN_REFERENCE in body
+    assert translated is False and p.citation_of(twin, 1, "roman_ur", roman_from_urdu=True)["translated"] is False
+    assert p.passage_text(twin, "en", roman_from_urdu=True) == ("Sow 50 kg per acre.", True)   # only roman_ur
+    assert p.passage_text(twin, "roman_ur") == ("Sow 50 kg per acre.", True)                    # flag off
+    assert p.passage_text({**twin, "english_text": None}, "roman_ur", roman_from_urdu=True) == ("50 کلو فی ایکڑ", False)
+    english = {"content": "Sow early.", "lang": "en", "english_text": "Sow early.", "urdu_text": None}
+    assert p.passage_text(english, "roman_ur", roman_from_urdu=True) == ("Sow early.", False)
+
+
+def test_a_foreign_passage_read_in_urdu_and_english_loses_its_doses_in_both():
+    hit = {**_twin_hit("IN", english="Apply 40 g per acre."), "urdu_text": "40 g فی ایکڑ ڈالیں"}
+    text = p.format_passages([hit], "roman_ur", roman_from_urdu=True)
+    assert "40 g" not in text and text.count(REMOVED) == 2
+
+
+def test_prompt_v2_keeps_every_grounding_rule_and_adds_how_to_write():
+    v1 = p.knowledge_prompt(lang="en", hits=[], warnings=[])
+    v2 = p.knowledge_prompt(lang="en", hits=[], warnings=[], v2=True)
+    for rule in ("Answer ONLY from the numbered passages", "Never answer from general knowledge",
+                 "may only come from passages marked PK", "Never convert units", "NOT VERIFIED",
+                 f"helpline {p.HELPLINE}", f"({p.TRANSLATED})"):
+        assert rule in v1 and rule in v2, rule
+    assert "How to write" in v2 and "Never go passage by passage" in v2 and "About 220 words" in v2
+    assert "once, where you first use it" in v2 and "say which source and season" not in v2
+    assert "How to write" not in v1 and "at most 150 words" in v1           # flag off: unchanged
+    assert "up to 500 words" in p.knowledge_prompt(lang="en", hits=[], warnings=[], v2=True, is_broad=True)
+
+
+def test_prompt_v2_has_no_number_to_copy_in_its_answer_shapes():
+    for lang, shape in p.ANSWER_SHAPE.items():
+        assert not re.search(r"[0-9۰-۹]", shape), lang
+        assert shape in p.knowledge_prompt(lang=lang, hits=[], warnings=[], v2=True)
+
+
+def test_prompt_v2_lets_the_app_show_search_notes_instead_of_repeating_them():
+    v1 = p.knowledge_prompt(lang="en", hits=[], warnings=["Note A."])
+    v2 = p.knowledge_prompt(lang="en", hits=[], warnings=["Note A."], v2=True)
+    assert "must pass on" in v1 and "must pass on" not in v2
+    assert "already shows the farmer" in v2 and "Note A." in v2
+
+
+def test_prompt_v2_for_roman_urdu_from_urdu_says_to_write_from_the_urdu():
+    text = p.knowledge_prompt(lang="roman_ur", hits=[_twin_hit()], warnings=[], v2=True, roman_from_urdu=True)
+    assert "write your Roman Urdu from the Urdu wording" in text and "50 کلو فی ایکڑ" in text
+    assert "kasht, bijai" in text
+
+
+def test_the_safety_line_is_not_added_twice_when_the_helpline_has_another_dash():
+    answer = "Spray at the threshold. Call 0800\u201117000."
+    assert p.with_safety(answer, "en") == answer

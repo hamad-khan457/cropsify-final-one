@@ -31,7 +31,10 @@ def search(req: KbSearchRequest):
         with get_engine().connect() as conn:
             return svc.search(conn, req.query, rewrites=req.rewrites, crops=req.crops, lang=req.lang,
                               doc_types=req.doc_types, countries=req.countries, mode=req.mode,
-                              limit=req.limit)
+                              limit=req.limit,
+                              # Passages as they are: joining neighbours and reranking are for the
+                              # answer pipeline, never for this contract, whatever the flags say.
+                              expand=False, rerank=False)
     except svc.EmptyQuery as exc:
         raise HTTPException(422, str(exc)) from exc
 

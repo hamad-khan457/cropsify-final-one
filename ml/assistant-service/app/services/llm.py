@@ -68,6 +68,18 @@ class Completion:
     model: str | None = None
     usage: dict = field(default_factory=lambda: {"prompt": None, "completion": None})
     latency_ms: int | None = None
+    finish_reason: str | None = None    # "stop", or "length" when max_tokens cut the text off
+
+
+# Reasoning ("thinking") models write their thinking from the same max_tokens as the answer.
+# They get this many tokens more, so the thinking cannot leave the answer cut off mid-sentence
+# (Gemini 3.5 Flash-Lite did, in a third of the answer-quality check). Only a ceiling: tokens
+# not used are not paid for.
+REASONING_ALLOWANCE = 2048
+# OpenRouter models that refused `reasoning: {enabled: false}` ("Reasoning is mandatory for
+# this endpoint"), learnt from the refusal: they are sent low-effort reasoning from then on.
+_REASONING_REQUIRED: set[tuple[str, str]] = set()
+_REASONING_MANDATORY = "reasoning is mandatory"
 
 
 @dataclass(frozen=True)
@@ -267,15 +279,32 @@ def _body(attempt: _Attempt, messages: list[dict], *, max_tokens: int, temperatu
         body["stream_options"] = {"include_usage": True}
     elif attempt.provider == "gemini":
         # Gemini streams no token counts unless asked. No reasoning parameter: reasoning_effort
-        # "none" is an HTTP 400 there.
+        # "none" is an HTTP 400 there. Gemini 3 models think anyway, from max_tokens.
         body["stream_options"] = {"include_usage": True}
+        body["max_tokens"] = max_tokens + REASONING_ALLOWANCE
     elif attempt.provider == "groq":
         if "gpt-oss" in attempt.model and not config.ASSISTANT_REASONING:
             body["reasoning_effort"] = "low"
+    elif (attempt.provider, attempt.model) in _REASONING_REQUIRED:
+        # It must reason: as little as it allows, kept out of the reply, with room for it.
+        body["reasoning"] = {"effort": "low", "exclude": True}
+        body["max_tokens"] = max_tokens + REASONING_ALLOWANCE
     elif not config.ASSISTANT_REASONING:
         # Otherwise a reasoning model can use all of max_tokens thinking and return no text.
         body["reasoning"] = {"enabled": False}
     return body
+
+
+def _reasoning_refused(attempt: _Attempt, err: LlmError) -> bool:
+    """An OpenRouter model that refused to answer without reasoning, not yet known to: it is
+    then remembered (_REASONING_REQUIRED) and asked again at once."""
+    if (attempt.provider != "openrouter" or err.provider_status != 400
+            or _REASONING_MANDATORY not in (err.detail or "").lower()
+            or (attempt.provider, attempt.model) in _REASONING_REQUIRED):
+        return False
+    _REASONING_REQUIRED.add((attempt.provider, attempt.model))
+    log.warning("%s requires reasoning: asking again with low-effort reasoning", attempt.name)
+    return True
 
 
 def _http_client() -> httpx.Client:
@@ -321,6 +350,8 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
                     raise LlmError(f"The assistant's language model failed: {message}", retryable=not streamed,
                                    detail=str(message)[:300], link=attempt.name)
                 choices = event.get("choices") or [{}]
+                if (choices[0] or {}).get("finish_reason"):
+                    out.finish_reason = choices[0]["finish_reason"]
                 piece = ((choices[0] or {}).get("delta") or {}).get("content")
                 if piece:
                     streamed = True
@@ -338,6 +369,9 @@ def _stream_once(attempt: _Attempt, messages: list[dict], *, max_tokens: int, te
     out.model = attempt.name
     out.usage = {"prompt": (usage or {}).get("prompt_tokens"),
                  "completion": (usage or {}).get("completion_tokens")}
+    if out.finish_reason == "length":
+        log.warning("%s stopped at its token limit: the text is cut off (%s completion tokens)",
+                    attempt.name, out.usage["completion"])
     out.latency_ms = round((time.monotonic() - started) * 1000)
 
 
@@ -357,8 +391,14 @@ def stream(messages: list[dict], out: Completion, *, purpose: str = "answer", ma
         raise LlmError(f"The assistant is not configured ({needs}).", status=503, code="LLM_NOT_CONFIGURED")
     for i, attempt in enumerate(chain):
         try:
-            yield from _stream_once(attempt, messages, max_tokens=max_tokens, temperature=temperature,
-                                    as_json=as_json, out=out)
+            try:
+                yield from _stream_once(attempt, messages, max_tokens=max_tokens, temperature=temperature,
+                                        as_json=as_json, out=out)
+            except LlmError as err:
+                if out.text or not _reasoning_refused(attempt, err):
+                    raise
+                yield from _stream_once(attempt, messages, max_tokens=max_tokens, temperature=temperature,
+                                        as_json=as_json, out=out)
         except LlmError as err:
             # Text already shown to the user cannot be retried on another model.
             if not err.retryable or out.text or i == len(chain) - 1:

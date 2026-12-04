@@ -42,13 +42,44 @@ the Node API read. Never a name, CNIC, phone number or email.
 POST /answer/knowledge
   rewrite      the cheap model turns the question (and the last 4 turns) into an English and an Urdu
                search query; a failed rewrite searches the question as asked
-  search       hybrid search in process: full text + e5 vectors + a crop ranking, fused (RRF)
-  prompt       numbered passages, non-Pakistani doses removed, the search's warnings, the reply language
+  search       hybrid search in process: full text + e5 vectors + a crop ranking, fused (RRF);
+               optionally reranked by a cross-encoder and cut at a score, and plan passages joined
+               with their neighbours (see "Answer quality")
+  prompt       numbered passages, non-Pakistani doses removed, the search's warnings, the reply language,
+               the last two turns of history without their old citation markers
   answer       the model, streamed token by token
   rules        citations parsed, uncited flagged, safety line appended (streamed as a last token)
 ```
 
 The rewrite and search run before the stream opens, so a knowledge base that is down is a plain 503.
+
+## Answer quality
+
+Gate 2 answers were mostly right but thin: one passage of a multi-page schedule, unrelated passages
+in the prompt, Roman Urdu written from a machine translation, and a prompt that listed only
+prohibitions. Each fix below is behind its own flag (all off by default) so it can be measured on
+and off; turn on only what the measurements support.
+
+| Flag | What changes | Where |
+|---|---|---|
+| (always) | The answer step gets the last 4 messages, each at most 600 characters, assistant turns without `[n]` markers, "Sources:" tails or the safety line. The rewrite still gets the history as sent. | `prompts.answer_history` |
+| `ASSISTANT_PROMPT_V2` | The prompt says how to write: direct answer, then steps with exact quantities, then the conditions (irrigated/rainfed, soil, previous crop); synthesise across passages; edition named once; about 220 words (500 broad); an answer shape per language with no numbers in it; search notes followed, not recited (the app shows them). Every grounding rule is unchanged. | `prompts.knowledge_prompt(v2=True)` |
+| `ASSISTANT_ROMAN_FROM_URDU` | A Roman Urdu reply reads a Urdu passage in Urdu, with its English twin beside it for reference. | `prompts.passage_text` |
+| `ASSISTANT_USE_EXPAND` | A result from a Pakistani plan or crop guide is joined with the passages just after and before it in the same section (seq ± 1), within 1,800 characters per result and 9,000 in all. Its id and citation stay; its pages widen; `expanded_ids` lists what was joined. | `kb_search.expand_neighbours` |
+| `ASSISTANT_USE_RERANK` | Twin-grouped search fuses `RERANK_POOL` (20) candidates, `BAAI/bge-reranker-v2-m3` scores each against the English query (0-1, our own sigmoid), and those below `RERANK_MIN_SCORE` are cut (never fewer than `RERANK_MIN_KEEP`, 3). A broad question's sub-searches rerank only their own 6. No model, no rerank: the fused order stands. | `kb_rerank`, `kb_search._grouped` |
+| (always) | A broad question's fertilizer, irrigation and pest topics take two passages; at most 10 results. | `kb_search.merge_topic_results` |
+
+The reranking model is baked into the image only with the build argument `KB_RERANK_MODEL`
+(`KB_RERANK_MODEL=BAAI/bge-reranker-v2-m3 docker compose build assistant-service`; about 2 GB of image
+and memory). Changing a chunk's text (for example to repeat a table's header row) is deliberately not
+done here: it changes `content_hash`, and every changed Urdu passage would need a new English twin.
+
+**Measuring.** `scripts/eval_retrieval.py --as-served` searches with the service's own limit and adds
+`gold_cov` (share of the gold passages the model reads, joined neighbours included) and `noise`
+(share read that is neither gold nor from an expected document); `--expand`/`--rerank on|off` override
+the flags and `--rerank-sweep` reports both at each `RERANK_MIN_SCORE`. `scripts/eval_answers.py`
+runs the 32 Gate 2 questions and two follow-ups through the whole pipeline (paid calls; cached per
+question, flags and model chain) and `--compare A B` writes them side by side for grading.
 
 ## The language model (`app/services/llm.py`)
 

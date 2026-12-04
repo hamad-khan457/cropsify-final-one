@@ -236,6 +236,9 @@ services:
     build:
       context: ./ml/assistant-service
       dockerfile: Dockerfile
+      args:
+        # Empty: no reranking model in the image (ASSISTANT_USE_RERANK then keeps the fused order).
+        KB_RERANK_MODEL: ${KB_RERANK_MODEL:-}
     container_name: cropsify_assistant_service
     restart: unless-stopped
     expose:
@@ -266,6 +269,13 @@ services:
       ASSISTANT_USE_DECOMPOSITION: ${ASSISTANT_USE_DECOMPOSITION:-0}
       ASSISTANT_NUMBER_CHECK:    ${ASSISTANT_NUMBER_CHECK:-0}
       ASSISTANT_USE_HYDE:        ${ASSISTANT_USE_HYDE:-0}
+      ASSISTANT_PROMPT_V2:       ${ASSISTANT_PROMPT_V2:-0}
+      ASSISTANT_ROMAN_FROM_URDU: ${ASSISTANT_ROMAN_FROM_URDU:-0}
+      ASSISTANT_USE_EXPAND:      ${ASSISTANT_USE_EXPAND:-0}
+      ASSISTANT_USE_RERANK:      ${ASSISTANT_USE_RERANK:-0}
+      RERANK_POOL:               ${RERANK_POOL:-20}
+      RERANK_MIN_SCORE:          ${RERANK_MIN_SCORE:-}
+      RERANK_MIN_KEEP:           ${RERANK_MIN_KEEP:-3}
       OLLAMA_URL:               http://ollama:11434
       OLLAMA_MODEL:             ${OLLAMA_MODEL:-qwen2.5:7b}
     depends_on:
