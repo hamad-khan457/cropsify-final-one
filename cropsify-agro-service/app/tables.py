@@ -333,6 +333,7 @@ activity_templates = Table(
     Column("water_regime", Text, nullable=False),
     Column("title", Text, nullable=False),
     Column("reference_season_days", Integer, nullable=False),
+    Column("sowing_months", ARRAY(Integer), nullable=True),
     Column("source", Text, nullable=False),
     Column("confidence", Text, nullable=False),
     Column("activities", JSONB, nullable=False),
@@ -343,5 +344,8 @@ activity_templates = Table(
     CheckConstraint("reference_season_days > 0", name="reference_season_days"),
     CheckConstraint("jsonb_typeof(activities) = 'array' AND jsonb_array_length(activities) > 0",
                     name="activities_nonempty"),
+    CheckConstraint("sowing_months IS NULL OR (cardinality(sowing_months) > 0 "
+                    "AND sowing_months <@ ARRAY[1,2,3,4,5,6,7,8,9,10,11,12])",
+                    name="sowing_months"),
     UniqueConstraint("crop_id", "province", "water_regime"),
 )

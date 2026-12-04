@@ -190,9 +190,12 @@ def test_the_import_adds_once_and_retires_the_placeholders(kb):
 
     with kb.connect() as conn:
         rows = district_yield.load_history(conn, ["wheat"], district="Faisalabad", province="Punjab")
-    est = district_yield.estimate(rows["wheat"], "wheat", 2026)
+    est = district_yield.estimate(rows["wheat"], "wheat", 2026)   # no weather: trend_only
     assert est["method"] == "wheat_model"
-    assert est["kg_per_acre"] / 40 == pytest.approx(38.7, abs=0.05)
+    # The 38.7 x 40 kg/acre trend, times the decision file's bias correction when it has one.
+    cal = est["wheat_model"]["calibration"]
+    factor = cal["factors"]["p50"] if cal else 1.0
+    assert est["kg_per_acre"] / 40 == pytest.approx(38.7 * factor, abs=0.05)
 
 
 def test_border_districts_are_in_their_own_provinces():

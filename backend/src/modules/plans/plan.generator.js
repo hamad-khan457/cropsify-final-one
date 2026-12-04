@@ -251,6 +251,17 @@ function generatePlan(recommendation, crop = {},
     ?? (recommendation.water_requirement_mm?.max ?? 400);
 
   const guide = usableTemplate(template) ? template : null;
+  // Another province's guide, lent because this one has none yet: the steps say
+  // whose advice they are, and the plan says why.
+  const borrowedFrom = guide?.fallback_for ? guide.province : null;
+  if (borrowedFrom) {
+    warnings.push({
+      code: 'GUIDE_FROM_OTHER_PROVINCE',
+      message: `There is no ${guide.fallback_for} department guide for this crop yet, so the steps `
+        + `follow ${borrowedFrom} guidance; the sowing and harvest windows are still `
+        + `${guide.fallback_for}'s. Check doses with your local agriculture officer.`,
+    });
+  }
   let count;
   if (guide) {
     count = templateActivities(add, guide, { seasonDays, calendar, areaAcres });
@@ -285,7 +296,7 @@ function generatePlan(recommendation, crop = {},
       // asks for what it asks for.
       schedule: guide ? 'crop_guide' : 'generic',
       template: guide ? { id: guide.id, title: guide.title, source: guide.source,
-                          confidence: guide.confidence } : null,
+                          confidence: guide.confidence, basedOnProvince: borrowedFrom } : null,
     },
   };
 }
@@ -310,7 +321,8 @@ function templateActivities(add, guide, { seasonDays, calendar, areaAcres }) {
       extra.push(`Expected window: ${calendar.harvest_label}.`);
     }
     // A step the guide marks low-confidence says so where the farmer reads it.
-    const caveat = step.confidence === 'low' ? 'General advice, not from the department guide. ' : '';
+    const caveat = (guide.fallback_for ? `Based on ${guide.province} guidance. ` : '')
+      + (step.confidence === 'low' ? 'General advice, not from the department guide. ' : '');
     add(day, {
       activityType: step.activity_type,
       title: step.title,

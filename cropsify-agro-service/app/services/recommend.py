@@ -27,7 +27,7 @@ from sqlalchemy.engine import Connection
 from app.data_loader import Store
 from app.models import FilterRequest
 from app.services import calendar as cal
-from app.services import district_yield, economics, filters, wheat_model, yield_model
+from app.services import district_yield, economics, filters, wheat_model, wheat_weather, yield_model
 from app.services import prices as price_status
 
 MAUND_KG = 40.0
@@ -209,7 +209,10 @@ def run(store: Store, conn: Connection, req, *, today: date | None = None) -> di
         missing: list[str] = []
         harvest_year = req.target_year or cal.harvest_year_for(hit["calendar"], today,
                                                                req.sowing_month)
-        found = (district_yield.estimate(history.get(hit["crop_id"]), hit["crop_id"], harvest_year)
+        weather = (wheat_weather.for_season(province, district, harvest_year)
+                   if hit["crop_id"] == district_yield.WHEAT else None)
+        found = (district_yield.estimate(history.get(hit["crop_id"]), hit["crop_id"], harvest_year,
+                                         weather=weather)
                  or _default_estimate(model, hit["crop_id"], province=province,
                                       district=district, year=harvest_year))
         estimate = (_yield_estimate(found, crop, available_water_mm=req.available_water_mm)

@@ -95,15 +95,37 @@ class Store:
         return out
 
     def activity_template_for(self, crop_id: str, province: str | None,
-                              water_regime: str = "irrigated") -> dict | None:
+                              water_regime: str = "irrigated",
+                              fallback_province: str | None = None,
+                              sowing_months: set[int] | None = None) -> dict | None:
         """The crop's season steps for a province, or None - the caller then uses
-        its generic schedule. Province is matched without regard to case."""
+        its generic schedule. Province is matched without regard to case.
+
+        With `sowing_months` (the months of the plan's sowing window), a guide
+        written for another season is passed over: a spring-maize guide's dates and
+        advice are wrong for autumn maize. A guide with no months of its own fits
+        any season.
+
+        With `fallback_province`, a province with no guide of its own borrows that
+        province's guide for the same crop and water regime. The copy says so in
+        `fallback_for` (the province asked for); `province` stays the guide's own,
+        so nothing claims a Sindh source for Punjab advice."""
         if not province:
             return None
-        wanted = province.strip().casefold()
-        return next((tpl for tpl in self.activity_templates
-                     if tpl["crop_id"] == crop_id and tpl["province"].casefold() == wanted
-                     and tpl["water_regime"] == water_regime), None)
+
+        def find(name: str) -> dict | None:
+            wanted = name.strip().casefold()
+            return next((tpl for tpl in self.activity_templates
+                         if tpl["crop_id"] == crop_id and tpl["province"].casefold() == wanted
+                         and tpl["water_regime"] == water_regime
+                         and (not sowing_months or not tpl.get("sowing_months")
+                              or sowing_months & set(tpl["sowing_months"]))), None)
+
+        own = find(province)
+        if own is not None or not fallback_province:
+            return own
+        borrowed = find(fallback_province)
+        return {**borrowed, "fallback_for": province.strip()} if borrowed else None
 
     def suitability_for_zone(self, zone_id: str) -> list[dict]:
         return self._suitability_by_zone.get(zone_id, [])
@@ -330,7 +352,8 @@ def _load(conn: Connection) -> Store:
     # Like the rules: a retired crop's template stays stored but is not served.
     activity_templates = [
         {k: r[k] for k in ("id", "crop_id", "province", "water_regime", "title",
-                           "reference_season_days", "source", "confidence", "activities")}
+                           "reference_season_days", "sowing_months", "source", "confidence",
+                           "activities")}
         for r in rows(select(t.activity_templates).order_by(t.activity_templates.c.id))
         if r["crop_id"] in crops]
 

@@ -303,6 +303,19 @@ describe('the generator — following a crop guide', () => {
     expect(rust.details).toMatch(/^General advice, not from the department guide\./);
   });
 
+  it('says so on every step when the guide is lent from another province', () => {
+    const lent = { ...GUIDE, fallback_for: 'Sindh' };
+    const p = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { template: lent, today });
+    expect(p.generatedFrom.schedule).toBe('crop_guide');
+    expect(p.generatedFrom.template).toMatchObject({ basedOnProvince: 'Punjab' });
+    expect(p.activities.every((a) => a.details.startsWith('Based on Punjab guidance. '))).toBe(true);
+    expect(p.warnings.map((w) => w.code)).toContain('GUIDE_FROM_OTHER_PROVINCE');
+    // A province's own guide carries neither.
+    const own = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { template: GUIDE, today });
+    expect(own.generatedFrom.template.basedOnProvince).toBeNull();
+    expect(own.warnings.map((w) => w.code)).not.toContain('GUIDE_FROM_OTHER_PROVINCE');
+  });
+
   it('ignores a template with no steps and keeps the generic schedule', () => {
     for (const template of [null, WHEAT_CROP, { ...GUIDE, activities: [] }]) {
       const p = generatePlan(WHEAT_RECOMMENDATION, WHEAT_CROP, { template, today });

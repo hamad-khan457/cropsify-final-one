@@ -330,16 +330,27 @@ def test_district_yields_are_live_and_wheat_switches_to_the_model(client, kb):
         wheat = by_crop(body)["wheat"]
         est = wheat["yield_estimate"]
         assert (est["basis"], est["method"]) == ("district", "wheat_model")
-        assert est["wheat_model"]["mode"] == "trend_only" and est["wheat_model"]["ratio"] == 1.0
-        # A perfect 50 kg/acre/year line: 2026 lands on 1700.
-        assert est["kg_per_acre"] == pytest.approx(1700, abs=0.1)
+        run = est["wheat_model"]
+        # A perfect 50 kg/acre/year line: the 2026 trend lands on 1700.
+        assert run["trend_kg_per_acre"] == pytest.approx(1700, abs=0.1)
         assert est["p10_kg_per_acre"] < est["kg_per_acre"] < est["p90_kg_per_acre"]
         assert body["pipeline"]["wheat_model"]["loaded"] is True
-        # trend_only: the LightGBM ratio is not applied, so it is not called model output.
-        assert est["method_label"].startswith("district trend")
+        if run["mode"] == "weather_scenarios":
+            # Okara has AgERA5 weather and the decision file enables the model: trend x ratio.
+            assert run["scenarios"] >= 5 and run["calibration"] is None
+            # P50 is the median over every scenario plus the model's error, so it sits near,
+            # not exactly on, trend x median ratio.
+            assert est["kg_per_acre"] == pytest.approx(1700 * run["ratio"], rel=0.05)
+            assert est["method_label"].startswith("wheat model")
+        else:
+            # trend_only: the ratio is not applied, so it is not called model output; the
+            # trend carries the decision file's bias correction.
+            assert run["ratio"] == 1.0 and est["method_label"].startswith("district trend")
+            factor = run["calibration"]["factors"]["p50"] if run["calibration"] else 1.0
+            assert est["kg_per_acre"] == pytest.approx(1700 * factor, abs=0.1)
 
         parcel = wheat["economics"]["parcel"]
-        assert parcel["production_40kg"] == pytest.approx(1700 / 40 * 10, abs=0.1)
+        assert parcel["production_40kg"] == pytest.approx(est["kg_per_acre"] / 40 * 10, abs=0.1)
         low, high = parcel["gross_revenue_range_pkr"]["p10"], parcel["gross_revenue_range_pkr"]["p90"]
         assert low < parcel["gross_revenue_pkr"] < high
     finally:

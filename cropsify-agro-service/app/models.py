@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 from enum import Enum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -247,9 +247,17 @@ class ActivityTemplate(BaseModel):
     water_regime: Literal["irrigated", "rainfed"]
     title: str
     reference_season_days: int = Field(gt=0)
+    sowing_months: list[Annotated[int, Field(ge=1, le=12)]] | None = Field(
+        default=None,
+        description="The months the guide's sowing step was written for. A plan sowing in "
+                    "none of them is not given the guide.")
     source: str
     confidence: Literal["high", "medium", "low"]
     activities: list[TemplateActivity]
+    fallback_for: str | None = Field(
+        default=None,
+        description="Set when this is another province's guide lent to a province with none of "
+                    "its own: the province that was asked for. `province` is the guide's own.")
 
 
 # --------------------------------------------------------------------------- #

@@ -128,13 +128,18 @@ def _wheat(history: Mapping, harvest_year: int, weather: Mapping | None) -> dict
                 "accuracy may not hold as well here")
         range_basis = "P10-P90 from the trend's bias-corrected Pakistani backtest"
     elif result["mode"] == "trend_only":
-        notes.append("no Pakistani weather history yet, so the weather ratio is 1.0 (a normal "
-                     "season); the P10-P90 range is the model's tested error (it held the real "
-                     "yield 81% of the time)")
+        notes.append("no Pakistani weather for this district, so the weather ratio is 1.0 (a normal "
+                     "season); the P10-P90 range is the model's tested error")
         range_basis = "P10-P90 from the model's tested error"
     else:
+        weather = weather or {}
+        seasons = weather.get("season_years") or []
+        span = f" ({seasons[0]}-{seasons[-1]})" if seasons else ""
         notes.append(f"weather ratio {result['ratio']:.2f}, the median over "
-                     f"{result['scenarios']} past seasons' weather")
+                     f"{result['scenarios']} past seasons' weather{span} (AgERA5)")
+        if weather.get("pre_source") == "climatology":
+            notes.append("this season's pre-sowing weather is not in the weather file yet, so the "
+                         "district's typical pre-sowing weather stands in")
         range_basis = "P10-P90 from the model's tested error"
     return {
         "method": "wheat_model", "basis": "district",

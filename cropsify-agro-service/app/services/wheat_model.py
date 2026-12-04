@@ -10,10 +10,11 @@
          is like 2015, 2016, ..." - and every answer kept).
   range  the model's own out-of-fold error, the 1st..99th percentiles of
          (actual - predicted) ratio from grouped cross-validation, applied around the
-         prediction. P10..P90 held the real yield 81% of the time in testing.
+         prediction.
 
-Trained on CY-Bench (27 countries, 2001-2024); artifacts/wheat/ holds the booster
-and its metadata exactly as the training notebook wrote them.
+Trained on CY-Bench (27 countries, 2001-2024; Pakistan not among them) by the 80-10-10
+notebook (base model on 80% of regions, fine-tuned on 10%, tested on the other 10%);
+artifacts/wheat/ holds the booster and its metadata exactly as that notebook wrote them.
 
 pk_weather_decision.json, beside them, is the Pakistani backtest's verdict (AgERA5
 weather for every district, scored on Punjab district-years). `enable_model` says

@@ -167,20 +167,21 @@ For each shortlisted crop, `district_yield.estimate` picks:
 - **Wheat with ≥ 5 district harvests** (every Punjab district) → **the wheat model**
   (`app/services/wheat_model.py`, artifacts in `artifacts/wheat/`). *Trend* = a straight line through
   the district's last ≤ 10 harvests, projected to the harvest year and held to 0.8 × min … 1.2 × max.
-  *Ratio* = a LightGBM regressor (CY-Bench, 27 countries, 2001–2024) predicting yield ÷ trend from the
-  60 days of weather before sowing, soil, latitude and — run once per past season — the in-season
-  weather. **`artifacts/wheat/pk_weather_decision.json` keeps it in `trend_only`**: a backtest with
-  AgERA5 weather on 111 Punjab district-years found the weather model no better than the trend, so
-  the file says `"enable_model": false` and the ratio is 1.0. The same backtest found the trend
-  reading low every year, so its `trend_calibration` sets P10/P50/P90 = trend × `p10_factor` /
-  `p50_factor` / `p90_factor` (read from the file, never from code — it is regenerated every year).
-  The response carries the calibration's `years_used`, `forward_only_error` and
-  `forward_only_coverage`. The correction was tested one year ahead; a note says so when the harvest
-  is further than that past the last official one. Faisalabad, 2027 harvest (data to 2025): trend
-  39.5, P10/P50/P90 37.7 / 42.4 / 48.5 × 40 kg/acre. Without the file (logged as a warning at
-  start-up) the old behaviour returns: P50 = trend, P10/P90 = trend × (1 + the model's 10th/90th
-  residual percentile). `GET /health` reports the model version, `enable_model` and whether the
-  calibration loaded.
+  *Ratio* = a LightGBM regressor (CY-Bench, 27 countries, 2001–2024, Pakistan not among them; the
+  80-10-10 notebook, 2,353 trees) predicting yield ÷ trend from the 60 days of weather before sowing,
+  soil, latitude and — run once per past season — the in-season weather.
+  **The weather model is on** (`"enable_model": true` in `artifacts/wheat/pk_weather_decision.json`).
+  The weather is `artifacts/wheat/pk_weather_features.csv` (`app/services/wheat_weather.py`): the AgERA5
+  notebook's `pk_weather_features.parquet` saved as CSV. For harvest year T the pre-sowing features come
+  from T's row (or the district's median when that row is missing — a note says so) and every complete
+  season before T is one scenario; at least 5 are needed. A district without weather, or with the file
+  missing, falls back to `trend_only`: P10/P50/P90 = trend × the decision file's `trend_calibration`
+  factors (read from the file, never from code — it is regenerated every year), with the calibration's
+  `years_used`, `forward_only_error` and `forward_only_coverage` in the response. Faisalabad, 2027
+  harvest (data to 2025), trend only: trend 39.5, P10/P50/P90 37.7 / 42.4 / 48.5 × 40 kg/acre. Without
+  the decision file (logged as a warning at start-up): P50 = trend, P10/P90 = trend × (1 + the model's
+  10th/90th residual percentile). `GET /health` reports the model version, `enable_model` and whether
+  the calibration loaded.
 - **Anything else** → the average of the latest 4 harvests at the finest level that has them: the
   district (≥ 2 harvests), then the province, then Pakistan. The range is the lowest and highest of
   those harvests.
@@ -245,7 +246,7 @@ Also `GET /api/v1/admin/calendar` (current calendar rows, flat, with ids), `GET 
 | `GET`  | `/api/v1/crops` | Crop reference data; `?season=`, `?category=`, `?max_duration_days=` |
 | `GET`  | `/api/v1/crops/{crop_id}` | One crop — FAO stages, Kc, rooting depth, water need, tolerances |
 | `GET`  | `/api/v1/crops/{crop_id}/cycle?sowing_date=` | FAO stages projected onto real dates |
-| `GET`  | `/api/v1/crops/{crop_id}/activities?province=&water_regime=` | The crop's season steps from provincial guidance (`data/activity_templates.json`); 404 when none is transcribed, and the plan uses its generic schedule |
+| `GET`  | `/api/v1/crops/{crop_id}/activities?province=&water_regime=&fallback=&sowing_from=&sowing_to=` | The crop's season steps from provincial guidance (`data/activity_templates.json`; sources in `docs/activity-templates-sources.md`); 404 when none is transcribed, and the plan uses its generic schedule. `fallback=true` lends the Punjab guide for the same crop to a province with none, marked `fallback_for`. `sowing_from`/`sowing_to` (months, may wrap past December) pass over a guide whose `sowing_months` miss the window, so a spring guide never reaches an autumn crop |
 | `GET`  | `/api/v1/calendar` | Calendar entries; `?province=`, `?crop_id=`, `?season=` |
 | `GET`  | `/api/v1/calendar/month/{month}` | What to sow (or harvest) this month; `?province=`, `?phase=` |
 | `POST` | `/api/v1/recommend` | **The pipeline.** Parcel in, ranked and costed crops out (`RECOMMEND_SERVICE_TOKEN`) |

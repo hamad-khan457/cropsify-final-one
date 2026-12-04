@@ -41,7 +41,7 @@ def test_the_artifacts_load_and_describe_the_booster():
     status = wheat_model.status()
     assert status["loaded"] and status["version"].startswith("wheat-trend-ratio-lgbm@")
     assert status["decision_file"] and status["trend_calibrated"]
-    assert (status["enable_model"], status["mode"]) == (False, "trend_only")
+    assert (status["enable_model"], status["mode"]) == (True, "weather_scenarios")
 
 
 def test_faisalabad_2027_is_the_bias_corrected_trend():
@@ -77,7 +77,7 @@ def test_enable_model_false_ignores_supplied_weather_and_true_uses_it(decision):
     weather = {"pre": {f: 0.0 for f in meta["pre_features"]} | {"abs_lat": 31.4, "season_len": 160},
                "seasons": [{f: float(i) for f in meta["inseason_features"]} for i in range(3)]}
     content = shipped_decision()
-    decision(content)
+    decision(content | {"enable_model": False})
     off = wheat_model.predict(FAISALABAD, 2027, weather=weather)
     assert off["mode"] == "trend_only" and off["scenarios"] == 0 and off["calibration"]
 
@@ -103,11 +103,11 @@ def test_without_a_usable_decision_file_the_old_range_is_kept(decision, caplog, 
     assert "falls back to the uncorrected trend" in caplog.text
     assert result["calibration"] is None and result["mode"] == "trend_only"
     assert not wheat_model.status()["trend_calibrated"]
-    # The figures published before the Pakistani backtest.
+    # The trend with the current model's global residual range (its 10th/90th percentile).
     assert result["slope_per_year"] == pytest.approx(0.077, abs=0.001)
     assert result["p50"] == pytest.approx(3.83, abs=0.005)
-    assert result["p10"] == pytest.approx(2.69, abs=0.005)
-    assert result["p90"] == pytest.approx(5.02, abs=0.005)
+    assert result["p10"] == pytest.approx(2.99, abs=0.005)
+    assert result["p90"] == pytest.approx(4.68, abs=0.005)
     # 40 kg units per acre, and a 10-acre parcel
     assert result["p50"] * T_HA_TO_40KG_PER_ACRE == pytest.approx(38.7, abs=0.05)
     assert result["p50"] * T_HA_TO_40KG_PER_ACRE * 10 == pytest.approx(387, abs=0.5)

@@ -33,8 +33,8 @@ class _OtpScreenState extends State<OtpScreen> {
   final codes = List.filled(6, '');
   final controllers = List.generate(6, (_) => TextEditingController());
   final nodes = List.generate(6, (_) => FocusNode());
-  /// Mirrors OTP_EXPIRES_MINUTES on the server (2 minutes).
-  static const _window = 120;
+  /// Mirrors OTP_EXPIRES_MINUTES on the server (3 minutes, SRS FR1.12).
+  static const _window = 180;
 
   /// Total codes a user may receive per window: the automatic one at sign-up
   /// plus OTP_MAX_RESEND_ATTEMPTS on the server.

@@ -160,15 +160,95 @@ def test_activity_template_is_absent_not_invented(client):
     assert client.get(f"{API}/crops/quinoa/activities", params={"province": "Punjab"}).status_code == 404
 
 
+def test_activity_template_fallback_is_opt_in_and_labelled(client):
+    url = f"{API}/crops/cotton/activities"
+    # Without the flag a province with no guide stays a 404.
+    assert client.get(url, params={"province": "Balochistan"}).status_code == 404
+    r = client.get(url, params={"province": "Balochistan", "fallback": "true"})
+    assert r.status_code == 200
+    body = r.json()
+    # The Punjab guide, still saying it is Punjab's, marked as lent.
+    assert (body["id"], body["province"], body["fallback_for"]) == (
+        "cotton-punjab-irrigated", "Punjab", "Balochistan")
+    # A province's own guide wins over the fallback, and is not marked.
+    own = client.get(f"{API}/crops/sugarcane/activities",
+                     params={"province": "Sindh", "fallback": "true"}).json()
+    assert (own["id"], own["fallback_for"]) == ("sugarcane-sindh-irrigated", None)
+    # No Punjab guide for the crop: nothing to lend.
+    assert client.get(f"{API}/crops/rice_coarse/activities",
+                      params={"province": "Balochistan", "fallback": "true"}).status_code == 404
+
+
+def test_activity_template_is_only_given_to_its_own_season(client):
+    url = f"{API}/crops/maize/activities"
+    # The Punjab maize guide is for spring sowing (January-February).
+    spring = client.get(url, params={"province": "Punjab", "sowing_from": 1, "sowing_to": 2})
+    assert spring.status_code == 200 and spring.json()["sowing_months"] == [1, 2]
+    # Autumn maize (July-August) gets no guide rather than spring's dates and advice.
+    assert client.get(url, params={"province": "Punjab", "sowing_from": 7,
+                                   "sowing_to": 8}).status_code == 404
+    # Nor does a province borrowing it for an autumn crop.
+    assert client.get(url, params={"province": "Sindh", "fallback": "true",
+                                   "sowing_from": 7, "sowing_to": 8}).status_code == 404
+    # A window wrapping past December still finds the wheat guide (Oct-Dec).
+    assert client.get(f"{API}/crops/wheat/activities",
+                      params={"province": "Punjab", "sowing_from": 12, "sowing_to": 1}).status_code == 200
+    # Without a window the season is not checked.
+    assert client.get(url, params={"province": "Punjab"}).status_code == 200
+
+
+# Guides for a season the crop calendar does not have yet, so they are never
+# served. Shrink-only: add the calendar entry (through the admin calendar API)
+# and remove the line.
+KNOWN_UNSERVED_TEMPLATES = {
+    "mungbean-punjab-irrigated": "spring moong (March); the calendar has only kharif moong",
+    "sugarcane-khyber-pakhtunkhwa-irrigated": "September planting; the calendar has only spring planting",
+}
+
+
 def test_activity_template_file_matches_the_contract():
     import json
     from pathlib import Path
 
     from app.models import ActivityTemplate
-    doc = json.loads((Path(__file__).resolve().parents[1] / "data" / "activity_templates.json")
-                     .read_text(encoding="utf-8"))
+    root = Path(__file__).resolve().parents[1] / "data"
+    doc = json.loads((root / "activity_templates.json").read_text(encoding="utf-8"))
+    crops = {c["id"]: c for c in json.loads((root / "crops.json").read_text(encoding="utf-8"))["crops"]}
+    entries = json.loads((root / "crop_calendar.json").read_text(encoding="utf-8"))["entries"]
+    calendar = {(e["crop_id"], e["province"]) for e in entries}
+
+    def window(e):
+        first, last = e["sowing"]["start"]["month"], e["sowing"]["end"]["month"]
+        return {(first - 1 + i) % 12 + 1 for i in range((last - first) % 12 + 1)}
+    step_keys = set(ActivityTemplate.model_fields["activities"].annotation.__args__[0].model_fields)
+    ids = [tpl["id"] for tpl in doc["templates"]]
+    assert len(ids) == len(set(ids)), "duplicate template ids"
     for tpl in doc["templates"]:
         ActivityTemplate(**tpl)   # raises on a bad field
+        tid, acts = tpl["id"], tpl["activities"]
+        slug = tpl["province"].casefold().replace(" ", "-")
+        assert tid == f"{tpl['crop_id']}-{slug}-{tpl['water_regime']}", tid
+        assert "fallback_for" not in tpl, f"{tid}: fallback_for is set by the service, not the file"
+        # A crop the service knows, in a province whose calendar grows it.
+        assert (tpl["crop_id"], tpl["province"]) in calendar, tid
+        # Which season it was written for, and that season is one its own
+        # province actually sows in - otherwise it would never be served there.
+        assert tpl.get("sowing_months"), f"{tid}: no sowing_months"
+        assert tid in KNOWN_UNSERVED_TEMPLATES or any(set(tpl["sowing_months"]) & window(e) for e in entries
+                   if (e["crop_id"], e["province"]) == (tpl["crop_id"], tpl["province"])), tid
+        ref = tpl["reference_season_days"]
+        assert ref == crops[tpl["crop_id"]]["total_growing_period_days"]["typical"], tid
+        assert all(set(a) <= step_keys for a in acts), f"{tid}: unknown step key"
+        assert all(a["source"].strip() and a["details"].strip() for a in acts), tid
+        # Sowing first at day 0, harvest last at the season's end, in date order.
+        # The plan generator caps every step at the season length, so a step
+        # past it would land on the harvest day.
+        assert (acts[0]["activity_type"], acts[0]["day"]) == ("sowing", 0), tid
+        assert [a["activity_type"] for a in acts].count("sowing") == 1, tid
+        assert (acts[-1]["activity_type"], acts[-1]["day"]) == ("harvest", ref), tid
+        assert [a["day"] for a in acts] == sorted(a["day"] for a in acts), tid
+        assert any(a["activity_type"] == "pest_control" for a in acts), tid
+    assert set(KNOWN_UNSERVED_TEMPLATES) <= set(ids), "a known-unserved guide is gone: drop its line"
 
 
 def test_resolve_by_district(client):

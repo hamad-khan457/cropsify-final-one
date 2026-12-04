@@ -1,5 +1,5 @@
 const repo = require('./plan.repository');
-const { generatePlan } = require('./plan.generator');
+const { generatePlan, normaliseCalendar } = require('./plan.generator');
 const { query } = require('../../config/database');
 const { assertParcelAccess, accessibleParcelIds, managersOfParcel } = require('../parcels/parcel.access');
 const notifications = require('../notifications/notification.service');
@@ -55,16 +55,26 @@ async function fetchCropDetail(cropId) {
 /**
  * The crop's own season steps for this province (agro service), or null.
  *
- * Null is the normal answer for most crops — no guide transcribed yet (the service
- * says 404) — and the generator then uses its generic schedule. Best effort like
+ * Null is the normal answer for many crops — no guide transcribed yet (the service
+ * says 404) — and the generator then uses its generic schedule. A province with no
+ * guide of its own is lent the Punjab one for the same crop (`fallback`), marked
+ * `fallback_for`, which the generator labels on every step. The sowing window goes
+ * along so a guide written for the crop's other season (spring maize for an
+ * autumn crop) is not used. Best effort like
  * fetchCropDetail: a slow or failed service costs the crop-specific steps, never
  * the plan. A 404 does not count against the circuit breaker.
  */
-async function fetchActivityTemplate(cropId, province, waterRegime) {
+async function fetchActivityTemplate(cropId, province, waterRegime, calendar) {
   if (!province) return null;
+  const window = normaliseCalendar(calendar);
+  const months = window?.sowing_start_month ? {
+    sowing_from: String(window.sowing_start_month),
+    sowing_to: String(window.sowing_end_month || window.sowing_start_month),
+  } : {};
   try {
     const { data } = await agroRequest('GET', `/crops/${encodeURIComponent(cropId)}/activities`,
-      { token: recommendToken(), query: { province, water_regime: waterRegime } });
+      { token: recommendToken(),
+        query: { province, water_regime: waterRegime, fallback: 'true', ...months } });
     return data || null;
   } catch (err) {
     if (err.statusCode !== 404) {
@@ -151,7 +161,7 @@ async function createFromRecommendation({ recommendation, cropId, userId, parcel
     const province = choice.calendar?.province || recommendation.result?.resolution?.province || null;
     const [crop, template] = await Promise.all([
       fetchCropDetail(cropId),
-      fetchActivityTemplate(cropId, province, waterRegimeOf(parcel)),
+      fetchActivityTemplate(cropId, province, waterRegimeOf(parcel), choice.calendar),
     ]);
     const generated = generatePlan(choice, crop, {
       template,

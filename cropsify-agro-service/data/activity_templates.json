@@ -1,8 +1,8 @@
 {
   "meta": {
     "dataset": "activity_templates",
-    "version": "1.0.0",
-    "description": "Crop-specific season activities (what to do, when, how much) for the seasonal plan, transcribed from provincial production-technology guidance. A crop and province with no template here gets the generic schedule in backend/src/modules/plans/plan.generator.js.",
+    "version": "1.2.0",
+    "description": "Crop-specific season activities (what to do, when, how much) for the seasonal plan, transcribed from provincial production-technology guidance. Every template and step names its own source; the full source list, conflicts and gaps are in docs/activity-templates-sources.md. A crop and province with no template here gets the generic schedule in backend/src/modules/plans/plan.generator.js.",
     "day_convention": "`day` counts from sowing. anchor 'sowing': the day is used as written (crown-root irrigation is 20-25 days after sowing however long the season runs). anchor 'season': the day is scaled by plan season length / reference_season_days, for stages that move with the crop's duration.",
     "primary_sources": [
       "Punjab Agriculture Department - Wheat Production Plan 2025-26 (agripunjab.gov.pk), as quoted by Pakistan Era (pakera.pk, updated 1 Nov 2026): sowing windows, seed rates, seed treatment, fertiliser totals by soil fertility",
@@ -18,8 +18,10 @@
     "caveats": [
       "The department's own pages could not be read directly (expired certificate); its figures are taken from a press article that quotes the 2025-26 plan. Replace with the plan's own text when it can be read.",
       "Doses are for average irrigated soil; the weak- and fertile-soil figures are given in the text. A soil test overrides them.",
-      "Irrigated wheat only. Barani (rainfed) wheat has different doses and no irrigation schedule and still gets the generic plan."
-    ]
+      "Irrigated wheat only. Barani (rainfed) wheat has different doses and no irrigation schedule and still gets the generic plan.",
+      "Templates added in version 1.1.0 (Dec 2026): 11 Punjab, 2 Sindh and 2 Khyber Pakhtunkhwa guides researched from department press releases, research-institute pages and Pakistani press. Most department production plans are scanned Urdu PDFs that could not be read, so most steps are 'medium', not 'high'."
+    ],
+    "sowing_months": "The months the guide's sowing step was written for. A plan whose calendar sowing window shares none of them does not get the guide (its dates and seasonal advice would be for the other season) and keeps the generic schedule instead."
   },
   "templates": [
     {
@@ -29,6 +31,11 @@
       "water_regime": "irrigated",
       "title": "Irrigated wheat - Punjab",
       "reference_season_days": 150,
+      "sowing_months": [
+        10,
+        11,
+        12
+      ],
       "source": "Punjab Agriculture Department Wheat Production Plan 2025-26, with Pakistani extension sources",
       "confidence": "medium",
       "activities": [
@@ -140,6 +147,1973 @@
           "title": "Harvest wheat",
           "details": "Harvest when the grain is hard and its moisture is about 16-17%. Dry it to 9-10% before storage.",
           "source": "Dawn (2004)",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "berseem-punjab-irrigated",
+      "crop_id": "berseem",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated berseem (fodder) - Punjab",
+      "reference_season_days": 60,
+      "sowing_months": [
+        9,
+        10,
+        11
+      ],
+      "source": "Dawn, 'Berseem: a good winter fodder' (2008); Punjab Agriculture Department canola intercropping advice (2021)",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Broadcast berseem into standing water (8 kg seed per acre)",
+          "details": "Sow from the last week of September to the first week of October (late varieties up to mid-November). Clean the seed of kasni by dipping it in a 10% common-salt solution and skimming off the floating seed. Inoculate with Rhizobium culture (one packet per acre) on land coming out of rice that has not had berseem for three years. Treat seed with a fungicide against root rot, then broadcast 8 kg per acre evenly into standing water. Canola can be mixed in.",
+          "source": "Dawn (Sept 2008); Punjab Agriculture Department via UrduPoint (Oct 2021) for canola intercrop",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "1 bag DAP per acre at sowing",
+          "details": "Apply one bag of DAP per acre at sowing to meet the crop's phosphorus need; berseem fixes most of its own nitrogen.",
+          "source": "Dawn (Sept 2008)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 5,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "1st irrigation 3-10 days after sowing",
+          "details": "Give the first irrigation 3-5 days after sowing on light soils, or 7-10 days on heavy soils.",
+          "source": "Dawn (Sept 2008)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 25,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Winter irrigation every 15-20 days",
+          "details": "Until the end of February irrigate every 15-20 days, depending on the weather. From March until the last cut irrigate every 10-12 days, depending on the weather.",
+          "source": "Dawn (Sept 2008)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 40,
+          "anchor": "sowing",
+          "stage": "mid_season",
+          "title": "Check for armyworm and root rot",
+          "details": "Look for armyworm feeding and for wilting plants with rotted roots. If armyworm is found, use a currently registered insecticide on the local agriculture officer's advice, at the dose on the label (the older recommendation of heptachlor is no longer usable: it is a banned persistent pesticide).",
+          "source": "Dawn (Sept 2008); product advice general",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 60,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "1st cutting, then about every 30 days",
+          "details": "Take the first cut 45-60 days after sowing. Cut again about every 30 days (usually 4-5 cuts in all) and irrigate after each cut; surplus fodder can be made into hay or silage. Take the last fodder cut no later than 15 March. To produce seed, leave the crop after that cut; seed matures around the third week of April.",
+          "source": "Dawn (Sept 2008)",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "chickpea-punjab-irrigated",
+      "crop_id": "chickpea",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated chickpea (gram) - Punjab",
+      "reference_season_days": 140,
+      "sowing_months": [
+        9,
+        10,
+        11
+      ],
+      "source": "Punjab Agriculture Department advisories (APP, Express Tribune 2022-26; Urdu press release Jan 2025); Directorate General Pest Warning Punjab gram reports (2020-26); University of Sargodha pulses production technology notes",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow gram in lines (about 30-35 kg desi seed per acre)",
+          "details": "Sowing windows: Attock, Chakwal and north Punjab 25 Sept-15 Oct; Bhakkar, Jhang, Khushab, Mianwali, Layyah 1-30 Oct (finish Thal by 31 Oct); Gujrat, Jhelum, Rawalpindi, Narowal 15 Oct-10 Nov; Faisalabad, Sahiwal, Multan, Bahawalpur and central Punjab 15 Oct-15 Nov. Use about 30-35 kg desi seed per acre (more for large-seeded kabuli, and more if germination is under 90%), in rows about 30 cm apart. Treat seed with a fungicide (e.g. benomyl 2 g per kg) against wilt.",
+          "source": "Punjab Agriculture Department via APP/Express Tribune (2022) and Daily Times (Thal deadline); University of Sargodha pulses production technology notes",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: about 1 bag DAP per acre",
+          "details": "Gram needs little nitrogen. A Pakistani university recommendation of 20-30 kg N and 40-60 kg phosphorus per hectare works out to roughly 1 bag of DAP per acre drilled at sowing; add potash only on potash-poor soils.",
+          "source": "University of Sargodha pulses production technology notes (per-hectare figures converted to bags per acre)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 1,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Optional pre-emergence herbicide",
+          "details": "Where weeds are a problem and the soil is moist, a pre-emergence pendimethalin herbicide can be applied right after sowing, at the dose on the label. In rainfed and sandy areas use herbicides only when soil moisture is adequate.",
+          "source": "University of Sargodha pulses production technology notes; Punjab Agriculture Department via APP (Jan 2025)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 35,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "1st hoeing 30-40 days after germination",
+          "details": "Remove weeds (onion weed, bathu, kandar, lehli and others) by hoeing 30-40 days after germination; rotary hoeing works well on sandy soils.",
+          "source": "Punjab Agriculture Department via APP (Jan 2025); Punjab Agriculture Department Urdu press release (30 Jan 2025)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 50,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Check for wilt, blight and termites",
+          "details": "Look for wilting or blighted plants and termite damage. Uproot and burn diseased plants to stop the spread, and irrigate to suppress termites where water is available.",
+          "source": "Directorate General Pest Warning and Quality Control of Pesticides, Punjab, gram crop summaries (2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 65,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "1st irrigation (kabuli gram) 60-70 days after sowing",
+          "details": "Kabuli gram gets its first irrigation 60-70 days after sowing. Desi gram usually needs no regular irrigation; gram sown after rice needs none, and gram intercropped in September cane is watered with the cane. Too much water causes excess leafy growth.",
+          "source": "Punjab Agriculture Department via APP (Jan 2025); Punjab Agriculture Department Urdu press release (30 Jan 2025)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 68,
+          "anchor": "sowing",
+          "stage": "mid_season",
+          "title": "2nd hoeing a month after the first",
+          "details": "Hoe again about one month after the first hoeing, before the crop canopy closes.",
+          "source": "Punjab Agriculture Department via APP (Jan 2025)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 85,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Light irrigation at flowering if there is no rain",
+          "details": "Give kabuli gram its second irrigation at flowering. For desi gram in irrigated areas, give a light irrigation at flowering only if there has been no rain and the crop shows stress.",
+          "source": "Punjab Agriculture Department via APP (Jan 2025); Punjab Agriculture Department Urdu press release (30 Jan 2025)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 95,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Pod borer: spray when it crosses the threshold",
+          "details": "Pod borer is the main pest from flowering to pod filling. If it is above the threshold, the department recommends spinosad 240 SC at 100 ml per acre or emamectin benzoate 1.9 EC at 200 ml per acre (alternatives listed: spinetoram 120 SC 80 ml or chlorantraniliprole 20 SC 50 ml per 100 litres of water). Observe the pre-harvest interval on the label.",
+          "source": "Directorate General Pest Warning and Quality Control of Pesticides, Punjab, gram crop summaries (2020-26)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 140,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest gram",
+          "details": "Harvest when the leaves have yellowed and shed, the pods are yellow-brown and the seeds are hard and rattle in the pods; thresh when dry.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "cotton-punjab-irrigated",
+      "crop_id": "cotton",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated cotton - Punjab",
+      "reference_season_days": 190,
+      "sowing_months": [
+        3,
+        4,
+        5
+      ],
+      "source": "Punjab Agriculture Department advisories (APP, Business Recorder, Daily Times 2025-26); CCRI Multan production technology",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow cotton on beds (4.5-5.5 kg delinted seed per acre)",
+          "details": "Seasonal sowing 15 April to 31 May (CCRI); the department promotes early sowing (finish by 31 March) only in Multan, DG Khan, Faisalabad and Sahiwal divisions, with seasonal-only sowing in Bahawalpur division. Bed and furrow: 4.5 kg delinted seed per acre at 90% germination, 5 kg at 75%, 5.5 kg at 60% (drill sowing needs about double: 9, 10, 11 kg), plus 10% in reserve. Treat seed with imidacloprid + tebuconazole at 10 ml per kg (protects about 30-40 days), dry in shade, sow 1-1.5 inches deep, 3-4 seeds per spot, 9-12 inches apart.",
+          "source": "Punjab Agriculture Department via Business Recorder (Jan 2025) and APP/Dawn (2025-26); CCRI Multan production technology",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: all DAP and SOP, a quarter of the urea",
+          "details": "Season totals per acre: weak soil 2 bags DAP + 4.25 bags urea + 1.5 bags SOP (or 1.25 bags MOP); medium soil 1.75 DAP + 3.75 urea + 1.5 SOP; fertile soil 1.5 DAP + 3.25 urea + 1.5 SOP. Put all the phosphorus and potash and one quarter of the nitrogen at land preparation. These totals were issued for early cotton; CCRI gives a lower nitrogen total for seasonal cotton, so follow a soil test.",
+          "source": "Punjab Agriculture Department via APP (Feb 2025, Mar 2026); CCRI Multan production technology",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 1,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Pre-emergence herbicide within 24 hours of sowing",
+          "details": "On ridge or bed sown cotton spray pendimethalin 1 litre per acre or S-metolachlor 800 ml per acre within 24 hours of sowing, using a flat-jet nozzle.",
+          "source": "Punjab Agriculture Department via Business Recorder (Jan 2025)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 4,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "1st irrigation (bed/ridge sown cotton)",
+          "details": "On ridges or beds give the first irrigation 3-4 days after sowing, the 2nd to 4th at 6-9 day intervals, then about every 15 days. Flat drill-sown cotton gets its first irrigation only 30-35 days after sowing, then every 12-15 days.",
+          "source": "Agriculture Officer (Plant Protection) Pakpattan, cotton training notes (Scribd)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 22,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Thin to one plant per spot and hoe",
+          "details": "Thin within 20-25 days of sowing, removing weak and diseased plants, to keep 23,000-25,000 plants per acre (plants about 9 inches apart on 2.5 ft rows). Hoe carefully so roots are not damaged.",
+          "source": "CCRI Multan production technology",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Scout twice a week for whitefly, jassid and thrips",
+          "details": "Seed treatment protection fades after 30-40 days. Scout at least twice a week, keep field borders weed-free and hang 20 yellow sticky traps per acre (re-glue every 15 days). Spray only at the threshold: 5 whitefly adults/nymphs per leaf, or 8-10 thrips per leaf, using a recommended insecticide at the dose on the label after advice from the local agriculture officer.",
+          "source": "Punjab Agriculture (Extension) spokesman via Daily Times/APP (2026); Business Recorder (Jan 2025)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 40,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Post-emergence weed control",
+          "details": "Control the second flush of weeds by hoeing or interculture. On herbicide-tolerant (triple-gene) varieties CCRI advises the recommended glyphosate, applied at the dose on the label.",
+          "source": "CCRI crop management committee via APP (2025)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 60,
+          "anchor": "season",
+          "stage": "development",
+          "title": "1st urea top-dressing at the start of flowering",
+          "details": "When the crop is about two months old and starts flowering, apply about 1 bag of urea per acre with irrigation; the rest of the nitrogen goes in splits at 15-day intervals through flowering and boll setting. Where whitefly is heavy, delay urea in the first 50 days and use ammonium nitrate or nitrophos instead.",
+          "source": "CCRI advisory via APP (2025); CCRI production technology; Secretary Agriculture South Punjab via UrduPoint (2022)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 65,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Irrigate regularly through flowering and boll setting",
+          "details": "From flowering keep the soil moist: irrigate every 7-10 days, never leaving more than 15-21 days between waterings; in a heatwave give light irrigation every 3-5 days in the evening or early morning. Drain standing rainwater within 24 hours.",
+          "source": "CCRI advisory via APP (2025); Punjab Agriculture Department and CCRI via Business Recorder (2026); CCRI production technology",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 75,
+          "anchor": "season",
+          "stage": "development",
+          "title": "2nd urea split at boll setting",
+          "details": "About 15 days after the first top-dressing apply the next split of the remaining urea. If potash was not all given at sowing, CCRI recommends splitting it into two doses 15 days apart from the start of boll formation.",
+          "source": "CCRI Multan production technology",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 80,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Pink bollworm: pheromone traps and rosette flowers",
+          "details": "Install pheromone traps and change the capsules every 15 days (or use long-lasting ones). Pick and destroy rosette (twisted) flowers. Pink bollworm builds up in September-October; spray only when scouting shows it above the threshold, after advice from the local agriculture officer.",
+          "source": "Punjab Agriculture (Extension) spokesman via Daily Times/APP (2026); Express Tribune (agriculture department officials)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 90,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Check for armyworm patches",
+          "details": "Look for armyworm feeding in patches. CCRI advised spot-spraying affected plants with lufenuron at 40 ml in 20 litres of water.",
+          "source": "CCRI crop management committee via APP (2025)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 150,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Last irrigation before a third of the bolls open",
+          "details": "Do not irrigate after about one third of the bolls have opened. In whitefly-prone areas the department has at times advised continuing irrigation into early October, so follow the local advisory.",
+          "source": "CCRI Multan production technology; Dawn (Sept 2023, Bahawalpur division advisory)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 190,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Pick cotton",
+          "details": "Start picking when more than half the bolls are open; pick from the bottom of the plant upward, only after dew has dried, into cotton cloth, keeping varieties separate. After the last picking, remove and destroy the stalks and follow the department's off-season pink bollworm measures.",
+          "source": "CCRI Multan production technology; Punjab Agriculture Department via APP/Express Tribune (Jan 2026)",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "lentil-punjab-irrigated",
+      "crop_id": "lentil",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated lentil (masoor) - Punjab",
+      "reference_season_days": 170,
+      "sowing_months": [
+        10,
+        11
+      ],
+      "source": "Punjab Agriculture Department advisories (APP via Pakissan 2017; Urdu press release Jan 2025); University of Sargodha pulses production technology notes",
+      "confidence": "low",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow lentil in lines by 15 November",
+          "details": "Sow approved varieties (e.g. Punjab Masoor-2009, NIAB Masoor-2006, Markaz-2009, Chakwal Masoor) from October and finish by 15 November. Sow in lines about 22.5-30 cm apart. No Pakistani seed-rate figure could be confirmed; general practice is about 12-16 kg per acre, more for late sowing.",
+          "source": "Punjab Agriculture (Extension) spokesman via APP/Pakissan (2017); University of Sargodha pulses notes; seed rate from general practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: 1 bag DAP per acre",
+          "details": "At sowing apply 1 bag DAP per acre, or 1 bag TSP + half a bag of urea, or 3 bags single superphosphate + half a bag of urea.",
+          "source": "Punjab Agriculture (Extension) spokesman via APP/Pakissan (2017)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 35,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Hoe out weeds",
+          "details": "Weeds compete strongly with lentil; remove them by hoeing once the crop is established, and again if a second flush appears.",
+          "source": "Punjab Agriculture Department Urdu press release on gram and lentil care (30 Jan 2025)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 65,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Second hoeing if weeds return",
+          "details": "Hoe again before the crop canopy closes if weeds have come back.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 80,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Check for blight, rust and aphids",
+          "details": "Look for Ascochyta blight (brown leaf and stem lesions), rust pustules, root rot and aphid colonies. Remove badly diseased plants and ask the local agriculture officer before spraying; use any product at the dose on the label.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 95,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Light irrigation at flowering if there is no rain",
+          "details": "In irrigated areas give a light irrigation at flowering if there has been no rain and the crop is under stress. Lentil needs only 1-2 irrigations in total.",
+          "source": "Punjab Agriculture Department Urdu press release (30 Jan 2025); University of Sargodha pulses notes",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 110,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Check for pod borer before grain fills",
+          "details": "Pod borer and aphids can damage lentil at podding; spray a recommended insecticide before grain development only if the attack is serious, at the dose on the label.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 120,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Second light irrigation at pod filling if dry",
+          "details": "If the weather stays dry, a second light irrigation at pod filling helps grain size; avoid waterlogging.",
+          "source": "University of Sargodha pulses notes (1-2 irrigations)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 170,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest lentil",
+          "details": "Harvest when the plants turn yellow and the lower pods are brown; thresh when the grain is dry (about 14% moisture).",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "maize-punjab-irrigated",
+      "crop_id": "maize",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated maize (spring) - Punjab",
+      "reference_season_days": 140,
+      "sowing_months": [
+        1,
+        2
+      ],
+      "source": "Punjab Agriculture Department advisories (Business Recorder 2010, Urdu press release Feb 2025, APP 2025-26); KP maize production technology (CCRI Pirsabak) for general practice",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow spring maize on ridges (8-10 kg hybrid seed per acre)",
+          "details": "Sow spring maize in the plains from mid-January to the end of February. Use 8-10 kg of hybrid seed per acre on ridges 2.5 ft apart, or 12-15 kg if drilled on the flat, aiming for about 30,000 plants per acre for hybrids (23,000-26,000 for open-pollinated varieties). Use approved hybrids from registered dealers.",
+          "source": "Punjab Agriculture Department via Business Recorder (2010); Punjab Agriculture Department maize advisory via APP (July 2025)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: about 2 bags DAP + 2 bags SOP",
+          "details": "On medium land put 2 bags DAP and 2 bags SOP per acre at sowing, keeping the urea for later splits. The department's 2025 spring-maize release gives more for hybrids on weak soil (about 3 bags DAP with 2-2.5 bags SOP and a quarter bag of urea) and less on fertile soil (about 2 bags DAP with 1-1.5 bags SOP). Get a soil test to choose.",
+          "source": "Punjab Agriculture Department via Business Recorder (2010); Punjab Agriculture Department Urdu press release, 4 Feb 2025 (text partly garbled)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 1,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Pre-emergence herbicide right after sowing",
+          "details": "Immediately after sowing, an S-metolachlor + atrazine pre-emergence herbicide (600-1000 ml per acre) controls annual grasses and broadleaf weeds. This dose comes from KP guidance; check the label and the local agriculture officer.",
+          "source": "Maize production technology, CCRI Pirsabak (KP Agriculture Department), not Punjab-specific",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 20,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Watch for stem borer once plants are 4 inches tall",
+          "details": "Stem borer is the most damaging maize pest in Punjab: it kills the central shoot (dead heart) from about 4 inches height and later bores into cobs. Inspect regularly, pull out infested plants (use them as fodder) and use night light traps for the moths; spray only on the advice of local agriculture officials.",
+          "source": "Punjab Agriculture Department via APP / Daily Times (Mar 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Hoe and earth up",
+          "details": "Hoe between rows when plants are about 10-12 cm tall, and again at knee height combined with earthing up to support the plants.",
+          "source": "Maize production technology, CCRI Pirsabak (KP Agriculture Department), not Punjab-specific",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 40,
+          "anchor": "season",
+          "stage": "development",
+          "title": "1st urea: 1 bag when the crop is about 1 ft tall",
+          "details": "Apply 1 bag of urea per acre when the crop is about one foot high, followed by irrigation.",
+          "source": "Punjab Agriculture Department via Business Recorder (2010)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 45,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Irrigate during fast vegetative growth",
+          "details": "The vegetative stage is one of the two critical irrigation periods; do not let the crop wilt. Maize generally needs 6-8 irrigations from emergence to maturity depending on rain; spring maize needs shorter intervals as the weather heats up.",
+          "source": "Maize production technology, CCRI Pirsabak (KP Agriculture Department), not Punjab-specific",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 50,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Scout for fall armyworm and armyworm in the whorls",
+          "details": "Fall armyworm is the pest the department's weekly scouting most often finds above the threshold on Punjab maize. Look for ragged holes and sawdust-like frass in the whorl; if attack is heavy, spray a recommended insecticide under the guidance of local agriculture officials and irrigate after spraying.",
+          "source": "Directorate General Pest Warning, Punjab, maize pest scouting reports (2026); Punjab Agriculture Department via APP (Mar 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 60,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "2nd urea: 1 bag at 2.5-3 ft height",
+          "details": "Apply another bag of urea per acre when the crop is 2.5 to 3 feet tall.",
+          "source": "Punjab Agriculture Department via Business Recorder (2010)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 78,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "3rd urea: 1.5 bags at flowering",
+          "details": "Apply 1.5 bags of urea per acre at flowering (tasselling).",
+          "source": "Punjab Agriculture Department via Business Recorder (2010)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 80,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Critical irrigation at tasselling and silking",
+          "details": "Flowering is the most sensitive stage: water stress now stops pollination and cob filling. Keep the soil moist through tasselling and silking, irrigating in the cooler part of the day in hot weather.",
+          "source": "Maize production technology, CCRI Pirsabak (KP Agriculture Department), not Punjab-specific",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 100,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate during grain filling",
+          "details": "Keep irrigating while the grain fills (milk to dough stage); stop when the husks start drying.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 140,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest maize",
+          "details": "Harvest when the husks are dry and brown and a black layer has formed at the base of the grain. Dry the grain to about 12% moisture before storage.",
+          "source": "Maize production technology, CCRI Pirsabak (KP Agriculture Department), not Punjab-specific",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "mungbean-punjab-irrigated",
+      "crop_id": "mungbean",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated mungbean (spring) - Punjab",
+      "reference_season_days": 100,
+      "sowing_months": [
+        3
+      ],
+      "source": "Punjab Agriculture Department advisories (APP 2026, Dunya 2019); Agriculture Officer (Extension) pulses training notes (2022); University of Sargodha pulses production technology notes",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow spring moong (10-12 kg seed per acre)",
+          "details": "Sow in the first fortnight of March (up to the end of March without much loss; South Punjab by 15 March). Use 10-12 kg certified, graded seed per acre, adding 2-3 kg in hot or windy areas. Approved irrigated varieties include NIAB Moong-2006/2011/2016/2021, AZRI Moong-2006/2018/2021, Bahawalpur Moong-2017 and Abbas Moong. Rows about 1 ft apart, plants 3-4 inches apart.",
+          "source": "Punjab Agriculture Department via APP (Feb 2026); Agriculture Officer (Extension) pulses training notes (2022)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: 1 bag DAP + half bag SOP",
+          "details": "Apply 1 bag DAP and half a bag of SOP per acre at sowing.",
+          "source": "Agriculture Officer (Extension) pulses training notes (2022)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 1,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Pre-emergence herbicide after sowing",
+          "details": "A pre-emergence pendimethalin herbicide can be applied soon after sowing; use the dose on the label.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 21,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "1st irrigation about 3 weeks after sowing",
+          "details": "Give the first irrigation about three weeks after sowing. Spring moong needs 3-4 irrigations in all.",
+          "source": "University of Sargodha pulses notes; Agriculture Officer (Extension) pulses training notes (2022)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 25,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Hoe or hand-weed",
+          "details": "Hoe or hand-weed once before the canopy closes; Itsit, Tandla and other broadleaf weeds are common in summer pulses.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Scout for whitefly, jassid and thrips",
+          "details": "Sucking pests (whitefly, jassid, thrips) attack early; whitefly also spreads yellow mosaic virus. Pull out plants with yellow mosaic and spray a recommended insecticide only on the local agriculture officer's advice, at the dose on the label.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 40,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate at flowering",
+          "details": "Irrigate at the start of flowering; water stress now causes flower drop.",
+          "source": "University of Sargodha pulses notes; Agriculture Officer (Extension) pulses training notes (2022)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 50,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Check for pod borer and armyworm",
+          "details": "Check pods and leaves for pod borer and armyworm caterpillars; spray a recommended insecticide only if damage is serious, observing the pre-harvest interval.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 58,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate at pod formation",
+          "details": "Give an irrigation at pod formation (and one more in hot, dry weather); stop once most pods are filling and turning colour.",
+          "source": "University of Sargodha pulses notes; Agriculture Officer (Extension) pulses training notes (2022)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 100,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest moong",
+          "details": "Start when half to two-thirds of the pods are mature (black/brown); pick or cut in the morning to reduce shattering and thresh when dry, with seed at about 13-15% moisture.",
+          "source": "University of Sargodha pulses production technology notes",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "mustard_rapeseed-punjab-irrigated",
+      "crop_id": "mustard_rapeseed",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated canola / rapeseed-mustard - Punjab",
+      "reference_season_days": 135,
+      "sowing_months": [
+        9,
+        10,
+        11
+      ],
+      "source": "Punjab Agriculture Department advisories via APP, UrduPoint and INP-WealthPk (2017-22); pest warning reports; university lecture notes for general practice",
+      "confidence": "low",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow canola (1.5-2 kg seed per acre)",
+          "details": "Sow from mid-September to the end of October (by 31 October in central and south Punjab; complete all canola by mid-November). Use 1.5-2 kg seed per acre in irrigated areas (2-2.5 kg in rainfed areas) of approved canola varieties or hybrids. Canola can also be sown into September cane, wheat, gram or berseem.",
+          "source": "Punjab Agriculture Department via UrduPoint (Oct 2021), INP-WealthPk (Sept 2022), APP (2018-19)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser per soil test",
+          "details": "No current Punjab bag dose for canola could be read (the department's oilseed plan is a scanned PDF). Put all phosphorus and potash and part of the nitrogen at sowing, at the dose your soil test or local agriculture officer gives.",
+          "source": "General extension practice; Punjab oilseed production plan not readable",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 20,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Thin seedlings and first hoeing",
+          "details": "About 15-20 days after emergence thin the seedlings to 5-10 cm apart in the row, and hoe when plants are 6-8 cm tall.",
+          "source": "University lecture notes on canola (Slideshare, Pakistan)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "1st irrigation about a month after sowing",
+          "details": "Give the first irrigation about one month after sowing; canola needs 3-4 irrigations in all, 20-30 days apart.",
+          "source": "University lecture notes on canola (Slideshare, Pakistan)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Urea top-dressing with the first irrigation",
+          "details": "Apply the remaining nitrogen (urea) with the first irrigation, at the dose your soil test or local agriculture officer gives.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 40,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Second hoeing",
+          "details": "Hoe a second time before the crop covers the ground.",
+          "source": "University lecture notes on canola (Slideshare, Pakistan)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 60,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate at flowering",
+          "details": "Give an irrigation at the start of flowering; avoid water stress during flowering and pod formation.",
+          "source": "University lecture notes on canola (Slideshare, Pakistan)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 70,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Watch for aphids at flowering",
+          "details": "Aphids build up on flowering shoots and pods, more so in late-sown crops. Check the tops of plants twice a week; if colonies are heavy, spray a recommended insecticide after advice from the local agriculture officer, at the dose on the label, avoiding sprays when bees are active.",
+          "source": "NWFP Agricultural University Peshawar aphid study (2009); Punjab Agriculture Department via UrduPoint (2021)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 85,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate at pod filling",
+          "details": "A further irrigation during pod filling, 20-30 days after the previous one, if there is no rain.",
+          "source": "University lecture notes on canola (Slideshare, Pakistan)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 135,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest canola",
+          "details": "Harvest when most pods turn yellow-brown and the seeds in the lower pods are dark; cut early in the morning to reduce pod shattering and dry before threshing.",
+          "source": "General extension practice",
+          "confidence": "low"
+        }
+      ]
+    },
+    {
+      "id": "potato-punjab-irrigated",
+      "crop_id": "potato",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated potato (autumn) - Punjab",
+      "reference_season_days": 120,
+      "sowing_months": [
+        10
+      ],
+      "source": "Punjab Agriculture Department crop advisory 16-31 Oct 2026 (via Pakera) and Urdu press releases on potato harvest and frost (Jan-Feb 2025, Jan 2026)",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Plant autumn potato (1,200-1,500 kg seed per acre)",
+          "details": "October is the best month; finish planting by 31 October. Use 1,200-1,500 kg of certified, disease-free seed tubers per acre. Take seed out of cold store 10-12 days before planting and keep it in shade until small sprouts appear; freshly dug tubers are still dormant and unsuitable.",
+          "source": "Punjab Agriculture Department crop advisory 16-31 Oct 2026, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Fertiliser at land preparation: 2.25 DAP + 1.5 urea + 2 SOP",
+          "details": "Per acre at land preparation: 2.25 bags DAP + 1.5 bags urea + 2 bags SOP + 10 kg zinc sulphate (21%), or 5 bags nitrophos + 2 bags SOP + 10 kg zinc sulphate. If no farmyard manure was used, add 10 kg ferrous sulphate, 4 kg manganese sulphate and 2 kg boric acid per acre.",
+          "source": "Punjab Agriculture Department crop advisory 16-31 Oct 2026, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 3,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Light irrigation after planting",
+          "details": "Give a light irrigation soon after planting on ridges, keeping water below the top of the ridge, then irrigate lightly and often so the ridges stay moist but not waterlogged.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Hoe and earth up the ridges",
+          "details": "When plants are established, remove weeds and pull soil up onto the ridges so tubers stay covered and are not exposed to light or insects.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 40,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Watch for aphids (virus carriers)",
+          "details": "Aphids spread potato viruses, especially in seed crops. Check the underside of leaves; spray a recommended insecticide only on the local agriculture officer's advice, at the dose on the label.",
+          "source": "Punjab Agriculture Department Urdu press release on potato harvest (aphids and virus), Jan 2025; product advice general",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 60,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate against frost in December-January",
+          "details": "From December to the end of January frost can blacken leaf edges and damage the crop. Follow the Met Office forecast and give a light irrigation when frost is expected.",
+          "source": "Punjab Agriculture Department Urdu press release on frost protection for cane and potato (12 Jan 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 65,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Watch for late blight in fog and drizzle",
+          "details": "In cool, foggy, humid weather look for dark water-soaked patches on leaves with white mould underneath (late blight). If seen, spray a recommended fungicide at once on the local agriculture officer's advice, at the dose on the label, and avoid evening irrigation.",
+          "source": "General extension practice",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 105,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Stop irrigation 15 days before digging",
+          "details": "Stop irrigating about 15 days before harvest so excess soil moisture dries out and digging is easier.",
+          "source": "Punjab Agriculture Department Urdu press release on potato harvest (5 Feb 2025)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 105,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Cut the vines (haulms) about 15 days before digging",
+          "details": "Cut the vines about 15 days before harvest and lay them over the ridges: this protects the tubers from aphid-borne virus and lets the skin harden.",
+          "source": "Punjab Agriculture Department Urdu press releases on potato harvest (11 Jan and 5 Feb 2025)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 120,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Dig potatoes",
+          "details": "The autumn crop is dug 100-120 days after planting, when the vines turn yellow and fall over and the skin is firm. Dig in the cool morning, do not leave tubers in the sun, and move them to shade quickly.",
+          "source": "Punjab Agriculture Department Urdu press releases on potato harvest (11 Jan and 5 Feb 2025)",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "rice_basmati-punjab-irrigated",
+      "crop_id": "rice_basmati",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated basmati rice (transplanted) - Punjab",
+      "reference_season_days": 160,
+      "sowing_months": [
+        5,
+        6
+      ],
+      "source": "Punjab Agriculture Department advisories (APP, Business Recorder 2025); RRI Kala Shah Kaku variety and production guidance; Dawn rice production technology (2005, 2007)",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow basmati nursery (5-6 kg seed per acre to be planted)",
+          "details": "Sowing a rice nursery before 20 May is banned in Punjab; RRI Kala Shah Kaku gives 1-25 June for Super Basmati, Basmati 2000 and similar varieties. Use 5-6 kg of seed for each acre to be transplanted, about 0.5-0.75 kg of soaked, sprouted seed per marla of puddled nursery. Treat seed with a seed-dressing fungicide at 2 g per kg against bakanae and brown leaf spot.",
+          "source": "Punjab Agriculture Department notification via Business Recorder (2025); RRI Kala Shah Kaku variety list (agripunjab.punjab.gov.pk); Dawn (2005, 2007)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 14,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Protect nursery from stem borer and grasshopper",
+          "details": "Check the nursery every few days. Apply a granular insecticide when stem borer dead hearts reach 0.5%, and treat against grasshopper when damage reaches 3%, using a recommended product at the dose on the label. Early nursery sowing encourages stem borer.",
+          "source": "Dawn rice production technology (2007); Punjab Agriculture Department via APP (2025)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 17,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Feed a weak nursery",
+          "details": "If the seedlings look weak 15-20 days after sowing, broadcast about 0.25 kg urea (or 0.5 kg ammonium sulphate) per marla of nursery. Late feeding can make seedlings die after transplanting.",
+          "source": "Dawn (2005)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 28,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Basal fertiliser at the last puddling",
+          "details": "At the last puddling put in all the phosphorus and potash and one third of the nitrogen (basmati gets nitrogen in three splits). The only per-acre total found is an older provincial range of about 30-65 kg N, 27 kg phosphate and 24 kg potash per acre (roughly 1.25 bags DAP and 1 bag SOP for the P and K); use a soil test to set your own dose.",
+          "source": "Dawn rice production technology (2007); fertiliser recommendations for Punjab paddy, NFDC data in FAO 'Fertilizer use by crop in Pakistan' (2004)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Transplant into 1-1.5 inches of standing water",
+          "details": "Water the nursery 1-2 days before pulling. Transplant 25-30 day old seedlings, two per hill, 9 inches apart each way (about 80,000 hills per acre), within 10 days of the first pulling. Keep 1-1.5 inches of water at transplanting, about 2 inches in the first week, never more than 3 inches.",
+          "source": "Punjab Agriculture Department advisory via APP (July 2025); Dawn (2007)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 34,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Herbicide 3-5 days after transplanting",
+          "details": "Apply a recommended rice herbicide into standing water 3-5 days after transplanting, at the dose on the label. Weeds can cut yield by 15-20%, sometimes up to half.",
+          "source": "Dawn rice production technology (2007)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 41,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Zinc sulphate 10-12 days after transplanting",
+          "details": "Zinc deficiency appears in all rice varieties. Apply zinc sulphate (33% Zn) 5 kg per acre or (21-22% Zn) 10 kg per acre about 7-12 days after transplanting.",
+          "source": "RRI Kala Shah Kaku rice production technology (via ResearchGate summary); Dawn (2007); NFDC recommendations in FAO (2004)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 55,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Keep the field saturated, never dry",
+          "details": "After about 20 days at 2 inches of water, from 25-30 days after transplanting keep the soil saturated without letting it dry, and irrigate after each nitrogen top-dressing.",
+          "source": "Dawn rice production technology (2007)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 57,
+          "anchor": "season",
+          "stage": "development",
+          "title": "2nd nitrogen split (25-30 days after transplanting)",
+          "details": "Top-dress the second third of the nitrogen 25-30 days after transplanting.",
+          "source": "Dawn rice production technology (2007)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 75,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Scout for stem borer, leaf folder and plant hoppers",
+          "details": "Scout from mid-August to the end of September. Act at 5% dead hearts (stem borer), 2 folded leaves per plant (leaf folder) or 20-25 white-backed plant hoppers per plant. Use granules only where water is standing, otherwise a spray; choose the product with the local agriculture officer and respect its pre-harvest interval.",
+          "source": "Dawn rice production technology (2007); Punjab Agriculture Department leaf folder advisory via APP (Aug 2025)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 78,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "3rd nitrogen split (45-50 days after transplanting)",
+          "details": "Top-dress the last third of the nitrogen 45-50 days after transplanting, then irrigate.",
+          "source": "Dawn rice production technology (2007)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 100,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Watch for blast and bacterial leaf blight",
+          "details": "Look for spindle-shaped leaf or neck lesions (blast) and leaf tips drying yellow-white from the edges (bacterial leaf blight). If confirmed by the agriculture officer, use a blasticide for blast or a copper-based product for blight at the dose on the label.",
+          "source": "Dawn rice production technology (2007); Punjab pest warning hot-spot surveys list blast and BLB",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 146,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Stop irrigation two weeks before harvest",
+          "details": "Stop watering about two weeks before the expected harvest so the field dries for harvesting.",
+          "source": "Dawn rice production technology (2007)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 160,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest basmati",
+          "details": "Harvest about 35 days after flowering, when all panicles are yellow except a few lower ones that are green but filled, at 20-22% grain moisture. Harvesting 5-10 days late cuts paddy yield and milling recovery.",
+          "source": "Dawn rice production technology (2007)",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "sugarcane-punjab-irrigated",
+      "crop_id": "sugarcane",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated sugarcane (autumn-planted) - Punjab",
+      "reference_season_days": 400,
+      "sowing_months": [
+        9,
+        10
+      ],
+      "source": "Punjab Agriculture Department press releases and advisories (2023-26, via Urdu releases, APP, Express Tribune, Pakera); Directorate General Pest Warning Punjab sugarcane reports",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Plant cane in 4-ft trenches (100-120 maunds seed cane per acre)",
+          "details": "Plant autumn cane in September: September planting matures earlier and yields more than October-November planting (spring planting is 15 February-15 March). Use 100-120 maunds of seed cane per acre, about 30,000 two-bud or 20,000 three-bud sets. Prepare land with a chisel 8-10 inches deep, make furrows/trenches 4 ft apart, put the phosphorus and potash in the furrow first, lay the sets and cover lightly with soil.",
+          "source": "Punjab Agriculture Department press releases (Urdu, Feb 2025); APP via Express Tribune (Mar 2026; 2023)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: all DAP and SOP + a quarter of the urea",
+          "details": "Season total on medium soil: 3.5 bags urea + 2.5 bags DAP + 2 bags SOP (or 1.75 bags MOP) per acre; an alternative is 4.5 bags urea + 6.5 bags SSP + 2 bags SOP. At planting apply all the phosphorus and potash and one quarter of the nitrogen.",
+          "source": "Punjab Agriculture Department crop advisory 16-31 Oct 2026, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Urea top-dressing one month after planting",
+          "details": "About a month after planting apply one third of the remaining nitrogen (urea), followed by irrigation.",
+          "source": "Punjab Agriculture Department crop advisory 16-31 Oct 2026, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 45,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Hoe between rows after germination",
+          "details": "Keep the young crop weed-free by hoeing or interculture after irrigations until the canopy closes. Autumn cane can be intercropped with gram (two lines per bed on 4-ft rows) or canola instead of leaving the rows bare.",
+          "source": "General extension practice; intercrop from Punjab Agriculture Department advisory via Pakera (Oct 2026)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 110,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Winter irrigation against frost",
+          "details": "In December-January irrigate the standing crop, especially cane kept for seed, when frost is expected.",
+          "source": "Punjab Agriculture Department Urdu press release (5 Jan 2025)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 195,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Rest of the urea with earthing up (end March-April)",
+          "details": "At the end of March and in April apply the remaining nitrogen and earth up soil around the plants, then irrigate.",
+          "source": "Punjab Agriculture Department crop advisory 16-31 Oct 2026, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 200,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Scout for borers; granules above the threshold",
+          "details": "Check for dead hearts and bored canes. The threshold is 10% infested canes; above it the department recommends carbofuran 3G at 12-14 kg per acre, applied while canes are below about 6 ft. Trichogramma cards from early in the season help against borers.",
+          "source": "Directorate General Pest Warning and Quality Control of Pesticides, Punjab, sugarcane fortnightly reports (2021-24)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 230,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate more often in summer heat",
+          "details": "From May to the monsoon the crop grows fastest and needs water most often; shorten the interval in hot, dry weather and drain standing rainwater in the monsoon. (KP's schedule, for comparison, is every 8-10 days in May-June.)",
+          "source": "General extension practice; KP Agriculture Department crop chart via Pakera (Oct 2026)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 300,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Scout for pyrilla, whitefly and black bug",
+          "details": "Thresholds: pyrilla 3 per leaf, whitefly 10 per leaf, black bug 10 per sheath. Encourage pyrilla parasites; where pyrilla is above the threshold and parasites are absent, the department advises carbofuran 3G at 12-14 kg per acre (only up to about 6 ft cane height). Use other controls only on local agriculture officer advice.",
+          "source": "Directorate General Pest Warning and Quality Control of Pesticides, Punjab, sugarcane fortnightly reports (2021-24)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 378,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Stop irrigation 20-25 days before harvest",
+          "details": "Stop watering about 3 weeks before cutting so sugar builds up in the stalk.",
+          "source": "KP Agriculture Department crop chart via Pakera (Oct 2026), not Punjab-specific",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 400,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest cane",
+          "details": "Cut September-planted and ratoon cane first. Cut half to one inch below the soil surface (this also kills borer larvae in the stubble) and supply cane to the mill as soon as possible after cutting so weight and recovery are not lost. To keep a ratoon, harvest after 15 January.",
+          "source": "Punjab Agriculture Department Urdu press release (5 Jan 2025)",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "sunflower-punjab-irrigated",
+      "crop_id": "sunflower",
+      "province": "Punjab",
+      "water_regime": "irrigated",
+      "title": "Irrigated sunflower (spring) - Punjab",
+      "reference_season_days": 130,
+      "sowing_months": [
+        1,
+        2
+      ],
+      "source": "Punjab Agriculture Department press releases (Urdu, Jan 2025) and advisories via APP / Express Tribune (Dec 2025-Mar 2026); Business Recorder via Pakissan; UAF field study",
+      "confidence": "high",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow spring sunflower on ridges (2 kg hybrid seed per acre)",
+          "details": "Sow in January: south and central Punjab by 31 January, north Punjab (Rawalpindi, Attock, Jhelum, Chakwal) up to 15 February. Use 2 kg of clean hybrid seed per acre with over 90% germination, on ridges 2.5 ft apart with plants 9 inches apart, for 22,000-23,000 plants per acre. Treat seed with thiophanate-methyl 2 g per kg. Heavy loam is best; avoid waterlogged, saline or sandy land.",
+          "source": "Punjab Agriculture Department Urdu press releases (2 and 12 Jan 2025); APP (21 Dec 2025, 29 Jan 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: 1.5-1.75 bags DAP + 1 bag SOP",
+          "details": "At sowing apply 1.75 bags DAP + 1 bag SOP per acre on weak soils, or 1.5 bags DAP + 1 bag SOP on moderately fertile soils. Urea goes later in three splits.",
+          "source": "Punjab Agriculture Department Urdu press releases (Jan 2025); APP (29 Jan 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Pre-emergence pendimethalin within 12 hours of sowing",
+          "details": "On moist soil spray pendimethalin 800 ml per acre in 120 litres of water within 12 hours of sowing, after advice from local extension staff.",
+          "source": "Punjab Agriculture Department Urdu press releases (Jan 2025); APP (29 Jan 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 27,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "1st irrigation 20 days after germination",
+          "details": "Give the first irrigation about 20 days after the seedlings emerge.",
+          "source": "Punjab Agriculture Department Urdu press release (Jan 2025); APP (Mar 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 27,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "1st urea: half a bag with the first irrigation",
+          "details": "Apply half a bag of urea per acre with the first irrigation (weak and moderately fertile soils alike).",
+          "source": "Punjab Agriculture Department advisory via APP (Mar 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Weed and earth up at 4-6 leaves",
+          "details": "Remove weeds when the plants have 4-6 leaves and earth up soil around the plants to support the heavy heads later.",
+          "source": "Business Recorder article via Pakissan",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 47,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "2nd irrigation 20 days after the first",
+          "details": "Give the second irrigation about 20 days after the first.",
+          "source": "Punjab Agriculture Department Urdu press release (Jan 2025); APP (Mar 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 47,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "2nd urea with the second irrigation",
+          "details": "With the second irrigation apply 1 bag of urea per acre on weak soils, or half a bag on moderately fertile soils.",
+          "source": "Punjab Agriculture Department advisory via APP (Mar 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 62,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "3rd urea: half a bag when heads start forming",
+          "details": "Apply half a bag of urea per acre when the flower heads begin to form.",
+          "source": "Punjab Agriculture Department advisory via APP (Mar 2026)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 70,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate at flowering",
+          "details": "Do not let the crop run short of water at flowering; adjust the interval to temperature and rain.",
+          "source": "Business Recorder article via Pakissan",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 75,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Check for insect attack on leaves and heads",
+          "details": "Check leaves and heads for insect attack; if an attack is confirmed, lambda-cyhalothrin 2.5 EC at 250-300 ml per acre has been recommended, after advice from the local agriculture officer. Protect ripening heads from birds where they are a problem.",
+          "source": "Business Recorder article via Pakissan",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 88,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Irrigate at seed (achene) formation",
+          "details": "Keep the soil moist while the seeds fill; once leaves turn yellow-grey, lengthen the interval, and stop watering before a combine harvest so plants dry.",
+          "source": "Business Recorder article via Pakissan",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 130,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest sunflower",
+          "details": "Harvest when the back of the head and the bracts turn yellow-brown and the lower leaves dry and drop (spring crop is ready in about 100-110 days).",
+          "source": "UAF field study (Shehzad & Maqsood, Turkish J. Field Crops); Business Recorder via Pakissan; APP (Dec 2025)",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "rice_coarse-sindh-irrigated",
+      "crop_id": "rice_coarse",
+      "province": "Sindh",
+      "water_regime": "irrigated",
+      "title": "Irrigated coarse rice (transplanted) - Sindh",
+      "reference_season_days": 150,
+      "sowing_months": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "source": "RSPN / Programme for Improved Nutrition in Sindh, Rice production technology (2019); Sindh Agriculture Department sowing-period page; NFDC data in FAO (2004)",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow rice nursery (about 250 m2 per acre to be planted)",
+          "details": "Nursery sowing 20 May-7 June (RSPN guidance); the Sindh department's sowing periods are 15 April-15 May for Hyderabad, Badin and Thatta and 15 June-15 July for Jacobabad, Shikarpur, Larkana and Dadu. Varieties include IR6, IR9, KS 282, KSK 133, KSK 434, DR-82/83/92. Float seed in 2.5% salt water (25 g per litre) and discard floaters, then dress with a fungicide at 2.5 g per kg. Prepare about 250 m2 of nursery per acre.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019); Sindh Agriculture Department Sowing period page",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 10,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Feed the nursery if seedlings are weak",
+          "details": "In a wet-bed nursery, apply 20-40 g of urea or DAP per square metre about 10 days after sowing if needed.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 28,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Basal fertiliser at last ploughing",
+          "details": "Put all the phosphate (DAP) and half the nitrogen and potash in at the last ploughing/puddling. The only per-acre total found is an older Sindh range of about 54-73 kg N, 27-40 kg phosphate and 20 kg potash per acre; use a soil test.",
+          "source": "RSPN/PINS (2019) for timing; NFDC Sindh paddy recommendation in FAO 'Fertilizer use by crop in Pakistan' (2004) for amounts",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 30,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Transplant into 1-1.5 inches of water",
+          "details": "Transplant 25-30 day old seedlings (avoid old seedlings), 1-2 per hill, 9 x 9 inches apart, 1-2 cm deep, into a levelled field with 1-1.5 inches of water; fill gaps within 7-10 days. Raise water gradually to about 2 inches for 25 days.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 41,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "Zinc and boron 10-12 days after transplanting",
+          "details": "Apply zinc sulphate (35% Zn) at 5 kg per acre and borax at 3 kg per acre 10-12 days after transplanting, spread evenly into standing water.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 47,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "First weeding 2-3 weeks after establishment",
+          "details": "Weed by hand or with a herbicide suited to the weeds (at the label dose) 2-3 weeks after the crop establishes, before top-dressing.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 57,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Drain and dry for 5-6 days at 25-30 days after transplanting",
+          "details": "At 25-30 days after transplanting drain the field and let it dry for 5-6 days, then re-irrigate after fertiliser application.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 63,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Top-dress the rest of the nitrogen and potash",
+          "details": "Apply the remaining half of the nitrogen and potash 30-35 days after transplanting, into standing water. Potash matters most where tubewell water is used.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 70,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Second weeding 3-4 weeks after the first",
+          "details": "Weed again 3-4 weeks after the first weeding.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 75,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Scout for stem borer, leaf folder and plant hoppers",
+          "details": "Do not spray in the first 40 days after transplanting. After that, check for dead hearts/white heads (stem borer), folded leaves (leaf folder) and hoppers at the plant base; if treatment is needed use a granular insecticide only with 5-6 days of standing water, product and dose as advised by the local agriculture officer and the label.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019); pest names general",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 125,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Stop irrigation after grain formation",
+          "details": "Stop irrigating once the grain has formed so the field dries for harvest.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 150,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest rice",
+          "details": "Harvest about 30 days after flowering, when 80-85% of grains are straw-coloured and grain moisture is 20-22%. Cut in the morning and thresh within 24 hours; dry paddy on tarpaulins (3-5 cm layer, stirred hourly) to below 14% moisture. Sindh harvest: south September-October, north November.",
+          "source": "RSPN/PINS Rice production technology for Sindh (2019); Sindh Agriculture Department Sowing period page",
+          "confidence": "medium"
+        }
+      ]
+    },
+    {
+      "id": "sugarcane-sindh-irrigated",
+      "crop_id": "sugarcane",
+      "province": "Sindh",
+      "water_regime": "irrigated",
+      "title": "Irrigated sugarcane (autumn-planted) - Sindh",
+      "reference_season_days": 400,
+      "sowing_months": [
+        8,
+        9,
+        10
+      ],
+      "source": "Sindh Agriculture Department, 'About sugarcane' and district sowing-period pages (agri.sindh.gov.pk)",
+      "confidence": "high",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Plant autumn cane (80-120 maunds seed cane per acre)",
+          "details": "Autumn planting: Sukkur, Ghotki, Khairpur, Naushahro Feroze August-October; Nawabshah, Sanghar, Mirpurkhas, Badin, Thatta August-September; Dadu October (spring planting January-March by district). Use 80-100 maunds per acre of thin varieties or 100-120 maunds of thick varieties (two-bud double setts end to end), rows 2-3 ft apart (thick varieties about 3 ft), covered with 2-3 cm of soil. Use disease-free seed cane, treated with fungicide and hot water at 52 C for 30 minutes.",
+          "source": "Sindh Agriculture Department, About sugarcane and Sowing period pages",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Basal fertiliser: all DAP and potash + a fifth of the urea",
+          "details": "Sindh season total per acre: 70-110 kg N, 50 kg phosphate, 50-70 kg potash, i.e. about 2.25 bags DAP, 2-3 bags SOP (or MOP) and 2.25-4 bags urea. For September-planted cane put all phosphorus and potash and one fifth of the nitrogen at planting.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 15,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Herbicide on moist soil after planting",
+          "details": "Apply an ametryn + atrazine herbicide (80 WP) at 1.4 kg per acre on medium soils or 1.8 kg per acre on heavy soils in 100-120 litres of water, after expert advice. Keep the crop weed-free by hoeing until the canopy closes.",
+          "source": "Sindh Agriculture Department, About sugarcane (named as Gesapax Combi 80 WP)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 60,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Winter irrigation every 25-30 days",
+          "details": "In November-December irrigate every 25-30 days. The crop needs at least 16-20 irrigations in the year.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 170,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Urea split 1 of 4 (March)",
+          "details": "Split the remaining nitrogen into four equal doses in March, April, May and June; September cane gets an extra 20-40 kg N per acre over the season.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 170,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Spring irrigation every 12-14 days",
+          "details": "In March-April irrigate every 12-14 days.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 180,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Borers: pull dead hearts, light traps, biological control",
+          "details": "Top borer and stem borer can each cut yield 10-20%. Pull out and burn dry bored shoots, use light traps for the moths, and release Trichogramma chilonis (borer eggs) and Cotesia flavipes (borer larvae). Burn trash and use only fully rotted manure.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 200,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Urea split 2 of 4 (April)",
+          "details": "Apply the second quarter of the remaining nitrogen in April, then irrigate.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 230,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Urea split 3 of 4 (May) and earthing up",
+          "details": "Apply the third nitrogen dose in May and earth up the rows in May-June, which also controls Gurdaspur borer.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 230,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Summer irrigation every 8-10 days",
+          "details": "In May-June irrigate every 8-10 days.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 260,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Urea split 4 of 4 (by mid-June)",
+          "details": "Apply the last nitrogen dose in June; no nitrogen after that.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 280,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Pyrilla: encourage its parasite",
+          "details": "Pyrilla can cause 30-35% loss. Protect and spread the Epipyrops parasite, which keeps pyrilla in check; seek extension advice before any spray.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 290,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Monsoon irrigation every 10-15 days",
+          "details": "In July-August irrigate every 10-15 days (every 8-10 days if there is no rain); in September-October every 15-20 days.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 372,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Stop irrigation 25-30 days before harvest",
+          "details": "Stop irrigating 25-30 days before cutting.",
+          "source": "Sindh Agriculture Department, About sugarcane",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 400,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest cane",
+          "details": "Harvest early varieties from November, mid-season varieties from December and late varieties from January (Sindh harvest December-February). Cut close to the ground and haul cane to the mill promptly to avoid weight and sucrose loss. Do not keep a ratoon from a badly infested crop.",
+          "source": "Sindh Agriculture Department, About sugarcane and Sowing period pages",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "maize-khyber-pakhtunkhwa-irrigated",
+      "crop_id": "maize",
+      "province": "Khyber Pakhtunkhwa",
+      "water_regime": "irrigated",
+      "title": "Irrigated maize (summer) - Khyber Pakhtunkhwa",
+      "reference_season_days": 140,
+      "sowing_months": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department) (c. 2024)",
+      "confidence": "high",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Sow maize with a planter (8-10 kg hybrid seed per acre)",
+          "details": "Plains: hybrids such as Bilal 15 June-10 August, Azlan 15 June-31 July; open-pollinated varieties from mid/late June to July-August by variety (mid hills from mid/late May, high hills from mid-April/May). Hybrids 8-10 kg seed per acre in the plains (10 kg in hills); open-pollinated 10-15 kg. Rows 75 cm apart, plants 20-25 cm apart. Treat seed with imidacloprid 5-7 g per kg against shoot fly and stem borer.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "At planting: 2 bags DAP + 1 urea + 1 MOP/SOP",
+          "details": "For hybrids (Bilal, Azlan) apply 2 bags DAP + 1 bag urea + 1 bag MOP or SOP per acre at planting; open-pollinated varieties get 1-2 bags DAP + 1 urea + 1 MOP/SOP. Add 8-10 tonnes of farmyard manure or compost per acre if available.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 1,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Pre-emergence herbicide right after sowing",
+          "details": "Immediately after sowing spray S-metolachlor + atrazine at 600-1000 ml per acre against annual grasses and broadleaf weeds.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 12,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Stem borer granules in the whorl, then thin",
+          "details": "Against stem borer, put carbofuran 3G granules into the whorls at 4-8 kg per acre before thinning (or in drought). Thin 3-6 days later, when plants are 8-12 cm tall, to about 25 cm between plants.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 18,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Post-emergence herbicide if weeds escape",
+          "details": "Grassy weeds: nicosulfuron 40-60 ml per acre at the 3-5 leaf stage of maize. Mixed broadleaf and grass weeds: mesotrione + atrazine 200-300 ml per acre when weeds have 2-4 leaves. Sedges: halosulfuron-methyl 10-12 g per acre at an early weed stage.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 21,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "First inter-cultivation at 10-12 cm",
+          "details": "Do the first tractor inter-cultivation when the maize is 10-12 cm tall.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 35,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Critical irrigation in the vegetative stage (30-45 days)",
+          "details": "30-45 days after sowing is the first critical stage for water (root and stem growth). Maize needs 6-8 irrigations from emergence to maturity, adjusted for rain and soil moisture.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 40,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Urea at earthing up (3 bags for hybrids)",
+          "details": "At earthing up (knee height) apply 3 bags urea per acre to hybrids such as Bilal and Azlan; open-pollinated varieties get 1-2 bags depending on variety.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "weeding",
+          "day": 40,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Second inter-cultivation and earthing up",
+          "details": "At knee height do the second inter-cultivation and earth up the rows, after the urea is applied.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 45,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Fall armyworm: monitor and treat early larvae",
+          "details": "Hang 10-15 pheromone traps per acre to monitor fall armyworm and release Trichogramma egg parasitoids. Spray only above the economic threshold: spinetoram or emamectin benzoate against young larvae, chlorantraniliprole for severe attack, at the dose on the label.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department) (no doses given)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 60,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Critical irrigation at flowering (50-70 days)",
+          "details": "50-70 days after sowing (tasselling, silking, pollination and cob formation) is the second critical stage; do not let the crop run short of water.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 140,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest maize",
+          "details": "Harvest when the husks are dry and brown and a black layer has formed at the grain tip. Dry dehusked cobs in shade until grain moisture is 12-14%, shell with a sheller, and store at 12% moisture in clean bags or hermetic bags in a dry, ventilated store.",
+          "source": "Maize Production Technology for Khyber Pakhtunkhwa, CCRI Pirsabak (KP Agriculture Department)",
+          "confidence": "high"
+        }
+      ]
+    },
+    {
+      "id": "sugarcane-khyber-pakhtunkhwa-irrigated",
+      "crop_id": "sugarcane",
+      "province": "Khyber Pakhtunkhwa",
+      "water_regime": "irrigated",
+      "title": "Irrigated sugarcane (autumn-planted) - Khyber Pakhtunkhwa",
+      "reference_season_days": 400,
+      "sowing_months": [
+        9
+      ],
+      "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+      "confidence": "medium",
+      "activities": [
+        {
+          "activity_type": "sowing",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "Plant cane in September (100-120 maunds setts per acre)",
+          "details": "KP plants autumn cane only in September (spring planting mid-February to mid-March). Use 100-120 maunds of cane setts per acre, or 10-12 maunds (18,000-20,000 buds) for chip-bud planting. Approved varieties include Abdul Qayyum 2017, Israr Shaheed SC, Mardan 2005, Mardan 93, CP-77/400, SPSG-394 and Mardan 92.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 0,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "At planting: 1.5 bags DAP + 1 bag SOP",
+          "details": "Apply 1.5 bags DAP and 1 bag SOP per acre at planting.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 32,
+          "anchor": "sowing",
+          "stage": "initial",
+          "title": "1 bag urea at 4-5 weeks",
+          "details": "Apply 1 bag of urea per acre 4-5 weeks after planting, then irrigate.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 60,
+          "anchor": "season",
+          "stage": "development",
+          "title": "Winter irrigation every 25-30 days",
+          "details": "In November-December irrigate every 25-30 days. The crop needs 16-20 irrigations a year.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 63,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "1 bag urea at 8-10 weeks",
+          "details": "Apply another bag of urea per acre 8-10 weeks after planting.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "fertilisation",
+          "day": 105,
+          "anchor": "sowing",
+          "stage": "development",
+          "title": "1 bag urea + 1 bag SOP at 14-16 weeks",
+          "details": "Apply 1 bag urea and 1 bag SOP per acre 14-16 weeks after planting.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 170,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Spring irrigation every 12-14 days",
+          "details": "In March-April irrigate every 12-14 days.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "pest_control",
+          "day": 200,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Scout for borers and pyrilla",
+          "details": "Check for dead hearts and bored shoots (borers) and for pyrilla on the leaves. Remove bored shoots and ask the local agriculture officer before any treatment; use products at the label dose.",
+          "source": "General extension practice (no KP pest advice found)",
+          "confidence": "low"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 230,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Summer irrigation every 8-10 days",
+          "details": "In May-June irrigate every 8-10 days.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 290,
+          "anchor": "season",
+          "stage": "mid_season",
+          "title": "Monsoon irrigation every 10-15 days",
+          "details": "In July-August irrigate every 10-15 days, depending on rain.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 350,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Autumn irrigation every 15-20 days",
+          "details": "In September-October irrigate every 15-20 days.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "irrigation",
+          "day": 378,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Stop irrigation 20-25 days before harvest",
+          "details": "Stop watering 20-25 days before cutting so sugar builds up in the stalk.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
+          "confidence": "medium"
+        },
+        {
+          "activity_type": "harvest",
+          "day": 400,
+          "anchor": "season",
+          "stage": "late_season",
+          "title": "Harvest cane",
+          "details": "Cut the cane and send it to the mill straight after cutting to avoid weight and sugar loss.",
+          "source": "KP Agriculture Department crop chart, as reported by Pakera (Oct 2026)",
           "confidence": "medium"
         }
       ]

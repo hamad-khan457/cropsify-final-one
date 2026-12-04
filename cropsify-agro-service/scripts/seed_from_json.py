@@ -49,7 +49,7 @@ ROTATION_RULES_FILE = "rotation_rules.json"
 # Loaded when present, like the rotation rules.
 ACTIVITY_TEMPLATES_FILE = "activity_templates.json"
 TEMPLATE_KEYS = {"id", "crop_id", "province", "water_regime", "title", "reference_season_days",
-                 "source", "confidence", "activities"}
+                 "sowing_months", "source", "confidence", "activities"}
 
 CROP_KEYS = {c.name for c in t.crops.columns}
 NATIONAL_KEYS = {c.name for c in t.national_zones.columns} | {"districts", "suitable_crops", "dominant_crops"}

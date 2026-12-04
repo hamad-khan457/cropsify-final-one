@@ -100,7 +100,6 @@ Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 │   ├── satellite-service/    FastAPI satellite microservice (Sentinel-2, NDVI/NDMI, DBSCAN zones)
 │   ├── assistant-service/    FastAPI AI assistant microservice: classifier, knowledge base, RAG + LLM
 │   ├── knowledge/            builds the knowledge base and the treatment table from source documents
-│   ├── wheat-model/          wheat yield model files (LightGBM) and weather history
 │   ├── datasets/             official district crop yields (CSV)
 │   └── notebooks/            training notebooks (disease model, wheat and soybean yield)
 ├── postgres/init/            a database and role per service, run on first start
