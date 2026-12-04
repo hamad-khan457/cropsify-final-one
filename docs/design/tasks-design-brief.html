@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cropsify task pages brief</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design brief handed to a designer, calm and exact
+   IDEA the farm's own task ledger: paper, forest ink, brass marks, the app's real palette
+   PICTURE a row of phone frames sketching the six screens to design, edit marked as the hot spot
+   COLOUR paper #F2EFE8 ground, forest #16281E band, brass #A98C4B accent, status colours as in the app
+   TYPE Schibsted Grotesk 600 titles + Manrope body (the landowner app's faces)
+   LAYOUT forest band with title, ask and phone strip; then sections under one 1040px column; phones scroll sideways on a phone */
+:root{color-scheme:light dark;
+--bg:light-dark(#F2EFE8,#0F1813);--card:light-dark(#FBF9F5,#17231C);--ink:light-dark(#16241C,#ECE7DA);
+--body:light-dark(#5E6A61,#B9BFB4);--muted:light-dark(#6E7A70,#9AA196);--line:light-dark(#E2DBCC,#2A372F);
+--forest:#16281E;--cream:#F6F2E7;--brass:light-dark(#8A6F35,#C9AE6E);--brassWash:light-dark(#EFE7D4,#2A2618);
+--moss:light-dark(#3E5A46,#8FB39A);--amber:light-dark(#8A6320,#D4A85A);--clay:light-dark(#8A3F31,#D98B7B);--slate:light-dark(#3C5764,#8FB0BF);--faint:light-dark(#9AA095,#7D857B)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Schibsted Grotesk",system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:28px;margin-bottom:14px}
+h3{font-size:20px;margin:26px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+.wrap{max-width:1040px;margin:0 auto}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.top{background:var(--forest);color:var(--cream)}
+.top p{color:#C9D1C6;font-size:17px}
+.ask{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:18px 0 26px}
+button{font:600 15px Manrope,sans-serif;min-height:44px;padding:0 18px;border-radius:3px;border:1px solid #A98C4B;background:#A98C4B;color:#16281E;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #C9AE6E;outline-offset:2px}
+.note{font-size:14px;color:#AEB8AC}
+.strip{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:8px}
+.ph{flex:none;width:152px;scroll-snap-align:start}
+.scr{aspect-ratio:390/844;background:#F2EFE8;border-radius:16px;border:5px solid #0B140F;padding:12px 9px;display:flex;flex-direction:column;gap:6px;overflow:hidden}
+.scr i{display:block;border-radius:2px;background:#E2DBCC}
+.scr .t{height:9px;width:60%;background:#16241C}
+.scr .k{height:4px;width:35%;background:#9AA095}
+.scr .c{background:#FBF9F5;border:1px solid #E2DBCC;border-radius:3px;padding:6px;display:flex;flex-direction:column;gap:4px}
+.scr .b{height:16px;background:#16281E;margin-top:auto;border-radius:3px}
+.scr .w{background:#EFE7D4;border:1px solid #A98C4B}
+.scr.soft .c,.scr.soft .b{border-radius:9px}
+.ph b{display:block;font-size:14px;margin-top:8px;color:var(--cream)}
+.ph span{font-size:13px;color:#AEB8AC}
+.hot .scr{border-color:#A98C4B}
+.hot b::after{content:" · most work";color:#C9AE6E;font-weight:500}
+.nav{display:flex;gap:6px 18px;overflow-x:auto;padding:12px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);font-size:14px}
+.nav a{flex:none;color:var(--brass);text-decoration:none;font-weight:600;padding:8px 0}
+@media(min-width:900px){.nav{position:sticky;top:0;z-index:2;justify-content:center}}
+section{border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:8px 0 16px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line);padding:8px 10px 8px 0}
+td{border-bottom:1px solid var(--line);padding:9px 10px 9px 0;vertical-align:top}
+code{font:13px ui-monospace,Consolas,monospace;background:var(--card);border:1px solid var(--line);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0 20px}
+.sw div{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:8px;font-size:13px;line-height:1.35}
+.sw div::before{content:"";display:block;height:34px;border-radius:2px;background:var(--c);margin-bottom:6px;border:1px solid rgba(0,0,0,.08)}
+.sw em{font-style:normal;color:var(--muted);display:block}
+.flow{display:grid;gap:10px;margin:12px 0 18px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.st{white-space:nowrap;font-size:13px;font-weight:700;padding:4px 10px;border-radius:2px;border:1px solid currentColor;color:var(--c)}
+.ar{color:var(--faint)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 28px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:3px;padding:14px 16px}
+.box h4{margin:0 0 6px;font-size:15px}
+ul{padding-left:20px;margin:6px 0 12px}li{margin:4px 0;max-width:70ch}
+q{color:var(--body);font-style:italic}
+q::before,q::after{content:"\201C"}q::after{content:"\201D"}
+.tag{display:inline-block;font-size:13px;font-weight:600;color:var(--brass);background:var(--brassWash);padding:2px 8px;border-radius:2px;margin-bottom:6px}
+.chk li{list-style:none;margin-left:-20px;padding-left:26px;position:relative}
+.chk li::before{content:"";position:absolute;left:0;top:5px;width:14px;height:14px;border:1.5px solid var(--brass);border-radius:2px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted);font-size:12px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>Cropsify task pages: redesign brief</h1>
+<p style="margin-top:14px">Please redesign the <strong>task list, create, edit and view</strong> screens of Cropsify, a Flutter farm management app for Pakistani landowners who live away from their land, their farm managers and field workers. Mobile frames at <strong>390 × 844</strong>. The fields, rules and states below come from the working backend and must stay. The look, layout and flow are yours to improve.</p>
+<div class="ask"><button id="copy" type="button">Copy brief as text</button><span class="note" id="copied">Paste it into Claude Design with this link.</span></div>
+<div class="strip" id="strip" aria-label="Screens to design"></div>
+</div></header>
+
+<nav class="nav" aria-label="Sections"><a href="#users">Users</a><a href="#look">Visual system</a><a href="#data">Task data</a><a href="#status">Statuses</a><a href="#list">List</a><a href="#create">Create</a><a href="#edit">Edit</a><a href="#view">View</a><a href="#manager">Manager</a><a href="#worker">Worker</a><a href="#rules">Rules</a><a href="#deliver">Deliverables</a></nav>
+
+<main id="brief">
+<section class="band" id="users"><div class="wrap">
+<h2>Three roles use tasks; the landowner is the main one</h2>
+<p>Landowners often check from a city or abroad, so a task is their only window onto the work. Photo proof and the history log are the evidence it was done. Design for trust.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Role</th><th>What they do</th><th>Look</th></tr></thead><tbody>
+<tr><td><strong>Landowner</strong></td><td>Creates tasks for the manager, edits them while the manager has them, reviews photo proof, approves or sends back, deletes or cancels</td><td>Near-square corners (3px), Schibsted Grotesk titles</td></tr>
+<tr><td><strong>Manager</strong></td><td>Splits a task into jobs for workers, adds photos and a note, submits for review. Can create tasks if the landowner allows it</td><td>Rounded corners (14px cards, 8px chips), same palette</td></tr>
+<tr><td><strong>Worker</strong></td><td>Follows their own job step by step, takes a GPS photo, marks it done. The app reads steps aloud</td><td>English and Urdu (right to left, Noto Nastaliq Urdu), large tap targets</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="look"><div class="wrap">
+<h2>Keep the existing visual system</h2>
+<p>Warm paper and dark forest green with brass accents: it should feel like a farm ledger, not a SaaS dashboard. No bright greens, gradients or heavy shadows.</p>
+<div class="sw" id="sw"></div>
+<div class="cols">
+<div class="box"><h4>Type</h4><ul><li>Titles and big numbers: Schibsted Grotesk 600, tracking −0.02em (landowner). Manager and worker titles use Instrument Serif</li><li>Body: Manrope 400–700</li><li>Small labels above sections: Manrope 9–10px, uppercase, letter-spaced, faint colour</li><li>Urdu: Noto Nastaliq Urdu, line height 2</li></ul></div>
+<div class="box"><h4>Existing components to reuse or restyle</h4><p style="font-size:15px">Page title with actions, underline filter tabs with counts, card, status chip, meta line (icon + place or person), primary and outline buttons, numbered step header, underlined text field, icon tile, initials avatar, bar meter, sub-screen header with back button, and a floating forest-green toast.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="data"><div class="wrap">
+<h2>What a task holds</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Field</th><th>Rule</th><th>Set by</th></tr></thead><tbody id="fields"></tbody></table></div>
+<p>The server also gives the view page: <strong>jobs</strong> (subtasks), <strong>photo proof</strong>, a <strong>history log</strong> nobody can edit, a <strong>comment thread</strong> between landowner and manager (1–1,000 characters), and the <strong>reason</strong> when work was sent back.</p>
+<p><strong>Jobs</strong> are made by the manager: title (up to 200), details (up to 2,000, split into steps), a worker on that parcel. The worker ticks each step in order, then takes a GPS photo on the parcel. A photo taken off the parcel is accepted but flagged.</p>
+</div></section>
+
+<section class="band" id="status"><div class="wrap">
+<h2>Seven statuses, and only two of them are final</h2>
+<div class="flow">
+<div class="row" id="f1"></div>
+<div class="row" id="f2"></div>
+<div class="row" id="f3"></div>
+</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Status</th><th>Landowner label</th><th>Colour</th></tr></thead><tbody id="sts"></tbody></table></div>
+<p>Submitting needs at least one photo. Overdue tasks are escalated to the landowner automatically. Tasks raised by the system are labelled by source (<q>Satellite triggered</q>, <q>From calendar</q>, <q>Weather</q>, <q>Disease scan</q>): give them a distinct but quiet treatment.</p>
+</div></section>
+
+<section class="band" id="list"><div class="wrap">
+<span class="tag">Screen 1 · landowner</span>
+<h2>Task list</h2>
+<p>Today: small label <q>Operations</q>, title <q>Tasks</q>, buttons <strong>Report</strong> (outline) and <strong>+ New</strong> (primary). Pull to refresh.</p>
+<ul>
+<li><strong>Review banner</strong> on top when anything waits on the landowner (brass wash): <q>2 tasks are waiting for your review</q> · <q>Irrigate block C · 3 proof photos</q> ›</li>
+<li><strong>Filter tabs with counts</strong>: All · Assigned · Review · Closed</li>
+<li><strong>Task card</strong>: status chip and <q>HIGH PRIORITY</q> label, title, parcel, manager, then a footer by state: waiting for review → <strong>Review proof · 3</strong> + <strong>Details</strong>; approved → lock and <q>Approved — locked</q>; otherwise → <q>View details ›</q></li>
+<li>Empty states: <q>No tasks yet</q> / <q>Tap NEW to give your manager a task.</q> and, on a filter, <q>Nothing here</q></li>
+</ul>
+<p><strong>Ideas welcome:</strong> due date and overdue on the card (not shown today), the source of system-raised tasks, job progress (2 of 4 jobs done), grouping by parcel or day.</p>
+</div></section>
+
+<section class="band" id="create"><div class="wrap">
+<span class="tag">Screen 2 · landowner and manager · main focus</span>
+<h2>Create task</h2>
+<p>Today: header <q>Create task</q>, three numbered cards, and a sticky 56px forest button <strong>Create & assign task</strong>.</p>
+<div class="cols">
+<div class="box"><h4>Templates row</h4><p style="font-size:15px"><strong>Use a template</strong> opens a sheet of saved templates (title, priority, instructions preview, delete). <strong>Save as template</strong> keeps the form. Hint: <q>A template keeps the title, instructions, definition of done and priority. The parcel, person and date are chosen each time.</q></p></div>
+<div class="box"><h4>1 · What needs doing</h4><p style="font-size:15px">Task title (<q>e.g. Apply potassium spray</q>), Instructions (<q>Quantities, method, anything the manager needs…</q>), <strong>What does done look like?</strong> with helper <q>Shown to whoever reviews the work. Optional, but a task without it can only be judged on how it looks in a photo.</q></p></div>
+<div class="box"><h4>2 · Where and who</h4><p style="font-size:15px">Parcel picker (pre-selected if only one), then the managers on that parcel or <strong>Unassigned</strong>. Design all four assignee states:</p><ul style="font-size:15px"><li><q>Pick a parcel first — only its managers can be assigned.</q></li><li><q>Loading managers…</q></li><li><q>No managers on this parcel yet. The task will be created unassigned and you can assign it later.</q></li><li><q>Could not load the managers on this parcel. You can still create the task unassigned.</q></li></ul></div>
+<div class="box"><h4>3 · When</h4><p style="font-size:15px">Priority chips High / Medium / Low. Due date from today, shown as <q>5 Dec</q>. Repeat chips Once / Daily / Weekly / Monthly; when repeating, explain that the next one is created when this one is approved or cancelled, counted from the due date so a late approval does not drag the schedule.</p></div>
+</div>
+<ul style="margin-top:16px">
+<li>Inline error above the button. Errors come back per field: title, parcel, assignee, due date</li>
+<li><strong>Manager variant</strong>: the same fields in one column with rounded corners. If the landowner turned off the manager's right to create tasks on that parcel, the form says so and the button is disabled. Design that blocked state</li>
+<li>Success: toast <q>Task created & assigned to Imran Khan</q>, then back to the list</li>
+</ul>
+</div></section>
+
+<section class="band" id="edit"><div class="wrap">
+<span class="tag">Screen 3 · landowner · needs the most work</span>
+<h2>Edit task: bring it up to the create form</h2>
+<p>Today it is a plain Material bottom sheet that matches nothing else: <q>Edit task</q>, Title, Instructions, Success criteria, priority chips, a <q>Set a due date</q> text button and <strong>Save changes</strong>. Redesign it as a full screen or a styled sheet, your choice.</p>
+<div class="cols">
+<div class="box"><h4>Editable</h4><p style="font-size:15px">Title, instructions, success criteria, priority, due date, and <strong>assignee</strong> (the backend allows reassigning but the sheet does not offer it yet; landowner only).</p></div>
+<div class="box"><h4>Fixed</h4><p style="font-size:15px">Parcel and repeat. Editing is only allowed while the task is with the manager (assigned, in progress, done, sent back). Approved and cancelled tasks are read-only.</p></div>
+</div>
+<ul style="margin-top:16px"><li>Only changed fields are sent. On save: toast <q>Task updated — the manager has been told</q></li><li>Consider saying the manager will be notified <em>before</em> saving, and a <q>Discard changes?</q> guard</li></ul>
+</div></section>
+
+<section class="band" id="view"><div class="wrap">
+<span class="tag">Screen 4 · landowner · three stages</span>
+<h2>View task</h2>
+<p>Header <q>Task</q>, or <q>Review task</q> when it waits on the landowner. Top: status chip, title, <q>PARCEL — MANAGER</q> label, source. Sections in today's order:</p>
+<ul>
+<li><strong>Sent-back banner</strong> (clay) when sent back: <q>You sent it back: &lt;reason&gt;</q></li>
+<li><strong>Photo proof</strong> grid with captions (<q>3 photos · tap one to see it full size</q>) or <q>No photos yet. The manager adds them before submitting.</q></li>
+<li><strong>Success criteria</strong>, or if none: <q>No success criteria were set for this task. Judge it on the instructions and the proof above.</q></li>
+<li><strong>Instructions given</strong>, with an Open in Google Maps chip when they hold a Maps link</li>
+<li><strong>Jobs · 2 of 4 done</strong>: each with a tick and the worker's name or <q>Unassigned</q></li>
+<li><strong>History</strong>, permanent: <q>5/12 14:30 · Photo added</q>. Events: Task created, Task edited, Work started, Marked done, Submitted for your review, Approved, Sent back, Photo added or removed, Job done or reopened, Job given to a worker, Escalated — overdue, Zone scanned</li>
+<li><strong>Comments</strong> with the manager (can be reported)</li>
+</ul>
+<div class="cols" style="margin-top:12px">
+<div class="box"><h4>With the manager</h4><p style="font-size:15px"><strong>Delete</strong> + <strong>Edit task</strong>. Delete works only for a task the landowner made with no work on it; otherwise it becomes <strong>Cancel task</strong>: <q>Cancelling stops it and keeps its photos and history.</q> Confirm: <q>Delete this task? It is removed and the manager is told. This cannot be undone.</q></p></div>
+<div class="box"><h4>Waiting for review</h4><p style="font-size:15px"><strong>Needs redo</strong> + <strong>Approve task</strong>. Needs redo opens a required field <q>What needs redoing (required)</q> (at least 3 characters) and turns the buttons into <strong>Back</strong> / <strong>Send back</strong>. Note: <q>This decision is written to the immutable activity log with a timestamp.</q></p></div>
+<div class="box"><h4>Approved or cancelled</h4><p style="font-size:15px">No actions: a locked record. Make it feel permanent.</p></div>
+</div>
+</div></section>
+
+<section class="band" id="manager"><div class="wrap">
+<span class="tag">Screen 5 · manager</span>
+<h2>View task as the manager</h2>
+<p>Header <q>Task</q>, <q>From landowner</q> label, <q>PARCEL — due 5 Dec</q>, an <strong>Assign</strong> shortcut. Instructions with <strong>Open in Google Maps</strong> and, on satellite tasks, <strong>Scan this zone for disease</strong>. <strong>Subtasks</strong> with <strong>Add subtask</strong> (heading + details) and <strong>Give to a worker</strong> (empty: <q>No workers on this parcel yet. Add one from the Workers tab.</q>). <strong>Worker photo proof</strong>, <strong>Photo proof</strong> with <strong>Take photo</strong> (remove your own: <q>Remove this photo?</q>), <strong>Note for the landowner</strong> (<q>What was done (optional)</q>), then <strong>Submit for review</strong>. When sent back, show the landowner's reason prominently.</p>
+</div></section>
+
+<section class="band" id="worker"><div class="wrap">
+<span class="tag">Screen 6 · worker · optional</span>
+<h2>Job view for the worker, in English and Urdu</h2>
+<p><q>My Tasks</q> list, then a job: numbered steps ticked in order (a locked step says <q>Finish the step above first</q>), <strong>Get directions</strong>, then <q>Take a photo of the finished work</q> with <q>GPS & time stamped automatically</q> (before the last step: <q>Finish every step, then take the photo</q>), then <strong>Mark done</strong>.</p>
+<p>Photo states: sent · <q>Photo saved — it will be sent when there is signal</q> · <q>This photo was taken outside the farm — your manager will see that</q>. Status lines: <q>Marked done — your manager will check it</q>, <q>Approved by landowner</q>. It must work right to left in Urdu.</p>
+</div></section>
+
+<section class="band" id="rules"><div class="wrap">
+<h2>Rules the design must respect</h2>
+<ul>
+<li>The phone never decides what the server decides (timestamps, who may assign). The UI only reflects it</li>
+<li>History and photo proof are evidence: they cannot be hidden, edited or reported</li>
+<li>Assignees are always people on that parcel. Never a global people picker</li>
+<li>Offline is real: the worker's actions queue and send later. Show <q>queued</q>, not an error</li>
+<li>Material icons only, no new icon packs or services</li>
+<li>Tap targets at least 44px; worker primary actions at least 56px</li>
+</ul>
+</div></section>
+
+<section class="band" id="deliver"><div class="wrap">
+<h2>What to hand back</h2>
+<ul class="chk">
+<li>Task list (landowner): review banner, a card in each state, empty state</li>
+<li>Create task (landowner): default, filled, the four assignee states, error state, templates sheet</li>
+<li>Create task (manager): rounded variant and the blocked state</li>
+<li><strong>Edit task redesigned</strong>, with the reassign picker and the discard guard</li>
+<li>View task (landowner) three times: with manager · waiting for review, including the open needs-redo field · approved and locked</li>
+<li>View task (manager): in progress, with jobs and photos</li>
+<li>Optional: worker job view in English and Urdu</li>
+</ul>
+<p>Name the colour and type tokens used on each screen, so they map back to the app's theme (<code>AppColors</code>, <code>AppText</code> in <code>cropsify/lib/theme.dart</code>).</p>
+</div></section>
+</main>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const phones=[
+ ['Task list','landowner','<i class="k"></i><i class="t"></i><div class="c w"><i style="height:4px;width:80%"></i></div>'+'<div class="c"><i style="height:4px;width:40%"></i><i style="height:6px;width:85%;background:#16241C"></i><i style="height:4px;width:60%"></i></div>'.repeat(3),''],
+ ['Create task','landowner','<i class="t"></i><div class="c"><i style="height:4px;width:50%;background:#A98C4B"></i><i style="height:5px"></i><i style="height:14px"></i></div><div class="c"><i style="height:4px;width:50%;background:#A98C4B"></i><i style="height:5px"></i><i style="height:5px"></i></div><div class="c"><i style="height:4px;width:50%;background:#A98C4B"></i><i style="height:6px;width:70%"></i></div><i class="b"></i>',''],
+ ['Edit task','landowner','<i class="t"></i><div class="c"><i style="height:5px"></i><i style="height:12px"></i><i style="height:8px"></i></div><div class="c"><i style="height:5px;width:60%"></i><i style="height:5px;width:45%"></i></div><i class="b" style="background:#A98C4B"></i>','hot'],
+ ['View · with manager','landowner','<i class="t"></i><i class="k"></i><div class="c"><i style="height:30px"></i></div><div class="c"><i style="height:4px"></i><i style="height:4px;width:70%"></i></div><div class="c"><i style="height:4px"></i><i style="height:4px"></i></div><i class="b"></i>',''],
+ ['View · review','landowner','<i class="t"></i><div class="c" style="flex-direction:row;gap:4px"><i style="height:34px;flex:1;background:#5E6A61"></i><i style="height:34px;flex:1;background:#5E6A61"></i></div><div class="c"><i style="height:4px;background:#8A6320"></i><i style="height:4px;width:70%"></i></div><div class="c"><i style="height:4px"></i></div><i class="b" style="background:#3E5A46"></i>',''],
+ ['View task','manager','<i class="t"></i><div class="c"><i style="height:4px"></i><i style="height:4px;width:70%"></i></div><div class="c"><i style="height:5px"></i><i style="height:5px"></i><i style="height:5px"></i></div><div class="c"><i style="height:24px"></i></div><i class="b"></i>','soft'],
+ ['Job steps','worker · Urdu','<i class="t" style="margin-left:auto"></i><div class="c"><i style="height:7px"></i></div><div class="c"><i style="height:7px"></i></div><div class="c"><i style="height:7px;background:#CFC7B6"></i></div><div class="c"><i style="height:22px;background:#EFE7D4"></i></div><i class="b" style="height:22px"></i>','soft']
+];
+document.getElementById('strip').innerHTML=phones.map(([n,r,body,cls])=>`<div class="ph ${cls==='hot'?'hot':''}"><div class="scr ${cls==='soft'?'soft':''}" aria-hidden="true">${body}</div><b>${esc(n)}</b><span>${esc(r)}</span></div>`).join('');
+
+const sw=[['paper','#F2EFE8','Screen ground'],['card','#FBF9F5','Cards'],['linen','#F6F3EC','Sheets'],['field','#F7F4EE','Input fill'],['ink','#16241C','Text'],['forest','#16281E','Primary buttons, toasts'],['moss','#3E5A46','Approved'],['body','#5E6A61','Body text'],['muted','#6E7A70','Secondary text'],['faint','#9AA095','Labels, low priority'],['line','#E2DBCC','Dividers, borders'],['hair','#CFC7B6','Outline borders'],['brass','#A98C4B','Accent'],['brassDeep','#8A6F35','Links'],['brassWash','#EFE7D4','Review banner'],['amber','#8A6320','Review, medium'],['amberWash','#F3E9D6','Amber fill'],['clay','#8A3F31','Sent back, high, errors'],['clayWash','#F6E9E4','Clay fill'],['slate','#3C5764','In progress'],['slateWash','#E6ECEE','Slate fill'],['track','#E7E1D3','Empty bar']];
+document.getElementById('sw').innerHTML=sw.map(([n,h,u])=>`<div style="--c:${h}"><strong>${n}</strong> <code>${h}</code><em>${esc(u)}</em></div>`).join('');
+
+const fields=[['Title','Required, up to 200 characters','Creator; editable'],['Instructions','Optional, up to 5,000. A Google Maps link becomes an "Open in Google Maps" chip. Workers see it as numbered steps','Creator; editable'],['What does done look like?','Optional, up to 1,000. Shown to the reviewer beside the photos','Creator; editable'],['Parcel','Required: the field or plot. Cannot change after creation','Creator'],['Assignee','Optional. Must be a manager on that parcel; the list reloads when the parcel changes. Unassigned is valid','Creator; only the landowner reassigns'],['Priority','High · Medium (default) · Low','Creator; editable'],['Due date','Optional, no past dates. Stored as 17:00 local on the chosen day','Creator; editable'],['Repeat','Once (default) · Daily · Weekly · Monthly. The next one appears when this one is approved or cancelled','Creator, at creation only'],['Source','Landowner, manager, or an automatic agent: calendar, satellite, weather, disease','Server']];
+document.getElementById('fields').innerHTML=fields.map(r=>`<tr><td><strong>${esc(r[0])}</strong></td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+
+const S={pending:['Assigned, not started','--slate','slate (list chip: faint)'],in_progress:['In progress','--slate','slate'],done:['Done, not yet submitted','--slate','slate'],pending_review:['Waiting for your review','--amber','amber'],needs_redo:['Sent back for redo','--clay','clay'],approved:['Approved','--moss','moss'],cancelled:['Cancelled','--clay','clay']};
+const chip=k=>`<span class="st" style="--c:var(${S[k][1]})">${esc(S[k][0])}</span>`,ar='<span class="ar" aria-hidden="true">→</span>';
+document.getElementById('f1').innerHTML=['pending','in_progress','done','pending_review','approved'].map(chip).join(ar)+' <span class="note" style="color:var(--muted)">locked</span>';
+document.getElementById('f2').innerHTML=chip('pending_review')+ar+chip('needs_redo')+ar+'<span style="font-size:14px;color:var(--muted)">back to the manager, reason shown</span>';
+document.getElementById('f3').innerHTML='<span style="font-size:14px;color:var(--muted)">Any open stage</span>'+ar+chip('cancelled')+' <span class="note" style="color:var(--muted)">locked</span>';
+document.getElementById('sts').innerHTML=Object.entries(S).map(([k,v])=>`<tr><td><code>${k}</code></td><td>${chip(k)}</td><td>${esc(v[2])}</td></tr>`).join('');
+
+document.getElementById('copy').addEventListener('click',async()=>{
+  const out=document.getElementById('copied');
+  const text=document.querySelector('header h1').innerText+'\n\n'+document.querySelector('header p').innerText+'\n\n'+document.getElementById('brief').innerText;
+  try{await navigator.clipboard.writeText(text);out.textContent='Copied. Paste it into Claude Design.'}
+  catch(e){out.textContent='Copy was blocked here; share the link instead.'}
+});
+}
+</script>
+</body>
+</html>
