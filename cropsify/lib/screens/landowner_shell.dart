@@ -1,11 +1,12 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../manager_theme.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
-import '../widgets/profile_avatar.dart';
+import '../widgets/app_header.dart';
+import '../widgets/manager_ui.dart';
+import 'ai_chat_screen.dart';
+import 'managers_screen.dart';
 import 'messages_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -13,21 +14,23 @@ import 'tabs/estate_tab.dart';
 import 'tabs/portfolio_tab.dart';
 import 'tabs/tasks_tab.dart';
 import 'tabs/finance_tab.dart';
-import 'tabs/advisor_tab.dart';
 
-class LandownerShell extends StatefulWidget {
+/// The landowner's frame, built the same way as the manager's
+/// (`manager_shell.dart`): the shared header, green on Home, and the floating
+/// bottom bar. The AI advisor opens from the header's brass button — the same
+/// chat screen the manager uses — so Managers can have the fifth tab.
+///
+/// Tab order matters: `notification_router.dart` jumps to tabs by index.
+class LandownerShell extends StatelessWidget {
   const LandownerShell({super.key});
-  @override
-  State<LandownerShell> createState() => _LandownerShellState();
-}
 
-class _LandownerShellState extends State<LandownerShell> {
+  // Filled icons: the bottom bar draws them dark green, as on the manager's.
   static const _navItems = [
-    (Icons.home_outlined, 'Home'),
-    (Icons.layers_outlined, 'Land'),
-    (Icons.task_alt_outlined, 'Tasks'),
-    (Icons.account_balance_wallet_outlined, 'Ledger'),
-    (Icons.auto_awesome_outlined, 'Advisor'),
+    (Icons.home_rounded, 'Home'),
+    (Icons.layers, 'Land'),
+    (Icons.check_circle, 'Tasks'),
+    (Icons.groups, 'Managers'),
+    (Icons.account_balance_wallet, 'Ledger'),
   ];
 
   @override
@@ -35,39 +38,27 @@ class _LandownerShellState extends State<LandownerShell> {
     final app = context.watch<AppState>();
     // The selected tab lives in AppState so a notification can jump to one.
     final tab = app.landownerTab;
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        bottom: false,
+      backgroundColor: MColors.page,
+      // The page ends above the bar, so nothing can ever sit hidden behind it.
+      extendBody: false,
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        // Light status-bar icons over the green header, dark over the mint page.
+        value: tab == 0 ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
-              child: Row(
-                children: [
-                  const ProfileAvatar(size: 40, initialsSize: 15),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Kicker(app.headerRole, size: 9),
-                        const SizedBox(height: 2),
-                        Text(app.displayName, style: AppText.serif(size: 20, height: 1.2)),
-                      ],
-                    ),
-                  ),
-                  _iconBtn(Icons.mail_outline, badge: app.unreadMessages > 0, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MessagesScreen()))),
-                  const SizedBox(width: 14),
-                  _iconBtn(Icons.notifications_none,
-                      badge: app.unreadNotifCount > 0,
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-                  const SizedBox(width: 14),
-                  _iconBtn(Icons.menu, onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
-                ],
-              ),
+            MAppHeader(
+              green: tab == 0,
+              name: app.displayName,
+              unreadMessages: app.unreadMessages,
+              unreadNotifications: app.unreadNotifCount,
+              onAssistant: () => open(const AiChatScreen()),
+              onMessages: () => open(const MessagesScreen()),
+              onNotifications: () => open(const NotificationsScreen()),
+              onMenu: () => open(const ProfileScreen()),
             ),
-            const Divider(height: 1, color: AppColors.line),
             Expanded(
               child: IndexedStack(
                 index: tab,
@@ -75,68 +66,15 @@ class _LandownerShellState extends State<LandownerShell> {
                   EstateTab(),
                   PortfolioTab(),
                   TasksTab(),
+                  ManagersScreen(asTab: true),
                   FinanceTab(),
-                  AdvisorTab(),
                 ],
-              ),
-            ),
-            Container(
-              decoration: const BoxDecoration(color: AppColors.linen, border: Border(top: BorderSide(color: AppColors.line))),
-              // The mock reserves 24px under the bar for the home indicator; on
-              // hardware with a real inset we honour whichever is larger.
-              padding: EdgeInsets.fromLTRB(8, 10, 8, math.max(24, MediaQuery.of(context).padding.bottom)),
-              child: Row(
-                children: List.generate(_navItems.length, (i) {
-                  final on = tab == i;
-                  final color = on ? AppColors.ink : const Color(0xFFA7ADA2);
-                  return Expanded(
-                    child: InkWell(
-                      onTap: () => app.setLandownerTab(i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
-                          children: [
-                            Icon(_navItems[i].$1, size: 19, color: color),
-                            const SizedBox(height: 7),
-                            Text(_navItems[i].$2.toUpperCase(), style: AppText.kicker(color: color, size: 8.5, letterSpacing: .14)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _iconBtn(IconData icon, {bool badge = false, VoidCallback? onTap}) {
-    return SizedBox(
-      width: 38,
-      height: 38,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          OutlinedButton(
-            onPressed: onTap,
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              side: const BorderSide(color: AppColors.line2),
-              shape: context.corners.border,
-            ),
-            child: Icon(icon, size: 18, color: AppColors.ink),
-          ),
-          if (badge)
-            Positioned(
-              top: 7,
-              right: 8,
-              child: Container(width: 5, height: 5, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.clay)),
-            ),
-        ],
-      ),
+      bottomNavigationBar: MBottomNav(items: _navItems, index: tab, onTap: app.setLandownerTab),
     );
   }
 }

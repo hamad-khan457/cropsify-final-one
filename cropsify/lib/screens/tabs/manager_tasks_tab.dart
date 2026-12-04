@@ -1,11 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../manager_theme.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
-import '../../theme.dart';
-import '../../widgets/common.dart';
+import '../../widgets/common.dart' show showToast;
+import '../../widgets/manager_ui.dart';
 import '../manager_task_detail_screen.dart';
 import '../new_task_screen.dart';
+
+/// The list filters along the top of the tab.
+enum _Filter { all, needsMe, review, done }
+
+extension on _Filter {
+  String get label => switch (this) {
+        _Filter.all => 'All',
+        _Filter.needsMe => 'Needs me',
+        _Filter.review => 'Waiting for review',
+        _Filter.done => 'Done',
+      };
+
+  bool matches(TaskItem t) => switch (this) {
+        _Filter.all => true,
+        _Filter.needsMe => const [TaskStatus.assigned, TaskStatus.inProgress, TaskStatus.rejected]
+            .contains(t.status),
+        _Filter.review => const [TaskStatus.submitted, TaskStatus.pendingReview].contains(t.status),
+        _Filter.done => const [TaskStatus.done, TaskStatus.approved].contains(t.status),
+      };
+}
 
 class ManagerTasksTab extends StatefulWidget {
   const ManagerTasksTab({super.key});
@@ -14,6 +35,8 @@ class ManagerTasksTab extends StatefulWidget {
 }
 
 class _ManagerTasksTabState extends State<ManagerTasksTab> {
+  _Filter _filter = _Filter.all;
+
   @override
   void initState() {
     super.initState();
@@ -26,147 +49,174 @@ class _ManagerTasksTabState extends State<ManagerTasksTab> {
 
   Future<void> _refresh() => context.read<AppState>().loadTasks();
 
+  void _newTask() =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen()));
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final tasks = app.mgrTasks;
     final open = tasks.where((t) => t.status != TaskStatus.done).length;
+    // Overdue comes from the server's task records; the sample set has none.
+    final overdueIds = app.myTasks?.where((t) => t.isOverdue).map((t) => t.id).toSet() ?? const <String>{};
+    final shown = tasks.where(_filter.matches).toList();
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      color: AppColors.forest,
-      child: ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
-      physics: const AlwaysScrollableScrollPhysics(),
+    return Stack(
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Kicker('$open open', track: .24),
-                const SizedBox(height: 9),
-                Text('Tasks', style: AppText.serif(size: 31, height: 1.16)),
-              ],
-            ),
-            OutlinedButton(
-              onPressed: () =>
-                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen())),
-              style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFFCFC7B6)),
-                shape: context.corners.border,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        RefreshIndicator(
+          onRefresh: _refresh,
+          color: MColors.forest,
+          child: ListView(
+            // Room under the last card for the floating "New task" button.
+            padding: mTabPadding(context).copyWith(bottom: 96),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              MScreenHeading(
+                kicker: overdueIds.isEmpty ? '$open open' : '$open open · ${overdueIds.length} overdue',
+                title: 'Tasks',
               ),
-              child: Text('New',
-                  style: AppText.kicker(color: AppColors.forest, size: 9, letterSpacing: .18)),
-            ),
-          ],
+              mGap,
+              // Filter chips scroll sideways and run to the screen edges.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(
+                  children: [
+                    for (final f in _Filter.values) ...[
+                      MChoiceChip(
+                        label: '${f.label} · ${tasks.where(f.matches).length}',
+                        selected: _filter == f,
+                        onTap: () => setState(() => _filter = f),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ),
+              mGap,
+              if (tasks.isEmpty)
+                MEmptyState(
+                  icon: Icons.check_circle_outline,
+                  message: 'No tasks yet.',
+                  actions: [MPrimaryButton(label: 'New task', icon: Icons.add, compact: true, onTap: _newTask)],
+                )
+              else if (shown.isEmpty)
+                MEmptyState(
+                  icon: Icons.filter_list,
+                  tone: MTone.neutral,
+                  message: 'Nothing under "${_filter.label}" right now.',
+                )
+              else
+                for (final t in shown) ...[
+                  _TaskCard(task: t, overdue: overdueIds.contains(t.id)),
+                  const SizedBox(height: 12),
+                ],
+              // Pull-to-refresh hint, as on the design's empty state.
+              if (tasks.isEmpty) ...[
+                const SizedBox(height: 8),
+                Center(child: Text('Pull down to refresh.', style: MText.pill(color: MColors.muted))),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: 14),
-        ...tasks.map((t) => _TaskCard(task: t)),
+        if (tasks.isNotEmpty)
+          Positioned(
+            right: 20,
+            bottom: 16,
+            child: MFab(label: 'New task', onTap: _newTask),
+          ),
       ],
-      ),
     );
   }
 }
 
 class _TaskCard extends StatelessWidget {
   final TaskItem task;
-  const _TaskCard({required this.task});
+  final bool overdue;
+  const _TaskCard({required this.task, required this.overdue});
 
   @override
   Widget build(BuildContext context) {
     final locked = task.status == TaskStatus.done || task.status == TaskStatus.approved;
     final done = task.subtasks.where((s) => s.done).length;
+    final total = task.subtasks.length;
+    final app = context.read<AppState>();
 
     void openDetail() => Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => ManagerTaskDetailScreen(task: task)));
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 2),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
+    return MCard(
+      onTap: openDetail,
+      // Finished work steps back; overdue work steps forward.
+      color: locked ? MColors.quiet : MColors.card,
+      outlined: locked,
+      highlight: overdue && !locked ? const Color(0xFFE9B9AD) : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          InkWell(
-            onTap: openDetail,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
                   children: [
-                    Text(task.priority.label.toUpperCase(),
-                        style: AppText.kicker(
-                            color: task.priority.color, size: 8.5, letterSpacing: .18)),
-                    const SizedBox(width: 10),
-                    Container(width: 14, height: 1, color: AppColors.line2),
-                    const SizedBox(width: 10),
-                    Text(task.status.label.toUpperCase(),
-                        style: AppText.kicker(
-                            color: task.status.color, size: 8.5, letterSpacing: .18)),
+                    MPill(task.status.label,
+                        tone: task.status.tone, icon: locked ? Icons.check : null),
+                    MPill(task.priority.label, tone: task.priority.tone),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(task.title, style: AppText.serif(size: 21, height: 1.22)),
-                const SizedBox(height: 9),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text('${task.parcel.toUpperCase()} — ${task.worker.toUpperCase()}',
-                          style: AppText.kicker(size: 10.5, letterSpacing: .12)),
-                    ),
-                    const SizedBox(width: 10),
-                    Text('$done/${task.subtasks.length} subtasks',
-                        style: AppText.sans(size: 10.5, color: AppColors.brass, weight: FontWeight.w400)),
-                  ],
-                ),
-              ],
-            ),
+              ),
+              if (overdue && !locked)
+                const MPill('Overdue', tone: MTone.overdue, icon: Icons.schedule)
+              else if (locked)
+                const Icon(Icons.lock_outline, size: 16, color: MColors.muted, semanticLabel: 'Locked'),
+            ],
           ),
-          const SizedBox(height: 13),
-          if (locked)
+          const SizedBox(height: 12),
+          Text(task.title, style: MText.cardTitle(color: locked ? MColors.body : MColors.ink)),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 14,
+            runSpacing: 4,
+            children: [
+              MMeta(Icons.place_outlined, task.parcel),
+              MMeta(Icons.person_outline, task.worker.isEmpty ? 'Unassigned' : task.worker),
+              if (task.due.isNotEmpty)
+                overdue && !locked
+                    ? MMeta(Icons.event_outlined, 'Was due ${task.due}',
+                        color: MColors.clay, weight: FontWeight.w500)
+                    : MMeta(Icons.event_outlined, locked ? task.due : 'Due ${task.due}'),
+            ],
+          ),
+          if (total > 0 && !locked) ...[
+            const SizedBox(height: 14),
             Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.lock_outline, size: 12, color: AppColors.faint),
-                const SizedBox(width: 7),
-                Text('Completed — locked',
-                    style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16)),
-              ],
-            )
-          else
-            Row(
-              children: [
-                _action(Icons.edit_outlined, 'Open', AppColors.brassDeep, openDetail),
-                // A real task is evidence and the server has no delete for it;
-                // removing it here would only hide it on this phone.
-                if (!context.read<AppState>().isLiveTask(task)) ...[
-                  const SizedBox(width: 20),
-                  _action(Icons.delete_outline, 'Remove', AppColors.clay, () {
-                    context.read<AppState>().deleteMgrTask(task);
-                    showToast(context, 'Task removed');
-                  }),
-                ],
+                Expanded(child: Text('Steps', style: MText.secondary())),
+                Text('$done of $total', style: MText.secondary(color: MColors.ink, weight: FontWeight.w600)),
               ],
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _action(IconData icon, String label, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 7),
-          Text(label.toUpperCase(),
-              style: AppText.kicker(color: color, size: 9, letterSpacing: .16)),
+            const SizedBox(height: 6),
+            MProgressBar(done / total),
+          ],
+          // A real task is evidence and the server has no delete for it;
+          // removing it here would only hide it on this phone.
+          if (!locked && !app.isLiveTask(task)) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton.icon(
+                onPressed: () {
+                  app.deleteMgrTask(task);
+                  showToast(context, 'Task removed');
+                },
+                style: TextButton.styleFrom(foregroundColor: MColors.clay),
+                icon: const Icon(Icons.delete_outline, size: 18),
+                label: Text('Remove', style: MText.secondary(color: MColors.clay, weight: FontWeight.w600)),
+              ),
+            ),
+          ],
         ],
       ),
     );

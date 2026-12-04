@@ -4,8 +4,11 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+// AppText.urdu: workers edit their profile in Urdu, which Lexend cannot draw.
+import '../theme.dart' show AppText;
+import '../widgets/common.dart' show showToast, styleFor;
+import '../widgets/manager_ui.dart';
 import '../widgets/profile_avatar.dart';
 import 'change_password_screen.dart';
 import 'update_email_screen.dart';
@@ -135,21 +138,23 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     final hasPhoto = context.read<AppState>().user?.photoId != null;
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.paper,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Kicker(l.profileProfilePicture, size: 9, track: .2),
-            const SizedBox(height: 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Text(l.profileProfilePicture, style: MText.cardTitle()),
+            ),
             _sheetRow(ctx, Icons.photo_camera_outlined, l.profileTakePhoto, 'camera'),
             _sheetRow(ctx, Icons.photo_library_outlined, l.profileChooseFromGallery, 'gallery'),
             if (hasPhoto)
               _sheetRow(ctx, Icons.delete_outline, l.profileRemovePicture, 'remove',
-                  color: AppColors.clay),
+                  color: MColors.clay),
           ],
         ),
       ),
@@ -191,191 +196,157 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     }
   }
 
-  Widget _sheetRow(BuildContext ctx, IconData icon, String label, String value, {Color color = AppColors.ink}) =>
-      InkWell(
+  Widget _sheetRow(BuildContext ctx, IconData icon, String label, String value, {Color color = MColors.ink}) =>
+      MMenuRow(
+        icon: icon,
+        label: Text(label,
+            style: styleFor(label, MText.body(color: color, weight: FontWeight.w500))),
+        trailing: const SizedBox.shrink(),
         onTap: () => Navigator.of(ctx).pop(value),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-          child: Row(children: [
-            Icon(icon, size: 18, color: color == AppColors.ink ? AppColors.moss : color),
-            const SizedBox(width: 15),
-            Text(label, style: styleFor(label, AppText.sans(size: 13.5, color: color, weight: FontWeight.w600))),
-          ]),
-        ),
       );
 
   // ---- Account rows ----
 
-  Widget _accountRow(IconData icon, String label, String value, VoidCallback onTap) => InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 2),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-          child: Row(
-            children: [
-              Icon(icon, size: 17, color: AppColors.moss),
-              const SizedBox(width: 15),
-              Text(label, style: styleFor(label, AppText.sans(size: 13, weight: FontWeight.w600))),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(value,
-                    textAlign: TextAlign.end,
-                    overflow: TextOverflow.ellipsis,
-                    style: styleFor(value, AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w400))),
-              ),
-              const SizedBox(width: 15),
-              const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),
-            ],
-          ),
-        ),
+  /// The sign-in row last tapped, kept highlighted.
+  String? _selected;
+
+  Widget _accountRow(String key, IconData icon, String label, String value, VoidCallback onTap) => MMenuRow(
+        icon: icon,
+        label: Text(label, style: styleFor(label, MText.body(weight: FontWeight.w500))),
+        value: value,
+        valueStyle: styleFor(value, MText.secondary()),
+        selected: _selected == key,
+        onTap: () {
+          setState(() => _selected = key);
+          onTap();
+        },
       );
+
+  /// A labelled rounded text box, with the label in Urdu's font when needed.
+  Widget _field(String label, String hint, TextEditingController c, String? error, bool ur,
+      {TextInputType? keyboard, String? help}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: ur ? AppText.urdu(size: 13, color: MColors.body, height: 1.7) : MText.label(color: MColors.body)),
+        const SizedBox(height: 6),
+        TextField(
+          controller: c,
+          keyboardType: keyboard,
+          style: MText.body(),
+          onChanged: (_) => setState(() => _errors = const {}),
+          decoration: InputDecoration(hintText: hint, errorText: error, errorMaxLines: 3),
+        ),
+        if (help != null) ...[
+          const SizedBox(height: 6),
+          Text(help,
+              style: ur
+                  ? AppText.urdu(size: 12, color: MColors.muted, height: 1.9)
+                  : MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final ur = app.workerUrdu;
-    // Help lines under the fields: Nastaliq for Urdu, the usual sans otherwise.
-    TextStyle note() => ur
-        ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
-        : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5);
-    return Scaffold(
-    backgroundColor: AppColors.paper,
-    body: SafeArea(
-      child: Column(
-        children: [
-          SubScreenHeader(title: l.menuEditProfile, onBack: () => Navigator.of(context).maybePop()),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 10, 22, 30),
-              children: [
-                Center(
-                  child: GestureDetector(
-                    onTap: _photoBusy ? null : _choosePhoto,
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        const ProfileAvatar(size: 96, initialsSize: 32),
-                        if (_photoBusy)
-                          Positioned.fill(
-                            child: Container(
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.paper.withOpacity(.7)),
-                              child: const Center(
-                                child: SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.forest,
-                              border: Border.all(color: AppColors.paper, width: 2),
-                            ),
-                            child: const Icon(Icons.photo_camera_outlined, size: 15, color: AppColors.cream),
-                          ),
+    return MPage(
+      title: l.menuEditProfile,
+      bottom: MPrimaryButton(
+        label: _saving ? l.profileSaving : l.profileSaveChanges,
+        loading: _saving,
+        onTap: _saving || !_changed ? null : _save,
+      ),
+      children: [
+        MCard(
+          onTap: _photoBusy ? null : _choosePhoto,
+          child: Column(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  const ProfileAvatar(size: 96, initialsSize: 32),
+                  if (_photoBusy)
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withOpacity(.7)),
+                        child: const Center(
+                          child: SizedBox(
+                              width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
                         ),
-                      ],
+                      ),
+                    ),
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: MColors.forest,
+                        border: Border.all(color: Colors.white, width: 2.5),
+                      ),
+                      child: const Icon(Icons.photo_camera_outlined, size: 16, color: Colors.white),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Center(
-                  child: TextButton(
-                    onPressed: _photoBusy ? null : _choosePhoto,
-                    child: Text(
-                        app.user?.photoId == null
-                            ? l.profileAddPicture
-                            : l.profileChangePicture,
-                        style: ur
-                            ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.6)
-                            : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                UnderlineField(
-                  label: l.profileFullName,
-                  hint: l.profileYourName,
-                  controller: _name,
-                  error: _errors['fullName'],
-                  onChanged: (_) => setState(() => _errors = const {}),
-                ),
-                const SizedBox(height: 24),
-                UnderlineField(
-                  label: l.profileQualification,
-                  hint: l.profileEGBscHons,
-                  controller: _qualification,
-                  error: _errors['qualification'],
-                  onChanged: (_) => setState(() => _errors = const {}),
-                ),
-                const SizedBox(height: 7),
-                Text(l.profileEducationFarmingExperienceOptional,
-                    style: note()),
-                if (_hasArea) ...[
-                  const SizedBox(height: 24),
-                  UnderlineField(
-                    label: l.profileArea,
-                    hint: l.profileEGShujabadMultan,
-                    controller: _area,
-                    error: _errors['location'],
-                    onChanged: (_) => setState(() => _errors = const {}),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                      app.role == 'worker'
-                          ? l.profileWhereLookWorkTown
-                          : 'Where you work — town and district. Landowners see it, and workers near it are suggested to you.',
-                      style: note()),
-                  const SizedBox(height: 24),
-                  UnderlineField(
-                    label: l.profileExperienceYears,
-                    hint: l.profileEG5,
-                    controller: _years,
-                    keyboardType: TextInputType.number,
-                    error: _errors['yearsExperience'],
-                    onChanged: (_) => setState(() => _errors = const {}),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                      app.role == 'worker'
-                          ? l.profileHowManyYearsHave
-                          : 'How many years you have managed farms. Shown to landowners choosing a manager.',
-                      style: note()),
                 ],
-                const SizedBox(height: 26),
-                PrimaryButton(
-                  label: _saving ? l.profileSaving : l.profileSaveChanges,
-                  loading: _saving,
-                  onTap: _saving || !_changed ? null : _save,
-                ),
-                const SizedBox(height: 34),
-                Kicker(l.profileSignInDetails, size: 9, track: .2),
-                const SizedBox(height: 6),
-                _accountRow(
-                  Icons.mail_outline,
-                  l.profileEmail,
-                  app.user?.email ?? '',
-                  () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateEmailScreen())),
-                ),
-                _accountRow(
-                  Icons.lock_outline,
-                  l.profilePassword,
-                  l.profileChange,
-                  () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                  app.user?.photoId == null ? l.profileAddPicture : l.profileChangePicture,
+                  style: ur
+                      ? AppText.urdu(size: 13, color: MColors.forest, height: 1.6)
+                      : MText.secondary(color: MColors.forest, weight: FontWeight.w600)),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _field(l.profileFullName, l.profileYourName, _name, _errors['fullName'], ur),
+              const SizedBox(height: 16),
+              _field(l.profileQualification, l.profileEGBscHons, _qualification, _errors['qualification'], ur,
+                  help: l.profileEducationFarmingExperienceOptional),
+              if (_hasArea) ...[
+                const SizedBox(height: 16),
+                _field(l.profileArea, l.profileEGShujabadMultan, _area, _errors['location'], ur,
+                    help: app.role == 'worker'
+                        ? l.profileWhereLookWorkTown
+                        : 'Where you work — town and district. Landowners see it, and workers near it are suggested to you.'),
+                const SizedBox(height: 16),
+                _field(l.profileExperienceYears, l.profileEG5, _years, _errors['yearsExperience'], ur,
+                    keyboard: TextInputType.number,
+                    help: app.role == 'worker'
+                        ? l.profileHowManyYearsHave
+                        : 'How many years you have managed farms. Shown to landowners choosing a manager.'),
+              ],
+            ],
+          ),
+        ),
+        MMenuGroup(
+          title: l.profileSignInDetails,
+          rows: [
+            _accountRow(
+              'email',
+              Icons.mail_outline,
+              l.profileEmail,
+              app.user?.email ?? '',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateEmailScreen())),
+            ),
+            _accountRow(
+              'password',
+              Icons.lock_outline,
+              l.profilePassword,
+              l.profileChange,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }

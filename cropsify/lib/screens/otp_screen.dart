@@ -37,8 +37,8 @@ class _OtpScreenState extends State<OtpScreen> {
   static const _window = 120;
 
   /// Total codes a user may receive per window: the automatic one at sign-up
-  /// plus OTP_MAX_RESEND_ATTEMPTS on the server.
-  static const _maxSends = 3;
+  /// plus OTP_MAX_RESEND_ATTEMPTS (3) on the server.
+  static const _maxSends = 4;
 
   int timer = _window;
   String? err;

@@ -1,8 +1,8 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'l10n/l10n.dart';
+import 'manager_theme.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'screens/notification_router.dart';
@@ -130,6 +130,10 @@ class _NotificationRootState extends State<_NotificationRoot> with WidgetsBindin
   Widget build(BuildContext context) {
     // Rebuilt only when the language or role changes, not on every notify.
     final locale = context.select<AppState, Locale>((a) => appLocale(role: a.role, lang: a.lang));
+    // Managers and landowners share one look (manager_theme.dart); workers and
+    // the sign-in screens keep theme.dart's.
+    final isManager = context.select<AppState, bool>(
+        (a) => a.isAuthenticated && (a.role == 'manager' || a.role == 'landowner'));
     // Every screen (sign-in and all three roles) uses the admin panel's title
     // face; Urdu headings still switch to Nastaliq through styleFor().
     AppText.titleFace = TitleFace.schibsted;
@@ -138,7 +142,7 @@ class _NotificationRootState extends State<_NotificationRoot> with WidgetsBindin
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
       // Soft corners everywhere: the sign-in screens and all three roles.
-      theme: buildAppTheme(soft: true),
+      theme: isManager ? buildManagerTheme() : buildAppTheme(soft: true),
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

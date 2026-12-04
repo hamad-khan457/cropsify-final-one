@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/farm_models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
-import 'health_map_screen.dart' show SectionHeaderRowLite;
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import 'weather_history_screen.dart';
 
 /// Weather for one parcel at a time, with a row of every parcel above it to
@@ -170,212 +170,130 @@ class _WeatherScreenState extends State<WeatherScreen> {
     final w = weather;
     final current = w?.current;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-              child: Row(children: [
-                BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                const SizedBox(width: 14),
-                Text('Weather & advisory', style: AppText.serif(size: 22)),
-                const Spacer(),
-                if (loading)
-                  const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: AppColors.forest),
-                  ),
-              ]),
+    return MPage(
+      title: 'Weather & advisory',
+      onRefresh: _refresh,
+      actions: [
+        if (loading)
+          const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+      ],
+      children: [
+        if (parcels.length > 1) _switcher(),
+        if (parcelId == null && parcelsLoaded)
+          const MEmptyState(
+            icon: Icons.cloud_outlined,
+            tone: MTone.slate,
+            message: 'Add a parcel and draw its boundary to see its weather.',
+          )
+        else
+          _currentCard(current, w?.forecast ?? const []),
+
+        // A parcel nobody has polled yet. Said plainly rather than shown as a
+        // forecast of nothing.
+        if (w != null && !w.hasData)
+          const MBanner('No weather for this parcel yet. Weather is fetched for the middle of the parcel, so its '
+              'boundary has to be drawn first.'),
+        if (error != null) MBanner(error!, kind: MBannerKind.error, actionLabel: 'Retry', onAction: _refresh),
+
+        // Outstanding alerts, newest first, each with the field actions the
+        // server attached (FR8.9).
+        if (w != null && w.alerts.isNotEmpty) ...[
+          MSectionLabel('Alerts · ${w.alerts.length}'),
+          ...w.alerts.map(_alertCard),
+        ],
+
+        // What to do about it, for this crop at this stage.
+        if (advisory != null && advisory!.hasData && advisory!.advisories.isNotEmpty) ...[
+          _advisoryHeader(advisory!),
+          ...advisory!.advisories.map(_advisoryCard),
+          if (advisory!.waterBalance != null) _waterBalance(advisory!.waterBalance!),
+        ],
+        if (advisory != null && advisory!.calendarChanges.isNotEmpty) _calendarChanges(advisory!.calendarChanges),
+
+        if (windows.isNotEmpty) ...[
+          const MSectionLabel('Spray windows'),
+          MCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                for (var i = 0; i < windows.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  _sprayRow(windows[i]),
+                ],
+              ],
             ),
-            if (parcels.length > 1) _switcher(),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _refresh,
-                color: AppColors.forest,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    if (parcelId == null && parcelsLoaded)
-                      _note(
-                          'Add a parcel and draw its boundary to see its weather.')
-                    else
-                      _currentCard(current),
+          ),
+        ],
 
-                    // A parcel nobody has polled yet. Said plainly rather than
-                    // shown as a forecast of nothing.
-                    if (w != null && !w.hasData) _noDataNote(),
-                    if (error != null) _errorNote(error!),
-
-                    // Outstanding alerts, newest first, each with the field
-                    // actions the server attached (FR8.9).
-                    ...?w?.alerts.map(_alertCard),
-
-                    // What to do about it, for this crop at this stage.
-                    if (advisory != null &&
-                        advisory!.hasData &&
-                        advisory!.advisories.isNotEmpty) ...[
-                      const SizedBox(height: 22),
-                      _advisoryHeader(advisory!),
-                      ...advisory!.advisories.map(_advisoryCard),
-                      if (advisory!.waterBalance != null)
-                        _waterBalance(advisory!.waterBalance!),
-                    ],
-                    if (advisory != null &&
-                        advisory!.calendarChanges.isNotEmpty) ...[
-                      const SizedBox(height: 18),
-                      _calendarChanges(advisory!.calendarChanges),
-                    ],
-
-                    if (w != null && w.forecast.isNotEmpty) ...[
-                      const SizedBox(height: 22),
-                      const SectionHeaderRowLite(title: 'Seven days'),
-                      const SizedBox(height: 4),
-                      _forecastStrip(w.forecast),
-                    ],
-
-                    if (windows.isNotEmpty) ...[
-                      const SizedBox(height: 18),
-                      const SectionHeaderRowLite(title: 'Spray windows'),
-                      const SizedBox(height: 4),
-                      ...windows.map(_sprayRow),
-                    ],
-
-                    if (parcelId != null) ...[
-                      const SizedBox(height: 18),
-                      _historyLink(),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+        if (parcelId != null) _historyLink(),
+      ],
     );
   }
 
   // ── Current conditions ───────────────────────────────────────────────────
 
-  Widget _currentCard(WeatherReading? current) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-      // `radial-gradient(circle at 84% 12%, rgba(169,140,75,.26),
-      // transparent 54%)` at .5 opacity over the forest ground.
-      decoration: BoxDecoration(
-        borderRadius: context.corners.br,
-        color: AppColors.forest,
-        gradient: RadialGradient(
-          center: const Alignment(.68, -.76),
-          radius: .9,
-          colors: [AppColors.brass.withOpacity(.26 * .5), AppColors.forest],
-          stops: const [0, 1],
-        ),
-      ),
+  static const _onSlate = MTone(Color(0x26FFFFFF), Colors.white);
+  static const _slateText = Color(0xFFD3E0E6);
+
+  Widget _currentCard(WeatherReading? current, List<DailyForecast> forecast) {
+    final place = [
+      _selected?.name ?? _nameFromApp() ?? 'Parcel',
+      if ((_selected?.location ?? '').trim().isNotEmpty) _selected!.location!.trim(),
+    ].join(' · ');
+    return MCard(
+      color: MColors.slate,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                      [
-                        _selected?.name ?? _nameFromApp() ?? 'Parcel',
-                        if ((_selected?.location ?? '').trim().isNotEmpty)
-                          _selected!.location!.trim(),
-                      ].join(' · ').toUpperCase(),
-                      style: AppText.kicker(
-                          color: AppColors.brass, size: 9, letterSpacing: .2)),
-                  const SizedBox(height: 6),
-                  Text(
-                    current?.tempC == null
-                        ? '—'
-                        : '${current!.tempC!.round()}°',
-                    style: AppText.serif(
-                        size: 56, color: AppColors.cream, height: 1),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    current == null
-                        ? (loading ? 'Loading…' : 'No reading yet')
-                        : [
-                            if (current.condition != null)
-                              _capitalise(current.condition!),
-                            if (current.feelsLikeC != null)
-                              'feels like ${current.feelsLikeC!.round()}°',
-                          ].join(' · '),
-                    style: AppText.sans(
-                        size: 13,
-                        color: const Color(0xFFC7CFC3),
-                        weight: FontWeight.w400),
-                  ),
-                  if (current != null && !current.stale) ...[
-                    const SizedBox(height: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Now · $place', style: MText.secondary(color: _slateText)),
+                    const SizedBox(height: 2),
+                    Text(current?.tempC == null ? '—' : '${current!.tempC!.round()}°',
+                        style: MText.figure(size: 48, color: Colors.white)),
+                    const SizedBox(height: 4),
                     Text(
-                      current.ageMinutes < 1
-                          ? 'Updated just now'
-                          : 'Updated ${_ageWords(current.ageMinutes)} ago',
-                      style: AppText.sans(
-                          size: 11,
-                          color: const Color(0xFF9DAA9F),
-                          weight: FontWeight.w400),
+                      current == null
+                          ? (loading ? 'Loading…' : 'No reading yet')
+                          : [
+                              if (current.condition != null) _capitalise(current.condition!),
+                              if (current.feelsLikeC != null) 'feels like ${current.feelsLikeC!.round()}°',
+                            ].join(' · '),
+                      style: MText.body(color: Colors.white).copyWith(fontSize: 14),
                     ),
-                  ],
-
-                  // The staleness label. Shown, never suppressed: a four-hour-old
-                  // reading presented as "now" is worse than no reading.
-                  if (current != null && current.stale) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        borderRadius: context.corners.brSmall,
-                        border:
-                            Border.all(color: AppColors.brass.withOpacity(.55)),
+                    if (current != null && !current.stale)
+                      Text(
+                        current.ageMinutes < 1 ? 'Updated just now' : 'Updated ${_ageWords(current.ageMinutes)} ago',
+                        style: MText.pill(color: _slateText, weight: FontWeight.w400),
                       ),
-                      child: Text(
-                        'LAST READING ${_age(current.ageMinutes)} AGO',
-                        style: AppText.kicker(
-                            color: AppColors.brass,
-                            size: 8.5,
-                            letterSpacing: .16),
-                      ),
-                    ),
                   ],
-                ],
+                ),
               ),
-              Icon(
-                _iconFor(current?.condition),
-                size: 42,
-                color: AppColors.brass,
-              ),
+              Icon(_iconFor(current?.condition), size: 64, color: Colors.white),
             ],
           ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              _stat(current?.humidityPct == null
-                  ? 'Humidity —'
-                  : 'Humidity ${current!.humidityPct}%'),
-              const SizedBox(width: 22),
-              _stat(current?.windKmh == null
-                  ? 'Wind —'
-                  : 'Wind ${current!.windKmh!.round()} km/h'),
-              const SizedBox(width: 22),
-              _stat(current?.uvIndex == null
-                  ? 'UV —'
-                  : 'UV ${current!.uvIndex!.round()}'),
-            ],
-          ),
+          // The staleness label. Shown, never suppressed: a four-hour-old
+          // reading presented as "now" is worse than no reading.
+          if (current != null && current.stale) ...[
+            const SizedBox(height: 10),
+            MPill('Last reading ${_ageWords(current.ageMinutes)} ago',
+                tone: const MTone(Color(0xFFFBF3E2), MColors.warnBannerInk), icon: Icons.schedule),
+          ],
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            MPill(current?.humidityPct == null ? 'Humidity —' : 'Humidity ${current!.humidityPct}%', tone: _onSlate),
+            MPill(current?.windKmh == null ? 'Wind —' : 'Wind ${current!.windKmh!.round()} km/h', tone: _onSlate),
+            MPill(current?.uvIndex == null ? 'UV —' : 'UV ${current!.uvIndex!.round()}', tone: _onSlate),
+          ]),
+          if (forecast.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _forecastStrip(forecast),
+          ],
         ],
       ),
     );
@@ -384,337 +302,183 @@ class _WeatherScreenState extends State<WeatherScreen> {
   // ── Alerts ───────────────────────────────────────────────────────────────
 
   Widget _alertCard(WeatherAlert alert) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      margin: const EdgeInsets.only(top: 16),
-      decoration: BoxDecoration(
-        borderRadius: context.corners.br,
-        color: const Color(0xFFF6E9E4),
-        border: Border.all(color: const Color(0xFFE4CFC8)),
-      ),
+    final strong = alert.isSevere || alert.severity == 'warning';
+    return MCard(
+      highlight: strong ? const Color(0xFFEBC3B9) : null,
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.warning_amber_outlined,
-                  size: 16, color: AppColors.clay),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      alert.isSevere
-                          ? 'EXTREME WEATHER ALERT'
-                          : '${alert.severity.toUpperCase()} — ${alert.forecastDate}',
-                      style: AppText.kicker(
-                          color: AppColors.clay, size: 9.5, letterSpacing: .16),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      alert.headline,
-                      style: AppText.sans(
-                          size: 12,
-                          color: const Color(0xFF7A4A40),
-                          weight: FontWeight.w600,
-                          height: 1.5),
-                    ),
-
-                    // What to actually do about it. An alert without field
-                    // actions is alarm, not advice.
-                    ...alert.recommendations.map((r) => Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text(
-                            '— $r',
-                            style: AppText.sans(
-                                size: 11.5,
-                                color: const Color(0xFF7A4A40),
-                                weight: FontWeight.w400,
-                                height: 1.45),
-                          ),
-                        )),
-                  ],
-                ),
-              ),
+              MPill(alert.isSevere ? 'Extreme' : _capitalise(alert.severity), tone: severityTone(alert.severity)),
+              const Spacer(),
+              Text(alert.forecastDate, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
             ],
           ),
+          const SizedBox(height: 10),
+          Text(alert.headline, style: MText.cardTitle()),
+          // What to actually do about it. An alert without field actions is
+          // alarm, not advice.
+          for (final r in alert.recommendations)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(r, style: MText.body(color: MColors.body).copyWith(fontSize: 14)),
+            ),
           if (!alert.isAcknowledged) ...[
             const SizedBox(height: 12),
-            InkWell(
-              onTap: () => _acknowledge(alert),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 9),
-                alignment: Alignment.center,
-                decoration:
-                    BoxDecoration(border: Border.all(color: AppColors.clay), borderRadius: context.corners.brSmall),
-                child: Text('I HAVE SEEN THIS',
-                    style: AppText.kicker(
-                        color: AppColors.clay, size: 9.5, letterSpacing: .18)),
-              ),
-            ),
+            MSecondaryButton(label: 'I have seen this', icon: Icons.check, compact: true, onTap: () => _acknowledge(alert)),
           ],
         ],
       ),
     );
   }
 
-  Widget _noDataNote() => _note(
-      'No weather for this parcel yet. Weather is fetched for the middle of the '
-      'parcel, so its boundary has to be drawn first.');
-
-  Widget _note(String text) => Container(
-        padding: const EdgeInsets.all(14),
-        margin: const EdgeInsets.only(top: 16),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-        child: Text(
-          text,
-          style: AppText.sans(
-              size: 12,
-              color: AppColors.moss,
-              weight: FontWeight.w400,
-              height: 1.5),
-        ),
-      );
-
   // ── Parcel switcher ──────────────────────────────────────────────────────
 
-  /// One chip per parcel: its name, its temperature now, and a clay dot when an
+  /// One chip per parcel: its name, its temperature now, and a red dot when an
   /// alert on it is still unseen — so the parcel that needs attention stands out
   /// whichever one the screen opened on.
   Widget _switcher() {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-        itemCount: parcels.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) {
-          final p = parcels[i];
-          final on = p.parcelId == parcelId;
-          return InkWell(
-            onTap: () => _select(p.parcelId),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: on ? AppColors.forest : Colors.transparent,
-                border:
-                    Border.all(color: on ? AppColors.forest : AppColors.line),
-                borderRadius: context.corners.br,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(p.name,
-                      style: AppText.sans(
-                          size: 12,
-                          color: on ? AppColors.cream : AppColors.ink,
-                          weight: FontWeight.w600)),
-                  const SizedBox(width: 8),
-                  Text(p.tempC == null ? '—' : '${p.tempC!.round()}°',
-                      style: AppText.serif(
-                          size: 15,
-                          color: on ? AppColors.brass : AppColors.muted)),
-                  if (p.openAlerts > 0) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                          shape: BoxShape.circle, color: AppColors.clay),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final p in parcels) ...[
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                MChoiceChip(
+                  label: '${p.name}  ${p.tempC == null ? '—' : '${p.tempC!.round()}°'}',
+                  selected: p.parcelId == parcelId,
+                  onTap: () => _select(p.parcelId),
+                ),
+                if (p.openAlerts > 0)
+                  Positioned(
+                    top: -2,
+                    right: -2,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: MColors.badge,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
                     ),
-                  ],
-                ],
-              ),
+                  ),
+              ],
             ),
-          );
-        },
+            const SizedBox(width: 8),
+          ],
+        ],
       ),
     );
   }
-
-  Widget _errorNote(String message) => Container(
-        padding: const EdgeInsets.all(14),
-        margin: const EdgeInsets.only(top: 16),
-        decoration:
-            BoxDecoration(border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: context.corners.br),
-        child: Text(message,
-            style: AppText.sans(
-                size: 12,
-                color: AppColors.clay,
-                weight: FontWeight.w400,
-                height: 1.5)),
-      );
 
   // ── Forecast and spray windows ───────────────────────────────────────────
 
   Widget _forecastStrip(List<DailyForecast> days) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: Row(
-        children: days.asMap().entries.map((e) {
-          final f = e.value;
-          final wet = f.rainMm > 0 || f.rainProbabilityPct >= 50;
-          return Container(
-            width: 62,
-            margin: const EdgeInsets.only(right: 6),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration:
-                BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-            child: Column(
-              children: [
-                Text(e.key == 0 ? 'TODAY' : _dayLabel(f.forecastDate),
-                    style: AppText.kicker(size: 9, letterSpacing: .1)),
-                const SizedBox(height: 8),
-                Icon(_iconFor(f.condition),
-                    size: 16, color: wet ? AppColors.slate : AppColors.brass),
-                const SizedBox(height: 8),
-                Text(f.maxC == null ? '—' : '${f.maxC!.round()}°',
-                    style: AppText.serif(
-                        size: 18,
-                        color: wet ? AppColors.slate : AppColors.ink)),
-                Text(f.minC == null ? '' : '${f.minC!.round()}°',
-                    style: AppText.sans(
-                        size: 11,
-                        color: AppColors.faint,
-                        weight: FontWeight.w400)),
-                const SizedBox(height: 6),
-                // Chance of rain, the number a farmer plans a day around.
-                Text('${f.rainProbabilityPct}%',
-                    style: AppText.sans(
-                        size: 10,
-                        color: wet ? AppColors.slate : AppColors.faint,
-                        weight: FontWeight.w600)),
-              ],
-            ),
-          );
-        }).toList(),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+      decoration: BoxDecoration(color: const Color(0x1AFFFFFF), borderRadius: MShape.r(16)),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (var i = 0; i < days.length; i++)
+              SizedBox(
+                width: 62,
+                child: Column(
+                  children: [
+                    Text(i == 0 ? 'Today' : _dayLabel(days[i].forecastDate),
+                        style: MText.pill(color: Colors.white, weight: FontWeight.w400)),
+                    const SizedBox(height: 4),
+                    Icon(_iconFor(days[i].condition), size: 18, color: Colors.white),
+                    const SizedBox(height: 4),
+                    Text(days[i].maxC == null ? '—' : '${days[i].maxC!.round()}°',
+                        style: MText.body(color: Colors.white, weight: FontWeight.w600)),
+                    // Chance of rain, the number a farmer plans a day around.
+                    Text('${days[i].rainProbabilityPct}% rain', style: MText.pill(color: _slateText, weight: FontWeight.w400).copyWith(fontSize: 11)),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _sprayRow(SprayWindow w) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              margin: const EdgeInsets.only(top: 3, right: 11),
-              width: 7,
-              height: 7,
-              decoration: BoxDecoration(shape: BoxShape.circle, color: w.color),
+  Widget _sprayRow(SprayWindow w) {
+    final good = w.hasBestWindow;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: good ? MColors.leafWash : const Color(0xFFF1F1EE),
+        borderRadius: MShape.r(MShape.field),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(good ? Icons.check : Icons.close, size: 18, color: good ? MColors.forest : MColors.neutral),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(_dayLabel(w.date), style: MText.body(color: good ? MColors.forest : MColors.neutral, weight: FontWeight.w600).copyWith(fontSize: 14)),
+                    const SizedBox(width: 8),
+                    MPill(w.label, tone: MTone(w.color.withOpacity(.14), w.color)),
+                    const Spacer(),
+                    if (good)
+                      Text('${w.bestFrom} – ${w.bestTo}', style: MText.secondary(color: MColors.forest, weight: FontWeight.w500)),
+                  ],
+                ),
+                // The reasons, always. A rating with no explanation gets ignored.
+                if (w.reasons.isNotEmpty)
+                  Text(w.reasons.join(' · '), style: MText.pill(color: MColors.body, weight: FontWeight.w400)),
+              ],
             ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(_dayLabel(w.date),
-                          style: AppText.kicker(size: 9.5, letterSpacing: .14)),
-                      const SizedBox(width: 10),
-                      Text(w.label.toUpperCase(),
-                          style: AppText.kicker(
-                              color: w.color, size: 9.5, letterSpacing: .14)),
-                      if (w.hasBestWindow) ...[
-                        const SizedBox(width: 10),
-                        Text('${w.bestFrom}–${w.bestTo}',
-                            style: AppText.sans(
-                                size: 11.5,
-                                color: AppColors.ink,
-                                weight: FontWeight.w600)),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  // The reasons, always. A rating with no explanation gets ignored.
-                  Text(
-                    w.reasons.join(' · '),
-                    style: AppText.sans(
-                        size: 11.5,
-                        color: AppColors.moss,
-                        weight: FontWeight.w400,
-                        height: 1.45),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
+  }
 
   // ── Crop advisory ────────────────────────────────────────────────────────
 
   Widget _advisoryHeader(WeatherAdvisory a) {
     final sub = a.general
         ? 'General advice'
-        : [
-            if (a.cropName != null) a.cropName!,
-            if (a.stageLabel != null) a.stageLabel!,
-          ].join(' · ');
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        const Expanded(child: SectionHeaderRowLite(title: 'Crop advisory')),
-        Text(sub.toUpperCase(),
-            style: AppText.kicker(
-                color: AppColors.brass, size: 9, letterSpacing: .14)),
-      ],
-    );
+        : [if (a.cropName != null) a.cropName!, if (a.stageLabel != null) a.stageLabel!].join(' · ');
+    return MSectionLabel('Crop advisory', trailing: MPill(sub, tone: MTone.brass));
   }
 
   /// One piece of advice: what to do, then — smaller — the figures it rests on,
   /// so a landowner can check it rather than take it on trust.
-  Widget _advisoryCard(AdvisoryItem item) => Container(
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.cream,
-          border: Border(
-            left: BorderSide(color: item.color, width: 3),
-            top: const BorderSide(color: AppColors.line),
-            right: const BorderSide(color: AppColors.line),
-            bottom: const BorderSide(color: AppColors.line),
-          ),
-        ),
+  Widget _advisoryCard(AdvisoryItem item) => MCard(
+        padding: const EdgeInsets.all(16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(item.icon, size: 18, color: item.color),
+            MIconBadge(item.icon, tone: MTone(item.color.withOpacity(.14), item.color), size: 40),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.title,
-                      style: AppText.sans(
-                          size: 13,
-                          color: AppColors.ink,
-                          weight: FontWeight.w600,
-                          height: 1.35)),
-                  if (item.detail.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(item.detail,
-                        style: AppText.sans(
-                            size: 12,
-                            color: AppColors.moss,
-                            weight: FontWeight.w400,
-                            height: 1.45)),
-                  ],
+                  Text(item.title, style: MText.body(weight: FontWeight.w600)),
+                  if (item.detail.isNotEmpty)
+                    Text(item.detail, style: MText.secondary(color: MColors.body)),
                   if (item.basis.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(item.basis,
-                        style: AppText.sans(
-                            size: 10.5,
-                            color: AppColors.faint,
-                            weight: FontWeight.w400,
-                            height: 1.4)),
+                    const SizedBox(height: 4),
+                    Text(item.basis, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
                   ],
                 ],
               ),
@@ -727,39 +491,41 @@ class _WeatherScreenState extends State<WeatherScreen> {
   /// stress is already gone.
   Widget _waterBalance(WaterBalance wb) {
     final colour = switch (wb.decision) {
-      'irrigate' => AppColors.clay,
-      'soon' => AppColors.amber,
-      _ => AppColors.forest,
+      'irrigate' => MColors.barOver,
+      'soon' => MColors.barWarn,
+      _ => MColors.barGood,
     };
-    return Container(
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return MCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
         children: [
-          Text('ROOT-ZONE WATER USED',
-              style: AppText.kicker(size: 9, letterSpacing: .14)),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: context.corners.brSmall,
-            child: LinearProgressIndicator(
-              value: wb.used,
-              minHeight: 8,
-              backgroundColor: AppColors.line,
-              color: colour,
+          const MIconBadge(Icons.water_drop_outlined, tone: MTone.slate),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Root-zone water used', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                Text('${wb.depletionMm.round()} of ${wb.readilyAvailableMm.round()} mm',
+                    style: MText.cardTitle()),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: MShape.r(99),
+                  child: LinearProgressIndicator(
+                    value: wb.used,
+                    minHeight: 8,
+                    backgroundColor: MColors.track,
+                    color: colour,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Since ${_shortDate(wb.since)} · crop used ${wb.cropUseMm.round()} mm, '
+                  'rain gave ${wb.effectiveRainMm.round()} mm',
+                  style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${wb.depletionMm.round()} of ${wb.readilyAvailableMm.round()} mm used '
-            'since ${_shortDate(wb.since)} · crop used ${wb.cropUseMm.round()} mm, '
-            'rain gave ${wb.effectiveRainMm.round()} mm',
-            style: AppText.sans(
-                size: 11,
-                color: AppColors.moss,
-                weight: FontWeight.w400,
-                height: 1.4),
           ),
         ],
       ),
@@ -768,125 +534,68 @@ class _WeatherScreenState extends State<WeatherScreen> {
 
   /// FR8.5: what the weather job moved, and why — so a changed date is never a
   /// surprise.
-  Widget _calendarChanges(List<CalendarChange> changes) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: context.corners.br,
-          color: const Color(0xFFEAF0E6),
-          border: Border.all(color: const Color(0xFFCFDCC9)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(children: [
-              const Icon(Icons.event_repeat, size: 16, color: AppColors.forest),
-              const SizedBox(width: 10),
-              Text(
-                  'CROP CALENDAR — ${changes.length} '
-                  'CHANGE${changes.length == 1 ? '' : 'S'}',
-                  style: AppText.kicker(
-                      color: AppColors.forest, size: 9.5, letterSpacing: .16)),
-            ]),
-            ...changes.map((c) => Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    '${c.title}: ${_shortDate(c.originalDate)} → '
-                    '${_shortDate(c.scheduledDate)}'
-                    '${c.reason == null ? '' : ' · ${c.reason}'}',
-                    style: AppText.sans(
-                        size: 11.5,
-                        color: AppColors.moss,
-                        weight: FontWeight.w400,
-                        height: 1.45),
-                  ),
-                )),
-          ],
-        ),
+  Widget _calendarChanges(List<CalendarChange> changes) => MBanner(
+        [
+          'Crop calendar — ${changes.length} change${changes.length == 1 ? '' : 's'}',
+          for (final c in changes)
+            '${c.title}: ${_shortDate(c.originalDate)} → ${_shortDate(c.scheduledDate)}'
+                '${c.reason == null ? '' : ' · ${c.reason}'}',
+        ].join('\n'),
+        kind: MBannerKind.success,
+        icon: Icons.event_repeat,
       );
 
-  Widget _historyLink() => InkWell(
+  Widget _historyLink() => MCard(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(
           builder: (_) => WeatherHistoryScreen(
             parcelId: parcelId!,
             parcelName: _selected?.name ?? _nameFromApp() ?? 'Parcel',
           ),
         )),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-          child: Row(children: [
-            const Icon(Icons.history, size: 18, color: AppColors.forest),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Weather history',
-                      style: AppText.sans(
-                          size: 13,
-                          color: AppColors.ink,
-                          weight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text(
-                      'Two years of rain and temperature, beside each '
-                      "season's yield",
-                      style: AppText.sans(
-                          size: 11,
-                          color: AppColors.moss,
-                          weight: FontWeight.w400)),
-                ],
-              ),
+        child: Row(children: [
+          const MIconBadge(Icons.history, tone: MTone.slate),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Weather history', style: MText.body(weight: FontWeight.w600)),
+                Text("Two years of rain and temperature, beside each season's yield",
+                    style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+              ],
             ),
-            const Icon(Icons.chevron_right, size: 18, color: AppColors.faint),
-          ]),
-        ),
+          ),
+          const Icon(Icons.chevron_right, color: MColors.ink),
+        ]),
       );
 
   /// '2026-10-14' -> '14 Oct'.
   String _shortDate(String iso) {
     final d = DateTime.tryParse(iso);
     if (d == null) return iso;
-    const m = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return '${d.day} ${m[d.month - 1]}';
   }
 
-  Widget _stat(String text) => Text(text,
-      style: AppText.sans(
-          size: 11, color: const Color(0xFFC7CFC3), weight: FontWeight.w400));
-
-  /// '2026-04-02' -> 'THU'. Falls back to whatever was given when it is already
+  /// '2026-04-02' -> 'Thu'. Falls back to whatever was given when it is already
   /// a label, which is how the sample strip's 'Mon' survives this path.
   String _dayLabel(String iso) {
     final d = DateTime.tryParse(iso);
-    if (d == null) return iso.toUpperCase();
-    const names = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    if (d == null) return iso;
+    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     return names[d.weekday - 1];
   }
 
-  String _age(int minutes) =>
-      minutes < 60 ? '${minutes}M' : '${(minutes / 60).floor()}H';
+  String _ageWords(int minutes) => minutes < 60 ? '$minutes min' : '${(minutes / 60).floor()} h';
 
-  String _ageWords(int minutes) =>
-      minutes < 60 ? '$minutes min' : '${(minutes / 60).floor()} h';
-
-  String _capitalise(String s) =>
-      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+  String _capitalise(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
   IconData _iconFor(String? condition) {
     final c = (condition ?? '').toLowerCase();
     // Thunder first: "thunderstorm with rain" is a storm, not a shower.
-    if (c.contains('storm') || c.contains('thunder')) {
-      return Icons.thunderstorm_outlined;
-    }
-    if (c.contains('rain') || c.contains('drizzle')) {
-      return Icons.water_drop_outlined;
-    }
-    if (c.contains('cloud') || c.contains('overcast')) {
-      return Icons.cloud_outlined;
-    }
+    if (c.contains('storm') || c.contains('thunder')) return Icons.thunderstorm_outlined;
+    if (c.contains('rain') || c.contains('drizzle')) return Icons.water_drop_outlined;
+    if (c.contains('cloud') || c.contains('overcast')) return Icons.cloud_outlined;
     if (c.contains('fog')) return Icons.foggy;
     if (c.contains('snow')) return Icons.ac_unit_outlined;
     return Icons.wb_sunny_outlined;

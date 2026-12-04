@@ -28,6 +28,18 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _locked = false;
   int? _lockMinutes;
 
+  /// Set when the backend answers ACCOUNT_NOT_FOUND: nobody has signed up with
+  /// this email or phone, so the fix is "Create account", not another password.
+  String? _noAccount;
+
+  void _clearErrors() => setState(() {
+        _err = null;
+        _noAccount = null;
+      });
+
+  void _openRegister() =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen()));
+
   Future<void> _doLogin() async {
     if (_phone.text.trim().isEmpty || _pass.text.trim().isEmpty) {
       setState(() => _err = 'Enter both your phone or email and your password.');
@@ -35,6 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() {
       _err = null;
+      _noAccount = null;
       _loading = true;
     });
 
@@ -66,7 +79,8 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _locked = e.isLocked;
         _lockMinutes = e.lockedMinutes;
-        _err = e.isLocked ? null : e.message;
+        _noAccount = e.isAccountNotFound ? e.message : null;
+        _err = (e.isLocked || e.isAccountNotFound) ? null : e.message;
       });
     } catch (e) {
       // Anything not already normalised by the API layer -- surfacing it beats
@@ -132,9 +146,36 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ],
-                  UnderlineField(label: 'Phone or email', hint: '03xx-xxxxxxx', controller: _phone, onChanged: (_) => setState(() => _err = null)),
+                  if (_noAccount != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      margin: const EdgeInsets.only(bottom: 20),
+                      decoration: BoxDecoration(
+                        color: AppColors.brassWash,
+                        border: Border.all(color: const Color(0xFFDCCBA3)),
+                        borderRadius: context.corners.br,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('NO ACCOUNT FOUND', style: AppText.kicker(color: AppColors.brassDeep, size: 9.5, letterSpacing: .2)),
+                          const SizedBox(height: 6),
+                          Text(_noAccount!,
+                              style: AppText.sans(size: 12.5, color: AppColors.ink, weight: FontWeight.w400, height: 1.5)),
+                          const SizedBox(height: 4),
+                          TextButton(
+                            onPressed: _openRegister,
+                            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
+                            child: Text('Create account →',
+                                style: AppText.sans(size: 12.5, color: AppColors.brassDeep, weight: FontWeight.w600)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  UnderlineField(label: 'Phone or email', hint: '03xx-xxxxxxx', controller: _phone, onChanged: (_) => _clearErrors()),
                   const SizedBox(height: 26),
-                  UnderlineField(label: 'Password', hint: '••••••••', controller: _pass, obscure: true, onChanged: (_) => setState(() => _err = null)),
+                  UnderlineField(label: 'Password', hint: '••••••••', controller: _pass, obscure: true, onChanged: (_) => _clearErrors()),
                   if (_err != null) ...[
                     const SizedBox(height: 12),
                     Text(_err!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
@@ -195,7 +236,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: 'Create account',
                     height: 54,
                     borderColor: AppColors.hair,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+                    onTap: _openRegister,
                   ),
                 ],
               ),

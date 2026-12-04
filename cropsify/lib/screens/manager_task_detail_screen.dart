@@ -6,8 +6,9 @@ import '../data/models/task_model.dart';
 import '../data/models/worker_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/task_comments.dart';
 import '../widgets/maps_link.dart';
 import '../widgets/proof_photos.dart';
@@ -191,61 +192,38 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
     final workers = parcelId == null ? const <WorkerModel>[] : app.workersOnParcel(parcelId);
     return showModalBottomSheet<WorkerModel>(
       context: from,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x8C101A14),
+      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(26, 26, 26, 20),
-          decoration: const BoxDecoration(color: AppColors.linen),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Give to a worker', style: AppText.serif(size: 24)),
-              const SizedBox(height: 4),
-              Kicker(_detail?.parcelName ?? widget.task.parcel),
+              Text('Give to a worker', style: MText.cardTitle()),
+              Text(_detail?.parcelName ?? widget.task.parcel, style: MText.secondary()),
               const SizedBox(height: 12),
               if (workers.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Text('No workers on this parcel yet. Add one from the Workers tab.',
-                      style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+                const MEmptyState(
+                  icon: Icons.person_outline,
+                  tone: MTone.slate,
+                  message: 'No workers on this parcel yet. Add one from the Workers tab.',
                 ),
-              ...workers.map((w) {
-                final reachable = w.userId != null;
-                return InkWell(
-                  onTap: reachable ? () => Navigator.of(sheetContext).pop(w) : null,
-                  child: Opacity(
-                    opacity: reachable ? 1 : .5,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 13),
-                      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.person_outline, size: 20, color: AppColors.forest),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(w.fullName, style: AppText.sans(size: 13.5, weight: FontWeight.w600)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  reachable
-                                      ? (w.skill ?? 'Worker')
-                                      : 'Not signed up yet — ask them to register with ${w.phone ?? 'their number'}',
-                                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (reachable) const Icon(Icons.chevron_right, size: 15, color: Color(0xFFC3CBC4)),
-                        ],
-                      ),
-                    ),
+              for (final w in workers) ...[
+                Opacity(
+                  opacity: w.userId != null ? 1 : .55,
+                  child: MListRow(
+                    leading: MAvatar(_initials(w.fullName), size: 36),
+                    title: w.fullName,
+                    subtitle: w.userId != null
+                        ? (w.skill ?? 'Worker')
+                        : 'Not signed up yet — ask them to register with ${w.phone ?? 'their number'}',
+                    trailing: w.userId != null ? const Icon(Icons.chevron_right, color: MColors.muted) : null,
+                    onTap: w.userId != null ? () => Navigator.of(sheetContext).pop(w) : null,
                   ),
-                );
-              }),
+                ),
+                const SizedBox(height: 8),
+              ],
             ],
           ),
         ),
@@ -270,7 +248,11 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
         content: const Text('It is taken off the task and deleted. You can take a new one.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text('Keep')),
-          TextButton(onPressed: () => Navigator.of(d).pop(true), child: const Text('Remove')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: MColors.clay),
+            onPressed: () => Navigator.of(d).pop(true),
+            child: const Text('Remove'),
+          ),
         ],
       ),
     );
@@ -288,67 +270,34 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
     final app = context.read<AppState>();
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: const Color(0x8C101A14),
+      showDragHandle: true,
       builder: (sheetContext) => SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(26, 26, 26, 20),
-          decoration: const BoxDecoration(color: AppColors.linen),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Assign task', style: AppText.serif(size: 24)),
-              const SizedBox(height: 4),
-              const Kicker('Choose a worker'),
-              const SizedBox(height: 16),
-              ...app.workers.map((w) => InkWell(
-                    onTap: () {
-                      app.assignWorker(widget.task, w.name);
-                      Navigator.of(sheetContext).pop();
-                      showToast(context, '${w.name} assigned to this task');
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration:
-                          const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 38,
-                            height: 38,
-                            decoration: BoxDecoration(
-                                shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                            child: Center(child: Text(w.initials, style: AppText.serif(size: 13))),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(w.name, style: AppText.sans(size: 13.5, weight: FontWeight.w600)),
-                                const SizedBox(height: 2),
-                                Text(w.role,
-                                    style: AppText.sans(
-                                        size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, size: 15, color: Color(0xFFC3CBC4)),
-                        ],
-                      ),
-                    ),
-                  )),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: TextButton(
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                  child: Text('Cancel',
-                      style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w500)),
+              Text('Choose a worker', style: MText.cardTitle()),
+              const SizedBox(height: 12),
+              for (final w in app.workers) ...[
+                MListRow(
+                  leading: MAvatar(w.initials, size: 36),
+                  title: w.name,
+                  subtitle: w.role,
+                  trailing: Icon(
+                    w.name == widget.task.worker ? Icons.radio_button_checked : Icons.radio_button_off,
+                    color: w.name == widget.task.worker ? MColors.forest : MColors.line,
+                  ),
+                  onTap: () {
+                    app.assignWorker(widget.task, w.name);
+                    Navigator.of(sheetContext).pop();
+                    showToast(context, '${w.name} assigned to this task');
+                  },
                 ),
-              ),
+                const SizedBox(height: 8),
+              ],
+              MSecondaryButton(label: 'Cancel', onTap: () => Navigator.of(sheetContext).pop()),
             ],
           ),
         ),
@@ -356,337 +305,471 @@ class _ManagerTaskDetailScreenState extends State<ManagerTaskDetailScreen> {
     );
   }
 
+  /// Where the task stands on Assigned → In progress → Submitted → Approved.
+  int get _stage {
+    final s = _detail?.status;
+    if (s != null) {
+      return switch (s) {
+        'approved' => 3,
+        'pending_review' => 2,
+        'assigned' => 0,
+        _ => 1, // in progress, sent back
+      };
+    }
+    return switch (widget.task.status) {
+      TaskStatus.assigned => 0,
+      TaskStatus.inProgress || TaskStatus.rejected => 1,
+      TaskStatus.submitted || TaskStatus.pendingReview => 2,
+      TaskStatus.approved || TaskStatus.done => 3,
+    };
+  }
+
+  TextStyle get _cardHead => MText.body(weight: FontWeight.w600).copyWith(fontSize: 16);
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final t = widget.task;
+    final done = t.subtasks.where((s) => s.done).length;
+    final maps = t.details.isEmpty ? null : findMapsLink(t.details);
+    final canScan = _live && _editable && _detail?.source == 'satellite' && _detail?.parcelId != null;
+    final assignee = _live ? t.mgr : (t.worker.isEmpty ? 'Unassigned' : t.worker);
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SubScreenHeader(title: 'Task'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+    return MPage(
+      title: 'Task detail',
+      bottom: _bottomBar(app),
+      children: [
+        _Timeline(stage: _stage),
+
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                MPill('From ${t.from}',
+                    tone: MTone.brass, icon: t.from == 'Auto agent' ? Icons.auto_awesome : null),
+                MPill(t.priority.label, tone: t.priority.tone),
+              ]),
+              const SizedBox(height: 12),
+              Text(t.title, style: MText.cardTitle().copyWith(fontSize: 21, height: 1.3)),
+              const SizedBox(height: 4),
+              Text(t.due.isEmpty ? t.parcel : '${t.parcel} — due ${t.due}',
+                  style: MText.secondary().copyWith(fontSize: 14)),
+              const SizedBox(height: 12),
+              const Divider(height: 1, color: MColors.skeleton),
+              const SizedBox(height: 12),
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Text(t.priority.label.toUpperCase(),
-                          style: AppText.kicker(color: t.priority.color, size: 8.5)),
-                      const SizedBox(width: 10),
-                      Container(width: 14, height: 1, color: AppColors.line2),
-                      const SizedBox(width: 10),
-                      Text('FROM ${t.from.toUpperCase()}', style: AppText.kicker(size: 8.5)),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(t.title, style: AppText.serif(size: 27, height: 1.2)),
-                  const SizedBox(height: 7),
-                  Kicker('${t.parcel} — due ${t.due}', size: 10),
-                  const SizedBox(height: 22),
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: const BoxDecoration(
-                      border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line)),
-                    ),
-                    child: Row(
+                  MAvatar(assignee == 'Unassigned' ? '?' : _initials(assignee), size: 36),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // A real task is assigned to a manager, not a
-                              // worker; only the landowner can reassign it.
-                              Kicker(_live ? 'Assigned to' : 'Assigned worker', size: 8.5),
-                              const SizedBox(height: 6),
-                              Text(_live ? t.mgr : (t.worker.isEmpty ? 'Unassigned' : t.worker),
-                                  style: AppText.serif(size: 20)),
-                            ],
-                          ),
-                        ),
-                        if (!_live)
-                        OutlinedButton(
-                          onPressed: _openAssign,
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFFCFC7B6)),
-                            shape: context.corners.border,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-                          ),
-                          child: Text('Assign', style: AppText.kicker(color: AppColors.forest, size: 9)),
-                        ),
+                        // A real task is assigned to a manager, not a worker;
+                        // only the landowner can reassign it.
+                        Text('Assigned to', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                        Text(assignee, style: MText.body(weight: FontWeight.w500)),
                       ],
                     ),
                   ),
-                  if (t.details.isNotEmpty) ...[
-                    const SizedBox(height: 22),
-                    const Kicker('Instructions', size: 9, track: .2),
-                    const SizedBox(height: 8),
-                    Text(t.details,
-                        style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-                    if (findMapsLink(t.details) case final maps?) ...[
-                      const SizedBox(height: 12),
-                      OutlineActionButton(
-                        label: 'Open in Google Maps',
-                        height: 46,
-                        icon: Icons.map_outlined,
-                        color: AppColors.forest,
-                        borderColor: const Color(0xFFCFC7B6),
-                        onTap: () => openMapsLink(context, maps),
-                      ),
-                    ],
-                  ],
-                  // SRS M3 FE-3: at the stressed patch, the photo goes to the
-                  // disease model. The scan is filed on this task, and a confident
-                  // disease raises its own treatment task (ER27).
-                  if (_live && _editable && _detail?.source == 'satellite' && _detail?.parcelId != null) ...[
-                    const SizedBox(height: 12),
-                    OutlineActionButton(
-                      label: 'Scan this zone for disease',
-                      height: 46,
-                      icon: Icons.document_scanner_outlined,
-                      color: AppColors.forest,
-                      borderColor: const Color(0xFFCFC7B6),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => CropScanScreen(parcelId: _detail!.parcelId, taskId: widget.task.id),
-                      )),
-                    ),
-                  ],
-                  const SizedBox(height: 24),
-                  const SectionHeaderRow(title: 'Subtasks'),
-                  const SizedBox(height: 6),
-                  ...t.subtasks.map((s) => _SubtaskRow(
-                        key: ObjectKey(s),
-                        subtask: s,
-                        onToggle: () => _run(() => app.toggleSubtask(t, s)),
-                        onRemove: () => _run(() => app.removeSubtask(t, s)),
-                        // Only a saved job on a task still in play can be handed out.
-                        onAssign: _live && s.id != null && _editable ? () => _assignRow(s) : null,
-                      )),
-                  const SizedBox(height: 12),
-                  OutlineActionButton(
-                    label: 'Add subtask',
-                    height: 50,
-                    icon: Icons.add,
-                    color: AppColors.forest,
-                    borderColor: const Color(0xFFCFC7B6),
-                    onTap: _newSubtask,
-                  ),
-                  // M5 FE-3: talk about the task with the landowner, on a saved task.
-                  if (_live) ...[
-                    const SizedBox(height: 26),
-                    TaskComments(taskId: widget.task.id),
-                  ],
-                  if (_live)
-                    ..._liveActions()
-                  else if (_hasProof) ...[
-                    const SizedBox(height: 26),
-                    const SectionHeaderRow(title: 'Worker photo proof'),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(child: _proofPhoto(const Color(0xFF3A4E3E), 'BEFORE')),
-                        const SizedBox(width: 8),
-                        Expanded(child: _proofPhoto(const Color(0xFF44583C), 'AFTER')),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        const Icon(Icons.place_outlined, size: 13, color: AppColors.faint),
-                        const SizedBox(width: 7),
-                        Text(
-                          '${t.gps.isEmpty ? '30.19°N, 71.47°E' : t.gps} · ${t.when.isEmpty ? 'Today · 11:24 AM' : t.when}',
-                          style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    const SectionHeaderRow(title: 'Your feedback'),
-                    const SizedBox(height: 12),
-                    Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFCFC7B6)),
-                        borderRadius: context.corners.br,
-                        color: AppColors.card,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                      child: TextField(
-                        controller: feedback,
-                        maxLines: 3,
-                        style: AppText.sans(size: 14, weight: FontWeight.w400),
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: 'What was done well, or what needs fixing…',
-                          hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlineActionButton(
-                            label: 'Request changes',
-                            height: 54,
-                            color: AppColors.clay,
-                            borderColor: const Color(0xFFE4CFC8),
-                            onTap: () {
-                              if (feedback.text.trim().isEmpty) {
-                                showToast(context, 'Add feedback so the worker knows what to fix');
-                                return;
-                              }
-                              // Sample task only — a real one never reaches this
-                              // branch, so this changes the phone and nothing else.
-                              app.rejectTask(t, reason: feedback.text);
-                              showToast(context, 'Changes requested — feedback sent to worker');
-                              Navigator.of(context).maybePop();
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: PrimaryButton(
-                            label: 'Approve work',
-                            height: 54,
-                            onTap: () {
-                              app.markTaskDone(t);
-                              showToast(context, 'Approved — worker notified');
-                              Navigator.of(context).maybePop();
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ] else ...[
-                    const SizedBox(height: 26),
-                    PrimaryButton(
-                      label: 'Submit for review',
-                      height: 56,
-                      onTap: () {
-                        showToast(context, 'Task submitted to landowner for review');
-                        Navigator.of(context).maybePop();
-                      },
-                    ),
-                  ],
+                  if (!_live) MSecondaryButton(label: 'Assign', compact: true, onTap: _openAssign),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+
+        if (t.details.isNotEmpty || canScan)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Instructions', style: _cardHead),
+                if (t.details.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(t.details, style: MText.body(color: MColors.body).copyWith(fontSize: 14)),
+                ],
+                if (maps != null) ...[
+                  const SizedBox(height: 12),
+                  MSecondaryButton(
+                    label: 'Open in Google Maps',
+                    icon: Icons.place_outlined,
+                    onTap: () => openMapsLink(context, maps),
+                  ),
+                ],
+                // SRS M3 FE-3: at the stressed patch, the photo goes to the
+                // disease model. The scan is filed on this task, and a confident
+                // disease raises its own treatment task (ER27).
+                if (canScan) ...[
+                  const SizedBox(height: 8),
+                  MSecondaryButton(
+                    label: 'Scan this zone for disease',
+                    icon: Icons.center_focus_weak,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => CropScanScreen(parcelId: _detail!.parcelId, taskId: widget.task.id),
+                    )),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('Subtasks', style: _cardHead)),
+                  if (t.subtasks.isNotEmpty)
+                    Text('$done of ${t.subtasks.length}',
+                        style: MText.secondary(color: MColors.ink, weight: FontWeight.w600)),
+                ],
+              ),
+              if (t.subtasks.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                MProgressBar(done / t.subtasks.length),
+                const SizedBox(height: 4),
+              ],
+              for (final s in t.subtasks)
+                _SubtaskRow(
+                  key: ObjectKey(s),
+                  subtask: s,
+                  onToggle: () => _run(() => app.toggleSubtask(t, s)),
+                  onRemove: () => _run(() => app.removeSubtask(t, s)),
+                  // Only a saved job on a task still in play can be handed out.
+                  onAssign: _live && s.id != null && _editable ? () => _assignRow(s) : null,
+                ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _newSubtask,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFF2F7F1),
+                    foregroundColor: MColors.forest,
+                    minimumSize: const Size(0, 48),
+                  ),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text('Add subtask', style: MText.button(color: MColors.forest, size: 14)),
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // M5 FE-3: talk about the task with the landowner, on a saved task.
+        if (_live) MCard(child: TaskComments(taskId: widget.task.id)),
+
+        if (_live)
+          ..._liveSections()
+        else if (_hasProof)
+          ..._sampleReviewSections(),
+      ],
+    );
+  }
+
+  /// The pinned action: submit for a real task still with the manager, approve
+  /// or request changes on a sample worker job, nothing once it is out of hand.
+  Widget? _bottomBar(AppState app) {
+    final t = widget.task;
+    if (_live) {
+      if (_detail == null || !_editable) return null;
+      return MPrimaryButton(
+        label: _busy ? 'Sending…' : 'Submit for review',
+        loading: _busy,
+        onTap: _busy ? null : _submit,
+      );
+    }
+    if (_hasProof) {
+      return Row(
+        children: [
+          Expanded(
+            child: MSecondaryButton(
+              label: 'Request changes',
+              color: MColors.clay,
+              onTap: () {
+                if (feedback.text.trim().isEmpty) {
+                  showToast(context, 'Add feedback so the worker knows what to fix');
+                  return;
+                }
+                // Sample task only — a real one never reaches this branch, so
+                // this changes the phone and nothing else.
+                app.rejectTask(t, reason: feedback.text);
+                showToast(context, 'Changes requested — feedback sent to worker');
+                Navigator.of(context).maybePop();
+              },
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: MPrimaryButton(
+              label: 'Approve work',
+              onTap: () {
+                app.markTaskDone(t);
+                showToast(context, 'Approved — worker notified');
+                Navigator.of(context).maybePop();
+              },
+            ),
+          ),
+        ],
+      );
+    }
+    return MPrimaryButton(
+      label: 'Submit for review',
+      onTap: () {
+        showToast(context, 'Task submitted to landowner for review');
+        Navigator.of(context).maybePop();
+      },
     );
   }
 
   /// What a manager can actually do with a real task: photograph the work,
   /// then send it to the landowner. Approving or rejecting is the landowner's
   /// decision and the server refuses it from anyone else.
-  List<Widget> _liveActions() {
+  List<Widget> _liveSections() {
     final d = _detail;
+    if (d == null) return [const MBanner('Loading the task…', icon: Icons.hourglass_empty)];
 
-    Widget notice(IconData icon, String text) => Padding(
-          padding: const EdgeInsets.only(top: 26),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 16, color: AppColors.muted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(text,
-                    style: AppText.sans(
-                        size: 13, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
-              ),
+    Widget photosCard({required bool editable}) {
+      final photos = d.attachmentCount;
+      return MCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text('Photo proof', style: _cardHead)),
+                Text('$photos photo${photos == 1 ? '' : 's'}', style: MText.secondary()),
+              ],
+            ),
+            if (editable) ...[
+              const SizedBox(height: 12),
+              _TakePhotoButton(busy: _busy, onTap: _busy ? null : _addProof),
+              if (photos == 0) ...[
+                const SizedBox(height: 8),
+                Text('The landowner needs a photo before they can review this.', style: MText.secondary()),
+              ],
             ],
-          ),
-        );
-
-    if (d == null) return [notice(Icons.hourglass_empty, 'Loading the task…')];
-    final frozen = <Widget>[
-      if (d.photos.isNotEmpty) ...[
-        const SizedBox(height: 22),
-        const SectionHeaderRow(title: 'Photo proof'),
-        const SizedBox(height: 12),
-        ProofPhotoStrip(photos: d.photos),
-      ],
-    ];
-    switch (d.status) {
-      case 'pending_review':
-        return [notice(Icons.schedule, 'Submitted — waiting for the landowner’s review.'), ...frozen];
-      case 'approved':
-        return [notice(Icons.lock_outline, 'Approved by the landowner. This task is closed.'), ...frozen];
-      case 'cancelled':
-        return [notice(Icons.lock_outline, 'Cancelled by the landowner.'), ...frozen];
+            if (d.photos.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ProofPhotoStrip(photos: d.photos, onRemove: editable && !_busy ? _removeProof : null),
+            ],
+          ],
+        ),
+      );
     }
 
-    final photos = d.attachmentCount;
+    switch (d.status) {
+      case 'pending_review':
+        return [
+          const MBanner("Waiting for the landowner's review. Editing is paused.", icon: Icons.lock_outline),
+          if (d.photos.isNotEmpty) photosCard(editable: false),
+        ];
+      case 'approved':
+        return [
+          const MBanner('Approved by the landowner. This task is closed.', kind: MBannerKind.success),
+          if (d.photos.isNotEmpty) photosCard(editable: false),
+        ];
+      case 'cancelled':
+        return [
+          const MBanner('Cancelled by the landowner.', kind: MBannerKind.offline, icon: Icons.block),
+          if (d.photos.isNotEmpty) photosCard(editable: false),
+        ];
+    }
+
     return [
       if (d.status == 'needs_redo' && (d.rejectionReason ?? '').isNotEmpty)
-        notice(Icons.reply, 'Sent back by the landowner: ${d.rejectionReason}'),
-      const SizedBox(height: 26),
-      const SectionHeaderRow(title: 'Photo proof'),
-      const SizedBox(height: 10),
-      Text(
-        photos == 0
-            ? 'No photo yet. The landowner needs one before they can review this.'
-            : '$photos photo${photos == 1 ? '' : 's'} attached. Tap one to see it; × removes it.',
-        style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400),
-      ),
-      if (d.photos.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        ProofPhotoStrip(photos: d.photos, onRemove: _busy ? null : _removeProof),
-      ],
-      const SizedBox(height: 12),
-      OutlineActionButton(
-        label: 'Take photo',
-        height: 50,
-        icon: Icons.photo_camera_outlined,
-        color: AppColors.forest,
-        borderColor: const Color(0xFFCFC7B6),
-        onTap: _busy ? null : _addProof,
-      ),
-      const SizedBox(height: 22),
-      const SectionHeaderRow(title: 'Note for the landowner'),
-      const SizedBox(height: 12),
-      Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFCFC7B6)),
-          borderRadius: context.corners.br,
-          color: AppColors.card,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        child: TextField(
-          controller: feedback,
-          maxLines: 3,
-          style: AppText.sans(size: 14, weight: FontWeight.w400),
-          decoration: InputDecoration(
-            border: InputBorder.none,
-            hintText: 'What was done (optional)',
-            hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
-          ),
+        MBanner('Sent back: "${d.rejectionReason}" You can edit again.',
+            kind: MBannerKind.warning, icon: Icons.undo),
+      photosCard(editable: true),
+      MCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text.rich(TextSpan(
+              text: 'Note for the landowner',
+              style: _cardHead,
+              children: [TextSpan(text: ' (optional)', style: MText.secondary())],
+            )),
+            const SizedBox(height: 10),
+            TextField(
+              controller: feedback,
+              minLines: 3,
+              maxLines: 5,
+              textCapitalization: TextCapitalization.sentences,
+              style: MText.body(),
+              decoration: const InputDecoration(hintText: 'What did you find?'),
+            ),
+          ],
         ),
       ),
-      const SizedBox(height: 22),
-      PrimaryButton(
-        label: _busy ? 'Sending…' : 'Submit for review',
-        height: 56,
-        onTap: _busy ? null : _submit,
+    ];
+  }
+
+  /// Sample tasks only: reviewing a worker's job, which exists in the demo, not
+  /// on the server.
+  List<Widget> _sampleReviewSections() {
+    final t = widget.task;
+    return [
+      MCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Worker photo proof', style: _cardHead),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: _proofPhoto(const Color(0xFFCFE0CC), 'Before')),
+                const SizedBox(width: 10),
+                Expanded(child: _proofPhoto(const Color(0xFFDCE6C9), 'After')),
+              ],
+            ),
+            const SizedBox(height: 10),
+            MMeta(Icons.place_outlined,
+                '${t.gps.isEmpty ? '30.19°N, 71.47°E' : t.gps} · ${t.when.isEmpty ? 'Today · 11:24 AM' : t.when}'),
+          ],
+        ),
+      ),
+      MCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Your feedback', style: _cardHead),
+            const SizedBox(height: 10),
+            TextField(
+              controller: feedback,
+              minLines: 3,
+              maxLines: 5,
+              style: MText.body(),
+              decoration: const InputDecoration(hintText: 'Feedback for the worker…'),
+            ),
+          ],
+        ),
       ),
     ];
   }
 
   Widget _proofPhoto(Color color, String label) {
-    return AspectRatio(
-      aspectRatio: 1,
-      child: Stack(
-        children: [
-          Positioned.fill(child: Container(color: color)),
-          Positioned(
-            left: 8,
-            bottom: 8,
-            child: Text(label, style: AppText.kicker(color: AppColors.cream, size: 8)),
+    return Container(
+      height: 104,
+      padding: const EdgeInsets.all(8),
+      alignment: Alignment.bottomLeft,
+      decoration: BoxDecoration(color: color, borderRadius: MShape.r(16)),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(color: const Color(0xB814241A), borderRadius: MShape.r(8)),
+        child: Text(label, style: MText.pill(color: Colors.white, weight: FontWeight.w400)),
+      ),
+    );
+  }
+}
+
+String _initials(String name) {
+  final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.isEmpty) return '?';
+  return (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
+}
+
+/// Assigned → In progress → Submitted → Approved, with the steps done ticked
+/// and the current one ringed.
+class _Timeline extends StatelessWidget {
+  final int stage;
+  const _Timeline({required this.stage});
+
+  static const _labels = ['Assigned', 'In progress', 'Submitted', 'Approved'];
+
+  @override
+  Widget build(BuildContext context) {
+    return MCard(
+      padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
+      child: LayoutBuilder(builder: (context, c) {
+        final col = c.maxWidth / 4;
+        return Stack(
+          children: [
+            // The rail behind the dots, filled up to the current step.
+            Positioned(top: 13, left: col / 2, right: col / 2, child: Container(height: 3, color: MColors.track)),
+            Positioned(
+                top: 13, left: col / 2, width: col * stage, child: Container(height: 3, color: MColors.barGood)),
+            Row(
+              children: [
+                for (var i = 0; i < 4; i++)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _dot(i),
+                        const SizedBox(height: 6),
+                        Text(_labels[i],
+                            textAlign: TextAlign.center,
+                            style: MText.pill(
+                              color: i == stage ? MColors.forest : (i < stage ? MColors.ink : MColors.muted),
+                              weight: i == stage ? FontWeight.w600 : FontWeight.w400,
+                            )),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _dot(int i) {
+    if (i < stage || (i == stage && stage == 3)) {
+      return Container(
+        width: 28,
+        height: 28,
+        decoration: const BoxDecoration(color: MColors.barGood, shape: BoxShape.circle),
+        child: const Icon(Icons.check, size: 16, color: Colors.white),
+      );
+    }
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        border: Border.all(color: i == stage ? MColors.barGood : const Color(0xFFC9D7CA), width: i == stage ? 3 : 2),
+      ),
+    );
+  }
+}
+
+/// The big "Take photo" target.
+class _TakePhotoButton extends StatelessWidget {
+  final bool busy;
+  final VoidCallback? onTap;
+  const _TakePhotoButton({required this.busy, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF2F7F1),
+      shape: RoundedRectangleBorder(
+        borderRadius: MShape.r(MShape.tile),
+        side: const BorderSide(color: Color(0xFF9CC3A8), width: 2),
+      ),
+      child: InkWell(
+        borderRadius: MShape.r(MShape.tile),
+        onTap: onTap,
+        child: SizedBox(
+          height: 120,
+          width: double.infinity,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (busy)
+                const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2.5))
+              else
+                const Icon(Icons.photo_camera_outlined, size: 32, color: MColors.forest),
+              const SizedBox(height: 8),
+              Text(busy ? 'Uploading…' : 'Take photo', style: MText.button(color: MColors.forest, size: 16)),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -735,48 +818,45 @@ class _NewSubtaskDialogState extends State<_NewSubtaskDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('New subtask'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-              controller: title,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Heading')),
-          TextField(
-              controller: details,
-              maxLines: null,
-              decoration: const InputDecoration(labelText: 'Details (optional)')),
-          const SizedBox(height: 14),
-          // Who does it. The manager delegates; leaving it empty keeps the job
-          // unassigned, to be given out later from its row.
-          InkWell(
-            onTap: () async {
-              FocusScope.of(context).unfocus();
-              final picked = await widget.pickWorker(context);
-              if (picked != null && mounted) setState(() => worker = picked);
-            },
-            child: InputDecorator(
-              decoration: const InputDecoration(labelText: 'Give to worker'),
-              child: Row(
-                children: [
-                  Expanded(child: Text(worker?.fullName ?? 'Choose a worker (optional)')),
-                  const Icon(Icons.person_add_alt_outlined, size: 18, color: AppColors.forest),
-                ],
-              ),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            MTextField(controller: title, label: 'Heading', hint: 'e.g. Photograph 3 spots'),
+            const SizedBox(height: 12),
+            MTextField(controller: details, label: 'Details (optional)', lines: 2),
+            const SizedBox(height: 12),
+            // Who does it. The manager delegates; leaving it empty keeps the job
+            // unassigned, to be given out later from its row.
+            const MFieldLabel('Give to worker'),
+            MChoiceChip(
+              label: worker?.fullName ?? 'Choose a worker (optional)',
+              selected: worker != null,
+              icon: Icons.person_add_alt_outlined,
+              onTap: () async {
+                FocusScope.of(context).unfocus();
+                final picked = await widget.pickWorker(context);
+                if (picked != null && mounted) setState(() => worker = picked);
+              },
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        TextButton(onPressed: _add, child: const Text('Add')),
+        FilledButton(
+          onPressed: _add,
+          style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
+          child: const Text('Add'),
+        ),
       ],
     );
   }
 }
 
-/// One subtask line: a checkbox, an editable heading, a remove button and a
-/// free-text details field, all writing straight back into the task.
+/// One subtask line: a checkbox, its heading and details, who has it, and a
+/// remove button. A sample subtask's heading and details are editable in place.
 class _SubtaskRow extends StatefulWidget {
   final Subtask subtask;
   final VoidCallback onToggle;
@@ -801,99 +881,98 @@ class _SubtaskRowState extends State<_SubtaskRow> {
     super.dispose();
   }
 
+  static const _bare = InputDecoration(
+    isDense: true,
+    filled: false,
+    border: InputBorder.none,
+    enabledBorder: InputBorder.none,
+    focusedBorder: InputBorder.none,
+    contentPadding: EdgeInsets.zero,
+  );
+
   @override
   Widget build(BuildContext context) {
     final s = widget.subtask;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-      child: Column(
+    final saved = s.id != null;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              InkWell(
-                onTap: widget.onToggle,
-                child: Container(
-                  width: 20,
-                  height: 20,
-                  decoration: BoxDecoration(
-                    color: s.done ? AppColors.forest : Colors.transparent,
-                    border: Border.all(color: s.done ? AppColors.forest : const Color(0xFFCFC7B6)),
-                    borderRadius: context.corners.brSmall,
-                  ),
-                  child: s.done ? const Icon(Icons.check, size: 14, color: AppColors.cream) : null,
+          InkResponse(
+            onTap: widget.onToggle,
+            radius: 22,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  color: s.done ? MColors.barGood : Colors.transparent,
+                  border: Border.all(color: s.done ? MColors.barGood : const Color(0xFFC9D7CA), width: 2),
+                  borderRadius: MShape.r(8),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: title,
-                  // A saved subtask is the instruction someone is working to;
-                  // editing it here would change the phone and not the record.
-                  readOnly: s.id != null,
-                  onChanged: (v) => s.title = v,
-                  style: AppText.sans(
-                    size: 13.5,
-                    weight: FontWeight.w600,
-                    color: s.done ? AppColors.faint : AppColors.ink,
-                  ).copyWith(decoration: s.done ? TextDecoration.lineThrough : null),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.zero,
-                    hintText: 'Subtask heading',
-                  ),
-                ),
-              ),
-              if (widget.onAssign != null || s.workerName != null) ...[
-                const SizedBox(width: 8),
-                // Who the job is with, on the right, tappable to give it to someone.
-                InkWell(
-                  onTap: widget.onAssign,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: s.workerName == null ? AppColors.forest : AppColors.line2),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(s.workerName == null ? Icons.person_add_alt_outlined : Icons.person_outline,
-                            size: 13, color: AppColors.forest),
-                        const SizedBox(width: 4),
-                        Text(s.workerName ?? 'Give to worker',
-                            style: AppText.sans(size: 10.5, color: AppColors.forest, weight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              InkWell(
-                onTap: widget.onRemove,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(Icons.close, size: 15, color: AppColors.faint),
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.only(left: 32, top: 2),
-            child: TextField(
-              controller: details,
-              readOnly: s.id != null,
-              onChanged: (v) => s.details = v,
-              maxLines: null,
-              style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.zero,
-                hintText: 'Details…',
-                hintStyle: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w400),
+                child: s.done ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
               ),
             ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: title,
+                    // A saved subtask is the instruction someone is working to;
+                    // editing it here would change the phone and not the record.
+                    readOnly: saved,
+                    onChanged: (v) => s.title = v,
+                    style: MText.body(color: s.done ? MColors.muted : MColors.ink)
+                        .copyWith(fontSize: 14, decoration: s.done ? TextDecoration.lineThrough : null),
+                    decoration: _bare.copyWith(hintText: 'Subtask heading'),
+                  ),
+                  if (!saved || s.details.isNotEmpty)
+                    TextField(
+                      controller: details,
+                      readOnly: saved,
+                      onChanged: (v) => s.details = v,
+                      maxLines: null,
+                      style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                      decoration: _bare.copyWith(
+                        contentPadding: const EdgeInsets.only(top: 2),
+                        hintText: 'Details…',
+                        hintStyle: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (widget.onAssign != null || s.workerName != null)
+            // Who the job is with; tap to give it to someone.
+            s.workerName == null
+                ? IconButton(
+                    tooltip: 'Give to worker',
+                    onPressed: widget.onAssign,
+                    icon: const Icon(Icons.person_add_alt_outlined, size: 20, color: MColors.forest),
+                  )
+                : Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Tooltip(
+                      message: s.workerName!,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: widget.onAssign,
+                        child: MAvatar(_initials(s.workerName!), size: 28),
+                      ),
+                    ),
+                  ),
+          IconButton(
+            tooltip: 'Remove',
+            onPressed: widget.onRemove,
+            icon: const Icon(Icons.close, size: 16, color: MColors.muted),
           ),
         ],
       ),

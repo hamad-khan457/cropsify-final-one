@@ -76,7 +76,7 @@ everything under `/api/v1` 200 req/15 min.
 | POST | `/auth/register` | — | Creates a `pending_registrations` row and sends an OTP; no `users` row yet |
 | POST | `/auth/verify-otp` | — | Promotes the pending row to a user and returns a token pair |
 | POST | `/auth/resend-otp` | — | Capped by `OTP_MAX_RESEND_ATTEMPTS` + cooldown |
-| POST | `/auth/login` | — | Locks the account for 15 min after 5 failures (NFR-S2). Optional `deviceName` ("Samsung Galaxy A51 · Android 13") starts a named session; `verify-otp` takes it too |
+| POST | `/auth/login` | — | Unknown email/phone → 404 `code: ACCOUNT_NOT_FOUND`; wrong password → 401 `code: INVALID_CREDENTIALS` with `attemptsRemaining`. Locks the account for 15 min after 5 failures (NFR-S2). Optional `deviceName` ("Samsung Galaxy A51 · Android 13") starts a named session; `verify-otp` takes it too |
 | POST | `/auth/refresh` | refresh token | Rotates; the old hash is revoked |
 | POST | `/auth/logout` | access | Ends this phone's session (its `refreshToken`) — or every session with `logoutAll`; the phones logged out lose their push registrations |
 | GET | `/auth/sessions` | access | Security & devices: `[{ id, deviceName, location, startedAt, lastActiveAt, current }]`, live sessions only, this phone first |

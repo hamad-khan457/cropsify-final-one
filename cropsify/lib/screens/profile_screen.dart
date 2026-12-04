@@ -3,8 +3,11 @@ import 'package:provider/provider.dart';
 import '../data/sample_data.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+// AppText.urdu: a worker reads this screen in Urdu, which Lexend cannot draw.
+import '../theme.dart' show AppText;
+import '../widgets/common.dart' show showToast, styleFor;
+import '../widgets/manager_ui.dart';
 import '../widgets/profile_avatar.dart';
 import 'edit_profile_screen.dart';
 import 'logout_sheet.dart';
@@ -87,149 +90,146 @@ class _ProfileScreenState extends State<ProfileScreen> {
     };
   }
 
+  /// The icon for each settings row, drawn dark green on a leaf-green square.
+  static const _rowIcons = {
+    'Language': Icons.language,
+    'Notifications': Icons.notifications_none,
+    'Offline & sync': Icons.sync,
+    'Security & devices': Icons.shield_outlined,
+    'Billing & plan': Icons.credit_card_outlined,
+    'Help & support': Icons.help_outline,
+  };
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final ur = app.workerUrdu;
-    return Scaffold(
-    backgroundColor: AppColors.paper,
-    body: SafeArea(
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 4, 22, 10),
-            child: Row(children: [BackSquareButton(onTap: () => Navigator.of(context).maybePop())]),
+    TextStyle label() => ur ? AppText.urdu(size: 15, height: 1.7) : MText.body(weight: FontWeight.w500);
+
+    final rows = <Widget>[
+      // Only landowners have a plan; managers and workers work under theirs.
+      for (final r in SampleData.settingsRows
+          .where((r) => r.$1 != 'Billing & plan' || !app.isAuthenticated || app.role == 'landowner'))
+        _row(
+          r.$1,
+          icon: _rowIcons[r.$1] ?? r.$3,
+          label: Text(settingsRowLabel(r.$1, ur), style: label()),
+          value: _subtitle(r.$1, r.$2, app),
+          onTap: r.$1 == 'Language'
+              ? app.toggleLang
+              // Re-read on return: a device logged out or a switch flipped in
+              // there changes the figure here.
+              : () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => SettingsDetailScreen(title: r.$1)))
+                  .then((_) => _load()),
+        ),
+      // Moderation (FE-2): decisions about what this user wrote, and — for a
+      // manager — the landowners' written feedback they can report.
+      if (app.isAuthenticated) ...[
+        _row(
+          'moderation',
+          icon: Icons.gavel_outlined,
+          label: Text(l.moderationNoticesTitle, style: label()),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ModerationNoticesScreen())),
+        ),
+        if (app.role == 'manager')
+          _row(
+            'feedback',
+            icon: Icons.star_outline_rounded,
+            label: Text(l.feedbackAboutMeTitle, style: label()),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyFeedbackScreen())),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 0, 22, 30),
-              children: [
-                // Tapping the name opens the editor: picture, name, qualification,
-                // email and password.
-                InkWell(
-                  onTap: () => app.isAuthenticated
-                      ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen()))
-                      : showToast(context, l.menuSignInToEditProfile),
-                  child: Container(
-                    padding: const EdgeInsets.only(top: 14, bottom: 26),
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const ProfileAvatar(size: 66, initialsSize: 24),
-                            const Spacer(),
-                            Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.edit_outlined, size: 14, color: AppColors.forest),
-                              const SizedBox(width: 6),
-                              Text(l.menuEditProfile,
-                                  style: ur
-                                      ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.6)
-                                      : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
-                            ]),
-                          ],
-                        ),
-                        const SizedBox(height: 20),
-                        Text(app.displayName, style: AppText.serif(size: 32, height: 1.1)),
-                        const SizedBox(height: 9),
-                        Kicker(ur ? app.workerRoleLine(urdu: true) : app.headerRole, size: 9.5, track: .2),
-                        if (app.user?.qualification != null) ...[
-                          const SizedBox(height: 8),
-                          Text(app.user!.qualification!,
-                              style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w500)),
-                        ],
-                        const SizedBox(height: 8),
-                        Text(app.user?.email ?? '${app.displayName.toLowerCase().replaceAll(' ', '.')}@email.com',
-                            style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-                      ],
-                    ),
-                  ),
-                ),
-                // Only landowners have a plan; managers and workers work under theirs.
-                ...SampleData.settingsRows
-                    .where((r) => r.$1 != 'Billing & plan' || !app.isAuthenticated || app.role == 'landowner')
-                    .map((r) {
-                  final isLang = r.$1 == 'Language';
-                  return InkWell(
-                      onTap: isLang
-                          ? app.toggleLang
-                          // Re-read on return: a device logged out or a switch
-                          // flipped in there changes the figure here.
-                          : () => Navigator.of(context)
-                              .push(MaterialPageRoute(builder: (_) => SettingsDetailScreen(title: r.$1)))
-                              .then((_) => _load()),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 2),
-                        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                        child: Row(
-                          children: [
-                            Icon(r.$3, size: 17, color: AppColors.moss),
-                            const SizedBox(width: 15),
-                            Expanded(
-                                child: Text(settingsRowLabel(r.$1, ur),
-                                    style: ur
-                                        ? AppText.urdu(size: 15, height: 1.7)
-                                        : AppText.sans(size: 13, weight: FontWeight.w600))),
-                            Text(_subtitle(r.$1, r.$2, app),
-                                style: styleFor(_subtitle(r.$1, r.$2, app),
-                                    AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400),
-                                    minUrdu: 12)),
-                            const SizedBox(width: 15),
-                            // Mirrors itself under right-to-left.
-                            const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),
-                          ],
-                        ),
+      ],
+    ];
+
+    return MPage(
+      title: ur ? '' : 'Menu',
+      children: [
+        // Tapping the name opens the editor: picture, name, qualification, email
+        // and password.
+        MCard(
+          padding: const EdgeInsets.all(18),
+          onTap: () => app.isAuthenticated
+              ? Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen()))
+              : showToast(context, l.menuSignInToEditProfile),
+          child: Row(
+            children: [
+              const ProfileAvatar(size: 60, initialsSize: 20),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Short: the name and the role. Email and the rest are in
+                    // Edit profile, one tap away.
+                    Text(app.displayName,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.cardTitle().copyWith(fontSize: 18)),
+                    Text(ur ? app.workerRoleLine(urdu: true) : app.headerRole,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ur ? AppText.urdu(size: 13, color: MColors.muted) : MText.secondary()),
+                    const SizedBox(height: 2),
+                    Row(children: [
+                      const Icon(Icons.edit_outlined, size: 15, color: MColors.forest),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(l.menuEditProfile,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ur
+                                ? AppText.urdu(size: 13, color: MColors.forest, height: 1.6)
+                                : MText.secondary(color: MColors.forest, weight: FontWeight.w600)),
                       ),
-                    );
-                }),
-                // Moderation (FE-2): decisions about what this user wrote, and —
-                // for a manager — the landowners' written feedback they can report.
-                if (app.isAuthenticated) ...[
-                  _plainRow(context, Icons.gavel_outlined, l.moderationNoticesTitle, ur,
-                      () => Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const ModerationNoticesScreen()))),
-                  if (app.role == 'manager')
-                    _plainRow(context, Icons.reviews_outlined, l.feedbackAboutMeTitle, ur,
-                        () => Navigator.of(context)
-                            .push(MaterialPageRoute(builder: (_) => const MyFeedbackScreen()))),
-                ],
-                const SizedBox(height: 26),
-                OutlineActionButton(
-                  label: l.menuSignOut,
-                  height: 52,
-                  color: AppColors.clay,
-                  borderColor: AppColors.hair,
-                  onTap: () => showLogoutSheet(context),
+                    ]),
+                  ],
                 ),
-                const SizedBox(height: 18),
-                Center(child: Text('CROPSIFY — VERSION 2.4', style: AppText.kicker(color: const Color(0xFFB6C0B8), size: 9.5, letterSpacing: .16))),
-              ],
+              ),
+              const Icon(Icons.chevron_right, color: MColors.forest),
+            ],
+          ),
+        ),
+        MMenuGroup(title: ur ? null : 'Settings', rows: rows),
+        Material(
+          color: MColors.card,
+          borderRadius: MShape.r(MShape.tile),
+          child: InkWell(
+            borderRadius: MShape.r(MShape.tile),
+            onTap: () => showLogoutSheet(context),
+            child: SizedBox(
+              height: 56,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.logout, size: 20, color: MColors.clay),
+                  const SizedBox(width: 10),
+                  Text(l.menuSignOut,
+                      style: ur ? AppText.urdu(size: 15, color: MColors.clay) : MText.button(color: MColors.clay)),
+                ],
+              ),
             ),
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+        Center(child: Text('Cropsify — version 2.4', style: MText.pill(color: MColors.muted, weight: FontWeight.w400))),
+      ],
+    );
+  }
+
+  /// The section last opened from this menu, kept highlighted.
+  String? _selected;
+
+  /// One menu row. Tapping marks it as the selected section, then opens it.
+  Widget _row(String key,
+      {required IconData icon, required Widget label, String value = '', required VoidCallback onTap}) {
+    return MMenuRow(
+      icon: icon,
+      label: label,
+      value: value,
+      valueStyle: styleFor(value, MText.secondary(), minUrdu: 12),
+      selected: _selected == key,
+      onTap: () {
+        setState(() => _selected = key);
+        onTap();
+      },
+    );
   }
 }
-
-/// A menu row that opens a screen, styled like the settings rows above it.
-Widget _plainRow(BuildContext context, IconData icon, String label, bool ur, VoidCallback onTap) => InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          children: [
-            Icon(icon, size: 17, color: AppColors.moss),
-            const SizedBox(width: 15),
-            Expanded(
-                child: Text(label,
-                    style: ur ? AppText.urdu(size: 15, height: 1.7) : AppText.sans(size: 13, weight: FontWeight.w600))),
-            const Icon(Icons.chevron_right, size: 13, color: Color(0xFFC3CBC4)),
-          ],
-        ),
-      ),
-    );

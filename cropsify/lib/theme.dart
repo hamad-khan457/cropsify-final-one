@@ -186,7 +186,7 @@ ThemeData buildAppTheme({bool soft = false}) {
   return base.copyWith(
     extensions: [shape],
     textTheme: GoogleFonts.manropeTextTheme(base.textTheme),
-    dialogTheme: soft ? DialogTheme(shape: shape.border) : null,
+    dialogTheme: soft ? DialogThemeData(shape: shape.border) : null,
     bottomSheetTheme: soft
         ? BottomSheetThemeData(
             // Sheets paint their own linen container; clip it to the curve.

@@ -266,10 +266,19 @@ async function login({ identifier, password, deviceInfo, ipAddress, deviceName }
         details: { code: 'REGISTRATION_INCOMPLETE', email: pending.email },
       });
     }
-    throw Object.assign(new Error('Invalid credentials'), {
-      statusCode: 401,
-      details: { code: 'INVALID_CREDENTIALS' },
-    });
+    // Told apart from a wrong password on purpose: a farmer who never signed up
+    // should be pointed at "Create account", not left retrying a password.
+    // This does reveal whether an address is registered; the auth rate limiter
+    // and the per-account lockout are what keep that from being farmed.
+    throw Object.assign(
+      new Error(isEmail
+        ? 'No account found with this email. Please create an account first.'
+        : 'No account found with this phone number. Please create an account first.'),
+      {
+        statusCode: 404,
+        details: { code: 'ACCOUNT_NOT_FOUND' },
+      },
+    );
   }
   if (!user.is_active) {
     throw Object.assign(new Error('Account is deactivated'), {
@@ -333,7 +342,7 @@ async function login({ identifier, password, deviceInfo, ipAddress, deviceName }
     }
 
     throw Object.assign(
-      new Error(`Invalid credentials. ${MAX_FAILED - attempts} attempt(s) remaining.`),
+      new Error(`Incorrect password. ${MAX_FAILED - attempts} attempt(s) remaining.`),
       {
         statusCode: 401,
         details: {

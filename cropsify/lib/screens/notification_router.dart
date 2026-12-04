@@ -41,7 +41,7 @@ class NoTarget extends NotificationTarget {
 /// once fell through to "go back". Pure, so it is tested on its own.
 ///
 /// Tabs, per shell:
-///   landowner  0 Home · 1 Land · 2 Tasks · 3 Ledger · 4 Advisor
+///   landowner  0 Home · 1 Land · 2 Tasks · 3 Managers · 4 Ledger
 ///   manager    0 Today · 1 Tasks · 2 Workers · 3 Ledger · 4 Field
 ///   worker     0 Today · 1 Tasks · 2 Attendance · 3 Wallet
 NotificationTarget targetFor(String? type, String role) {
@@ -52,7 +52,7 @@ NotificationTarget targetFor(String? type, String role) {
   // A worker finishing a job (FR5.21) is news about the manager's task.
   if (t.startsWith('task_') || t == 'job_completed') return TabTarget(worker || manager ? 1 : 2);
   if (t.startsWith('expense_') || t == 'budget_threshold') {
-    return worker ? const NoTarget() : const TabTarget(3);
+    return worker ? const NoTarget() : TabTarget(manager ? 3 : 4);
   }
   return switch (t) {
     'message_received' => const ScreenTarget(ScreenKind.messages),

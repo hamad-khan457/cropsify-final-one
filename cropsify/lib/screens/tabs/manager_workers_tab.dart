@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../manager_theme.dart';
+import '../../models.dart';
 import '../../state/app_state.dart';
-import '../../theme.dart';
-import '../../widgets/common.dart';
+import '../../widgets/manager_ui.dart';
 import '../add_worker_screen.dart';
 import '../hire_workers_screen.dart';
 import '../worker_detail_screen.dart';
+
+/// Avatar tints, cycled so neighbouring rows are easy to tell apart.
+const _avatarTones = [MTone.leaf, MTone.slate, MTone.brass];
 
 class ManagerWorkersTab extends StatelessWidget {
   const ManagerWorkersTab({super.key});
@@ -15,79 +19,139 @@ class ManagerWorkersTab extends StatelessWidget {
     final app = context.watch<AppState>();
     final workers = app.workers;
     final present = workers.where((w) => w.present).length;
+    // Present first, so the morning roll call reads top-down.
+    final ordered = [...workers.where((w) => w.present), ...workers.where((w) => !w.present)];
+
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    void hire() => open(const HireWorkersScreen());
+    void register() => open(const AddWorkerScreen());
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+      padding: mTabPadding(context),
       children: [
-        Kicker('$present of ${workers.length} present', track: .24),
-        const SizedBox(height: 9),
-        Text('Worker roster', style: AppText.serif(size: 31, height: 1.16)),
-        const SizedBox(height: 14),
-        ...workers.map((w) => InkWell(
-              onTap: () => Navigator.of(context)
-                  .push(MaterialPageRoute(builder: (_) => WorkerDetailScreen(worker: w))),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-                decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.brass),
+        MScreenHeading(kicker: '$present of ${workers.length} present', title: 'Worker roster'),
+        mGap,
+        if (workers.isEmpty)
+          MEmptyState(
+            icon: Icons.person_outline,
+            tone: MTone.slate,
+            message: 'No workers on your parcels yet.',
+            actions: [
+              MPrimaryButton(label: 'Hire in your region', compact: true, onTap: hire),
+              MSecondaryButton(label: 'Register worker', compact: true, onTap: register),
+            ],
+          )
+        else ...[
+          MCard(
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox.expand(
+                        child: CircularProgressIndicator(
+                          value: workers.isEmpty ? 0 : present / workers.length,
+                          strokeWidth: 10,
+                          strokeCap: StrokeCap.round,
+                          backgroundColor: MColors.track,
+                          color: MColors.barGood,
+                          semanticsLabel: '$present of ${workers.length} present',
+                        ),
                       ),
-                      child: Center(child: Text(w.initials, style: AppText.serif(size: 13))),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      Text('$present/${workers.length}', style: MText.figure(size: 20)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 18),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Present today', style: MText.cardTitle()),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
-                          Text(w.name, style: AppText.serif(size: 19, height: 1.1)),
-                          const SizedBox(height: 4),
-                          Kicker('${w.role} — ${w.gps}', size: 10, track: .1),
+                          MPill('$present present', tone: MTone.leaf),
+                          MPill('${workers.length - present} absent', tone: MTone.neutral),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(w.present ? 'PRESENT' : 'ABSENT',
-                            style: AppText.kicker(
-                                color: w.present ? AppColors.moss : AppColors.faint,
-                                size: 8.5,
-                                letterSpacing: .14)),
-                        const SizedBox(height: 3),
-                        Text(w.checkIn,
-                            style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            )),
-        const SizedBox(height: 22),
-        OutlineActionButton(
-          label: 'Hire workers in your region',
-          height: 54,
-          icon: Icons.person_search_outlined,
-          color: AppColors.forest,
-          borderColor: const Color(0xFFCFC7B6),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HireWorkersScreen())),
-        ),
-        const SizedBox(height: 10),
-        OutlineActionButton(
-          label: 'Register worker',
-          height: 54,
-          icon: Icons.add,
-          color: AppColors.forest,
-          borderColor: const Color(0xFFCFC7B6),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddWorkerScreen())),
-        ),
+              ],
+            ),
+          ),
+          mGap,
+          Row(
+            children: [
+              Expanded(child: MPrimaryButton(label: 'Hire in your region', icon: Icons.search, onTap: hire)),
+              const SizedBox(width: 10),
+              Expanded(child: MSecondaryButton(label: 'Register worker', icon: Icons.add, onTap: register)),
+            ],
+          ),
+          mGap,
+          const MSectionLabel('Today'),
+          const SizedBox(height: 8),
+          for (var i = 0; i < ordered.length; i++) ...[
+            _WorkerRow(worker: ordered[i], tone: _avatarTones[i % _avatarTones.length]),
+            const SizedBox(height: 10),
+          ],
+        ],
       ],
+    );
+  }
+}
+
+class _WorkerRow extends StatelessWidget {
+  final Worker worker;
+  final MTone tone;
+  const _WorkerRow({required this.worker, required this.tone});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = worker;
+    final present = w.present;
+    return MCard(
+      radius: MShape.tile,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      // Absent rows step back.
+      color: present ? MColors.card : MColors.quiet,
+      outlined: !present,
+      onTap: () => Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => WorkerDetailScreen(worker: w))),
+      child: Row(
+        children: [
+          MAvatar(w.initials, tone: present ? tone : MTone.neutral),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(w.name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.body(weight: FontWeight.w600)),
+                Text('${w.role} — ${w.gps}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.secondary()),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              MPill(present ? 'Present' : 'Absent', tone: present ? MTone.leaf : MTone.neutral),
+              if (present && w.checkIn.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(w.checkIn, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

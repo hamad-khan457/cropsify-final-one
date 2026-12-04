@@ -131,10 +131,10 @@ void main() {
     for (final other in ['Sindh', 'Khyber Pakhtunkhwa', 'Balochistan']) {
       expect(find.text(other), findsNothing);
     }
-    expect(find.textContaining('PUNJAB MANDIS'), findsOneWidget);
+    expect(find.textContaining('Punjab mandis · AMIS.pk'), findsOneWidget);
 
     // The live price sits above the heading; the placeholders below it.
-    final heading = tester.getTopLeft(find.text('NOT QUOTED BY AMIS')).dy;
+    final heading = tester.getTopLeft(find.text('Not quoted by AMIS')).dy;
     expect(tester.getTopLeft(find.text('Rs 4,700')).dy, lessThan(heading));
     for (final badge in find.text('NOT A REAL PRICE').evaluate()) {
       expect(tester.getTopLeft(find.byWidget(badge.widget)).dy, greaterThan(heading));

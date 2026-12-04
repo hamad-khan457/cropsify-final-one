@@ -5,7 +5,8 @@ import '../data/api/app_exception.dart';
 import '../data/models/manager_pay_model.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/report_sheet.dart';
 
 /// A manager's monthly ratings with the landowners' written notes. The person a
@@ -44,53 +45,57 @@ class _MyFeedbackScreenState extends State<MyFeedbackScreen> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final reviews = _reviews;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      appBar: AppBar(
-        backgroundColor: AppColors.paper,
-        elevation: 0,
-        foregroundColor: AppColors.ink,
-        title: Text(l.feedbackAboutMeTitle, style: AppText.serif(size: 20)),
-      ),
-      body: reviews == null
-          ? Center(child: _error == null ? const CircularProgressIndicator() : Text(_error!))
-          : reviews.isEmpty
-              ? Center(child: Text(l.feedbackEmpty, style: AppText.sans(size: 13, color: AppColors.muted)))
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 30),
-                  itemCount: reviews.length,
-                  separatorBuilder: (_, __) => const Divider(color: AppColors.line),
-                  itemBuilder: (context, i) {
-                    final r = reviews[i];
-                    final month = r.month == null ? '' : '${r.month!.year}-${r.month!.month.toString().padLeft(2, '0')}';
-                    return Row(
+    return MPage(
+      title: l.feedbackAboutMeTitle,
+      onRefresh: _load,
+      children: [
+        if (reviews == null)
+          _error == null
+              ? const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(30),
+                    child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+                  ),
+                )
+              : MBanner(_error!, kind: MBannerKind.error, actionLabel: l.settingsTryAgain, onAction: _load)
+        else if (reviews.isEmpty)
+          MEmptyState(icon: Icons.star_outline_rounded, tone: MTone.brass, message: l.feedbackEmpty)
+        else
+          for (final r in reviews)
+            MCard(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const MIconBadge(Icons.star_rounded, tone: MTone.brass, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text('${'★' * r.stars}${'☆' * (5 - r.stars)}  $month',
-                                  style: AppText.sans(size: 12, color: AppColors.brass, weight: FontWeight.w600)),
-                              const SizedBox(height: 4),
-                              Text(r.noteHidden ? l.moderationHiddenMessage : r.note!,
-                                  style: AppText.sans(
-                                      size: 13,
-                                      color: r.noteHidden ? AppColors.muted : AppColors.ink,
-                                      weight: FontWeight.w400)),
-                            ],
-                          ),
-                        ),
-                        if (!r.noteHidden && r.id != null)
-                          IconButton(
-                            tooltip: l.reportAction,
-                            icon: const Icon(Icons.flag_outlined, size: 18, color: AppColors.muted),
-                            onPressed: () => showReportSheet(context, target: ReportTarget.managerRating, entityId: r.id!),
-                          ),
+                        Row(children: [
+                          Text('${'★' * r.stars}${'☆' * (5 - r.stars)}',
+                              style: MText.body(color: const Color(0xFFB8912F)).copyWith(fontSize: 14)),
+                          const Spacer(),
+                          if (r.month != null)
+                            Text('${r.month!.year}-${r.month!.month.toString().padLeft(2, '0')}',
+                                style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                        ]),
+                        const SizedBox(height: 4),
+                        Text(r.noteHidden ? l.moderationHiddenMessage : r.note!,
+                            style: MText.body(color: r.noteHidden ? MColors.muted : MColors.ink).copyWith(fontSize: 14)),
                       ],
-                    );
-                  },
-                ),
+                    ),
+                  ),
+                  if (!r.noteHidden && r.id != null)
+                    IconButton(
+                      tooltip: l.reportAction,
+                      icon: const Icon(Icons.flag_outlined, size: 20, color: MColors.forest),
+                      onPressed: () => showReportSheet(context, target: ReportTarget.managerRating, entityId: r.id!),
+                    ),
+                ],
+              ),
+            ),
+      ],
     );
   }
 }

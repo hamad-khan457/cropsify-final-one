@@ -24,7 +24,10 @@ import 'manager_profile_screen.dart';
 /// come from the performance endpoint, which is per-manager and not worth a
 /// request each for a list.
 class ManagersScreen extends StatefulWidget {
-  const ManagersScreen({super.key});
+  /// Shown as the landowner's Managers tab: no back button, the shell's header
+  /// is above it. Pushed from elsewhere it is a page of its own.
+  final bool asTab;
+  const ManagersScreen({super.key, this.asTab = false});
 
   @override
   State<ManagersScreen> createState() => _ManagersScreenState();
@@ -113,6 +116,7 @@ class _ManagersScreenState extends State<ManagersScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            if (!widget.asTab)
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
               child: Row(children: [

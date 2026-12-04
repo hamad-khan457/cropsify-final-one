@@ -29,6 +29,23 @@ class DiseaseModelUnavailable implements Exception {
   String toString() => message;
 }
 
+/// The photo does not look like a crop leaf, so no diagnosis is given.
+///
+/// The model only knows 67 crop-disease classes and has no "not a plant"
+/// answer: a photo of a cup still comes back as its nearest disease. This is
+/// raised instead, before that meaningless label can reach the farmer.
+class NotACropPhoto implements Exception {
+  const NotACropPhoto();
+  @override
+  String toString() => 'The photo does not look like a crop leaf.';
+}
+
+/// Below this share of plant-coloured pixels the photo is treated as not a
+/// leaf. Diseased leaves keep plenty of green or yellow-brown tissue around the
+/// lesions, so a real leaf photo sits far above it; a desk, a wall, a face or a
+/// screen sits below.
+const _minPlantPixelShare = 0.15;
+
 /// On-device disease detection (FR6.1–FR6.3).
 ///
 /// Inference runs on the phone. That is not an optimisation — a leaf photo is
@@ -129,7 +146,9 @@ class DiseaseDetectionService {
     // Decoding a 12 MP photo and building 270k floats takes long enough to drop
     // frames, so it happens off the UI isolate. Inference itself is already off
     // it via IsolateInterpreter.
-    final input = await _prepareInputInIsolate(imagePath, _inputSize);
+    final prepared = await _prepareInputInIsolate(imagePath, _inputSize);
+    if (prepared.plantShare < _minPlantPixelShare) throw const NotACropPhoto();
+    final input = prepared.input;
     final output = [List.filled(classes.length, 0.0)];
 
     await _isolateInterpreter!.run(input, output);
@@ -229,15 +248,37 @@ class DiseaseDetectionService {
 /// method's context, which holds `this` — and `this` holds the
 /// [IsolateInterpreter] and its `ReceivePort`, which cannot cross isolates.
 /// Created here, the closure captures only the path and the size.
-Future<List<List<List<List<double>>>>> _prepareInputInIsolate(
+Future<({List<List<List<List<double>>>> input, double plantShare})> _prepareInputInIsolate(
         String imagePath, int inputSize) =>
     Isolate.run(() => _prepareInput(imagePath, inputSize));
+
+/// True for a pixel whose colour a leaf can have: green through yellow and
+/// brown (hue 25–170°), with enough colour that it is not grey, white or black.
+/// Blue, red, pink, purple and neutral surfaces fall outside it.
+bool _isPlantColoured(num r, num g, num b) {
+  final rf = r / 255, gf = g / 255, bf = b / 255;
+  final maxC = math.max(rf, math.max(gf, bf));
+  final minC = math.min(rf, math.min(gf, bf));
+  final delta = maxC - minC;
+  if (maxC < 0.12 || delta / maxC < 0.20) return false;
+  double hue;
+  if (maxC == rf) {
+    hue = 60 * (((gf - bf) / delta) % 6);
+  } else if (maxC == gf) {
+    hue = 60 * (((bf - rf) / delta) + 2);
+  } else {
+    hue = 60 * (((rf - gf) / delta) + 4);
+  }
+  return hue >= 25 && hue <= 170;
+}
 
 /// Top-level so it can run in an isolate: a closure capturing `this` could not.
 ///
 /// EXIF rotation is baked into the pixels before the resize — camera photos
 /// routinely carry it, and a sideways leaf is a different image to the model.
-List<List<List<List<double>>>> _prepareInput(String imagePath, int inputSize) {
+/// Also returns the share of plant-coloured pixels, for [NotACropPhoto].
+({List<List<List<List<double>>>> input, double plantShare}) _prepareInput(
+    String imagePath, int inputSize) {
   final bytes = File(imagePath).readAsBytesSync();
   var decoded = img.decodeImage(bytes);
   if (decoded == null) {
@@ -248,13 +289,16 @@ List<List<List<List<double>>>> _prepareInput(String imagePath, int inputSize) {
   final resized = img.copyResize(decoded, width: inputSize, height: inputSize);
 
   // [0,255] float32, no normalization — per label.json's explicit instruction.
-  return [
+  var plant = 0;
+  final input = [
     List.generate(
       inputSize,
       (y) => List.generate(inputSize, (x) {
         final p = resized.getPixel(x, y);
+        if (_isPlantColoured(p.r, p.g, p.b)) plant++;
         return [p.r.toDouble(), p.g.toDouble(), p.b.toDouble()];
       }),
     ),
   ];
+  return (input: input, plantShare: plant / (inputSize * inputSize));
 }

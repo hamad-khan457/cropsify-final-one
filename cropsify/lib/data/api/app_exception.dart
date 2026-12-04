@@ -11,7 +11,7 @@ class AppException implements Exception {
   /// `[{field: 'password', message: 'Password must contain ...'}]`.
   final List<Map<String, String>>? fieldErrors;
 
-  /// Backend error code: INVALID_CREDENTIALS, ACCOUNT_LOCKED,
+  /// Backend error code: INVALID_CREDENTIALS, ACCOUNT_NOT_FOUND, ACCOUNT_LOCKED,
   /// ACCOUNT_NOT_VERIFIED, ACCOUNT_DEACTIVATED, REGISTRATION_INCOMPLETE.
   final String? code;
 
@@ -31,6 +31,10 @@ class AppException implements Exception {
 
   bool get isLocked        => code == 'ACCOUNT_LOCKED';
   bool get isDeactivated   => code == 'ACCOUNT_DEACTIVATED';
+
+  /// Login: no account uses this email or phone (as opposed to a wrong
+  /// password, which is INVALID_CREDENTIALS).
+  bool get isAccountNotFound => code == 'ACCOUNT_NOT_FOUND';
 
   /// 402 — the Free plan is full (parcels, managers) or the feature is Pro-only.
   bool get isPlanLimit     => code == 'PLAN_LIMIT';

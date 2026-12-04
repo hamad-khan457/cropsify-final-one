@@ -9,12 +9,12 @@ void main() {
   int? tab(NotificationTarget t) => t is TabTarget ? t.index : null;
   ScreenKind? screen(NotificationTarget t) => t is ScreenTarget ? t.screen : null;
 
-  group('landowner (Home · Land · Tasks · Ledger · Advisor)', () {
+  group('landowner (Home · Land · Tasks · Managers · Ledger)', () {
     test('tasks open the Tasks tab, money opens the Ledger', () {
       expect(tab(targetFor('task_submitted', 'landowner')), 2);
       expect(tab(targetFor('task_escalated', 'landowner')), 2);
-      expect(tab(targetFor('expense_submitted', 'landowner')), 3);
-      expect(tab(targetFor('budget_threshold', 'landowner')), 3);
+      expect(tab(targetFor('expense_submitted', 'landowner')), 4);
+      expect(tab(targetFor('budget_threshold', 'landowner')), 4);
     });
 
     test('alerts open their own screen', () {

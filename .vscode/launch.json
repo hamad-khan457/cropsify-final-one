@@ -20,7 +20,7 @@
             "request": "launch",
             "cwd": "cropsify",
             "program": "lib/main.dart",
-            "toolArgs": ["--dart-define=BACKEND_HOST=10.113.94.114"]
+            "toolArgs": ["--dart-define=BACKEND_HOST=192.168.110.212"]
         },
         {
             // Android emulator: the app's default 10.0.2.2 already reaches this PC.

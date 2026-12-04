@@ -1,5 +1,5 @@
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -27,7 +27,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get jobPhotoQueued => 'تصویر محفوظ — سگنل آنے پر بھیج دی جائے گی';
 
   @override
-  String get jobPhotoOutside => 'یہ تصویر کھیت سے باہر لی گئی — مینیجر کو یہ نظر آئے گا';
+  String get jobPhotoOutside =>
+      'یہ تصویر کھیت سے باہر لی گئی — مینیجر کو یہ نظر آئے گا';
 
   @override
   String get jobRetakePhoto => 'دوبارہ لیں';
@@ -39,7 +40,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get jobCameraFailed => 'کیمرہ نہیں کھل سکا';
 
   @override
-  String get jobCompleteHint => 'کام ختم کرنے کے لیے تمام مراحل کریں اور تصویر لیں';
+  String get jobCompleteHint =>
+      'کام ختم کرنے کے لیے تمام مراحل کریں اور تصویر لیں';
 
   @override
   String jobStepsProgress(int done, int total) {
@@ -59,7 +61,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get reportCommentTitle => 'اس تبصرے کی شکایت کریں';
 
   @override
-  String get reportHint => 'ایک نگران اسے دیکھے گا۔ دوسرے شخص کو یہ نہیں بتایا جاتا کہ شکایت کس نے کی۔';
+  String get reportHint =>
+      'ایک نگران اسے دیکھے گا۔ دوسرے شخص کو یہ نہیں بتایا جاتا کہ شکایت کس نے کی۔';
 
   @override
   String get reportReasonAbuse => 'گالی یا توہین';
@@ -92,7 +95,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get moderationNoticesTitle => 'نگرانی کے نوٹس';
 
   @override
-  String get moderationNoticesEmpty => 'یہاں کچھ نہیں۔ اگر نگران آپ کو تنبیہ کرے یا آپ کی لکھی کوئی چیز چھپا دے تو نوٹس یہاں آئے گا۔';
+  String get moderationNoticesEmpty =>
+      'یہاں کچھ نہیں۔ اگر نگران آپ کو تنبیہ کرے یا آپ کی لکھی کوئی چیز چھپا دے تو نوٹس یہاں آئے گا۔';
 
   @override
   String get moderationWarned => 'تنبیہ';
@@ -104,13 +108,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get moderationAppeal => 'اپیل کریں';
 
   @override
-  String get moderationAppealHint => 'بتائیں کہ فیصلہ کیوں غلط ہے۔ آپ صرف ایک بار اپیل کر سکتے ہیں۔';
+  String get moderationAppealHint =>
+      'بتائیں کہ فیصلہ کیوں غلط ہے۔ آپ صرف ایک بار اپیل کر سکتے ہیں۔';
 
   @override
   String get moderationAppealSend => 'اپیل بھیجیں';
 
   @override
-  String get moderationAppealSent => 'اپیل بھیج دی گئی — نگران اس کا جائزہ لے گا';
+  String get moderationAppealSent =>
+      'اپیل بھیج دی گئی — نگران اس کا جائزہ لے گا';
 
   @override
   String get moderationAppealWaiting => 'اپیل زیرِ غور ہے';
@@ -155,7 +161,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get todayNoConnection => 'سگنل نہیں';
 
   @override
-  String get todayNoManagerHasAdded => 'ابھی کسی مینیجر نے آپ کو رجسٹر نہیں کیا۔ مینیجر سے کہیں کہ آپ کو اس فون نمبر سے رجسٹر کرے، یا اپنی پروفائل میں علاقہ لکھیں تاکہ قریب کے مینیجر آپ کو ڈھونڈ سکیں۔';
+  String get todayNoManagerHasAdded =>
+      'ابھی کسی مینیجر نے آپ کو رجسٹر نہیں کیا۔ مینیجر سے کہیں کہ آپ کو اس فون نمبر سے رجسٹر کرے، یا اپنی پروفائل میں علاقہ لکھیں تاکہ قریب کے مینیجر آپ کو ڈھونڈ سکیں۔';
 
   @override
   String get todayCheckedIn => 'حاضری لگ گئی';
@@ -184,7 +191,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get todayViewAll => 'سب دیکھیں';
 
   @override
-  String get todayNoJobsGivenYet => 'آج کوئی کام نہیں دیا گیا۔ مینیجر کام دے گا تو یہاں نظر آئے گا۔';
+  String get todayNoJobsGivenYet =>
+      'آج کوئی کام نہیں دیا گیا۔ مینیجر کام دے گا تو یہاں نظر آئے گا۔';
 
   @override
   String get todayEarnedMonth => 'اس ماہ کمائی';
@@ -199,13 +207,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get todayOnSiteSample => 'موقع پر · چک ۱۲ شمالی';
 
   @override
-  String get todaySavedPhoneSentWhen => 'فون میں محفوظ — سگنل آنے پر بھیجی جائے گی';
+  String get todaySavedPhoneSentWhen =>
+      'فون میں محفوظ — سگنل آنے پر بھیجی جائے گی';
 
   @override
   String get todayOnSite => 'موقع پر';
 
   @override
-  String get todayOutsideFarmBoundaryManager => 'کھیت کی حد سے باہر — مینیجر کو اطلاع ہے';
+  String get todayOutsideFarmBoundaryManager =>
+      'کھیت کی حد سے باہر — مینیجر کو اطلاع ہے';
 
   @override
   String get todayLocationNotVerified => 'مقام کی تصدیق نہیں ہو سکی';
@@ -214,37 +224,44 @@ class AppLocalizationsUr extends AppLocalizations {
   String get todayCheckedInVerified => 'حاضری لگ گئی — مقام تصدیق شدہ';
 
   @override
-  String get todayCheckedInOutside => 'حاضری لگ گئی، مگر کھیت کی حد سے باہر — مینیجر کو اطلاع دے دی گئی';
+  String get todayCheckedInOutside =>
+      'حاضری لگ گئی، مگر کھیت کی حد سے باہر — مینیجر کو اطلاع دے دی گئی';
 
   @override
   String get todayCheckedInNoGps => 'حاضری لگ گئی — جی پی ایس دستیاب نہیں تھا';
 
   @override
-  String get todayQueuedIn => 'سگنل نہیں — حاضری فون میں محفوظ ہے، سگنل آتے ہی بھیج دی جائے گی';
+  String get todayQueuedIn =>
+      'سگنل نہیں — حاضری فون میں محفوظ ہے، سگنل آتے ہی بھیج دی جائے گی';
 
   @override
-  String get todayQueuedOut => 'سگنل نہیں — چھٹی کا وقت محفوظ ہے، بعد میں بھیج دیا جائے گا';
+  String get todayQueuedOut =>
+      'سگنل نہیں — چھٹی کا وقت محفوظ ہے، بعد میں بھیج دیا جائے گا';
 
   @override
   String get todayCheckedOutToast => 'چھٹی ہو گئی';
 
   @override
-  String get todayNotRegistered => 'آپ ابھی کسی فارم پر رجسٹر نہیں — مینیجر سے کہیں کہ آپ کو اس فون نمبر سے رجسٹر کرے';
+  String get todayNotRegistered =>
+      'آپ ابھی کسی فارم پر رجسٹر نہیں — مینیجر سے کہیں کہ آپ کو اس فون نمبر سے رجسٹر کرے';
 
   @override
   String get tasksMyTasks => 'میرے کام';
 
   @override
-  String get tasksNoJobsGivenYet => 'ابھی کوئی کام نہیں دیا گیا۔ مینیجر کام دے گا تو یہاں نظر آئے گا۔';
+  String get tasksNoJobsGivenYet =>
+      'ابھی کوئی کام نہیں دیا گیا۔ مینیجر کام دے گا تو یہاں نظر آئے گا۔';
 
   @override
   String get attendanceAttendance => 'حاضری';
 
   @override
-  String get attendanceMarkedAutomaticallyGpsCheck => 'آج والی سکرین پر جی پی ایس حاضری سے خودکار درج ہوتی ہے۔';
+  String get attendanceMarkedAutomaticallyGpsCheck =>
+      'آج والی سکرین پر جی پی ایس حاضری سے خودکار درج ہوتی ہے۔';
 
   @override
-  String get attendanceNoAttendanceRecordedMonth => 'اس ماہ ابھی کوئی حاضری درج نہیں۔';
+  String get attendanceNoAttendanceRecordedMonth =>
+      'اس ماہ ابھی کوئی حاضری درج نہیں۔';
 
   @override
   String get attendancePresent => 'حاضر';
@@ -285,7 +302,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get jobGpsTimeStampedAutomatically => 'جی پی ایس اور وقت خودکار درج';
 
   @override
-  String get jobProofSubmittedWaitingReview => 'ثبوت بھیج دیا — جائزے کا انتظار';
+  String get jobProofSubmittedWaitingReview =>
+      'ثبوت بھیج دیا — جائزے کا انتظار';
 
   @override
   String get jobMarkedDoneManagerCheck => 'مکمل — مینیجر جانچ کرے گا';
@@ -401,7 +419,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileEGBscHons => 'مثلاً میٹرک، ٹریکٹر چلانا';
 
   @override
-  String get profileEducationFarmingExperienceOptional => 'آپ کی تعلیم یا کھیتی کا ہنر۔ اختیاری۔';
+  String get profileEducationFarmingExperienceOptional =>
+      'آپ کی تعلیم یا کھیتی کا ہنر۔ اختیاری۔';
 
   @override
   String get profileArea => 'علاقہ';
@@ -410,7 +429,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileEGShujabadMultan => 'مثلاً شجاع آباد، ملتان';
 
   @override
-  String get profileWhereLookWorkTown => 'جہاں آپ کام ڈھونڈتے ہیں — قصبہ اور ضلع۔ قریب کے مینیجر آپ کو اسی سے ڈھونڈتے ہیں۔';
+  String get profileWhereLookWorkTown =>
+      'جہاں آپ کام ڈھونڈتے ہیں — قصبہ اور ضلع۔ قریب کے مینیجر آپ کو اسی سے ڈھونڈتے ہیں۔';
 
   @override
   String get profileExperienceYears => 'تجربہ (سال)';
@@ -419,7 +439,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileEG5 => 'مثلاً 5';
 
   @override
-  String get profileHowManyYearsHave => 'آپ نے کتنے سال کھیتوں میں کام کیا۔ کام دینے والے مینیجر یہ دیکھتے ہیں۔';
+  String get profileHowManyYearsHave =>
+      'آپ نے کتنے سال کھیتوں میں کام کیا۔ کام دینے والے مینیجر یہ دیکھتے ہیں۔';
 
   @override
   String get profileSaving => 'محفوظ ہو رہا ہے';
@@ -492,7 +513,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsAlreadySyncing => 'پہلے سے بھیج رہے ہیں';
 
   @override
-  String get settingsStillOfflineEverythingStays => 'ابھی بھی سگنل نہیں — سب کچھ فون میں محفوظ ہے';
+  String get settingsStillOfflineEverythingStays =>
+      'ابھی بھی سگنل نہیں — سب کچھ فون میں محفوظ ہے';
 
   @override
   String get settingsUpToDateReloaded => 'سب تازہ ہے';
@@ -519,7 +541,8 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get settingsConnectInternetSeeDevices => 'اپنے اکاؤنٹ والے فون دیکھنے کے لیے انٹرنیٹ سے جڑیں۔';
+  String get settingsConnectInternetSeeDevices =>
+      'اپنے اکاؤنٹ والے فون دیکھنے کے لیے انٹرنیٹ سے جڑیں۔';
 
   @override
   String get settingsWhereLoggedIn => 'آپ کہاں سائن ان ہیں';
@@ -528,10 +551,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsTryAgain => 'دوبارہ کوشش کریں';
 
   @override
-  String get settingsPhoneStaysLoggedOthers => 'یہ فون سائن ان رہے گا۔ باقی فون فوراً سائن آؤٹ ہو جائیں گے۔';
+  String get settingsPhoneStaysLoggedOthers =>
+      'یہ فون سائن ان رہے گا۔ باقی فون فوراً سائن آؤٹ ہو جائیں گے۔';
 
   @override
-  String get settingsOnlyPhoneLoggedAccount => 'آپ کا اکاؤنٹ صرف اسی فون پر کھلا ہے۔';
+  String get settingsOnlyPhoneLoggedAccount =>
+      'آپ کا اکاؤنٹ صرف اسی فون پر کھلا ہے۔';
 
   @override
   String get settingsLogOutDevice => 'اس فون سے سائن آؤٹ';
@@ -553,7 +578,8 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get settingsNotLogOutChange => 'یہ آپ نہیں؟ اسے سائن آؤٹ کریں اور پاس ورڈ بدلیں۔';
+  String get settingsNotLogOutChange =>
+      'یہ آپ نہیں؟ اسے سائن آؤٹ کریں اور پاس ورڈ بدلیں۔';
 
   @override
   String get settingsLogOut => 'سائن آؤٹ';
@@ -567,7 +593,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get settingsNoConnectionTryAgain => 'سگنل نہیں — بعد میں کوشش کریں';
 
   @override
-  String get settingsEveryDeviceExceptPhone => 'اس فون کے سوا سب فون فوراً سائن آؤٹ ہو جائیں گے۔';
+  String get settingsEveryDeviceExceptPhone =>
+      'اس فون کے سوا سب فون فوراً سائن آؤٹ ہو جائیں گے۔';
 
   @override
   String get settingsCancel => 'واپس';
@@ -600,7 +627,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get passwordEnterCurrentPassword => 'اپنا موجودہ پاس ورڈ لکھیں۔';
 
   @override
-  String get passwordChoosePasswordDifferentFrom => 'موجودہ پاس ورڈ سے مختلف پاس ورڈ چنیں۔';
+  String get passwordChoosePasswordDifferentFrom =>
+      'موجودہ پاس ورڈ سے مختلف پاس ورڈ چنیں۔';
 
   @override
   String get passwordPasswordChanged => 'پاس ورڈ بدل گیا';
@@ -612,7 +640,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get passwordChangePassword => 'پاس ورڈ بدلیں';
 
   @override
-  String get passwordOnceHaveChosenNew => 'ای میل کے لنک سے نیا پاس ورڈ چن لیں، پھر اسے نیچے موجودہ پاس ورڈ کی جگہ لکھیں۔';
+  String get passwordOnceHaveChosenNew =>
+      'ای میل کے لنک سے نیا پاس ورڈ چن لیں، پھر اسے نیچے موجودہ پاس ورڈ کی جگہ لکھیں۔';
 
   @override
   String get passwordCurrentPassword => 'موجودہ پاس ورڈ';
@@ -633,7 +662,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get passwordTypeAgain => 'دوبارہ لکھیں';
 
   @override
-  String get passwordUse8MoreCharacters => '8 یا زیادہ حروف رکھیں، جن میں کم از کم ایک بڑا انگریزی حرف اور ایک ہندسہ ہو۔';
+  String get passwordUse8MoreCharacters =>
+      '8 یا زیادہ حروف رکھیں، جن میں کم از کم ایک بڑا انگریزی حرف اور ایک ہندسہ ہو۔';
 
   @override
   String get emailThatAlreadyEmail => 'یہ پہلے سے آپ کی ای میل ہے۔';
@@ -655,7 +685,8 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get emailNoConnectionTryAgain => 'سگنل نہیں — سگنل آنے پر دوبارہ کوشش کریں';
+  String get emailNoConnectionTryAgain =>
+      'سگنل نہیں — سگنل آنے پر دوبارہ کوشش کریں';
 
   @override
   String get emailChangeEmail => 'ای میل بدلیں';
@@ -688,7 +719,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get emailConfirmNewEmail => 'نئی ای میل پکی کریں';
 
   @override
-  String get helpNoConnectionAnswersLoad => 'سگنل نہیں — سگنل آنے پر جواب نظر آئیں گے۔ آپ پھر بھی ہمیں فون یا ای میل کر سکتے ہیں۔';
+  String get helpNoConnectionAnswersLoad =>
+      'سگنل نہیں — سگنل آنے پر جواب نظر آئیں گے۔ آپ پھر بھی ہمیں فون یا ای میل کر سکتے ہیں۔';
 
   @override
   String helpNoPhoneAppFound(Object phone) {
@@ -701,7 +733,8 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get helpSignInToSend => 'درخواست بھیجنے کے لیے سائن ان کریں — یا فون یا ای میل کریں';
+  String get helpSignInToSend =>
+      'درخواست بھیجنے کے لیے سائن ان کریں — یا فون یا ای میل کریں';
 
   @override
   String get helpNoConnectionCallEmail => 'سگنل نہیں — فون یا ای میل کریں';
@@ -739,7 +772,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get helpReportProblem => 'مسئلہ بتائیں';
 
   @override
-  String get helpSomethingNotWorkingPhones => 'کچھ کام نہیں کر رہا؟ آپ کے فون کی تفصیل ساتھ بھیجی جاتی ہے';
+  String get helpSomethingNotWorkingPhones =>
+      'کچھ کام نہیں کر رہا؟ آپ کے فون کی تفصیل ساتھ بھیجی جاتی ہے';
 
   @override
   String get helpSearchHelpEG => 'مدد تلاش کریں — مثلاً حاضری، اجرت';
@@ -764,10 +798,12 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get ticketNoConnectionNothingWas => 'سگنل نہیں — کچھ نہیں بھیجا گیا۔ دوبارہ کوشش کریں، یا فون یا ای میل کریں۔';
+  String get ticketNoConnectionNothingWas =>
+      'سگنل نہیں — کچھ نہیں بھیجا گیا۔ دوبارہ کوشش کریں، یا فون یا ای میل کریں۔';
 
   @override
-  String get ticketWeUsuallyReplyWithin => 'ہم عموماً ایک کاروباری دن میں جواب دیتے ہیں';
+  String get ticketWeUsuallyReplyWithin =>
+      'ہم عموماً ایک کاروباری دن میں جواب دیتے ہیں';
 
   @override
   String get ticketWhatAbout => 'بات کس بارے میں ہے؟';
@@ -788,7 +824,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get ticketTellUsMore => 'تفصیل بتائیں';
 
   @override
-  String get ticketWhatWereDoingWhat => 'آپ کیا کر رہے تھے، اور کیا ہوا؟ کیا ایسا ایک سے زیادہ بار ہوا؟';
+  String get ticketWhatWereDoingWhat =>
+      'آپ کیا کر رہے تھے، اور کیا ہوا؟ کیا ایسا ایک سے زیادہ بار ہوا؟';
 
   @override
   String get ticketWhatDoNeedHelp => 'آپ کو کس چیز میں مدد چاہیے؟';
@@ -809,13 +846,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get ticketSendCropsify => 'Cropsify کو بھیجیں';
 
   @override
-  String get ticketNoConnectionShowingWhat => 'سگنل نہیں — آخری بار والی معلومات دکھا رہے ہیں۔';
+  String get ticketNoConnectionShowingWhat =>
+      'سگنل نہیں — آخری بار والی معلومات دکھا رہے ہیں۔';
 
   @override
   String get ticketNoConnectionMessageWas => 'سگنل نہیں — پیغام نہیں گیا';
 
   @override
-  String get ticketThankThatHelpsUs => 'شکریہ — اس سے ہمیں بہتر ہونے میں مدد ملتی ہے';
+  String get ticketThankThatHelpsUs =>
+      'شکریہ — اس سے ہمیں بہتر ہونے میں مدد ملتی ہے';
 
   @override
   String get ticketRequest => 'درخواست';
@@ -826,10 +865,12 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get ticketWeHaveRepliedAnswer => 'ہم نے جواب دے دیا — مزید مدد چاہیے تو نیچے لکھیں۔';
+  String get ticketWeHaveRepliedAnswer =>
+      'ہم نے جواب دے دیا — مزید مدد چاہیے تو نیچے لکھیں۔';
 
   @override
-  String get ticketCropsifyTeamGetNotification => 'Cropsify ٹیم کے پاس ہے۔ جواب آنے پر آپ کو اطلاع ملے گی۔';
+  String get ticketCropsifyTeamGetNotification =>
+      'Cropsify ٹیم کے پاس ہے۔ جواب آنے پر آپ کو اطلاع ملے گی۔';
 
   @override
   String get ticketCropsifySupport => 'Cropsify مدد';
@@ -856,7 +897,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get ticketWriteReply => 'جواب لکھیں…';
 
   @override
-  String get ticketsConnectInternetSeeRequests => 'اپنی درخواستیں دیکھنے کے لیے انٹرنیٹ سے جڑیں۔';
+  String get ticketsConnectInternetSeeRequests =>
+      'اپنی درخواستیں دیکھنے کے لیے انٹرنیٹ سے جڑیں۔';
 
   @override
   String get ticketsHelpSupport => 'مدد اور رابطہ';
@@ -865,7 +907,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get ticketsNoRequestsYet => 'ابھی کوئی درخواست نہیں';
 
   @override
-  String get ticketsWhenMessageUsConversation => 'آپ ہمیں پیغام بھیجیں گے تو بات چیت یہاں نظر آئے گی۔';
+  String get ticketsWhenMessageUsConversation =>
+      'آپ ہمیں پیغام بھیجیں گے تو بات چیت یہاں نظر آئے گی۔';
 
   @override
   String get ticketsNewRequest => 'نئی درخواست';
@@ -927,7 +970,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get listenNoUrduTitle => 'اس فون میں اردو آواز نہیں';
 
   @override
-  String get listenNoUrduBody => 'اردو میں پڑھ کر سنانے کے لیے فون میں اردو آواز ہونی چاہیے۔ گوگل اسپیچ سروسز انسٹال کریں، پھر فون کی ترتیبات میں ٹیکسٹ ٹو اسپیچ کھول کر اردو آواز ڈاؤن لوڈ کریں۔ تب تک یہ بٹن کچھ نہیں پڑھے گا۔';
+  String get listenNoUrduBody =>
+      'اردو میں پڑھ کر سنانے کے لیے فون میں اردو آواز ہونی چاہیے۔ گوگل اسپیچ سروسز انسٹال کریں، پھر فون کی ترتیبات میں ٹیکسٹ ٹو اسپیچ کھول کر اردو آواز ڈاؤن لوڈ کریں۔ تب تک یہ بٹن کچھ نہیں پڑھے گا۔';
 
   @override
   String get listenNotNow => 'ابھی نہیں';
@@ -984,7 +1028,8 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String get passwordRule => 'کم از کم 8 حروف، جن میں ایک بڑا انگریزی حرف اور ایک ہندسہ ہو۔';
+  String get passwordRule =>
+      'کم از کم 8 حروف، جن میں ایک بڑا انگریزی حرف اور ایک ہندسہ ہو۔';
 
   @override
   String get passwordMismatch => 'دونوں پاس ورڈ ایک جیسے نہیں۔';
@@ -1085,7 +1130,8 @@ class AppLocalizationsUr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'فون میں محفوظ $count چیزیں ابھی نہیں بھیجی گئیں۔ ابھی سائن آؤٹ کیا تو یہ ضائع ہو جائیں گی۔',
+      other:
+          'فون میں محفوظ $count چیزیں ابھی نہیں بھیجی گئیں۔ ابھی سائن آؤٹ کیا تو یہ ضائع ہو جائیں گی۔',
     );
     return '$_temp0';
   }
@@ -1095,7 +1141,8 @@ class AppLocalizationsUr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'آپ کا اکاؤنٹ $count اور فون پر بھی کھلا ہے۔ آپ انہیں بھی سائن آؤٹ کر سکتے ہیں۔',
+      other:
+          'آپ کا اکاؤنٹ $count اور فون پر بھی کھلا ہے۔ آپ انہیں بھی سائن آؤٹ کر سکتے ہیں۔',
     );
     return '$_temp0';
   }
@@ -1129,7 +1176,8 @@ class AppLocalizationsUr extends AppLocalizations {
   String get chatPhotoTitle => 'پودے کی تصویر';
 
   @override
-  String get chatPhotoHint => 'تصویر اسی فون پر بیماری کے ماڈل سے جانچی جاتی ہے۔ معاون کو صرف نتیجہ بھیجا جاتا ہے۔';
+  String get chatPhotoHint =>
+      'تصویر اسی فون پر بیماری کے ماڈل سے جانچی جاتی ہے۔ معاون کو صرف نتیجہ بھیجا جاتا ہے۔';
 
   @override
   String get chatPhotoCamera => 'تصویر کھینچیں';
@@ -1147,16 +1195,19 @@ class AppLocalizationsUr extends AppLocalizations {
   String get chatPhotoChecking => 'تصویر جانچی جا رہی ہے…';
 
   @override
-  String get chatPhotoNotSaved => 'تصویر جانچ لی گئی مگر محفوظ نہ ہو سکی۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔';
+  String get chatPhotoNotSaved =>
+      'تصویر جانچ لی گئی مگر محفوظ نہ ہو سکی۔ انٹرنیٹ دیکھ کر دوبارہ کوشش کریں۔';
 
   @override
-  String get chatPhotoUnreadable => 'یہ تصویر پڑھی نہ جا سکی۔ کوئی اور تصویر آزمائیں۔';
+  String get chatPhotoUnreadable =>
+      'یہ تصویر پڑھی نہ جا سکی۔ کوئی اور تصویر آزمائیں۔';
 
   @override
   String get chatPhotoNoCamera => 'کیمرہ یا گیلری نہیں کھل سکی۔';
 
   @override
-  String get chatPhotoDefaultQuestion => 'اس پودے کو کیا مسئلہ ہے، اور مجھے کیا کرنا چاہیے؟';
+  String get chatPhotoDefaultQuestion =>
+      'اس پودے کو کیا مسئلہ ہے، اور مجھے کیا کرنا چاہیے؟';
 
   @override
   String get chatPhotoRemove => 'تصویر ہٹائیں';

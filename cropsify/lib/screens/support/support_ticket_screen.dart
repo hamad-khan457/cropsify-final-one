@@ -8,8 +8,11 @@ import '../../data/api/app_exception.dart';
 import '../../l10n/l10n.dart';
 import '../../data/models/support.dart';
 import '../../state/app_state.dart';
-import '../../theme.dart';
+import '../../manager_theme.dart';
+// AppText.urdu: workers read their requests in Urdu, which Lexend cannot draw.
+import '../../theme.dart' show AppText;
 import '../../widgets/common.dart';
+import '../../widgets/manager_ui.dart';
 import 'support_tickets_screen.dart' show supportWhen;
 
 /// One request: the conversation with the team, a reply box, and — once it is
@@ -125,96 +128,115 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
     final t = _ticket;
     final ur = context.watch<AppState>().workerUrdu;
     return Scaffold(
-    backgroundColor: AppColors.paper,
-    body: SafeArea(
-      child: Column(
-        children: [
-          SubScreenHeader(
-            title: t == null ? l.ticketRequest : l.ticketRequestRef(t.ref),
-            subtitle: t == null ? null : '${supportTopicIn(t.topic, ur)} · ${t.statusIn(ur)}',
-          ),
-          Expanded(
-            child: t == null
-                ? Center(
-                    child: _error != null
-                        ? Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(_error!, textAlign: TextAlign.center),
-                          )
-                        : const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-                  )
-                : ListView(
-                    padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
-                    children: [
-                      Text(t.subject, style: AppText.serif(size: 24, height: 1.15)),
-                      const SizedBox(height: 6),
-                      Text(
-                        t.isResolved
-                            ? l.ticketResolved(supportWhen(t.resolvedAt, ur: ur))
-                            : t.awaitingYou
-                                ? l.ticketWeHaveRepliedAnswer
-                                : l.ticketCropsifyTeamGetNotification,
-                        style: ur
-                            ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
-                            : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
-                      ),
-                      const SizedBox(height: 18),
-                      if (!_loaded && t.messages.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.all(20),
-                          child: Center(
-                            child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
+      backgroundColor: MColors.page,
+      body: SafeArea(
+        child: Column(
+          children: [
+            MTopBar(title: t == null ? l.ticketRequest : l.ticketRequestRef(t.ref)),
+            Expanded(
+              child: t == null
+                  ? Center(
+                      child: _error != null
+                          ? Padding(padding: const EdgeInsets.all(24), child: MBanner(_error!, kind: MBannerKind.error))
+                          : const SizedBox(
+                              width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(MShape.gutter, 4, MShape.gutter, 16),
+                      children: [
+                        MCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(spacing: 6, runSpacing: 6, children: [
+                                MPill(supportTopicIn(t.topic, ur), tone: MTone.leaf),
+                                MPill(t.statusIn(ur),
+                                    tone: t.awaitingYou
+                                        ? MTone.amber
+                                        : t.isResolved
+                                            ? MTone.neutral
+                                            : MTone.leaf),
+                              ]),
+                              const SizedBox(height: 10),
+                              Text(t.subject, style: styleFor(t.subject, MText.cardTitle())),
+                              const SizedBox(height: 4),
+                              Text(
+                                t.isResolved
+                                    ? l.ticketResolved(supportWhen(t.resolvedAt, ur: ur))
+                                    : t.awaitingYou
+                                        ? l.ticketWeHaveRepliedAnswer
+                                        : l.ticketCropsifyTeamGetNotification,
+                                style: ur
+                                    ? AppText.urdu(size: 13, color: MColors.muted, height: 1.9)
+                                    : MText.secondary(),
+                              ),
+                            ],
                           ),
                         ),
-                      for (final m in t.messages) _bubble(m),
-                      if (t.isResolved) _ratingCard(t),
-                    ],
-                  ),
-          ),
-          if (t != null) _composer(t),
-        ],
+                        const SizedBox(height: 14),
+                        if (!_loaded && t.messages.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Center(
+                              child: SizedBox(
+                                  width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+                            ),
+                          ),
+                        for (final m in t.messages) _bubble(m),
+                        if (t.isResolved) _ratingCard(t),
+                      ],
+                    ),
+            ),
+            if (t != null) _composer(t),
+          ],
+        ),
       ),
-    ),
-  );
+    );
   }
 
   Widget _bubble(SupportMessage m) {
     final mine = !m.fromStaff;
+    const r = Radius.circular(18);
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         decoration: BoxDecoration(
-          color: mine ? AppColors.forest : AppColors.card,
-          border: mine ? null : Border.all(color: AppColors.line),
-          borderRadius: context.corners.br,
+          color: mine ? MColors.forest : MColors.card,
+          borderRadius: BorderRadius.only(
+            topLeft: r,
+            topRight: r,
+            bottomLeft: mine ? r : const Radius.circular(6),
+            bottomRight: mine ? const Radius.circular(6) : r,
+          ),
+          boxShadow: mine ? null : MShape.shadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!mine) ...[
-              Kicker(l.ticketCropsifySupport, color: AppColors.brass, size: 8, track: .16),
-              const SizedBox(height: 5),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.support_agent, size: 14, color: MColors.forest),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(l.ticketCropsifySupport,
+                      style: styleFor(l.ticketCropsifySupport, MText.pill(color: MColors.forest, weight: FontWeight.w600))),
+                ),
+              ]),
+              const SizedBox(height: 4),
             ],
             Text(m.body,
-                style: AppText.sans(
-                    size: 13, color: mine ? AppColors.cream : AppColors.ink, weight: FontWeight.w400, height: 1.5)),
+                style: styleFor(m.body, MText.body(color: mine ? Colors.white : MColors.ink).copyWith(fontSize: 14))),
             if (m.attachmentId != null) ...[
               const SizedBox(height: 8),
               _SupportPhoto(attachmentId: m.attachmentId!),
             ],
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(supportWhen(m.createdAt, ur: _ur),
-                style: AppText.sans(
-                    size: 9.5, color: mine ? AppColors.cream.withOpacity(.6) : AppColors.faint, weight: FontWeight.w400)),
+                style: MText.pill(color: mine ? MColors.heroText : MColors.muted, weight: FontWeight.w400)
+                    .copyWith(fontSize: 11)),
           ],
         ),
       ),
@@ -223,114 +245,135 @@ class _SupportTicketScreenState extends State<SupportTicketScreen> {
 
   Widget _ratingCard(SupportTicket t) {
     if (t.rating != null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
+      return MCard(
+        padding: const EdgeInsets.all(14),
         child: Row(
           children: [
             for (var i = 1; i <= 5; i++)
-              Icon(i <= t.rating! ? Icons.star : Icons.star_border, size: 16, color: AppColors.brass),
+              Icon(i <= t.rating! ? Icons.star_rounded : Icons.star_outline_rounded,
+                  size: 20, color: const Color(0xFFB8912F)),
             const SizedBox(width: 8),
-            Text(l.ticketRating,
-                style: styleFor(l.ticketRating,
-                    AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400))),
+            Expanded(child: Text(l.ticketRating, style: styleFor(l.ticketRating, MText.secondary()))),
           ],
         ),
       );
     }
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hair), borderRadius: context.corners.br),
+    return MCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Kicker(l.ticketHowDidWeDo, color: AppColors.brass, size: 8.5, track: .18),
+          Text(l.ticketHowDidWeDo, style: styleFor(l.ticketHowDidWeDo, MText.body(weight: FontWeight.w600))),
           const SizedBox(height: 10),
           Row(
             children: [
-              for (var i = 1; i <= 5; i++)
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() => _stars = i),
-                  icon: Icon(i <= _stars ? Icons.star : Icons.star_border, size: 28, color: AppColors.brass),
+              for (var i = 1; i <= 5; i++) ...[
+                Material(
+                  color: i <= _stars ? MColors.brassWash : const Color(0xFFF1F1EE),
+                  borderRadius: MShape.r(12),
+                  child: InkWell(
+                    borderRadius: MShape.r(12),
+                    onTap: () => setState(() => _stars = i),
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                          size: 24, color: i <= _stars ? const Color(0xFFB8912F) : const Color(0xFFB3B8B3)),
+                    ),
+                  ),
                 ),
+                if (i < 5) const SizedBox(width: 6),
+              ],
             ],
           ),
           if (_stars > 0) ...[
-            UnderlineField(hint: l.ticketAnythingWeCouldDo, controller: _note),
-            const SizedBox(height: 14),
-            PrimaryButton(label: l.ticketSendRating, height: 46, loading: _rating, onTap: _rating ? null : _rate),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _note,
+              style: MText.body(),
+              decoration: InputDecoration(hintText: l.ticketAnythingWeCouldDo),
+            ),
+            const SizedBox(height: 12),
+            MPrimaryButton(label: l.ticketSendRating, loading: _rating, onTap: _rating ? null : _rate),
           ],
         ],
       ),
     );
   }
 
-  Widget _composer(SupportTicket t) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 8, 10, 10),
-        decoration: const BoxDecoration(
-          color: AppColors.card,
-          border: Border(top: BorderSide(color: AppColors.line)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_photoPath != null)
+  Widget _composer(SupportTicket t) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(4, 4, 6, 4),
+          decoration: BoxDecoration(
+            color: MColors.card,
+            borderRadius: MShape.r(MShape.card),
+            boxShadow: MShape.navShadow,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (_photoPath != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 10, top: 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.image_outlined, size: 16, color: MColors.forest),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(l.ticketPhotoAttached,
+                            style: styleFor(l.ticketPhotoAttached, MText.pill(color: MColors.forest))),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close, size: 16, color: MColors.muted),
+                        onPressed: () => setState(() => _photoPath = null),
+                      ),
+                    ],
+                  ),
+                ),
               Row(
                 children: [
-                  const Icon(Icons.image_outlined, size: 15, color: AppColors.moss),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(l.ticketPhotoAttached,
-                        style: styleFor(l.ticketPhotoAttached,
-                            AppText.sans(size: 11.5, color: AppColors.moss, weight: FontWeight.w500))),
-                  ),
                   IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.close, size: 15, color: AppColors.faint),
-                    onPressed: () => setState(() => _photoPath = null),
+                    tooltip: 'Add a photo',
+                    icon: const Icon(Icons.add_photo_alternate_outlined, size: 22, color: MColors.forest),
+                    onPressed: _sending ? null : _pickPhoto,
                   ),
-                ],
-              ),
-            Row(
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.add_photo_alternate_outlined, size: 20, color: AppColors.moss),
-                  onPressed: _sending ? null : _pickPhoto,
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _reply,
-                    minLines: 1,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: AppText.sans(size: 13.5, weight: FontWeight.w400),
-                    cursorColor: AppColors.brass,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: t.isResolved
-                          ? l.ticketWriteAgainReopen
-                          : l.ticketWriteReply,
-                      hintStyle: AppText.sans(size: 13, color: AppColors.faint, weight: FontWeight.w400),
-                      border: InputBorder.none,
+                  Expanded(
+                    child: TextField(
+                      controller: _reply,
+                      minLines: 1,
+                      maxLines: 4,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: MText.body(),
+                      cursorColor: MColors.forest,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        hintText: t.isResolved ? l.ticketWriteAgainReopen : l.ticketWriteReply,
+                        hintStyle: MText.body(color: MColors.muted),
+                      ),
                     ),
                   ),
-                ),
-                _sending
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-                      )
-                    : IconButton(
-                        icon: const Icon(Icons.send, size: 20, color: AppColors.forest),
-                        onPressed: _send,
-                      ),
-              ],
-            ),
-          ],
+                  _sending
+                      ? const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox(
+                              width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+                        )
+                      : MIconButton(
+                          icon: Icons.send_rounded,
+                          tooltip: 'Send',
+                          tone: const MTone(MColors.forest, Colors.white),
+                          onTap: _send,
+                        ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
 }
@@ -353,7 +396,7 @@ class _SupportPhotoState extends State<_SupportPhoto> {
         builder: (context, snap) {
           if (snap.hasData) {
             return ClipRRect(
-              borderRadius: context.corners.br,
+              borderRadius: MShape.r(MShape.field),
               child: Image.memory(Uint8List.fromList(snap.data!), height: 150, fit: BoxFit.cover),
             );
           }
@@ -361,11 +404,11 @@ class _SupportPhotoState extends State<_SupportPhoto> {
             height: 60,
             width: 120,
             alignment: Alignment.center,
-            decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.brSmall),
+            decoration: BoxDecoration(color: MColors.quiet, borderRadius: MShape.r(MShape.field)),
             child: snap.hasError
-                ? const Icon(Icons.broken_image_outlined, size: 18, color: AppColors.faint)
+                ? const Icon(Icons.broken_image_outlined, size: 20, color: MColors.muted)
                 : const SizedBox(
-                    width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.6, color: AppColors.forest)),
+                    width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 1.6, color: MColors.forest)),
           );
         },
       );

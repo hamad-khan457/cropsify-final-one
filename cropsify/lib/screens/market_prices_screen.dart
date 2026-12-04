@@ -4,8 +4,10 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/price_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+// AppText.urdu: each crop's Urdu name, which Lexend cannot draw.
+import '../theme.dart' show AppText;
+import '../widgets/manager_ui.dart';
 
 /// The price every crop is costed at in a recommendation (FR2.10), and how far
 /// to trust it.
@@ -68,53 +70,44 @@ class _MarketPricesScreenState extends State<MarketPricesScreen> {
   @override
   Widget build(BuildContext context) {
     final b = board;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: 'Mandi prices',
-              subtitle: 'RS PER 40 KG · PUNJAB MANDIS · AMIS.PK',
-              onBack: () => Navigator.of(context).maybePop(),
-              trailing: loading
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest),
-                    )
-                  : null,
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _load,
-                color: AppColors.forest,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 26),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    if (error != null) _note(error!, error: true),
-                    _note('Median fair-quality auction price across Punjab mandis, from '
-                        'AMIS.pk. Today\'s price, not a forecast of harvest-time prices.'),
-                    const SizedBox(height: 14),
-                    if (b != null) ...[
-                      for (final p in b.prices.where(_fromMarket)) _row(p),
-                      if (b.prices.any((p) => !_fromMarket(p))) ...[
-                        const SizedBox(height: 26),
-                        const Kicker('Not quoted by AMIS', track: .2),
-                        const SizedBox(height: 4),
-                        for (final p in b.prices.where((p) => !_fromMarket(p))) _row(p),
-                      ],
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
+    final live = b?.prices.where(_fromMarket).toList() ?? const <CropPrice>[];
+    final unquoted = b?.prices.where((p) => !_fromMarket(p)).toList() ?? const <CropPrice>[];
+    return MPage(
+      title: 'Mandi prices',
+      onRefresh: _load,
+      actions: [
+        if (loading)
+          const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+      ],
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Text('Today · Rs per 40 kg (maund) · Punjab mandis · AMIS.pk', style: MText.secondary()),
         ),
-      ),
+        if (error != null) MBanner(error!, kind: MBannerKind.error),
+        const MBanner('Median fair-quality auction price across Punjab mandis, from AMIS.pk. Today\'s price, not a '
+            'forecast of harvest-time prices.'),
+        if (live.isNotEmpty) _list(live),
+        if (unquoted.isNotEmpty) ...[
+          const MSectionLabel('Not quoted by AMIS'),
+          _list(unquoted),
+        ],
+      ],
     );
   }
+
+  Widget _list(List<CropPrice> prices) => MCard(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+        child: Column(
+          children: [
+            for (var i = 0; i < prices.length; i++)
+              Container(
+                decoration: i == 0 ? null : const BoxDecoration(border: Border(top: BorderSide(color: MColors.skeleton))),
+                child: _row(prices[i]),
+              ),
+          ],
+        ),
+      );
 }
 
 /// Rs 4,700 — thousands grouped, no decimals: a maund is never priced to the paisa.
@@ -132,13 +125,13 @@ String rupees(double v) {
 (String, Color, Color) statusStyle(CropPrice p) => switch (p.status) {
       PriceStatus.live => (
           p.ageDays == 0 ? 'LIVE · TODAY' : 'LIVE · ${p.ageDays}D AGO',
-          AppColors.moss,
-          AppColors.linen,
+          MColors.forest,
+          MColors.leafWash,
         ),
-      PriceStatus.stale => ('OLD · ${p.ageDays} DAYS', AppColors.amber, AppColors.amberWash),
-      PriceStatus.manual => ('SET BY ADMIN', AppColors.slate, AppColors.slateWash),
-      PriceStatus.placeholder => ('NOT A REAL PRICE', AppColors.clay, AppColors.clayWash),
-      PriceStatus.missing => ('NO PRICE', AppColors.clay, AppColors.clayWash),
+      PriceStatus.stale => ('OLD · ${p.ageDays} DAYS', MColors.amber, MColors.amberWash),
+      PriceStatus.manual => ('SET BY ADMIN', MColors.slate, MColors.slateWash),
+      PriceStatus.placeholder => ('NOT A REAL PRICE', MColors.clay, MColors.clayWash),
+      PriceStatus.missing => ('NO PRICE', MColors.clay, MColors.clayWash),
     };
 
 class _PriceRow extends StatelessWidget {
@@ -151,7 +144,8 @@ class _PriceRow extends StatelessWidget {
     final p = price;
     final (label, fg, bg) = statusStyle(p);
     final m = p.latestMarket;
-    final detail = p.status == PriceStatus.placeholder || p.status == PriceStatus.missing
+    final real = p.status != PriceStatus.placeholder && p.status != PriceStatus.missing;
+    final detail = !real
         ? (p.amisCoverage ?? 'No market price yet — profit figures for this crop are indicative only.')
         : m != null
             ? '${m.markets} mandi${m.markets == 1 ? '' : 's'} · ${rupees(m.low)}–${rupees(m.high)}'
@@ -159,12 +153,23 @@ class _PriceRow extends StatelessWidget {
             : (p.amisCoverage ?? p.source ?? '');
     return InkWell(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: real ? MColors.brassWash : const Color(0xFFF1F1EE),
+                borderRadius: MShape.r(12),
+              ),
+              child: Text(p.cropName.isEmpty ? '?' : p.cropName[0].toUpperCase(),
+                  style: MText.body(color: real ? MColors.brassDeep : MColors.disabledInk, weight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,35 +178,28 @@ class _PriceRow extends StatelessWidget {
                     Flexible(
                       child: Text(p.cropName,
                           overflow: TextOverflow.ellipsis,
-                          style: AppText.sans(size: 14, weight: FontWeight.w600)),
+                          style: MText.body(color: real ? MColors.ink : MColors.muted, weight: FontWeight.w500)),
                     ),
                     if (p.nameUr != null) ...[
                       const SizedBox(width: 8),
-                      Text(p.nameUr!, style: AppText.urdu(size: 12, color: AppColors.muted, height: 1.4)),
+                      Text(p.nameUr!, style: AppText.urdu(size: 12, color: MColors.muted, height: 1.4)),
                     ],
                   ]),
-                  const SizedBox(height: 4),
                   Text(detail,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.4)),
+                      style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(p.pricePer40kg == null ? '—' : rupees(p.pricePer40kg!),
-                    style: AppText.serif(
-                        size: 20,
-                        color: p.status == PriceStatus.placeholder ? AppColors.faint : AppColors.ink)),
+                    style: MText.body(color: real ? MColors.ink : MColors.muted, weight: FontWeight.w600)),
                 const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(color: bg, borderRadius: context.corners.brSmall),
-                  child: Text(label, style: AppText.kicker(color: fg, size: 8.5, letterSpacing: .1)),
-                ),
+                MPill(label, tone: MTone(bg, fg)),
               ],
             ),
           ],
@@ -260,77 +258,67 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen> {
   Widget build(BuildContext context) {
     final p = widget.price;
     final (label, fg, bg) = statusStyle(p);
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: p.cropName,
-              subtitle: 'MANDI PRICE · RS PER 40 KG',
-              onBack: () => Navigator.of(context).maybePop(),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _load,
-                color: AppColors.forest,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(p.pricePer40kg == null ? '—' : rupees(p.pricePer40kg!),
-                              style: AppText.serif(size: 40)),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                        decoration: BoxDecoration(color: bg, borderRadius: context.corners.brSmall),
-                        child: Text(label, style: AppText.kicker(color: fg, size: 9, letterSpacing: .1)),
-                      ),
-                    ]),
-                    const SizedBox(height: 10),
-                    _fact('Source', p.source ?? '—'),
-                    if (p.effectiveFrom != null) _fact('In force from', _day(p.effectiveFrom!)),
-                    if (p.inputCostPerAcre != null)
-                      _fact('Input cost used', '${rupees(p.inputCostPerAcre!)} per acre'),
-                    if (p.notes != null) _fact('How it was worked out', p.notes!),
-                    if (p.amisCoverage != null) _fact('Why AMIS has no price', p.amisCoverage!),
-                    if (error != null) _note(error!, error: true),
-                    if (history != null && history!.daily.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      const SectionHeaderRow(title: 'Last 90 days', titleSize: 20),
-                      const SizedBox(height: 12),
-                      _trend(history!.daily),
-                    ],
-                    if (quotes != null && quotes!.quotes.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      SectionHeaderRow(
-                        title: 'By mandi',
-                        titleSize: 20,
-                        trailing: quotes!.priceDate == null
-                            ? null
-                            : Text(_day(quotes!.priceDate!).toUpperCase(),
-                                style: AppText.kicker(color: AppColors.brass, size: 9)),
-                      ),
-                      for (final q in quotes!.quotes) _quoteRow(q),
-                      _note('Fair-quality price (FQP) as reported by each market committee to '
-                          'AMIS.pk, converted from Rs per 100 kg.'),
-                    ],
-                    if (!loading && quotes != null && quotes!.quotes.isEmpty && p.amisCoverage == null)
-                      _note('AMIS has no mandi quotes on record for this crop yet.'),
-                  ],
+    return MPage(
+      title: p.cropName,
+      onRefresh: _load,
+      children: [
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Mandi price · Rs per 40 kg', style: MText.secondary()),
+              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(p.pricePer40kg == null ? '—' : rupees(p.pricePer40kg!), style: MText.figure(size: 34)),
+                  ),
                 ),
-              ),
-            ),
-          ],
+                const SizedBox(width: 12),
+                MPill(label, tone: MTone(bg, fg)),
+              ]),
+              const SizedBox(height: 6),
+              _fact('Source', p.source ?? '—'),
+              if (p.effectiveFrom != null) _fact('In force from', _day(p.effectiveFrom!)),
+              if (p.inputCostPerAcre != null) _fact('Input cost used', '${rupees(p.inputCostPerAcre!)} per acre'),
+              if (p.notes != null) _fact('How it was worked out', p.notes!),
+              if (p.amisCoverage != null) _fact('Why AMIS has no price', p.amisCoverage!),
+            ],
+          ),
         ),
-      ),
+        if (error != null) MBanner(error!, kind: MBannerKind.error),
+        if (history != null && history!.daily.isNotEmpty)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Last 90 days', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16)),
+                const SizedBox(height: 12),
+                _trend(history!.daily),
+              ],
+            ),
+          ),
+        if (quotes != null && quotes!.quotes.isNotEmpty)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(child: Text('By market', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16))),
+                  if (quotes!.priceDate != null) Text(_day(quotes!.priceDate!), style: MText.secondary()),
+                ]),
+                const SizedBox(height: 4),
+                for (var i = 0; i < quotes!.quotes.length; i++) _quoteRow(quotes!.quotes[i], first: i == 0),
+                const SizedBox(height: 8),
+                Text('Fair-quality price (FQP) as reported by each market committee to AMIS.pk, converted from Rs per '
+                    '100 kg.', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+              ],
+            ),
+          ),
+        if (!loading && quotes != null && quotes!.quotes.isEmpty && p.amisCoverage == null)
+          const MBanner('AMIS has no mandi quotes on record for this crop yet.'),
+      ],
     );
   }
 
@@ -353,11 +341,12 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen> {
                   child: Stack(alignment: Alignment.bottomCenter, children: [
                     FractionallySizedBox(
                       heightFactor: top == 0 ? 0 : d.high / top,
-                      child: Container(color: AppColors.line),
+                      child: Container(
+                          decoration: BoxDecoration(color: const Color(0xFFCFE3D5), borderRadius: MShape.r(3))),
                     ),
                     FractionallySizedBox(
                       heightFactor: top == 0 ? 0 : d.median / top,
-                      child: Container(color: AppColors.moss),
+                      child: Container(decoration: BoxDecoration(color: MColors.barGood, borderRadius: MShape.r(3))),
                     ),
                   ]),
                 ),
@@ -371,36 +360,34 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen> {
             ? 'One day on record so far (${_day(first.date)}). The trend fills in as prices are imported.'
             : '${_day(first.date)} → ${_day(last.date)}: ${rupees(first.median)} → ${rupees(last.median)} '
                 '(${change >= 0 ? '+' : ''}${change.toStringAsFixed(0)}%). Dark bar: median; light: highest mandi.',
-        style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.45),
+        style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
       ),
     ]);
   }
 
-  Widget _quoteRow(MandiQuote q) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+  Widget _quoteRow(MandiQuote q, {required bool first}) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: first ? null : const BoxDecoration(border: Border(top: BorderSide(color: MColors.skeleton))),
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(q.marketName, style: AppText.sans(size: 13, weight: FontWeight.w600)),
-              const SizedBox(height: 2),
+              Text(q.marketName, style: MText.body().copyWith(fontSize: 14)),
               Text(
                   q.min != null && q.max != null
                       ? '${q.commodityName} · ${rupees(q.min!)}–${rupees(q.max!)}'
                       : q.commodityName,
-                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+                  style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
             ]),
           ),
-          Text(rupees(q.fqp), style: AppText.serif(size: 18)),
+          Text(rupees(q.fqp), style: MText.body(weight: FontWeight.w600)),
         ]),
       );
 
   Widget _fact(String label, String value) => Padding(
-        padding: const EdgeInsets.only(top: 10),
+        padding: const EdgeInsets.only(top: 8),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label.toUpperCase(), style: AppText.kicker(size: 8.5)),
-          const SizedBox(height: 3),
-          Text(value, style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.45)),
+          Text(label, style: MText.pill(color: MColors.muted)),
+          Text(value, style: MText.secondary(color: MColors.body)),
         ]),
       );
 }
@@ -408,17 +395,3 @@ class _MarketPriceDetailScreenState extends State<MarketPriceDetailScreen> {
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 String _day(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
-
-// A Builder because the corner radius comes from the theme.
-Widget _note(String text, {bool error = false}) => Builder(
-      builder: (context) => Container(
-        padding: const EdgeInsets.all(14),
-        margin: const EdgeInsets.only(top: 12),
-        decoration: BoxDecoration(
-            border: Border.all(color: error ? const Color(0xFFE4CFC8) : AppColors.line),
-            borderRadius: context.corners.br),
-        child: Text(text,
-            style: AppText.sans(
-                size: 12, color: error ? AppColors.clay : AppColors.moss, weight: FontWeight.w400, height: 1.5)),
-      ),
-    );

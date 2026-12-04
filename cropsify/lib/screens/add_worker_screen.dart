@@ -4,8 +4,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/worker_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/user_avatar.dart';
 
 /// Registers a worker on one of the manager's parcels (FR1.28).
@@ -144,133 +145,121 @@ class _AddWorkerScreenState extends State<AddWorkerScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(title: _candidate == null ? 'Register worker' : 'Hire worker'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 26),
-                children: [
-                  if (_candidate != null)
-                    _CandidateHeader(candidate: _candidate!)
-                  else ...[
-                    UnderlineField(label: 'Full name', hint: 'e.g. Imran Shah', controller: name),
-                    const SizedBox(height: 22),
-                    UnderlineField(
-                      label: 'Phone',
-                      hint: '03xx-xxxxxxx',
-                      controller: phone,
-                      keyboardType: TextInputType.phone,
-                    ),
-                  ],
-                  if (app.isAuthenticated) ...[
-                    const SizedBox(height: 22),
-                    const FieldLabel('Parcel'),
-                    const SizedBox(height: 10),
-                    if (_parcels(app).isEmpty)
-                      Text(
-                          app.parcelChoices.isEmpty
-                              ? 'No parcels available to you yet.'
-                              : 'They already work on every parcel you run.',
-                          style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w400))
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _parcels(app).map((c) {
-                          final choices = _parcels(app);
-                          final on =
-                              (parcelId ?? (choices.length == 1 ? choices.first.id : null)) == c.id;
-                          return InkWell(
-                            onTap: () => setState(() => parcelId = c.id),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                              decoration: BoxDecoration(
-                                color: on ? AppColors.brassWash : Colors.transparent,
-                                border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-                                borderRadius: context.corners.br,
-                              ),
-                              child: Text(c.name,
-                                  style: AppText.sans(
-                                      size: 12,
-                                      color: on ? AppColors.brassDeep : AppColors.muted,
-                                      weight: FontWeight.w600)),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                  ],
-                  const SizedBox(height: 22),
-                  const FieldLabel('Role'),
-                  const SizedBox(height: 10),
+    final choices = _parcels(app);
+    final selectedParcel = parcelId ?? (choices.length == 1 ? choices.first.id : null);
+
+    return MPage(
+      title: _candidate == null ? 'Register worker' : 'Hire worker',
+      bottom: MPrimaryButton(
+        label: _candidate != null
+            ? (_saving ? 'Hiring…' : 'Hire ${_candidate!.fullName.split(' ').first}')
+            : (_saving ? 'Saving…' : 'Save worker'),
+        loading: _saving,
+        onTap: _saving ? null : _save,
+      ),
+      children: [
+        if (_candidate != null)
+          _CandidateHeader(candidate: _candidate!)
+        else
+          MCard(
+            child: Column(
+              children: [
+                MTextField(controller: name, label: 'Full name', hint: 'e.g. Nasreen Bibi'),
+                const SizedBox(height: 16),
+                MTextField(
+                  controller: phone,
+                  label: 'Phone',
+                  hint: '03XX XXXXXXX',
+                  keyboardType: TextInputType.phone,
+                ),
+              ],
+            ),
+          ),
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (app.isAuthenticated) ...[
+                const MFieldLabel('Parcel'),
+                if (choices.isEmpty)
+                  Text(
+                    app.parcelChoices.isEmpty
+                        ? 'No parcels available to you yet.'
+                        : 'They already work on every parcel you run.',
+                    style: MText.secondary(),
+                  )
+                else
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: _roles.map((r) {
-                      final on = role == r;
-                      return InkWell(
-                        onTap: () => setState(() => role = r),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          decoration: BoxDecoration(
-                            color: on ? AppColors.brassWash : Colors.transparent,
-                            border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-                            borderRadius: context.corners.br,
-                          ),
-                          child: Text(r,
-                              style: AppText.sans(
-                                  size: 12,
-                                  color: on ? AppColors.brassDeep : AppColors.muted,
-                                  weight: FontWeight.w600)),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 22),
-                  UnderlineField(
-                    label: 'Daily wage (PKR)',
-                    hint: '1400',
-                    controller: wage,
-                    keyboardType: TextInputType.number,
-                  ),
-                  const SizedBox(height: 22),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.only(top: 1),
-                        child: Icon(Icons.info_outline, size: 15, color: AppColors.brass),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          'GPS check-in and check-out will be enabled automatically. Wages calculate from verified attendance.',
-                          style: AppText.sans(
-                              size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6),
+                      for (final c in choices)
+                        MChoiceChip(
+                          label: c.name,
+                          selected: selectedParcel == c.id,
+                          onTap: () => setState(() => parcelId = c.id),
                         ),
-                      ),
                     ],
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 18),
-                    Text(_error!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
-                  ],
-                  const SizedBox(height: 30),
-                  PrimaryButton(
-                      label: _candidate != null
-                          ? (_saving ? 'Hiring…' : 'Hire ${_candidate!.fullName.split(' ').first}')
-                          : (_saving ? 'Registering…' : 'Register worker'),
-                      height: 56,
-                      onTap: _saving ? null : _save),
+                const SizedBox(height: 16),
+              ],
+              const MFieldLabel('Role'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in _roles)
+                    MChoiceChip(label: r, selected: role == r, onTap: () => setState(() => role = r)),
                 ],
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MFieldLabel('Daily wage'),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                decoration: BoxDecoration(
+                  color: MColors.field,
+                  border: Border.all(color: MColors.fieldBorder),
+                  borderRadius: MShape.r(MShape.field),
+                ),
+                child: Row(
+                  children: [
+                    Text('PKR', style: MText.body(color: MColors.muted, weight: FontWeight.w500)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: wage,
+                        keyboardType: TextInputType.number,
+                        style: MText.figure(size: 24),
+                        decoration: InputDecoration(
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          hintText: '800',
+                          hintStyle: MText.figure(size: 24, color: MColors.line),
+                        ),
+                      ),
+                    ),
+                    Text('/ day', style: MText.secondary()),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              const MBanner(
+                'GPS check-in and check-out are switched on automatically. Wages are worked out from verified attendance.',
+                icon: Icons.location_on_outlined,
+              ),
+            ],
+          ),
+        ),
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
+      ],
     );
   }
 }
@@ -284,17 +273,14 @@ class _CandidateHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = candidate;
-    return Container(
-      padding: const EdgeInsets.only(top: 12, bottom: 4),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
+    return MCard(
       child: Row(children: [
-        UserAvatar(photoId: c.photoId, initials: c.initials, size: 46, initialsSize: 15),
+        UserAvatar(photoId: c.photoId, initials: c.initials, size: 48, initialsSize: 15),
         const SizedBox(width: 14),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(c.fullName, style: AppText.serif(size: 20, height: 1.1)),
-            const SizedBox(height: 4),
-            Kicker(c.location ?? 'Area not given', size: 10.5, track: .12),
+            Text(c.fullName, style: MText.cardTitle()),
+            Text(c.location ?? 'Area not given', style: MText.secondary()),
           ]),
         ),
       ]),

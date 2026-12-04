@@ -5,8 +5,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/worker_performance_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// A worker, as the manager sees them (M1 FE-6, FE-7): pay, the month-by-month
 /// trend of ratings, attendance and jobs, and the form to rate them, with the
@@ -99,273 +100,312 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     final perf = _performance;
     final thisMonth = perf != null && perf.months.isNotEmpty ? perf.months.last : null;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SubScreenHeader(title: 'Worker'),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.brass,
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+    return MPage(
+      title: 'Worker',
+      onRefresh: _load,
+      children: [
+        MCard(
+          child: Row(
+            children: [
+              MAvatar(w.initials, size: 64),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration:
-                              BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                          child: Center(child: Text(w.initials, style: AppText.serif(size: 16))),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(w.name, style: AppText.serif(size: 24, height: 1.15)),
-                              const SizedBox(height: 4),
-                              Kicker('${w.role} — ${w.gps}', size: 9.5),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Container(
-                      decoration: const BoxDecoration(
-                        border:
-                            Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line)),
-                      ),
-                      child: Row(
-                        children: [
-                          _stat(w.rating > 0 ? w.rating.toStringAsFixed(1) : '—', 'Rating', AppColors.brass,
-                              right: true),
-                          _stat('${w.days}', 'Days', AppColors.ink, right: true),
-                          _stat(money(w.wage), 'Daily wage', AppColors.moss),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
-                      decoration: const BoxDecoration(color: AppColors.forest),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('EARNED THIS MONTH',
-                                    style: AppText.kicker(color: AppColors.brass, size: 8.5)),
-                                const SizedBox(height: 4),
-                                Text('${w.days} verified days',
-                                    style: AppText.sans(
-                                        size: 11, color: const Color(0xFFC7CFC3), weight: FontWeight.w400)),
-                              ],
-                            ),
-                          ),
-                          Text(money(w.wage * w.days),
-                              style: AppText.serif(size: 26, color: AppColors.cream)),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    if (_loading && perf == null)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 24),
-                        child: Center(child: SizedBox(width: 24, height: 24,
-                            child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass))),
-                      ),
-                    if (_loadError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: Text(_loadError!, style: AppText.sans(size: 12, color: AppColors.clay)),
-                      ),
-                    if (thisMonth != null) ...[
-                      const SectionHeaderRow(title: 'Attendance'),
-                      const SizedBox(height: 12),
-                      _attendanceBar(thisMonth),
+                    Text(w.name, style: MText.cardTitle().copyWith(fontSize: 19)),
+                    Text('${w.role} — ${w.gps}', style: MText.secondary()),
+                    if (w.rating > 0) ...[
                       const SizedBox(height: 6),
-                      Kicker('${thisMonth.label} · ${thisMonth.daysPresent} present · ${thisMonth.daysLate} late · '
-                          '${thisMonth.daysAbsent} absent', size: 8.5),
-                      const SizedBox(height: 24),
+                      MPill('★ ${w.rating.toStringAsFixed(1)} rating', tone: MTone.brass),
                     ],
-                    if (perf != null && perf.months.isNotEmpty) ...[
-                      const SectionHeaderRow(title: 'Over time'),
-                      const SizedBox(height: 8),
-                      for (final m in perf.months.reversed) _monthRow(m),
-                      if (perf.latestTrainingTopics.isNotEmpty || perf.latestTrainingNote != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          'Training recommended: ${[
-                            ...perf.latestTrainingTopics.map((t) => trainingTopicLabels[t] ?? t),
-                            if (perf.latestTrainingNote != null) perf.latestTrainingNote!,
-                          ].join(' · ')}',
-                          style: AppText.sans(size: 12, color: AppColors.amber, weight: FontWeight.w500, height: 1.5),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                    ],
-                    const SectionHeaderRow(title: 'Rate and give feedback'),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        for (var s = 1; s <= 5; s++)
-                          IconButton(
-                            onPressed: () => setState(() => _stars = s),
-                            icon: Icon(s <= _stars ? Icons.star : Icons.star_border, color: AppColors.brass),
-                            tooltip: '$s star${s == 1 ? '' : 's'}',
-                          ),
-                      ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        MCard(
+          color: MColors.brassWash,
+          outlined: false,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Earned this month', style: MText.secondary(color: const Color(0xFF6E5520))),
+                    Text(money(w.wage * w.days), style: MText.figure(size: 26).copyWith(height: 1.3)),
+                    Text('${w.days} verified days', style: MText.pill(color: const Color(0xFF6E5520), weight: FontWeight.w400)),
+                  ],
+                ),
+              ),
+              MPill('${money(w.wage)} / day', tone: const MTone(Colors.white, Color(0xFF6E5520))),
+            ],
+          ),
+        ),
+
+        if (_loading && perf == null)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
+          ),
+        if (_loadError != null) MBanner(_loadError!, kind: MBannerKind.error, actionLabel: 'Retry', onAction: _load),
+
+        if (thisMonth != null)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text('Attendance', style: _head)),
+                    Text(thisMonth.label, style: MText.secondary()),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (thisMonth.daysRecorded == 0)
+                  const MEmptyState(icon: Icons.calendar_month_outlined, message: 'No attendance recorded this month yet.')
+                else ...[
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    MPill('${thisMonth.daysPresent} present', tone: MTone.leaf),
+                    MPill('${thisMonth.daysLate} late', tone: MTone.amber),
+                    MPill('${thisMonth.daysAbsent} absent', tone: MTone.neutral),
+                  ]),
+                  const SizedBox(height: 12),
+                  _attendanceBar(thisMonth),
+                ],
+              ],
+            ),
+          ),
+
+        if (perf != null && perf.months.isNotEmpty)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text('Over time', style: _head)),
+                    if (perf.months.last.avgStars != null)
+                      MPill('★ ${perf.months.last.avgStars!.toStringAsFixed(1)} this month', tone: MTone.brass),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _monthBars(perf.months),
+                const SizedBox(height: 6),
+                Text('Days present per month', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                if (perf.latestTrainingTopics.isNotEmpty || perf.latestTrainingNote != null) ...[
+                  const SizedBox(height: 12),
+                  MBanner(
+                    'Training recommended: ${[
+                      ...perf.latestTrainingTopics.map((t) => trainingTopicLabels[t] ?? t),
+                      if (perf.latestTrainingNote != null) perf.latestTrainingNote!,
+                    ].join(' · ')}',
+                    kind: MBannerKind.warning,
+                    icon: Icons.school_outlined,
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Rate and give feedback', style: _head),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (var s = 1; s <= 5; s++) ...[
+                    _starButton(s),
+                    if (s < 5) const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 14),
+              const MFieldLabel('Comment'),
+              TextField(
+                controller: feedback,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                style: MText.body(),
+                decoration: InputDecoration(
+                  hintText: 'What went well, what to improve (10 letters or more)',
+                  errorText: _feedbackError,
+                  errorMaxLines: 3,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const MFieldLabel('Training that would help (optional)'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final e in trainingTopicLabels.entries)
+                    MChoiceChip(
+                      label: e.value,
+                      selected: _topics.contains(e.key),
+                      onTap: () => setState(() => _topics.contains(e.key) ? _topics.remove(e.key) : _topics.add(e.key)),
                     ),
-                    _field(feedback, 'How did they work? At least 10 characters.', maxLines: 3),
-                    if (_feedbackError != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(_feedbackError!, style: AppText.sans(size: 11.5, color: AppColors.clay)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: trainingNote,
+                style: MText.body(),
+                decoration: const InputDecoration(hintText: 'e.g. Safe spraying'),
+              ),
+              const SizedBox(height: 16),
+              MPrimaryButton(
+                label: _saving ? 'Saving…' : 'Save feedback',
+                loading: _saving,
+                onTap: _saving ? null : _save,
+              ),
+            ],
+          ),
+        ),
+
+        if (_ratings.isNotEmpty)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text('Past feedback', style: _head)),
+                    Text('${_ratings.length}', style: MText.secondary()),
+                  ],
+                ),
+                for (final r in _ratings) ...[const SizedBox(height: 10), _ratingRow(r)],
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  TextStyle get _head => MText.body(weight: FontWeight.w600).copyWith(fontSize: 16);
+
+  Widget _starButton(int s) {
+    final on = s <= _stars;
+    return Material(
+      color: on ? MColors.brassWash : const Color(0xFFF1F1EE),
+      borderRadius: MShape.r(12),
+      child: InkWell(
+        borderRadius: MShape.r(12),
+        onTap: () => setState(() => _stars = s),
+        child: Tooltip(
+          message: '$s star${s == 1 ? '' : 's'}',
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(on ? Icons.star_rounded : Icons.star_outline_rounded,
+                size: 24, color: on ? const Color(0xFFB8912F) : const Color(0xFFB3B8B3)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The month's days as one bar: present, late and absent in proportion.
+  Widget _attendanceBar(WorkerMonth m) {
+    return ClipRRect(
+      borderRadius: MShape.r(10),
+      child: SizedBox(
+        height: 14,
+        child: Row(
+          children: [
+            if (m.daysPresent > 0) Expanded(flex: m.daysPresent, child: Container(color: const Color(0xFF8FC4A0))),
+            if (m.daysLate > 0) Expanded(flex: m.daysLate, child: Container(color: const Color(0xFFE5C98F))),
+            if (m.daysAbsent > 0) Expanded(flex: m.daysAbsent, child: Container(color: const Color(0xFFDDDDD8))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Days present per month as bars; the current month in solid green.
+  Widget _monthBars(List<WorkerMonth> months) {
+    final shown = months.length > 6 ? months.sublist(months.length - 6) : months;
+    final most = shown.fold<int>(1, (m, x) => (x.daysPresent + x.daysLate) > m ? x.daysPresent + x.daysLate : m);
+    return SizedBox(
+      height: 110,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: Tooltip(
+                message: '${shown[i].label}: ${shown[i].daysPresent + shown[i].daysLate} days · '
+                    '${shown[i].jobsDone} jobs'
+                    '${shown[i].avgStars == null ? '' : ' · ${shown[i].avgStars!.toStringAsFixed(1)} ★'}',
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      height: 80 * (shown[i].daysPresent + shown[i].daysLate) / most + 4,
+                      decoration: BoxDecoration(
+                        color: i == shown.length - 1 ? MColors.barGood : const Color(0xFFCFE3D5),
+                        borderRadius: MShape.r(8),
                       ),
-                    const SizedBox(height: 14),
-                    const Kicker('Training that would help (optional)', size: 8.5),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final e in trainingTopicLabels.entries)
-                          FilterChip(
-                            label: Text(e.value, style: AppText.sans(size: 11, weight: FontWeight.w500)),
-                            selected: _topics.contains(e.key),
-                            selectedColor: AppColors.brassWash,
-                            onSelected: (on) => setState(() => on ? _topics.add(e.key) : _topics.remove(e.key)),
-                          ),
-                      ],
                     ),
-                    const SizedBox(height: 10),
-                    _field(trainingNote, 'A note on the training (optional)'),
-                    const SizedBox(height: 18),
-                    PrimaryButton(
-                      label: _saving ? 'Saving…' : 'Save feedback',
-                      height: 54,
-                      onTap: _saving ? null : _save,
-                    ),
-                    if (_ratings.isNotEmpty) ...[
-                      const SizedBox(height: 26),
-                      SectionHeaderRow(title: 'Past feedback', titleSize: 20, trailing: Kicker('${_ratings.length}')),
-                      const SizedBox(height: 6),
-                      for (final r in _ratings) _ratingRow(r),
-                    ],
+                    const SizedBox(height: 6),
+                    Text(shown[i].label.split(' ').first,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: MText.pill(
+                          color: i == shown.length - 1 ? MColors.ink : MColors.muted,
+                          weight: i == shown.length - 1 ? FontWeight.w600 : FontWeight.w400,
+                        ).copyWith(fontSize: 11)),
                   ],
                 ),
               ),
             ),
           ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _field(TextEditingController c, String hint, {int maxLines = 1}) => Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFCFC7B6)),
-          borderRadius: context.corners.br,
-          color: AppColors.card,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-        child: TextField(
-          controller: c,
-          maxLines: maxLines,
-          style: AppText.sans(size: 14, weight: FontWeight.w400),
-          decoration: InputDecoration(
-            border: InputBorder.none,
-            hintText: hint,
-            hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
-          ),
-        ),
-      );
-
-  /// The month's days as one bar: present, late and absent in proportion.
-  Widget _attendanceBar(WorkerMonth m) {
-    if (m.daysRecorded == 0) {
-      return Text('No attendance recorded this month yet.',
-          style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400));
-    }
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: SizedBox(
-        height: 30,
-        child: Row(
-          children: [
-            if (m.daysPresent > 0) Expanded(flex: m.daysPresent, child: Container(color: AppColors.moss)),
-            if (m.daysLate > 0) Expanded(flex: m.daysLate, child: Container(color: AppColors.brass)),
-            if (m.daysAbsent > 0) Expanded(flex: m.daysAbsent, child: Container(color: const Color(0xFFE4CFC8))),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _monthRow(WorkerMonth m) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          children: [
-            SizedBox(width: 76, child: Text(m.label, style: AppText.sans(size: 12, weight: FontWeight.w500))),
-            Expanded(
-              child: Text(
-                m.avgStars == null ? 'No rating' : '${m.avgStars!.toStringAsFixed(1)} ★ (${m.ratings})',
-                style: AppText.sans(size: 12, color: m.avgStars == null ? AppColors.faint : AppColors.brassDeep,
-                    weight: FontWeight.w500),
-              ),
-            ),
-            Text('${m.daysPresent + m.daysLate} days · ${m.jobsDone} jobs',
-                style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-          ],
-        ),
-      );
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   Widget _ratingRow(WorkerRating r) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(color: const Color(0xFFF7F8F6), borderRadius: MShape.r(16)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${'★' * r.stars}${'☆' * (5 - r.stars)}',
-                style: AppText.sans(size: 13, color: AppColors.brass)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('${'★' * r.stars}${'☆' * (5 - r.stars)}',
+                      style: MText.secondary(color: const Color(0xFFB8912F)).copyWith(fontSize: 14)),
+                ),
+                if (r.createdAt != null)
+                  Text('${r.createdAt!.day} ${_months[r.createdAt!.month - 1]}',
+                      style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+              ],
+            ),
             const SizedBox(height: 4),
             Text(r.feedback ?? 'Comment removed by a moderator.',
-                style: AppText.sans(size: 12.5, color: r.feedback == null ? AppColors.faint : AppColors.ink,
-                    weight: FontWeight.w400, height: 1.5)),
+                style: MText.body(color: r.feedback == null ? MColors.muted : MColors.ink).copyWith(fontSize: 14)),
             if (r.trainingTopics.isNotEmpty || r.trainingNote != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Training: ${[...r.trainingTopics.map((t) => trainingTopicLabels[t] ?? t),
-                      if (r.trainingNote != null) r.trainingNote!].join(' · ')}',
-                  style: AppText.sans(size: 11.5, color: AppColors.amber, weight: FontWeight.w500),
+                  'Training: ${[...r.trainingTopics.map((t) => trainingTopicLabels[t] ?? t), if (r.trainingNote != null) r.trainingNote!].join(' · ')}',
+                  style: MText.pill(color: MColors.amber),
                 ),
               ),
           ],
         ),
       );
-
-  Widget _stat(String value, String label, Color color, {bool right = false}) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: right ? const BoxDecoration(border: Border(right: BorderSide(color: AppColors.line))) : null,
-        alignment: Alignment.center,
-        child: Column(
-          children: [
-            Text(value, style: AppText.serif(size: 22, color: color)),
-            const SizedBox(height: 5),
-            Kicker(label, size: 8),
-          ],
-        ),
-      ),
-    );
-  }
 }

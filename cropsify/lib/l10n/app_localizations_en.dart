@@ -1,5 +1,5 @@
+// ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -24,10 +24,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jobPhotoSent => 'Photo sent with its location';
 
   @override
-  String get jobPhotoQueued => 'Photo saved — it will be sent when there is signal';
+  String get jobPhotoQueued =>
+      'Photo saved — it will be sent when there is signal';
 
   @override
-  String get jobPhotoOutside => 'This photo was taken outside the farm — your manager will see that';
+  String get jobPhotoOutside =>
+      'This photo was taken outside the farm — your manager will see that';
 
   @override
   String get jobRetakePhoto => 'Take again';
@@ -39,7 +41,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jobCameraFailed => 'Could not open the camera';
 
   @override
-  String get jobCompleteHint => 'Do every step and take the photo to finish the job';
+  String get jobCompleteHint =>
+      'Do every step and take the photo to finish the job';
 
   @override
   String jobStepsProgress(int done, int total) {
@@ -59,7 +62,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportCommentTitle => 'Report this comment';
 
   @override
-  String get reportHint => 'A moderator will look at it. The other person is not told who reported it.';
+  String get reportHint =>
+      'A moderator will look at it. The other person is not told who reported it.';
 
   @override
   String get reportReasonAbuse => 'Abusive or insulting';
@@ -92,7 +96,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moderationNoticesTitle => 'Moderation notices';
 
   @override
-  String get moderationNoticesEmpty => 'Nothing here. A notice appears if a moderator warns you or hides something you wrote.';
+  String get moderationNoticesEmpty =>
+      'Nothing here. A notice appears if a moderator warns you or hides something you wrote.';
 
   @override
   String get moderationWarned => 'Warning';
@@ -104,7 +109,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moderationAppeal => 'Appeal';
 
   @override
-  String get moderationAppealHint => 'Say why the decision is wrong. You can appeal only once.';
+  String get moderationAppealHint =>
+      'Say why the decision is wrong. You can appeal only once.';
 
   @override
   String get moderationAppealSend => 'Send appeal';
@@ -155,7 +161,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayNoConnection => 'No connection';
 
   @override
-  String get todayNoManagerHasAdded => 'No manager has added you to a farm yet. Ask your manager to register you with this phone number — or add your area in Edit profile so managers near you can find and hire you.';
+  String get todayNoManagerHasAdded =>
+      'No manager has added you to a farm yet. Ask your manager to register you with this phone number — or add your area in Edit profile so managers near you can find and hire you.';
 
   @override
   String get todayCheckedIn => 'Checked in';
@@ -184,7 +191,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayViewAll => 'VIEW ALL';
 
   @override
-  String get todayNoJobsGivenYet => 'No jobs given to you yet. When your manager assigns one, it appears here.';
+  String get todayNoJobsGivenYet =>
+      'No jobs given to you yet. When your manager assigns one, it appears here.';
 
   @override
   String get todayEarnedMonth => 'EARNED THIS MONTH';
@@ -199,13 +207,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayOnSiteSample => 'On-site · Chak 12 North';
 
   @override
-  String get todaySavedPhoneSentWhen => 'Saved on the phone — sent when there is signal';
+  String get todaySavedPhoneSentWhen =>
+      'Saved on the phone — sent when there is signal';
 
   @override
   String get todayOnSite => 'On-site';
 
   @override
-  String get todayOutsideFarmBoundaryManager => 'Outside the farm boundary — your manager can see it';
+  String get todayOutsideFarmBoundaryManager =>
+      'Outside the farm boundary — your manager can see it';
 
   @override
   String get todayLocationNotVerified => 'Location not verified';
@@ -214,37 +224,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayCheckedInVerified => 'Checked in — location verified';
 
   @override
-  String get todayCheckedInOutside => 'Checked in, but outside the farm boundary — your manager has been told';
+  String get todayCheckedInOutside =>
+      'Checked in, but outside the farm boundary — your manager has been told';
 
   @override
-  String get todayCheckedInNoGps => 'Checked in — GPS was unavailable, so the location is unconfirmed';
+  String get todayCheckedInNoGps =>
+      'Checked in — GPS was unavailable, so the location is unconfirmed';
 
   @override
-  String get todayQueuedIn => 'No signal — check-in saved on the phone with this time, it will be sent when you are back online';
+  String get todayQueuedIn =>
+      'No signal — check-in saved on the phone with this time, it will be sent when you are back online';
 
   @override
-  String get todayQueuedOut => 'No signal — check-out saved with this time, it will be sent when you are back online';
+  String get todayQueuedOut =>
+      'No signal — check-out saved with this time, it will be sent when you are back online';
 
   @override
   String get todayCheckedOutToast => 'Checked out';
 
   @override
-  String get todayNotRegistered => 'You are not on a farm’s roster yet — ask your manager to register you with this phone number';
+  String get todayNotRegistered =>
+      'You are not on a farm’s roster yet — ask your manager to register you with this phone number';
 
   @override
   String get tasksMyTasks => 'My Tasks';
 
   @override
-  String get tasksNoJobsGivenYet => 'No jobs given to you yet. When your manager assigns one, it appears here.';
+  String get tasksNoJobsGivenYet =>
+      'No jobs given to you yet. When your manager assigns one, it appears here.';
 
   @override
   String get attendanceAttendance => 'Attendance';
 
   @override
-  String get attendanceMarkedAutomaticallyGpsCheck => 'Marked automatically by GPS check-in on the Today screen.';
+  String get attendanceMarkedAutomaticallyGpsCheck =>
+      'Marked automatically by GPS check-in on the Today screen.';
 
   @override
-  String get attendanceNoAttendanceRecordedMonth => 'No attendance recorded this month yet.';
+  String get attendanceNoAttendanceRecordedMonth =>
+      'No attendance recorded this month yet.';
 
   @override
   String get attendancePresent => 'PRESENT';
@@ -282,13 +300,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get jobAddPhoto => 'Add photo';
 
   @override
-  String get jobGpsTimeStampedAutomatically => 'GPS & TIME STAMPED AUTOMATICALLY';
+  String get jobGpsTimeStampedAutomatically =>
+      'GPS & TIME STAMPED AUTOMATICALLY';
 
   @override
-  String get jobProofSubmittedWaitingReview => 'Proof submitted — waiting for review';
+  String get jobProofSubmittedWaitingReview =>
+      'Proof submitted — waiting for review';
 
   @override
-  String get jobMarkedDoneManagerCheck => 'Marked done — your manager will check it';
+  String get jobMarkedDoneManagerCheck =>
+      'Marked done — your manager will check it';
 
   @override
   String get jobApprovedLandowner => 'Approved by landowner';
@@ -353,7 +374,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileProfileSaved => 'Profile saved';
 
   @override
-  String get profileNoConnectionNothingWas => 'No connection — nothing was saved';
+  String get profileNoConnectionNothingWas =>
+      'No connection — nothing was saved';
 
   @override
   String get profileProfilePicture => 'Profile picture';
@@ -380,7 +402,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profilePictureUpdated => 'Picture updated';
 
   @override
-  String get profileNoConnectionPictureWas => 'No connection — the picture was not changed';
+  String get profileNoConnectionPictureWas =>
+      'No connection — the picture was not changed';
 
   @override
   String get profileAddPicture => 'Add a picture';
@@ -401,7 +424,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEGBscHons => 'e.g. BSc (Hons) Agriculture';
 
   @override
-  String get profileEducationFarmingExperienceOptional => 'Your education or farming experience. Optional.';
+  String get profileEducationFarmingExperienceOptional =>
+      'Your education or farming experience. Optional.';
 
   @override
   String get profileArea => 'Area';
@@ -410,7 +434,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEGShujabadMultan => 'e.g. Shujabad, Multan';
 
   @override
-  String get profileWhereLookWorkTown => 'Where you look for work — town and district. Managers near you find you by it.';
+  String get profileWhereLookWorkTown =>
+      'Where you look for work — town and district. Managers near you find you by it.';
 
   @override
   String get profileExperienceYears => 'Experience (years)';
@@ -419,7 +444,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEG5 => 'e.g. 5';
 
   @override
-  String get profileHowManyYearsHave => 'How many years you have worked on farms. Shown to managers hiring.';
+  String get profileHowManyYearsHave =>
+      'How many years you have worked on farms. Shown to managers hiring.';
 
   @override
   String get profileSaving => 'Saving';
@@ -440,10 +466,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileChange => 'Change';
 
   @override
-  String get settingsCouldNotLoadSaved => 'Could not load your saved preferences';
+  String get settingsCouldNotLoadSaved =>
+      'Could not load your saved preferences';
 
   @override
-  String get settingsCouldNotSaveCheck => 'Could not save — check your connection';
+  String get settingsCouldNotSaveCheck =>
+      'Could not save — check your connection';
 
   @override
   String get settingsSyncing => 'Syncing…';
@@ -492,10 +520,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAlreadySyncing => 'Already syncing';
 
   @override
-  String get settingsStillOfflineEverythingStays => 'Still offline — everything stays saved on the phone';
+  String get settingsStillOfflineEverythingStays =>
+      'Still offline — everything stays saved on the phone';
 
   @override
-  String get settingsUpToDateReloaded => 'Up to date — reloaded from the server';
+  String get settingsUpToDateReloaded =>
+      'Up to date — reloaded from the server';
 
   @override
   String get settingsDiscardThis => 'Discard this?';
@@ -519,7 +549,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsConnectInternetSeeDevices => 'Connect to the internet to see the devices logged in to your account.';
+  String get settingsConnectInternetSeeDevices =>
+      'Connect to the internet to see the devices logged in to your account.';
 
   @override
   String get settingsWhereLoggedIn => 'Where you’re logged in';
@@ -528,10 +559,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTryAgain => 'Try again';
 
   @override
-  String get settingsPhoneStaysLoggedOthers => 'This phone stays logged in. The others are sent to their login screen straight away.';
+  String get settingsPhoneStaysLoggedOthers =>
+      'This phone stays logged in. The others are sent to their login screen straight away.';
 
   @override
-  String get settingsOnlyPhoneLoggedAccount => 'Only this phone is logged in to your account.';
+  String get settingsOnlyPhoneLoggedAccount =>
+      'Only this phone is logged in to your account.';
 
   @override
   String get settingsLogOutDevice => 'Log out of this device';
@@ -553,7 +586,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsNotLogOutChange => 'Not you? Log it out and change your password.';
+  String get settingsNotLogOutChange =>
+      'Not you? Log it out and change your password.';
 
   @override
   String get settingsLogOut => 'Log out';
@@ -564,10 +598,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsNoConnectionTryAgain => 'No connection — try again when online';
+  String get settingsNoConnectionTryAgain =>
+      'No connection — try again when online';
 
   @override
-  String get settingsEveryDeviceExceptPhone => 'Every device except this phone will be logged out straight away.';
+  String get settingsEveryDeviceExceptPhone =>
+      'Every device except this phone will be logged out straight away.';
 
   @override
   String get settingsCancel => 'Cancel';
@@ -600,19 +636,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passwordEnterCurrentPassword => 'Enter your current password.';
 
   @override
-  String get passwordChoosePasswordDifferentFrom => 'Choose a password different from your current one.';
+  String get passwordChoosePasswordDifferentFrom =>
+      'Choose a password different from your current one.';
 
   @override
   String get passwordPasswordChanged => 'Password changed';
 
   @override
-  String get passwordNoConnectionPasswordWas => 'No connection — the password was not changed';
+  String get passwordNoConnectionPasswordWas =>
+      'No connection — the password was not changed';
 
   @override
   String get passwordChangePassword => 'Change password';
 
   @override
-  String get passwordOnceHaveChosenNew => 'Once you have chosen a new password from the email link, enter it below as your current password.';
+  String get passwordOnceHaveChosenNew =>
+      'Once you have chosen a new password from the email link, enter it below as your current password.';
 
   @override
   String get passwordCurrentPassword => 'Current password';
@@ -633,7 +672,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passwordTypeAgain => 'Type it again';
 
   @override
-  String get passwordUse8MoreCharacters => 'Use 8 or more characters with at least one capital letter and one number.';
+  String get passwordUse8MoreCharacters =>
+      'Use 8 or more characters with at least one capital letter and one number.';
 
   @override
   String get emailThatAlreadyEmail => 'That is already your email.';
@@ -655,7 +695,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get emailNoConnectionTryAgain => 'No connection — try again when you have signal';
+  String get emailNoConnectionTryAgain =>
+      'No connection — try again when you have signal';
 
   @override
   String get emailChangeEmail => 'Change email';
@@ -688,7 +729,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailConfirmNewEmail => 'Confirm new email';
 
   @override
-  String get helpNoConnectionAnswersLoad => 'No connection — the answers will load when you are back online. You can still call or email us.';
+  String get helpNoConnectionAnswersLoad =>
+      'No connection — the answers will load when you are back online. You can still call or email us.';
 
   @override
   String helpNoPhoneAppFound(Object phone) {
@@ -701,16 +743,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get helpSignInToSend => 'Sign in to send us a request — or call or email us';
+  String get helpSignInToSend =>
+      'Sign in to send us a request — or call or email us';
 
   @override
-  String get helpNoConnectionCallEmail => 'No connection — call or email us instead';
+  String get helpNoConnectionCallEmail =>
+      'No connection — call or email us instead';
 
   @override
   String get helpMessageSupport => 'Message support';
 
   @override
-  String get helpNeedsConnectionCallEmail => 'Needs a connection — call or email instead';
+  String get helpNeedsConnectionCallEmail =>
+      'Needs a connection — call or email instead';
 
   @override
   String get helpWeReplyHereApp => 'We reply here in the app';
@@ -725,7 +770,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpRequests => 'Your requests';
 
   @override
-  String get helpQuestionsHaveSentUs => 'Questions you have sent us, and our replies';
+  String get helpQuestionsHaveSentUs =>
+      'Questions you have sent us, and our replies';
 
   @override
   String helpOpenRequests(Object supportActive) {
@@ -739,7 +785,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get helpReportProblem => 'Report a problem';
 
   @override
-  String get helpSomethingNotWorkingPhones => 'Something not working? Your phone’s details are sent with it';
+  String get helpSomethingNotWorkingPhones =>
+      'Something not working? Your phone’s details are sent with it';
 
   @override
   String get helpSearchHelpEG => 'Search help — e.g. password, attendance';
@@ -756,7 +803,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ticketGiveShortTitle => 'Give it a short title';
 
   @override
-  String get ticketTellUsLittleMore => 'Tell us a little more (at least 10 characters)';
+  String get ticketTellUsLittleMore =>
+      'Tell us a little more (at least 10 characters)';
 
   @override
   String ticketRequestRefSentWe(Object ref) {
@@ -764,10 +812,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get ticketNoConnectionNothingWas => 'No connection — nothing was sent. Try again, or call or email us.';
+  String get ticketNoConnectionNothingWas =>
+      'No connection — nothing was sent. Try again, or call or email us.';
 
   @override
-  String get ticketWeUsuallyReplyWithin => 'We usually reply within a working day';
+  String get ticketWeUsuallyReplyWithin =>
+      'We usually reply within a working day';
 
   @override
   String get ticketWhatAbout => 'What is it about?';
@@ -788,7 +838,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ticketTellUsMore => 'Tell us more';
 
   @override
-  String get ticketWhatWereDoingWhat => 'What were you doing, and what happened? Did it happen more than once?';
+  String get ticketWhatWereDoingWhat =>
+      'What were you doing, and what happened? Did it happen more than once?';
 
   @override
   String get ticketWhatDoNeedHelp => 'What do you need help with?';
@@ -809,10 +860,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ticketSendCropsify => 'Send to Cropsify';
 
   @override
-  String get ticketNoConnectionShowingWhat => 'No connection — showing what was last loaded.';
+  String get ticketNoConnectionShowingWhat =>
+      'No connection — showing what was last loaded.';
 
   @override
-  String get ticketNoConnectionMessageWas => 'No connection — your message was not sent';
+  String get ticketNoConnectionMessageWas =>
+      'No connection — your message was not sent';
 
   @override
   String get ticketThankThatHelpsUs => 'Thank you — that helps us improve';
@@ -826,10 +879,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get ticketWeHaveRepliedAnswer => 'We have replied — answer below if you need more help.';
+  String get ticketWeHaveRepliedAnswer =>
+      'We have replied — answer below if you need more help.';
 
   @override
-  String get ticketCropsifyTeamGetNotification => 'With the Cropsify team. You will get a notification when we reply.';
+  String get ticketCropsifyTeamGetNotification =>
+      'With the Cropsify team. You will get a notification when we reply.';
 
   @override
   String get ticketCropsifySupport => 'Cropsify support';
@@ -841,7 +896,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ticketHowDidWeDo => 'How did we do?';
 
   @override
-  String get ticketAnythingWeCouldDo => 'Anything we could do better? (optional)';
+  String get ticketAnythingWeCouldDo =>
+      'Anything we could do better? (optional)';
 
   @override
   String get ticketSendRating => 'Send rating';
@@ -856,7 +912,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ticketWriteReply => 'Write a reply…';
 
   @override
-  String get ticketsConnectInternetSeeRequests => 'Connect to the internet to see your requests.';
+  String get ticketsConnectInternetSeeRequests =>
+      'Connect to the internet to see your requests.';
 
   @override
   String get ticketsHelpSupport => 'Help & support';
@@ -865,7 +922,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ticketsNoRequestsYet => 'No requests yet';
 
   @override
-  String get ticketsWhenMessageUsConversation => 'When you message us, the conversation appears here.';
+  String get ticketsWhenMessageUsConversation =>
+      'When you message us, the conversation appears here.';
 
   @override
   String get ticketsNewRequest => 'New request';
@@ -927,7 +985,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get listenNoUrduTitle => 'This phone has no Urdu voice';
 
   @override
-  String get listenNoUrduBody => 'To read aloud in Urdu, the phone needs an Urdu voice. Install Google Speech Services, then open Text-to-speech in the phone\'s settings and download the Urdu voice. Until then this button reads nothing.';
+  String get listenNoUrduBody =>
+      'To read aloud in Urdu, the phone needs an Urdu voice. Install Google Speech Services, then open Text-to-speech in the phone\'s settings and download the Urdu voice. Until then this button reads nothing.';
 
   @override
   String get listenNotNow => 'Not now';
@@ -987,7 +1046,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get passwordRule => 'At least 8 characters, with one capital letter and one number.';
+  String get passwordRule =>
+      'At least 8 characters, with one capital letter and one number.';
 
   @override
   String get passwordMismatch => 'The two passwords do not match.';
@@ -1092,8 +1152,10 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count items saved offline have not been sent yet and will be lost if you log out now.',
-      one: '1 item saved offline has not been sent yet and will be lost if you log out now.',
+      other:
+          '$count items saved offline have not been sent yet and will be lost if you log out now.',
+      one:
+          '1 item saved offline has not been sent yet and will be lost if you log out now.',
     );
     return '$_temp0';
   }
@@ -1103,8 +1165,10 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count other devices are also logged in to your account. You can log them out as well.',
-      one: 'One other device is also logged in to your account. You can log it out as well.',
+      other:
+          '$count other devices are also logged in to your account. You can log them out as well.',
+      one:
+          'One other device is also logged in to your account. You can log it out as well.',
     );
     return '$_temp0';
   }
@@ -1126,10 +1190,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantNewChat => 'New conversation';
 
   @override
-  String get assistantFailed => 'The assistant could not answer. Please try again.';
+  String get assistantFailed =>
+      'The assistant could not answer. Please try again.';
 
   @override
-  String get assistantOffline => 'No connection. The assistant needs the internet.';
+  String get assistantOffline =>
+      'No connection. The assistant needs the internet.';
 
   @override
   String get chatPhotoAttach => 'Attach a plant photo';
@@ -1138,7 +1204,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatPhotoTitle => 'Photo of the plant';
 
   @override
-  String get chatPhotoHint => 'The photo is checked on this phone by the disease model. Only the result is sent to the assistant.';
+  String get chatPhotoHint =>
+      'The photo is checked on this phone by the disease model. Only the result is sent to the assistant.';
 
   @override
   String get chatPhotoCamera => 'Take photo';
@@ -1156,16 +1223,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatPhotoChecking => 'Checking the photo…';
 
   @override
-  String get chatPhotoNotSaved => 'The photo was checked but could not be saved. Check your connection and try again.';
+  String get chatPhotoNotSaved =>
+      'The photo was checked but could not be saved. Check your connection and try again.';
 
   @override
-  String get chatPhotoUnreadable => 'Could not read that photo. Try another one.';
+  String get chatPhotoUnreadable =>
+      'Could not read that photo. Try another one.';
 
   @override
   String get chatPhotoNoCamera => 'Could not open the camera or gallery.';
 
   @override
-  String get chatPhotoDefaultQuestion => 'What is wrong with this plant, and what should I do?';
+  String get chatPhotoDefaultQuestion =>
+      'What is wrong with this plant, and what should I do?';
 
   @override
   String get chatPhotoRemove => 'Remove photo';

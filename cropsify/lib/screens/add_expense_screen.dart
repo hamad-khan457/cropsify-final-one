@@ -7,8 +7,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// Records a field expense (FR7.1–FR7.3).
 ///
@@ -116,7 +117,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       if (file == null || !mounted) return;
       setState(() { receiptPath = file.path; _error = null; });
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not open the camera. $e');
+      debugPrint('Receipt camera failed: $e');
+      if (mounted) {
+        setState(() => _error = 'Could not open the camera. Allow Cropsify to use it in your phone settings.');
+      }
     }
   }
 
@@ -127,7 +131,10 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
       if (file == null || !mounted) return;
       setState(() { receiptPath = file.path; _error = null; });
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not open the gallery. $e');
+      debugPrint('Receipt gallery failed: $e');
+      if (mounted) {
+        setState(() => _error = 'Could not open the gallery. Allow Cropsify to use photos in your phone settings.');
+      }
     }
   }
 
@@ -193,227 +200,308 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
     }
   }
 
+  /// An icon per server category, for the category grid.
+  static const _catIcons = {
+    'fertiliser': Icons.eco_outlined,
+    'pesticide': Icons.science_outlined,
+    'seed': Icons.grain,
+    'labour': Icons.groups_outlined,
+    'irrigation': Icons.water_drop_outlined,
+    'machinery': Icons.agriculture_outlined,
+    'transport': Icons.local_shipping_outlined,
+    'other': Icons.more_horiz,
+  };
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final choices = app.parcelChoices;
     final vendors = app.vendors ?? const [];
+    final chars = title.text.trim().length;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SubScreenHeader(title: 'Record expense'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
+    return MPage(
+      title: 'Record expense',
+      bottom: MPrimaryButton(
+        label: 'Submit for approval',
+        icon: Icons.send_outlined,
+        loading: _saving,
+        onTap: _saving || _editing ? null : _save,
+      ),
+      children: [
+        if (_editing)
+          const MBanner(
+            'A submitted claim cannot be edited. If it was wrong, the landowner rejects it with a reason '
+            'and you submit a corrected one.',
+            kind: MBannerKind.warning,
+          ),
+
+        // The amount is the hero of the form.
+        MCard(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          child: Column(
+            children: [
+              Text('Amount', style: MText.secondary()),
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
                 children: [
-                  if (_editing)
-                    _notice(
-                        'A submitted claim cannot be edited. If it was wrong, the '
-                        'landowner rejects it with a reason and you submit a '
-                        'corrected one — that trail is the point of the approval '
-                        'flow.',
-                        AppColors.amber,
-                        AppColors.amberWash),
-                  if (_editing) const SizedBox(height: 20),
-
-                  const FieldLabel('Category'),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: cats
-                        .map((c) => _chip(c.$2, cat == c.$1, () => setState(() => cat = c.$1)))
-                        .toList(),
-                  ),
-
-                  const SizedBox(height: 22),
-                  const FieldLabel('Parcel'),
-                  const SizedBox(height: 10),
-                  if (choices.isEmpty)
-                    Text('No parcels available to you yet.',
-                        style: AppText.sans(
-                            size: 12, color: AppColors.faint, weight: FontWeight.w400))
-                  else
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: choices
-                          .map((c) => _chip(c.name, parcelId == c.id,
-                              () => setState(() => parcelId = c.id)))
-                          .toList(),
-                    ),
-
-                  if (vendors.isNotEmpty) ...[
-                    const SizedBox(height: 22),
-                    const FieldLabel('Vendor (optional)'),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _chip('None', vendorId == null,
-                            () => setState(() { vendorId = null; deliveredOnTime = null; })),
-                        ...vendors.map((v) => _chip(v.name, vendorId == v.id,
-                            () => setState(() => vendorId = v.id))),
-                      ],
-                    ),
-                    if (vendorId != null) ...[
-                      const SizedBox(height: 16),
-                      const FieldLabel('Delivered on time? (optional)'),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          _chip('Yes', deliveredOnTime == true, () => setState(() => deliveredOnTime = true)),
-                          _chip('No', deliveredOnTime == false, () => setState(() => deliveredOnTime = false)),
-                          _chip('Skip', deliveredOnTime == null, () => setState(() => deliveredOnTime = null)),
-                        ],
+                  Text('PKR', style: MText.figure(size: 22, color: MColors.muted).copyWith(fontWeight: FontWeight.w500)),
+                  const SizedBox(width: 8),
+                  IntrinsicWidth(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 120),
+                      child: TextField(
+                        controller: amount,
+                        keyboardType: TextInputType.number,
+                        style: MText.figure(size: 44),
+                        cursorColor: MColors.forest,
+                        onChanged: (_) {
+                          if (_error != null) setState(() => _error = null);
+                        },
+                        decoration: InputDecoration(
+                          isDense: true,
+                          filled: false,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          contentPadding: EdgeInsets.zero,
+                          hintText: '0',
+                          hintStyle: MText.figure(size: 44, color: MColors.line),
+                        ),
                       ),
-                    ],
-                  ],
-
-                  const SizedBox(height: 22),
-                  UnderlineField(
-                      label: 'Description',
-                      hint: 'e.g. Five bags of urea for the east block',
-                      controller: title),
-                  const SizedBox(height: 6),
-                  Text('At least 20 characters — this is what the landowner reads '
-                      'when approving.',
-                      style: AppText.sans(
-                          size: 11, color: AppColors.faint, weight: FontWeight.w400)),
-                  const SizedBox(height: 22),
-                  UnderlineField(
-                    label: 'Amount (PKR)',
-                    hint: '42000',
-                    controller: amount,
-                    keyboardType: TextInputType.number,
-                  ),
-
-                  if (app.role == 'manager') ...[
-                    const SizedBox(height: 22),
-                    const FieldLabel('Who paid?'),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        _chip('Farm money', !paidBySelf, () => setState(() => paidBySelf = false)),
-                        _chip('I paid myself', paidBySelf, () => setState(() => paidBySelf = true)),
-                      ],
                     ),
-                    if (paidBySelf) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'Once the landowner approves it, this amount is owed back to you. '
-                        'It shows in My pay and is repaid with your salary.',
-                        style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
-                      ),
-                    ],
-                  ],
-                  const SizedBox(height: 22),
-                  const FieldLabel('Receipt (required)'),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Photograph the actual receipt. The landowner approves against '
-                    'this, and the server checks it for duplicates.',
-                    style: AppText.sans(
-                        size: 11.5, color: AppColors.muted,
-                        weight: FontWeight.w400, height: 1.5),
-                  ),
-                  const SizedBox(height: 10),
-                  InkWell(
-                    onTap: _pickReceipt,
-                    child: Container(
-                      height: 140,
-                      clipBehavior: Clip.hardEdge,
-                      decoration: BoxDecoration(
-                        color: receiptPath != null ? AppColors.brassWash : AppColors.card,
-                        border: Border.all(
-                            color: receiptPath != null ? AppColors.brass : AppColors.line),
-                      ),
-                      child: receiptPath == null
-                          ? Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(Icons.add_a_photo_outlined,
-                                    size: 26, color: AppColors.brass),
-                                const SizedBox(height: 8),
-                                Text('Photograph the receipt',
-                                    style: AppText.sans(
-                                        size: 11.5,
-                                        color: AppColors.faint,
-                                        weight: FontWeight.w500)),
-                              ],
-                            )
-                          : Image.file(File(receiptPath!),
-                              fit: BoxFit.cover, width: double.infinity,
-                              errorBuilder: (_, __, ___) => const Center(
-                                  child: Icon(Icons.broken_image_outlined,
-                                      size: 26, color: AppColors.brass))),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlineActionButton(
-                    label: receiptPath == null ? 'Choose from gallery' : 'Replace receipt',
-                    height: 46,
-                    fontSize: 9.5,
-                    color: AppColors.forest,
-                    borderColor: AppColors.hair,
-                    onTap: _pickFromGallery,
-                  ),
-
-                  if (_error != null) ...[
-                    const SizedBox(height: 20),
-                    _notice(_error!, AppColors.clay, AppColors.clayWash),
-                  ],
-
-                  const SizedBox(height: 28),
-                  PrimaryButton(
-                    label: 'Submit for approval',
-                    height: 56,
-                    loading: _saving,
-                    onTap: _saving || _editing ? null : _save,
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
+              Text('Rupees, no decimals', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+            ],
+          ),
+        ),
+
+        _receiptCard(),
+
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MFieldLabel('Category'),
+              const SizedBox(height: 2),
+              GridView.count(
+                crossAxisCount: 4,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: .82,
+                children: [for (final c in cats) _categoryTile(c.$1, c.$2)],
+              ),
+            ],
+          ),
+        ),
+
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MFieldLabel('Parcel'),
+              if (choices.isEmpty)
+                Text('No parcels available to you yet.', style: MText.secondary())
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in choices)
+                      MChoiceChip(
+                          label: c.name, selected: parcelId == c.id, onTap: () => setState(() => parcelId = c.id)),
+                  ],
+                ),
+              const SizedBox(height: 16),
+              const MFieldLabel('Description'),
+              TextField(
+                controller: title,
+                minLines: 3,
+                maxLines: 5,
+                textCapitalization: TextCapitalization.sentences,
+                style: MText.body(),
+                onChanged: (_) => setState(() => _error = null),
+                decoration: const InputDecoration(hintText: 'e.g. Five bags of urea for the east block'),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                      child: Text('The landowner reads this',
+                          style: MText.pill(color: MColors.muted, weight: FontWeight.w400))),
+                  // FR7.11: the server wants at least 20 characters.
+                  Text(chars >= 20 ? '$chars / 20 min ✓' : '$chars / 20 min',
+                      style: MText.pill(color: chars >= 20 ? MColors.forest : MColors.muted)),
+                ],
+              ),
+              if (vendors.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                const MFieldLabel('Vendor (optional)'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    MChoiceChip(
+                      label: 'None',
+                      selected: vendorId == null,
+                      onTap: () => setState(() {
+                        vendorId = null;
+                        deliveredOnTime = null;
+                      }),
+                    ),
+                    for (final v in vendors)
+                      MChoiceChip(label: v.name, selected: vendorId == v.id, onTap: () => setState(() => vendorId = v.id)),
+                  ],
+                ),
+                if (vendorId != null) ...[
+                  const SizedBox(height: 16),
+                  const MFieldLabel('Delivered on time? (optional)'),
+                  MSegmented<bool?>(
+                    options: const [true, false, null],
+                    value: deliveredOnTime,
+                    label: (v) => v == null ? 'Skip' : (v ? 'Yes' : 'No'),
+                    onChanged: (v) => setState(() => deliveredOnTime = v),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
+
+        if (app.role == 'manager')
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const MFieldLabel('Who paid?'),
+                MSegmented<bool>(
+                  options: const [false, true],
+                  value: paidBySelf,
+                  label: (self) => self ? 'I paid myself' : 'Farm money',
+                  onChanged: (v) => setState(() => paidBySelf = v),
+                ),
+                if (paidBySelf) ...[
+                  const SizedBox(height: 8),
+                  Text('Once approved, this is owed back to you and repaid with your salary (My pay).',
+                      style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                ],
+              ],
             ),
+          ),
+
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
+      ],
+    );
+  }
+
+  Widget _categoryTile(String key, String label) {
+    final on = cat == key;
+    return Material(
+      color: on ? const Color(0xFFF2F8F3) : MColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: MShape.r(18),
+        side: BorderSide(color: on ? MColors.forest : const Color(0xFFE1EAE1), width: on ? 2 : 1),
+      ),
+      child: InkWell(
+        borderRadius: MShape.r(18),
+        onTap: () => setState(() => cat = key),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: on ? MColors.forest : const Color(0xFFF1F5F0),
+                borderRadius: MShape.r(12),
+              ),
+              child: Icon(_catIcons[key] ?? Icons.more_horiz, size: 20, color: on ? Colors.white : MColors.body),
+            ),
+            const SizedBox(height: 6),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MText.pill(color: MColors.ink, weight: FontWeight.w500).copyWith(fontSize: 12.5)),
           ],
         ),
       ),
     );
   }
 
-  Widget _notice(String text, Color ink, Color wash) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: wash,
-        border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
-      child: Text(text,
-          style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
-    );
-  }
-
-  Widget _chip(String label, bool on, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: on ? AppColors.brassWash : Colors.transparent,
-          border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-          borderRadius: context.corners.br,
+  /// The receipt: a dashed call to action, then the photo with replace options.
+  Widget _receiptCard() {
+    if (receiptPath == null) {
+      return Material(
+        color: const Color(0xFFF7FBF7),
+        shape: RoundedRectangleBorder(
+          borderRadius: MShape.r(MShape.card),
+          side: const BorderSide(color: Color(0xFF9CC3A8), width: 2),
         ),
-        child: Text(label,
-            style: AppText.sans(
-                size: 12,
-                color: on ? AppColors.brassDeep : AppColors.muted,
-                weight: FontWeight.w600)),
+        child: InkWell(
+          borderRadius: MShape.r(MShape.card),
+          onTap: _pickReceipt,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(color: MColors.forest, borderRadius: MShape.r(16)),
+                  child: const Icon(Icons.photo_camera_outlined, size: 26, color: Colors.white),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Add receipt photo', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16)),
+                      Text('Required — the landowner checks it', style: MText.secondary()),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Choose from gallery',
+                  onPressed: _pickFromGallery,
+                  icon: const Icon(Icons.photo_library_outlined, color: MColors.forest),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    return MCard(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        children: [
+          ClipRRect(
+            borderRadius: MShape.r(16),
+            child: Image.file(File(receiptPath!),
+                height: 160,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => const SizedBox(
+                    height: 160, child: Center(child: Icon(Icons.broken_image_outlined, color: MColors.muted)))),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              const MPill('Receipt added', tone: MTone.leaf, icon: Icons.check),
+              const Spacer(),
+              TextButton(onPressed: _pickReceipt, child: const Text('Retake')),
+              TextButton(onPressed: _pickFromGallery, child: const Text('Gallery')),
+            ],
+          ),
+        ],
       ),
     );
   }

@@ -5,8 +5,11 @@ import 'package:provider/provider.dart';
 import '../data/models/device_session.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+// AppText.urdu: workers see this sheet in Urdu, which Lexend cannot draw.
+import '../theme.dart' show AppText;
+import '../widgets/common.dart' show styleFor;
+import '../widgets/manager_ui.dart';
 import 'login_screen.dart';
 
 Future<void> showLogoutSheet(BuildContext context) {
@@ -14,6 +17,7 @@ Future<void> showLogoutSheet(BuildContext context) {
     context: context,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0x8C101A14),
+    showDragHandle: false,
     isScrollControlled: true,
     builder: (context) => const _LogoutSheet(),
   );
@@ -99,119 +103,121 @@ class _LogoutSheetState extends State<_LogoutSheet> {
           ].join(' · ');
 
     return SafeArea(
-    bottom: false,
-    child: Container(
-      // mock: padding:30px 26px 40px — the 40px also covers the home indicator.
-      padding: EdgeInsets.fromLTRB(26, 30, 26, math.max(40, MediaQuery.of(context).padding.bottom + 16)),
-      decoration: const BoxDecoration(color: AppColors.linen),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Kicker(l.logoutSession, color: AppColors.brass, size: 9.5, track: .2),
-          const SizedBox(height: 8),
-          Text(l.logoutLogOut,
-              style: ur ? AppText.urdu(size: 26, height: 1.9) : AppText.serif(size: 28)),
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            margin: const EdgeInsets.only(top: 20),
-            decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: AppColors.line), bottom: BorderSide(color: AppColors.line))),
-            child: Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                  child: Center(child: Text(app.initials, style: AppText.serif(size: 15))),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(app.displayName, style: AppText.sans(size: 14, weight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(details,
-                          style: styleFor(details,
-                              AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400))),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (unsent > 0) ...[
-            Container(
-              margin: const EdgeInsets.only(top: 16),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                borderRadius: context.corners.br,
-                color: AppColors.amberWash,
-                border: Border.all(color: AppColors.amber.withOpacity(.4)),
+      bottom: false,
+      child: Container(
+        padding: EdgeInsets.fromLTRB(18, 10, 18, math.max(24, MediaQuery.of(context).padding.bottom + 16)),
+        decoration: const BoxDecoration(
+          color: MColors.card,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(4)),
               ),
+            ),
+            Row(children: [
+              const MIconBadge(Icons.logout, tone: MTone.clay),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(l.logoutSession,
+                      style: ur ? AppText.urdu(size: 12, color: MColors.muted, height: 1.7) : MText.secondary()),
+                  Text(l.logoutLogOut, style: ur ? AppText.urdu(size: 22, height: 1.8) : MText.pageTitle()),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: MColors.quiet, borderRadius: MShape.r(MShape.tile)),
               child: Row(
                 children: [
+                  MAvatar(app.initials, size: 42),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      l.logoutUnsentWarning(unsent),
-                      style: ur
-                          ? AppText.urdu(size: 13, height: 1.9)
-                          : AppText.sans(size: 12, color: AppColors.ink, weight: FontWeight.w500, height: 1.5),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(app.displayName, style: MText.body(weight: FontWeight.w600)),
+                        Text(details, style: styleFor(details, MText.secondary())),
+                      ],
                     ),
                   ),
-                  TextButton(
-                    onPressed: _syncing ? null : _syncFirst,
-                    child: Text(_syncing ? l.logoutSending : l.logoutSendNow,
-                        style: ur ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.5) : null),
-                  ),
+                  const Icon(Icons.phone_android, color: MColors.forest),
                 ],
               ),
             ),
-          ],
-          if (others > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text(
+            if (unsent > 0) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                decoration: BoxDecoration(color: MColors.warnBannerBg, borderRadius: MShape.r(MShape.field)),
+                child: Row(
+                  children: [
+                    const Icon(Icons.cloud_upload_outlined, size: 18, color: MColors.warnBannerInk),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        l.logoutUnsentWarning(unsent),
+                        style: ur
+                            ? AppText.urdu(size: 13, height: 1.9)
+                            : MText.secondary(color: MColors.warnBannerInk),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _syncing ? null : _syncFirst,
+                      child: Text(_syncing ? l.logoutSending : l.logoutSendNow,
+                          style: ur ? AppText.urdu(size: 13, color: MColors.forest, height: 1.5) : null),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (others > 0) ...[
+              const SizedBox(height: 12),
+              Text(
                 l.logoutOtherDevices(others),
-                style: ur
-                    ? AppText.urdu(size: 13, color: const Color(0xFF7A4A40), height: 1.9)
-                    : AppText.sans(size: 12.5, color: const Color(0xFF7A4A40), weight: FontWeight.w400, height: 1.6),
+                style: ur ? AppText.urdu(size: 13, color: MColors.clay, height: 1.9) : MText.secondary(color: MColors.clay),
+              ),
+            ],
+            const SizedBox(height: 18),
+            MPrimaryButton(
+              label: l.logoutLogOutDevice,
+              icon: Icons.logout,
+              color: MColors.clay,
+              onTap: () => doLogout(l.logoutLoggedOut),
+            ),
+            if (others > 0) ...[
+              const SizedBox(height: 8),
+              MSecondaryButton(
+                label: l.logoutLogOutAllDevices,
+                color: MColors.clay,
+                onTap: () => doLogout(l.logoutLoggedOutAllDevices, allDevices: true),
+              ),
+            ],
+            const SizedBox(height: 4),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(l.logoutCancel,
+                    style: ur
+                        ? AppText.urdu(size: 13, color: MColors.forest, height: 1.5)
+                        : MText.button(color: MColors.forest, size: 14)),
               ),
             ),
-          const SizedBox(height: 22),
-          PrimaryButton(
-              label: l.logoutLogOutDevice,
-              height: 54,
-              background: AppColors.clay,
-              onTap: () => doLogout(l.logoutLoggedOut)),
-          if (others > 0) ...[
-            const SizedBox(height: 8),
-            OutlineActionButton(
-              label: l.logoutLogOutAllDevices,
-              height: 54,
-              color: AppColors.clay,
-              borderColor: const Color(0xFFE4CFC8),
-              track: .24,
-              onTap: () => doLogout(l.logoutLoggedOutAllDevices, allDevices: true),
-            ),
           ],
-          const SizedBox(height: 4),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(l.logoutCancel,
-                  style: ur
-                      ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.5)
-                      : AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w500)),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
   }
 
   static String _loginTime(DateTime at) {

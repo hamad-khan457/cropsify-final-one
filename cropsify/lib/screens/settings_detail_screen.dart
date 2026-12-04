@@ -6,8 +6,11 @@ import '../l10n/l10n.dart';
 import '../data/models/billing.dart';
 import '../data/models/device_session.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+// AppText.urdu: workers read these settings in Urdu, which Lexend cannot draw.
+import '../theme.dart' show AppText;
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import 'logout_sheet.dart';
 import 'profile_screen.dart';
 import 'support/help_center.dart';
@@ -155,8 +158,6 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   /// way. Notes appear only once the server has said what is available.
   ({String desc, String? note}) _describe(String key, AppState app) {
     final loaded = _channels.isNotEmpty;
-    final email = app.user?.email;
-    final phone = app.user?.phone;
     if (_ur) {
       return switch (key) {
         'push' => (
@@ -191,62 +192,62 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     }
     return switch (key) {
       'push' => (
-          desc: 'Alerts on this phone, even when Cropsify is closed',
+          desc: 'Alerts on this phone',
           note: !loaded
               ? null
               : _channels['push'] != true
-                  ? 'Push is not set up on the server yet — alerts still appear in the app.'
+                  ? 'Not set up yet — alerts stay in the app.'
                   : !app.pushActive
-                      ? 'Notifications are off for Cropsify on this phone — allow them in Android settings.'
+                      ? 'Turned off in phone settings.'
                       : null,
         ),
       'email' => (
-          desc: 'Daily summary at 7 PM${email == null ? '' : ' to $email'} — only on days with news',
-          note: loaded && _channels['email'] != true ? 'Email is not set up on the server.' : null,
+          desc: 'Daily summary at 7 PM',
+          note: loaded && _channels['email'] != true ? 'Email is not set up yet.' : null,
         ),
       'sms' => (
-          desc: 'Critical alerts by text${phone == null || phone.isEmpty ? '' : ' to $phone'}'
-              ' — weather, crop disease, overdue work, budget',
+          desc: 'Urgent alerts by text',
           note: !loaded
               ? null
               : _channels['phone'] != true
-                  ? 'Add a mobile number (03XXXXXXXXX) to your profile to receive texts.'
+                  ? 'Add your mobile number in Edit profile.'
                   : _channels['sms'] != true
-                      ? 'Needs a paid SMS gateway — not enabled in this version. Your choice is saved.'
+                      ? 'SMS not available yet. Choice saved.'
                       : null,
         ),
       _ => (
           desc: 'Mute 10 PM – 6 AM',
-          note: 'Urgent alerts (weather, crop disease, overdue work) still come through.',
+          note: 'Urgent alerts still come through.',
         ),
     };
   }
 
+  /// The icon for each notification switch, dark green on a leaf-green square.
+  static const _notifIcons = {
+    'push': Icons.notifications_active_outlined,
+    'email': Icons.mail_outline,
+    'sms': Icons.sms_outlined,
+    'quiet': Icons.bedtime_outlined,
+  };
+
+  /// Styles that stay in Urdu's own font for the worker app.
+  TextStyle _title() => _ur ? AppText.urdu(size: 15, height: 1.7) : MText.body(weight: FontWeight.w600);
+  TextStyle _small({Color color = MColors.muted}) =>
+      _ur ? AppText.urdu(size: 12.5, color: color, height: 1.9) : MText.secondary(color: color);
+
   @override
   Widget build(BuildContext context) {
     final ur = context.watch<AppState>().workerUrdu;
-    return Scaffold(
-    backgroundColor: AppColors.paper,
-    body: SafeArea(
-      child: Column(
-        children: [
-          SubScreenHeader(title: settingsRowLabel(widget.title, ur)),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-              children: switch (widget.title) {
-                'Notifications' => _notifications(),
-                'Offline & sync' => _sync(),
-                'Security & devices' => _security(),
-                'Billing & plan' => _billing(),
-                _ => _help(),
-              },
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+    return MPage(
+      title: settingsRowLabel(widget.title, ur),
+      children: switch (widget.title) {
+        'Notifications' => _notifications(),
+        'Offline & sync' => _sync(),
+        'Security & devices' => _security(),
+        'Billing & plan' => _billing(),
+        _ => _help(),
+      },
+    );
   }
 
   // ---- Notifications ----
@@ -255,43 +256,16 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final app = context.watch<AppState>();
     return [
       for (final t in _notifPrefs)
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 2),
-          decoration: BoxDecoration(
-            border: Border(
-              top: t == _notifPrefs.first ? const BorderSide(color: AppColors.ink) : BorderSide.none,
-              bottom: const BorderSide(color: AppColors.line),
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(_ur ? _notifLabelsUr[t.key]! : t.label,
-                        style: _ur ? AppText.urdu(size: 15, height: 1.7) : AppText.sans(size: 13.5, weight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(_describe(t.key, app).desc,
-                        style: AppText.sans(
-                            size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.45)),
-                    if (_describe(t.key, app).note != null) ...[
-                      const SizedBox(height: 5),
-                      Text(_describe(t.key, app).note!,
-                          style: AppText.sans(
-                              size: 11, color: AppColors.amber, weight: FontWeight.w500, height: 1.45)),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 14),
-              _PillToggle(
+              _SettingRow(
+                icon: _notifIcons[t.key] ?? Icons.notifications_none,
                 on: toggles[t.key] ?? false,
                 onTap: () => _toggle(t.key),
+                title: Text(_ur ? _notifLabelsUr[t.key]! : t.label, style: _title()),
+                desc: Text(_describe(t.key, app).desc, style: _small()),
+                note: _describe(t.key, app).note == null
+                    ? null
+                    : Text(_describe(t.key, app).note!, style: _small(color: MColors.amber)),
               ),
-            ],
-          ),
-        ),
     ];
   }
 
@@ -311,27 +285,22 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
             : items.isEmpty
                 ? l.menuUpToDate
                 : l.settingsWaiting(items.length);
-    final statusColor = app.isOffline || items.any((i) => i.failed) ? AppColors.clay : AppColors.moss;
+    final bad = app.isOffline || items.any((i) => i.failed);
 
     return [
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AppColors.ink),
-            bottom: BorderSide(color: AppColors.line),
-          ),
-        ),
+      MCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Kicker(l.settingsStatus(status), color: statusColor, size: 8.5, track: .18),
-            const SizedBox(height: 8),
-            Text(
-                last == null
-                    ? l.settingsNotSyncedYet
-                    : l.settingsLastSynced(_when(last)),
-                style: _ur ? AppText.urdu(size: 20, height: 1.9) : AppText.serif(size: 22)),
+            Row(children: [
+              MIconBadge(app.isOffline ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
+                  tone: bad ? MTone.clay : MTone.leaf),
+              const SizedBox(width: 12),
+              Flexible(child: MPill(l.settingsStatus(status), tone: bad ? MTone.clay : MTone.leaf)),
+            ]),
+            const SizedBox(height: 12),
+            Text(last == null ? l.settingsNotSyncedYet : l.settingsLastSynced(_when(last)),
+                style: _ur ? AppText.urdu(size: 20, height: 1.9) : MText.cardTitle().copyWith(fontSize: 19)),
             const SizedBox(height: 6),
             Text(
               _ur
@@ -340,68 +309,62 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                           'تصویری ثبوت اور پیغامات اس فون میں محفوظ ہیں اور سگنل آتے ہی خود بھیج دیے جائیں گے۔'
                       : 'ایپ کھلتے ہی معلومات تازہ ہو جاتی ہیں۔ سگنل کے بغیر کیا گیا کام سگنل آتے ہی خود بھیج دیا جاتا ہے۔')
                   : app.isOffline
-                  ? 'No connection. You are seeing your farm as it was at the last sync. '
-                      'Check-ins, job ticks, proof photos, expenses and messages are saved on '
-                      'this phone and sent automatically when the signal returns.'
-                  : 'Your data refreshes whenever the app opens. Work saved while offline is '
-                      'sent automatically as soon as there is a connection.',
-              style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
+                      ? 'No connection. You are seeing your farm as it was at the last sync. '
+                          'Check-ins, job ticks, proof photos, expenses and messages are saved on '
+                          'this phone and sent automatically when the signal returns.'
+                      : 'Your data refreshes whenever the app opens. Work saved while offline is '
+                          'sent automatically as soon as there is a connection.',
+              style: _small(),
             ),
           ],
         ),
       ),
-      if (items.isNotEmpty) ...[
-        const SizedBox(height: 18),
-        Kicker(l.settingsWaitingOnPhone(items.length), size: 9, track: .2),
-        const SizedBox(height: 4),
-        for (final item in items)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Icon(item.failed ? Icons.error_outline : Icons.schedule,
-                      size: 16, color: item.failed ? AppColors.clay : AppColors.brass),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_ur ? item.labelUr : item.label,
-                          style: _ur ? AppText.urdu(size: 14, height: 1.7) : AppText.sans(size: 13, weight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(
-                        item.failed
-                            ? l.settingsNotAccepted(item.lastError ?? l.settingsRefusedByServer)
-                            : l.settingsSavedWillSend(_when(item.createdAt)),
-                        style: AppText.sans(
-                            size: 11.5,
-                            color: item.failed ? AppColors.clay : AppColors.muted,
-                            weight: FontWeight.w400,
-                            height: 1.45),
+      if (items.isNotEmpty)
+        MMenuGroup(
+          title: l.settingsWaitingOnPhone(items.length),
+          rows: [
+            for (final item in items)
+              MCard(
+                radius: MShape.tile,
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    MIconBadge(item.failed ? Icons.error_outline : Icons.schedule,
+                        tone: item.failed ? MTone.clay : MTone.leaf, size: 40),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_ur ? item.labelUr : item.label, style: _title()),
+                          Text(
+                            item.failed
+                                ? l.settingsNotAccepted(item.lastError ?? l.settingsRefusedByServer)
+                                : l.settingsSavedWillSend(_when(item.createdAt)),
+                            style: _small(color: item.failed ? MColors.clay : MColors.muted),
+                          ),
+                          Wrap(spacing: 4, children: [
+                            if (item.failed)
+                              TextButton(onPressed: () => app.retryQueued(item.id), child: Text(l.settingsRetry)),
+                            TextButton(
+                              style: TextButton.styleFrom(foregroundColor: MColors.clay),
+                              onPressed: () => _confirmDiscard(app, item.id, _ur ? item.labelUr : item.label),
+                              child: Text(l.settingsDiscard),
+                            ),
+                          ]),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-                if (item.failed)
-                  TextButton(onPressed: () => app.retryQueued(item.id), child: Text(l.settingsRetry)),
-                TextButton(
-                  onPressed: () => _confirmDiscard(app, item.id, _ur ? item.labelUr : item.label),
-                  child: Text(l.settingsDiscard),
-                ),
-              ],
-            ),
-          ),
-      ],
-      const SizedBox(height: 18),
-      PrimaryButton(
+              ),
+          ],
+        ),
+      MPrimaryButton(
         label: app.syncing ? l.settingsSyncing : l.settingsSyncNow,
-        height: 54,
-        track: .22,
+        icon: Icons.sync,
+        loading: app.syncing,
         // Sends what is waiting, then reloads everything for this role.
         onTap: app.syncing
             ? null
@@ -430,16 +393,16 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: AppColors.paper,
-        title: Text(l.settingsDiscardThis,
-            style: _ur ? AppText.urdu(size: 18, height: 1.8) : AppText.serif(size: 20)),
+        title: Text(l.settingsDiscardThis, style: _ur ? AppText.urdu(size: 18, height: 1.8) : MText.cardTitle()),
         content: Text(l.settingsDiscardWarning(label),
-            style: _ur
-                ? AppText.urdu(size: 14, color: AppColors.body, height: 1.9)
-                : AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
+            style: _ur ? AppText.urdu(size: 14, color: MColors.body, height: 1.9) : MText.body(color: MColors.body)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l.settingsKeep)),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l.settingsDiscard)),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: MColors.clay),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.settingsDiscard),
+          ),
         ],
       ),
     );
@@ -465,6 +428,9 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   String? _sessionsError;
   bool _sessionsLoading = false;
 
+  /// The phone last tapped in the list, kept highlighted.
+  String? _selectedSession;
+
   Future<void> _loadSessions() async {
     setState(() {
       _sessionsLoading = true;
@@ -475,9 +441,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
       if (mounted) setState(() => _sessions = list);
     } on AppException catch (e) {
       if (mounted) {
-        setState(() => _sessionsError = e.isNetwork
-            ? l.settingsConnectInternetSeeDevices
-            : e.message);
+        setState(() => _sessionsError = e.isNetwork ? l.settingsConnectInternetSeeDevices : e.message);
       }
     } finally {
       if (mounted) setState(() => _sessionsLoading = false);
@@ -491,124 +455,101 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final others = sessions?.where((s) => !s.current).toList() ?? const <DeviceSession>[];
 
     return [
-      Kicker(l.settingsWhereLoggedIn, size: 9, track: .2),
-      const SizedBox(height: 6),
-      if (_sessionsError != null) ...[
-        Container(
-          padding: const EdgeInsets.all(16),
-          margin: const EdgeInsets.only(top: 8),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_sessionsError!,
-                  style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
-              const SizedBox(height: 8),
-              TextButton(onPressed: _loadSessions, child: Text(l.settingsTryAgain)),
-            ],
-          ),
-        ),
-      ] else if (sessions == null) ...[
+      if (_sessionsError != null)
+        MBanner(_sessionsError!, kind: MBannerKind.error, actionLabel: l.settingsTryAgain, onAction: _loadSessions)
+      else if (sessions == null)
         const Padding(
           padding: EdgeInsets.all(30),
           child: Center(
-            child: SizedBox(
-                width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
+            child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
           ),
-        ),
-      ] else ...[
-        for (final s in sessions) _sessionRow(s),
-        const SizedBox(height: 22),
+        )
+      else ...[
+        MMenuGroup(title: l.settingsWhereLoggedIn, rows: [for (final s in sessions) _sessionRow(s)]),
         if (others.isNotEmpty) ...[
-          OutlineActionButton(
+          MSecondaryButton(
             label: _ur
                 ? 'باقی ${others.length} فون سائن آؤٹ کریں'
                 : others.length == 1
                     ? 'Log out the other device'
                     : 'Log out all ${others.length} other devices',
-            height: 54,
-            color: AppColors.clay,
-            borderColor: const Color(0xFFE4CFC8),
+            icon: Icons.devices_other_outlined,
+            color: MColors.clay,
             onTap: () => _logoutOthers(others.length),
           ),
-          const SizedBox(height: 6),
-          Text(
-              l.settingsPhoneStaysLoggedOthers,
-              style: _ur
-                  ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
-                  : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
-          const SizedBox(height: 18),
+          Text(l.settingsPhoneStaysLoggedOthers, style: _small()),
         ] else
-          Padding(
-            padding: const EdgeInsets.only(bottom: 18),
-            child: Text(l.settingsOnlyPhoneLoggedAccount,
-                style: _ur
-                    ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.9)
-                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-          ),
+          MBanner(l.settingsOnlyPhoneLoggedAccount, kind: MBannerKind.success, icon: Icons.verified_user_outlined),
       ],
-      PrimaryButton(
+      MPrimaryButton(
         label: l.settingsLogOutDevice,
-        height: 54,
-        background: AppColors.clay,
+        icon: Icons.logout,
+        color: MColors.clay,
         onTap: () => showLogoutSheet(context),
       ),
       if (_sessionsLoading && sessions != null)
-        const Padding(
-          padding: EdgeInsets.only(top: 14),
-          child: Center(
-            child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 1.6)),
-          ),
-        ),
+        const Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 1.8))),
     ];
   }
 
   Widget _sessionRow(DeviceSession s) {
-    return InkWell(
-      onTap: s.current ? null : () => _sessionSheet(s),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-              child: Icon(s.isIphone ? Icons.phone_iphone : Icons.phone_android,
-                  size: 19, color: AppColors.forest),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(s.model, style: AppText.sans(size: 14, weight: FontWeight.w600)),
-                  const SizedBox(height: 3),
-                  Text(
-                    [
-                      s.location ?? l.settingsLocationUnknown,
-                      s.current ? l.settingsThisDevice : _lastActive(s.lastActiveAt),
-                    ].join(' · '),
-                    style: AppText.sans(
-                        size: 12,
-                        color: s.current ? AppColors.moss : AppColors.body,
-                        weight: s.current ? FontWeight.w600 : FontWeight.w400),
+    final selected = _selectedSession == s.id;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: selected ? MColors.leafWash : MColors.card,
+        borderRadius: MShape.r(MShape.tile),
+        border: Border.all(color: selected ? const Color(0xFFB9D6C0) : MColors.cardBorder),
+        boxShadow: MShape.shadow,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: MShape.r(MShape.tile),
+          highlightColor: MColors.leafWash,
+          onTap: s.current
+              ? null
+              : () {
+                  setState(() => _selectedSession = s.id);
+                  _sessionSheet(s);
+                },
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                MIconBadge(s.isIphone ? Icons.phone_iphone : Icons.phone_android,
+                    tone: s.current || selected ? const MTone(MColors.forest, Colors.white) : MTone.leaf, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Flexible(child: Text(s.model, style: MText.body(weight: FontWeight.w600))),
+                        if (s.current) ...[
+                          const SizedBox(width: 6),
+                          Flexible(child: MPill(l.settingsThisDevice, tone: MTone.leaf)),
+                        ],
+                      ]),
+                      Text(
+                        [s.location ?? l.settingsLocationUnknown, if (!s.current) _lastActive(s.lastActiveAt)]
+                            .join(' · '),
+                        style: _small(color: MColors.body),
+                      ),
+                      Text(
+                        [
+                          if (s.startedAt != null) l.settingsLoggedInAt(_loginTime(s.startedAt!)),
+                          if (s.system.isNotEmpty) s.system,
+                        ].join(' · '),
+                        style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    [
-                      if (s.startedAt != null) l.settingsLoggedInAt(_loginTime(s.startedAt!)),
-                      if (s.system.isNotEmpty) s.system,
-                    ].join(' · '),
-                    style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400),
-                  ),
-                ],
-              ),
+                ),
+                if (!s.current) const Icon(Icons.more_vert, size: 20, color: MColors.forest),
+              ],
             ),
-            if (!s.current) const Icon(Icons.more_vert, size: 18, color: AppColors.faint),
-          ],
+          ),
         ),
       ),
     );
@@ -618,44 +559,45 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   Future<void> _sessionSheet(DeviceSession s) async {
     final logout = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: AppColors.paper,
+      showDragHandle: true,
       builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(s.model, style: AppText.serif(size: 24)),
-            const SizedBox(height: 10),
-            for (final line in [
-              s.location ?? l.settingsLocationUnknown,
-              if (s.startedAt != null) l.settingsLoggedInAt(_loginTime(s.startedAt!)),
-              l.settingsLastActive(_lastActive(s.lastActiveAt)),
-              if (s.system.isNotEmpty) s.system,
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(line,
-                    style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                MIconBadge(s.isIphone ? Icons.phone_iphone : Icons.phone_android),
+                const SizedBox(width: 12),
+                Expanded(child: Text(s.model, style: MText.cardTitle())),
+              ]),
+              const SizedBox(height: 12),
+              for (final line in [
+                s.location ?? l.settingsLocationUnknown,
+                if (s.startedAt != null) l.settingsLoggedInAt(_loginTime(s.startedAt!)),
+                l.settingsLastActive(_lastActive(s.lastActiveAt)),
+                if (s.system.isNotEmpty) s.system,
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Text(line, style: MText.body(color: MColors.body).copyWith(fontSize: 14)),
+                ),
+              const SizedBox(height: 8),
+              Text(l.settingsNotLogOutChange, style: _small()),
+              const SizedBox(height: 16),
+              MPrimaryButton(
+                label: l.settingsLogOut,
+                icon: Icons.logout,
+                color: MColors.clay,
+                onTap: () => Navigator.pop(ctx, true),
               ),
-            const SizedBox(height: 10),
-            Text(l.settingsNotLogOutChange,
-                style: _ur
-                    ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
-                    : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
-            const SizedBox(height: 18),
-            PrimaryButton(
-              label: l.settingsLogOut,
-              height: 52,
-              background: AppColors.clay,
-              onTap: () => Navigator.pop(ctx, true),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
     );
+    if (mounted) setState(() => _selectedSession = null);
     if (logout != true || !mounted) return;
     try {
       await context.read<AppState>().logoutDevice(s.id);
@@ -671,21 +613,22 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.paper,
         title: Text(
             _ur
                 ? 'باقی $count فون سائن آؤٹ کریں؟'
                 : count == 1
                     ? 'Log out the other device?'
                     : 'Log out $count other devices?',
-            style: _ur ? AppText.urdu(size: 18, height: 1.8) : AppText.serif(size: 20)),
+            style: _ur ? AppText.urdu(size: 18, height: 1.8) : MText.cardTitle()),
         content: Text(l.settingsEveryDeviceExceptPhone,
-            style: _ur
-                ? AppText.urdu(size: 14, color: AppColors.body, height: 1.9)
-                : AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400)),
+            style: _ur ? AppText.urdu(size: 14, color: MColors.body, height: 1.9) : MText.body(color: MColors.body)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.settingsCancel)),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.settingsLogOut)),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: MColors.clay),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l.settingsLogOut),
+          ),
         ],
       ),
     );
@@ -737,8 +680,7 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
       if (mounted) setState(() => _billingData = b);
     } on AppException catch (e) {
       if (mounted) {
-        setState(() => _billingError =
-            e.isNetwork ? 'Connect to the internet to see your plan.' : e.message);
+        setState(() => _billingError = e.isNetwork ? 'Connect to the internet to see your plan.' : e.message);
       }
     }
   }
@@ -822,30 +764,14 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   List<Widget> _billing() {
     final b = _billingData;
     if (_billingError != null && b == null) {
-      return [
-        Container(
-          padding: const EdgeInsets.all(16),
-          margin: const EdgeInsets.only(top: 8),
-          decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(_billingError!,
-                  style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
-              const SizedBox(height: 8),
-              TextButton(onPressed: _loadBilling, child: const Text('Try again')),
-            ],
-          ),
-        ),
-      ];
+      return [MBanner(_billingError!, kind: MBannerKind.error, actionLabel: 'Try again', onAction: _loadBilling)];
     }
     if (b == null) {
       return const [
         Padding(
           padding: EdgeInsets.all(30),
           child: Center(
-            child: SizedBox(
-                width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
+            child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
           ),
         ),
       ];
@@ -861,77 +787,58 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
     }
 
     return [
-      Container(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Kicker('Current plan', color: AppColors.brass, size: 8.5, track: .18),
-            const SizedBox(height: 8),
-            Text(b.planName, style: AppText.serif(size: 28)),
-            const SizedBox(height: 6),
-            Text(planLine,
-                style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
-          ],
-        ),
+      MCard(
+        color: MColors.hero,
+        child: Row(children: [
+          const MIconBadge(Icons.workspace_premium_outlined, tone: MTone(Color(0x24FFFFFF), Colors.white)),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Current plan', style: MText.secondary(color: MColors.heroText)),
+              Text(b.planName, style: MText.figure(size: 26, color: Colors.white).copyWith(height: 1.3)),
+              Text(planLine, style: MText.pill(color: MColors.heroText, weight: FontWeight.w400)),
+            ]),
+          ),
+        ]),
       ),
       if (b.hasPendingPayment)
-        _billingNote('A Safepay payment has not been confirmed yet. If you finished it, '
-            'tap Check payment.'),
+        const MBanner('A Safepay payment has not been confirmed yet. If you finished it, tap Check payment.',
+            kind: MBannerKind.warning),
       if (b.endsSoon && !b.hasPendingPayment)
-        _billingNote('Pro ends on ${_date(b.paidUntil)} and does not renew by itself. '
-            'Once it ends you can pay for the next month here.'),
-      const SizedBox(height: 14),
-      _usageRow('Parcels', b.parcelsUsed, b.limits.parcels),
-      _usageRow('Managers', b.managersUsed, b.limits.managers),
-      _featureRow('Satellite crop monitoring', b.limits.satellite),
-      if (b.isPaid)
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Payment method', style: AppText.sans(size: 13, weight: FontWeight.w600)),
-              Text('Safepay',
-                  style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-            ],
-          ),
-        ),
-      const SizedBox(height: 20),
-      if (b.hasPendingPayment) ...[
-        OutlineActionButton(
-          label: 'Check payment',
-          height: 52,
-          onTap: _billingBusy ? null : _checkPayment,
-        ),
-        const SizedBox(height: 12),
-      ],
+        MBanner(
+            'Pro ends on ${_date(b.paidUntil)} and does not renew by itself. Once it ends you can pay for the next '
+            'month here.',
+            kind: MBannerKind.warning),
+      MCard(
+        child: Column(children: [
+          _usageRow('Parcels', Icons.landscape_outlined, b.parcelsUsed, b.limits.parcels),
+          _usageRow('Managers', Icons.person_outline, b.managersUsed, b.limits.managers),
+          _featureRow('Satellite crop monitoring', Icons.satellite_alt_outlined, b.limits.satellite),
+          if (b.isPaid) _plainRow('Payment method', Icons.credit_card_outlined, 'Safepay'),
+        ]),
+      ),
+      if (b.hasPendingPayment)
+        MSecondaryButton(label: 'Check payment', icon: Icons.refresh, onTap: _billingBusy ? null : _checkPayment),
       if (!b.isPro) ..._upgradeBlock(b),
       // A paid month is never bought on top of another: the next one is paid
       // once this one ends, through the Upgrade block above.
       if (b.isPaid)
         Text(
-          'Paid through Safepay. Pro is active until ${_date(b.paidUntil)} — '
-          'you can pay for the next month once it ends.',
-          style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
+          'Paid through Safepay. Pro is active until ${_date(b.paidUntil)} — you can pay for the next month once it ends.',
+          style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
         ),
     ];
   }
 
   List<Widget> _upgradeBlock(Billing b) => [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.hair), borderRadius: context.corners.br),
+        MCard(
+          highlight: const Color(0xFFCFE0D2),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Kicker('Cropsify Pro', color: AppColors.brass, size: 8.5, track: .18),
-              const SizedBox(height: 6),
-              Text('${_pkr(b.proPricePkr)} / month', style: AppText.serif(size: 22)),
+              const MPill('Cropsify Pro', tone: MTone.leaf, icon: Icons.workspace_premium_outlined),
+              const SizedBox(height: 8),
+              Text('${_pkr(b.proPricePkr)} / month', style: MText.figure(size: 24)),
               const SizedBox(height: 10),
               for (final line in [
                 'Up to ${b.proLimits.parcels ?? 'unlimited'} parcels (Free: ${b.freeLimits.parcels})',
@@ -946,92 +853,81 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
                     children: [
                       const Padding(
                         padding: EdgeInsets.only(top: 2),
-                        child: Icon(Icons.check, size: 15, color: AppColors.moss),
+                        child: Icon(Icons.check_circle, size: 16, color: MColors.forest),
                       ),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(line,
-                            style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400)),
-                      ),
+                      Expanded(child: Text(line, style: MText.secondary(color: MColors.body))),
                     ],
                   ),
                 ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        PrimaryButton(
+        MPrimaryButton(
           label: 'Upgrade to Pro',
-          height: 54,
+          icon: Icons.arrow_upward,
           loading: _billingBusy,
           onTap: _billingBusy || !b.canPay ? null : () => _pay(b),
         ),
-        const SizedBox(height: 10),
         Text(
           b.paymentsEnabled
               ? 'Opens Safepay’s secure payment page. Cropsify never sees your card details.'
               : 'Payments are not set up on the server yet.',
-          style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
+          style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
         ),
       ];
 
-  Widget _billingNote(String text) => Container(
-        margin: const EdgeInsets.only(top: 14),
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          borderRadius: context.corners.br,
-          color: AppColors.amberWash,
-          border: Border.all(color: AppColors.amber.withOpacity(.4)),
-        ),
-        child: Text(text, style: AppText.sans(size: 12, color: AppColors.ink, weight: FontWeight.w500, height: 1.5)),
-      );
-
   /// "Parcels   2 of 2" with a bar; "3 · unlimited" on Pro.
-  Widget _usageRow(String label, int used, int? max) {
+  Widget _usageRow(String label, IconData icon, int used, int? max) {
     final full = max != null && used >= max;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(label, style: AppText.sans(size: 13, weight: FontWeight.w600)),
-              Text(max == null ? '$used · unlimited' : '$used of $max',
-                  style: AppText.sans(
-                      size: 12,
-                      color: full ? AppColors.clay : AppColors.muted,
-                      weight: full ? FontWeight.w600 : FontWeight.w400)),
-            ],
-          ),
-          if (max != null) ...[
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: context.corners.brSmall,
-              child: LinearProgressIndicator(
-                value: max == 0 ? 1 : (used / max).clamp(0, 1).toDouble(),
-                minHeight: 4,
-                backgroundColor: AppColors.line,
-                color: full ? AppColors.clay : AppColors.forest,
-              ),
+          MIconBadge(icon, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(child: Text(label, style: MText.body(weight: FontWeight.w600))),
+                  Text(max == null ? '$used · unlimited' : '$used of $max',
+                      style: MText.secondary(
+                          color: full ? MColors.clay : MColors.muted, weight: full ? FontWeight.w600 : FontWeight.w400)),
+                ]),
+                if (max != null) ...[
+                  const SizedBox(height: 6),
+                  MProgressBar(max == 0 ? 1 : used / max, budget: true),
+                ],
+              ],
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _featureRow(String label, bool included) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+  Widget _featureRow(String label, IconData icon, bool included) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: AppText.sans(size: 13, weight: FontWeight.w600)),
-            Text(included ? 'Included' : 'Pro only',
-                style: AppText.sans(size: 12, color: included ? AppColors.moss : AppColors.muted, weight: FontWeight.w500)),
+            MIconBadge(icon, size: 40),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label, style: MText.body(weight: FontWeight.w600))),
+            MPill(included ? 'Included' : 'Pro only', tone: included ? MTone.leaf : MTone.neutral),
+          ],
+        ),
+      );
+
+  Widget _plainRow(String label, IconData icon, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            MIconBadge(icon, size: 40),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label, style: MText.body(weight: FontWeight.w600))),
+            Text(value, style: MText.secondary()),
           ],
         ),
       );
@@ -1042,31 +938,71 @@ class _SettingsDetailScreenState extends State<SettingsDetailScreen> with Widget
   List<Widget> _help() => const [HelpCenter()];
 }
 
-/// `44x26` hair-outlined pill with a 20px knob — the mock's toggle switch.
-class _PillToggle extends StatelessWidget {
+/// One notification switch: a dark green icon, its name, what it does and any
+/// note, with a green switch. The whole row toggles, and highlights green while
+/// pressed.
+class _SettingRow extends StatelessWidget {
+  final IconData icon;
   final bool on;
   final VoidCallback onTap;
-  const _PillToggle({required this.on, required this.onTap});
+  final Widget title;
+  final Widget desc;
+  final Widget? note;
 
+  const _SettingRow({
+    required this.icon,
+    required this.on,
+    required this.onTap,
+    required this.title,
+    required this.desc,
+    this.note,
+  });
+
+  /// Its own raised card. Turning it on or off changes only the switch; the
+  /// icon and the card stay as they are. The row highlights while pressed.
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 26,
-        padding: const EdgeInsets.all(2),
-        alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.hair),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Container(
-          width: 20,
-          height: 20,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: on ? AppColors.forest : AppColors.hair,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: MColors.card,
+        borderRadius: MShape.r(MShape.tile),
+        border: Border.all(color: MColors.cardBorder),
+        boxShadow: MShape.shadow,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: MShape.r(MShape.tile),
+          highlightColor: MColors.leafWash,
+          splashColor: MColors.forest.withOpacity(.12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                MIconBadge(icon, size: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      desc,
+                      if (note != null) ...[const SizedBox(height: 2), note!],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Switch(
+                  value: on,
+                  onChanged: (_) => onTap(),
+                  thumbColor: WidgetStateProperty.all(Colors.white),
+                  activeTrackColor: MColors.forest,
+                  inactiveTrackColor: MColors.line,
+                  trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+                ),
+              ],
+            ),
           ),
         ),
       ),

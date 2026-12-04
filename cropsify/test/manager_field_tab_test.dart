@@ -64,10 +64,10 @@ void main() {
 
     expect(repo.asked, ['p1']);
     expect(find.byType(SatelliteFieldMap), findsOneWidget);
-    expect(find.text('SATELLITE NDVI — 2026-10-06 · 1 DAY AGO'), findsOneWidget);
+    expect(find.textContaining('2026-10-06 · 1 day ago'), findsOneWidget);
     expect(find.text('0.07'), findsOneWidget);  // mean NDVI
     expect(find.text('-0.09'), findsOneWidget); // mean NDMI
-    expect(find.textContaining('1 stressed zone flagged'), findsOneWidget);
+    expect(find.text('1 patch needs a look'), findsOneWidget);
     expect(find.textContaining('not connected yet'), findsNothing);
 
     await tester.tap(find.byType(SatelliteFieldMap));
@@ -83,7 +83,7 @@ void main() {
       'limitations': ["Draw this parcel's boundary to start satellite monitoring."],
     }));
     expect(find.byType(SatelliteFieldMap), findsNothing);
-    expect(find.text('ALIPUR01 · NO MAP YET'), findsOneWidget);
+    expect(find.text('No satellite map yet'), findsOneWidget);
     expect(find.textContaining('Draw this parcel'), findsOneWidget);
     expect(find.text('—'), findsNWidgets(2));
   });

@@ -7,8 +7,11 @@ import '../../data/api/app_exception.dart';
 import '../../l10n/l10n.dart';
 import '../../data/models/support.dart';
 import '../../state/app_state.dart';
-import '../../theme.dart';
+import '../../manager_theme.dart';
+// AppText.urdu: FAQs read in Urdu, which Lexend cannot draw.
+import '../../theme.dart' show AppText;
 import '../../widgets/common.dart';
+import '../../widgets/manager_ui.dart';
 import 'new_ticket_screen.dart';
 import 'support_tickets_screen.dart';
 
@@ -167,6 +170,9 @@ class _HelpCenterState extends State<HelpCenter> {
 
   // ── Build ──────────────────────────────────────────────────────────────────
 
+  /// The contact option last tapped, kept highlighted.
+  String? _selected;
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -175,118 +181,174 @@ class _HelpCenterState extends State<HelpCenter> {
     final query = _search.text.trim();
     final worker = app.role == 'worker';
 
-    final contactRows = <Widget>[
-      _row(
+    // Quick ways to reach the team, as three big tiles. Talking is easier than
+    // typing for many workers: Call goes first for them.
+    final contacts = <Widget>[
+      _quickTile(
+        key: 'message',
         icon: Icons.chat_bubble_outline,
-        title: l.helpMessageSupport,
-        desc: app.isOffline
-            ? l.helpNeedsConnectionCallEmail
-            : l.helpWeReplyHereApp,
+        label: l.helpMessageSupport,
         onTap: () => _message(),
       ),
-      _row(
-        icon: Icons.call_outlined,
-        title: l.helpCallUs,
-        desc: '${_contact.phone} · ${_contact.hours}',
-        onTap: _call,
-      ),
-      _row(
-        icon: Icons.mail_outline,
-        title: l.helpEmailUs,
-        desc: _contact.email,
-        onTap: _email,
-      ),
+      _quickTile(key: 'call', icon: Icons.call_outlined, label: l.helpCallUs, onTap: _call),
+      _quickTile(key: 'email', icon: Icons.mail_outline, label: l.helpEmailUs, onTap: _email),
     ];
-    // Talking is easier than typing for many workers: Call goes first.
-    if (worker) contactRows.insert(0, contactRows.removeAt(1));
+    if (worker) contacts.insert(0, contacts.removeAt(1));
+
+    final children = <Widget>[
+      // A friendly green welcome with the search in it.
+      MCard(
+        color: MColors.hero,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const MIconBadge(Icons.support_agent, tone: MTone(Color(0x24FFFFFF), Colors.white)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(_ur ? 'ہم کیسے مدد کریں؟' : 'How can we help?',
+                    style: _ur
+                        ? AppText.urdu(size: 20, color: Colors.white, height: 1.7)
+                        : MText.cardTitle(color: Colors.white).copyWith(fontSize: 19)),
+              ),
+            ]),
+            const SizedBox(height: 14),
+            _searchBox(),
+          ],
+        ),
+      ),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < contacts.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: contacts[i]),
+          ],
+        ],
+      ),
+      // The number and address stay readable in case the phone cannot dial or mail.
+      Text('${_contact.phone} · ${_contact.hours}\n${_contact.email}',
+          textAlign: TextAlign.center, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+      if (app.isOffline) MBanner(l.helpNeedsConnectionCallEmail, kind: MBannerKind.offline),
+      if (query.isNotEmpty)
+        ..._searchResults(faqs, query, lang)
+      else ...[
+        if (_error != null) _notice(_error!, retry: app.isAuthenticated ? _load : null),
+        if (_home == null && _error == null && app.isAuthenticated)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(
+              child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+            ),
+          ),
+        ..._grouped(faqs, lang),
+      ],
+      MMenuGroup(
+        title: l.helpStillNeedHelp,
+        rows: [
+          if (app.isAuthenticated)
+            _row(
+              key: 'requests',
+              icon: Icons.inbox_outlined,
+              title: l.helpRequests,
+              desc: app.supportActive == 0 ? l.helpQuestionsHaveSentUs : l.helpOpenRequests(app.supportActive),
+              highlight: app.supportActive > 0,
+              onTap: _requests,
+            ),
+          _row(
+            key: 'report',
+            icon: Icons.bug_report_outlined,
+            title: l.helpReportProblem,
+            desc: l.helpSomethingNotWorkingPhones,
+            onTap: () => _message(topic: 'app_problem', report: true),
+          ),
+        ],
+      ),
+      Text('Cropsify ${ApiConfig.appVersion}',
+          textAlign: TextAlign.center, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _searchBox(),
-        const SizedBox(height: 18),
-        if (query.isNotEmpty)
-          ..._searchResults(faqs, query, lang)
-        else ...[
-          if (_error != null) _notice(_error!, retry: app.isAuthenticated ? _load : null),
-          if (_home == null && _error == null && app.isAuthenticated)
-            const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(
-                child: SizedBox(
-                    width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
-              ),
-            ),
-          ..._grouped(faqs, lang),
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) mGap,
+          children[i],
         ],
-        if (app.isAuthenticated) ...[
-          const SizedBox(height: 22),
-          Kicker(l.helpRequests, size: 9, track: .2),
-          const SizedBox(height: 4),
-          _row(
-            icon: Icons.inbox_outlined,
-            title: l.helpRequests,
-            desc: app.supportActive == 0
-                ? l.helpQuestionsHaveSentUs
-                : l.helpOpenRequests(app.supportActive),
-            highlight: app.supportActive > 0,
-            onTap: _requests,
-          ),
-        ],
-        const SizedBox(height: 22),
-        Kicker(l.helpStillNeedHelp, size: 9, track: .2),
-        const SizedBox(height: 4),
-        ...contactRows,
-        _row(
-          icon: Icons.bug_report_outlined,
-          title: l.helpReportProblem,
-          desc: l.helpSomethingNotWorkingPhones,
-          onTap: () => _message(topic: 'app_problem', report: true),
-        ),
-        const SizedBox(height: 14),
-        Text('Cropsify ${ApiConfig.appVersion}',
-            textAlign: TextAlign.center,
-            style: AppText.sans(size: 10.5, color: AppColors.faint, weight: FontWeight.w400)),
       ],
     );
   }
 
-  Widget _searchBox() => TextField(
-        controller: _search,
-        onChanged: (_) => setState(() {}),
-        style: AppText.sans(size: 14, weight: FontWeight.w400),
-        cursorColor: AppColors.brass,
-        decoration: InputDecoration(
-          isDense: true,
-          prefixIcon: const Icon(Icons.search, size: 18, color: AppColors.faint),
-          suffixIcon: _search.text.isEmpty
-              ? null
-              : IconButton(
-                  icon: const Icon(Icons.close, size: 16, color: AppColors.faint),
-                  onPressed: () => setState(_search.clear),
-                ),
-          hintText: l.helpSearchHelpEG,
-          hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
-          filled: true,
-          fillColor: AppColors.field,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-          border: OutlineInputBorder(borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.line)),
-          enabledBorder: OutlineInputBorder(borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.line)),
-          focusedBorder: OutlineInputBorder(borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.brass)),
+  /// A big square contact tile: dark green icon, short label, highlighted
+  /// while pressed and after it was last used.
+  Widget _quickTile({required String key, required IconData icon, required String label, required VoidCallback onTap}) {
+    final selected = _selected == key;
+    return MCard(
+      radius: MShape.tile,
+      color: selected ? MColors.leafWash : MColors.card,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      onTap: () {
+        setState(() => _selected = key);
+        onTap();
+      },
+      child: Column(
+        children: [
+          MIconBadge(icon, tone: selected ? const MTone(MColors.forest, Colors.white) : MTone.leaf),
+          const SizedBox(height: 8),
+          // Every tile reserves exactly two lines for its label, so all three
+          // come out the same height whether the label wraps or not.
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(13) * 1.4 * 2 + 4,
+            child: Center(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: styleFor(label, MText.secondary(color: MColors.ink, weight: FontWeight.w600).copyWith(height: 1.4),
+                      minUrdu: 13, height: 1.4)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _searchBox() => DecoratedBox(
+        decoration: BoxDecoration(
+          color: MColors.card,
+          borderRadius: MShape.r(999),
+        ),
+        child: TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          style: MText.body(),
+          cursorColor: MColors.forest,
+          decoration: InputDecoration(
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            prefixIcon: const Icon(Icons.search, size: 20, color: MColors.forest),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.close, size: 18, color: MColors.muted),
+                    onPressed: () => setState(_search.clear),
+                  ),
+            hintText: l.helpSearchHelpEG,
+            // One line, cut with "…", so the hint never runs out of the bar.
+            hintMaxLines: 1,
+            hintStyle: MText.body(color: MColors.muted).copyWith(overflow: TextOverflow.ellipsis),
+            contentPadding: const EdgeInsets.symmetric(vertical: 17),
+          ),
         ),
       );
 
   List<Widget> _searchResults(List<SupportFaq> faqs, String query, String lang) {
     final hits = faqs.where((f) => f.matches(query)).toList();
-    if (hits.isEmpty) {
-      return [
-        _notice(l.helpNoAnswersQueryYet(query)),
-      ];
-    }
+    if (hits.isEmpty) return [_notice(l.helpNoAnswersQueryYet(query))];
     return [
-      Kicker(l.helpAnswerCount(hits.length), size: 9, track: .2),
-      const SizedBox(height: 4),
-      for (final f in hits) FaqTile(faq: f, lang: lang, open: _open.contains(f.id), onTap: () => _toggle(f.id)),
+      _faqGroup(l.helpAnswerCount(hits.length), hits, lang),
     ];
   }
 
@@ -299,75 +361,63 @@ class _HelpCenterState extends State<HelpCenter> {
     }
     final cats = byCat.keys.toList()..sort((a, b) => order.indexOf(a).compareTo(order.indexOf(b)));
     return [
-      for (final c in cats) ...[
-        if (c != cats.first) const SizedBox(height: 22),
-        Kicker((_ur ? _categoryNamesUr[c] : _categoryNames[c]) ?? c, size: 9, track: .2, color: c == 'getting_started' ? AppColors.brass : AppColors.faint),
-        const SizedBox(height: 4),
-        for (final f in byCat[c]!)
-          FaqTile(faq: f, lang: lang, open: _open.contains(f.id), onTap: () => _toggle(f.id)),
-      ],
+      for (final c in cats) _faqGroup((_ur ? _categoryNamesUr[c] : _categoryNames[c]) ?? c, byCat[c]!, lang),
     ];
   }
 
+  Widget _faqGroup(String title, List<SupportFaq> faqs, String lang) => MMenuGroup(
+        title: title,
+        rows: [
+          for (final f in faqs) FaqTile(faq: f, lang: lang, open: _open.contains(f.id), onTap: () => _toggle(f.id)),
+        ],
+      );
+
   void _toggle(String id) => setState(() => _open.contains(id) ? _open.remove(id) : _open.add(id));
 
-  Widget _notice(String text, {VoidCallback? retry}) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(text,
-                style: styleFor(text, AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5),
-                    minUrdu: 13)),
-            if (retry != null) TextButton(onPressed: retry, child: Text(l.settingsTryAgain)),
-          ],
-        ),
+  Widget _notice(String text, {VoidCallback? retry}) => MBanner(
+        text,
+        kind: retry == null ? MBannerKind.info : MBannerKind.error,
+        actionLabel: retry == null ? null : l.settingsTryAgain,
+        onAction: retry,
       );
 
   Widget _row({
+    required String key,
     required IconData icon,
     required String title,
     required String desc,
     required VoidCallback onTap,
     bool highlight = false,
   }) =>
-      InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-          child: Row(
+      MMenuRow(
+        icon: icon,
+        selected: _selected == key,
+        onTap: () {
+          setState(() => _selected = key);
+          onTap();
+        },
+        label: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon, size: 18, color: highlight ? AppColors.brass : AppColors.moss),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: styleFor(title, AppText.sans(size: 13.5, weight: FontWeight.w600), minUrdu: 15)),
-                    const SizedBox(height: 2),
-                    Text(desc,
-                        style: styleFor(
-                            desc,
-                            AppText.sans(
-                                size: 11.5,
-                                color: highlight ? AppColors.brassDeep : AppColors.muted,
-                                weight: highlight ? FontWeight.w600 : FontWeight.w400),
-                            minUrdu: 12)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Icon(Icons.chevron_right, size: 16, color: Color(0xFFC3CBC4)),
+              Text(title, style: styleFor(title, MText.body(weight: FontWeight.w600), minUrdu: 15)),
+              Text(desc,
+                  style: styleFor(
+                      desc,
+                      MText.secondary(
+                          color: highlight ? MColors.forest : MColors.muted,
+                          weight: highlight ? FontWeight.w600 : FontWeight.w400),
+                      minUrdu: 12)),
             ],
           ),
         ),
       );
 }
 
-/// A question that opens in place to show its answer. Urdu text, when the app
-/// is in Urdu and the FAQ has it, is set right-to-left in Nastaliq.
+/// A question that opens in place to show its answer, highlighted green while
+/// open. Urdu text, when the app is in Urdu and the FAQ has it, is set
+/// right-to-left in Nastaliq.
 class FaqTile extends StatelessWidget {
   final SupportFaq faq;
   final String lang;
@@ -380,40 +430,55 @@ class FaqTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final urduQ = lang == 'ur' && faq.questionUr != null;
     final urduA = lang == 'ur' && faq.answerUr != null;
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: open ? MColors.leafWash : MColors.card,
+        borderRadius: MShape.r(MShape.tile),
+        border: Border.all(color: open ? const Color(0xFFB9D6C0) : MColors.cardBorder),
+        boxShadow: MShape.shadow,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: MShape.r(MShape.tile),
+          highlightColor: MColors.leafWash,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    faq.questionIn(lang),
-                    textDirection: urduQ ? TextDirection.rtl : TextDirection.ltr,
-                    style: urduQ
-                        ? AppText.urdu(size: 14, weight: FontWeight.w600, height: 1.9)
-                        : AppText.sans(size: 13.5, weight: FontWeight.w600, height: 1.4),
-                  ),
+                Row(
+                  children: [
+                    const Icon(Icons.help_outline, size: 20, color: MColors.forest),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        faq.questionIn(lang),
+                        textDirection: urduQ ? TextDirection.rtl : TextDirection.ltr,
+                        style: urduQ
+                            ? AppText.urdu(size: 14, weight: FontWeight.w600, height: 1.9)
+                            : MText.body(color: open ? MColors.forest : MColors.ink, weight: FontWeight.w600)
+                                .copyWith(fontSize: 14),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Icon(open ? Icons.expand_less : Icons.expand_more, size: 22, color: MColors.forest),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Icon(open ? Icons.remove : Icons.add, size: 16, color: AppColors.brass),
+                if (open) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    faq.answerIn(lang),
+                    textDirection: urduA ? TextDirection.rtl : TextDirection.ltr,
+                    style: urduA
+                        ? AppText.urdu(size: 13.5, color: MColors.body, height: 2)
+                        : MText.secondary(color: MColors.body).copyWith(fontSize: 14),
+                  ),
+                ],
               ],
             ),
-            if (open) ...[
-              const SizedBox(height: 8),
-              Text(
-                faq.answerIn(lang),
-                textDirection: urduA ? TextDirection.rtl : TextDirection.ltr,
-                style: urduA
-                    ? AppText.urdu(size: 13.5, color: AppColors.body, height: 2)
-                    : AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
-              ),
-            ],
-          ],
+          ),
         ),
       ),
     );
