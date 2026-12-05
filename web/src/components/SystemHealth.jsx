@@ -39,13 +39,21 @@ export default function SystemHealth() {
 
   return (
     <section className="card">
-      <div className="flex flex-wrap items-end justify-between gap-3 px-6 pt-6 pb-[18px] border-b border-line">
-        <div>
-          <p className="kicker">Scheduled jobs</p>
-          <h2 className="mt-1.5 font-serif text-[1.75rem] leading-tight">System health</h2>
-          <p className="mt-1.5 text-[0.7813rem] text-muted">Last recorded run of each scheduled job</p>
+      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 bg-gradient-to-r from-[#EEF6EF] via-[#F6FAF6] to-paper border-b-[1.5px] border-line-soft">
+        <div className="min-w-0">
+          <div className="heading-pill">
+            <span className="heading-pill-icon">
+              <PulseIcon className="w-5 h-5" />
+            </span>
+            <h2 className="heading-pill-text">System health</h2>
+          </div>
+          <p className="mt-2.5 pl-1 text-[0.96rem] text-muted">Last recorded run of each scheduled job</p>
         </div>
-        {jobs && <p className="text-xs text-muted">{summarise(jobs)}</p>}
+        {jobs && (
+          <p className="px-4 py-2 rounded-full bg-paper border-[1.5px] border-forest/20 text-[0.94rem] font-semibold text-forest-deep shadow-[0_2px_0_0_rgba(30,107,63,0.1)]">
+            {summarise(jobs)}
+          </p>
+        )}
       </div>
 
       <div className="px-6 pb-4">
@@ -55,10 +63,10 @@ export default function SystemHealth() {
         {jobs && (
           <div className="grid md:grid-cols-2 md:gap-x-10">
             {jobs.map((j) => (
-              <div key={j.name} className="flex items-center justify-between gap-3 py-[13px] border-b border-line-soft">
+              <div key={j.name} className="flex items-center justify-between gap-3 py-3.5 border-b border-line-soft">
                 <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">{LABELS[j.name] ?? readable(j.name)}</p>
-                  <p className="mt-[3px] text-xs text-muted">
+                  <p className="text-[0.92rem] font-medium truncate">{LABELS[j.name] ?? readable(j.name)}</p>
+                  <p className="mt-1 text-[0.92rem] text-muted">
                     every {j.everyMinutes} min
                     {j.ageMinutes !== null && ` · last ${formatAge(j.ageMinutes)} ago`}
                   </p>
@@ -110,4 +118,13 @@ function formatAge(minutes) {
   if (minutes < 60) return `${minutes}m`;
   if (minutes < 1440) return `${Math.floor(minutes / 60)}h`;
   return `${Math.floor(minutes / 1440)}d`;
+}
+
+function PulseIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}
+         strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 12h4l2.5-6 5 12 2.5-6H21" />
+    </svg>
+  );
 }

@@ -63,14 +63,15 @@ export default function App() {
           duration: 4000,
           style: {
             fontSize: '14px',
-            borderRadius: '3px',
-            background: '#FBF9F5',
-            color: '#16241C',
-            border: '1px solid #E2DBCC',
-            fontFamily: 'Manrope, system-ui, sans-serif',
+            borderRadius: '14px',
+            background: '#FFFFFF',
+            color: '#14241A',
+            border: '1px solid #E3ECE3',
+            boxShadow: '0 1px 2px rgba(20,36,26,0.04), 0 8px 24px rgba(20,36,26,0.08)',
+            fontFamily: 'Lexend, system-ui, sans-serif',
           },
-          success: { iconTheme: { primary: '#3E5A46', secondary: '#FBF9F5' } },
-          error:   { iconTheme: { primary: '#8A3F31', secondary: '#FBF9F5' } },
+          success: { iconTheme: { primary: '#1E6B3F', secondary: '#FFFFFF' } },
+          error:   { iconTheme: { primary: '#9E3A28', secondary: '#FFFFFF' } },
         }}
       />
     </AuthProvider>

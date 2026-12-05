@@ -2,46 +2,44 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The panel follows the phone app's green theme (cropsify/lib/manager_theme.dart):
+   a mint page, white outlined cards with 24px corners, forest green for actions,
+   pill-shaped labels, sentence case (no tracked capitals). Lexend carries the
+   text; Plus Jakarta Sans sets titles and headline figures. Buttons and section
+   headings are raised pills with a darker lip underneath, so the eye finds them. */
+
 @layer base {
   /* Every size in the panel is in rem, so this one value scales all text and
-     spacing together (16px is the browser default; 18px = 112.5%). */
+     spacing together (16px is the browser default). 18px: the panel is read on
+     a laptop at arm's length. */
   html {
     font-size: 18px;
   }
 
-  /* Font sets. The default is Manrope + Instrument Serif. Setting
-     data-font="schibsted" on <html> in index.html swaps titles and headline
-     numbers to Schibsted Grotesk (Manrope stays for everything else);
-     removing the attribute switches back. */
+  /* Fonts. The variables name the role a piece of text plays. */
   :root {
-    --font-sans:   Manrope, system-ui, sans-serif;
-    --font-serif:  'Instrument Serif', Georgia, serif;
-    --font-figure: 'Instrument Serif', Georgia, serif;
-    --font-data:   Manrope, system-ui, sans-serif;
+    --font-sans:   Lexend, system-ui, sans-serif;
+    --font-serif:  'Plus Jakarta Sans', Lexend, system-ui, sans-serif;
+    --font-figure: 'Plus Jakarta Sans', Lexend, system-ui, sans-serif;
+    --font-data:   Lexend, system-ui, sans-serif;
+    --font-accent: Fraunces, Georgia, serif;
     --font-mono:   ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   }
-  :root[data-font='schibsted'] {
-    --font-serif:  'Schibsted Grotesk', Manrope, sans-serif;
-    --font-figure: 'Schibsted Grotesk', Manrope, sans-serif;
-  }
-  /* Schibsted is a grotesk, not a condensed serif: titles take weight 600
-     and slightly tighter spacing, headline numbers 700. Its tabular figures
-     give the thousands comma a full digit's width ("4 , 200"), so standalone
-     headline numbers keep proportional spacing. */
-  :root[data-font='schibsted'] .font-serif {
-    font-weight: 600;
+  /* Titles: bold, slightly tight. Headline numbers: extra bold, proportional so
+     a thousands comma doesn't take a full digit's width. */
+  .font-serif {
+    font-weight: 700;
     letter-spacing: -0.02em;
   }
-  :root[data-font='schibsted'] .font-figure {
-    font-weight: 700;
-    letter-spacing: -0.025em;
+  .font-figure {
+    font-weight: 800;
+    letter-spacing: -0.03em;
     font-variant-numeric: proportional-nums;
   }
-  :root[data-font='schibsted'] .stat-figure {
-    font-size: 2.6rem;
-  }
-  :root[data-font='schibsted'] .stat-figure.is-compact {
-    font-size: 2.2rem;
+  .font-accent {
+    font-style: italic;
+    font-weight: 500;
+    letter-spacing: -0.01em;
   }
 
   /* The app shell is exactly one screen tall and scrolls inside <main>, so the
@@ -58,112 +56,158 @@
   }
   input[type='checkbox'],
   input[type='radio'] {
-    accent-color: #16281E;
+    accent-color: #1E6B3F;
   }
 }
 
 @layer utilities {
-  /* Thin scrollbars that match the surface instead of the white OS default.
+  /* Thin scrollbars that match the surface instead of the OS default.
      scrollbar-color covers Firefox and Chrome/Edge 121+; the ::-webkit rules
      cover older WebKit browsers. */
   .scrollbar-dark {
     scrollbar-width: thin;
-    scrollbar-color: rgba(246, 242, 231, 0.18) transparent;
+    scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
   }
   .scrollbar-dark::-webkit-scrollbar { width: 6px; }
   .scrollbar-dark::-webkit-scrollbar-track { background: transparent; }
-  .scrollbar-dark::-webkit-scrollbar-thumb { background: rgba(246, 242, 231, 0.18); border-radius: 3px; }
-  .scrollbar-dark::-webkit-scrollbar-thumb:hover { background: rgba(169, 140, 75, 0.6); }
+  .scrollbar-dark::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); border-radius: 999px; }
+  .scrollbar-dark::-webkit-scrollbar-thumb:hover { background: rgba(159, 224, 181, 0.6); }
 
   .scrollbar-light {
     scrollbar-width: thin;
-    scrollbar-color: #CFC7B6 transparent;
+    scrollbar-color: #C6D6C8 transparent;
   }
   .scrollbar-light::-webkit-scrollbar { width: 8px; }
   .scrollbar-light::-webkit-scrollbar-track { background: transparent; }
-  .scrollbar-light::-webkit-scrollbar-thumb { background: #CFC7B6; border-radius: 4px; }
-  .scrollbar-light::-webkit-scrollbar-thumb:hover { background: #A98C4B; }
+  .scrollbar-light::-webkit-scrollbar-thumb { background: #C6D6C8; border-radius: 999px; }
+  .scrollbar-light::-webkit-scrollbar-thumb:hover { background: #2E8B57; }
+
+  /* Gradient-filled text (hero headline accents). */
+  .text-gradient-mint {
+    background: linear-gradient(100deg, #9FE0B5 0%, #E4F7C9 55%, #9FE0B5 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  /* A faint dot grid for empty backgrounds. */
+  .bg-dots {
+    background-image: radial-gradient(rgba(30, 107, 63, 0.16) 1.2px, transparent 1.2px);
+    background-size: 22px 22px;
+  }
 }
 
 @layer components {
-  /* Soft corners. Switched on for the whole panel by class="soft-corners" on
-     <body> in index.html; removing it brings back the square 3px corners.
-     Plain `rounded` elements (hand-drawn buttons, inputs, notes) take 9px;
-     cards and larger boxes (`soft-box`) take 14px. */
-  .soft-corners .rounded {
-    border-radius: 9px;
-  }
-  .soft-corners .card,
-  .soft-corners .soft-box {
-    border-radius: 14px;
-  }
-  .soft-corners .card {
-    overflow: hidden; /* clip table headers and row hovers to the corners */
-  }
-  .soft-corners .stat-strip {
-    border: 1px solid #E2DBCC;
-    border-radius: 14px;
-    overflow: hidden;
-    background: #FBF9F5;
-  }
-  .soft-corners .stat-strip > :first-child {
-    border-left-width: 0;
-  }
-  .soft-corners .btn,
-  .soft-corners .btn-primary,
-  .soft-corners .btn-secondary,
-  .soft-corners .btn-danger,
-  .soft-corners .btn-ghost,
-  .soft-corners .input {
-    border-radius: 9px;
-  }
-  .soft-corners .chip {
-    border-radius: 6px;
-  }
-
-  /* Buttons: small uppercase label with wide tracking, 3px corners. The label
-     size is fixed so call sites that still pass text-sm/text-xs stay on-look. */
+  /* Buttons: sentence case, semibold, 16px corners, and a darker lip under the
+     face that the button presses into. The label size is fixed so call sites
+     that still pass text-sm/text-xs stay on-look. */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-3 rounded leading-none
-           !text-[0.6563rem] font-semibold uppercase tracking-[0.16em] transition-colors duration-150
-           focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass
+    @apply inline-flex items-center justify-center gap-2 px-[1.3rem] py-[0.85rem] rounded-btn leading-none
+           !text-[0.92rem] font-semibold transition duration-150
+           focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest
            disabled:opacity-50 disabled:cursor-not-allowed;
   }
   .btn-primary {
-    @apply btn bg-forest text-cream hover:bg-[#21382A];
+    @apply btn text-white bg-gradient-to-b from-[#23804A] to-forest-deep
+           shadow-[0_4px_0_0_#0E3B21,0_12px_22px_-12px_rgba(30,107,63,0.7)]
+           hover:brightness-110 hover:-translate-y-px
+           active:translate-y-[3px] active:shadow-[0_1px_0_0_#0E3B21]
+           disabled:translate-y-0 disabled:brightness-100;
   }
   .btn-secondary {
-    @apply btn bg-transparent text-ink border border-line-strong hover:bg-ink/5;
+    @apply btn bg-paper text-forest-deep border-[1.5px] border-line-strong
+           shadow-[0_3px_0_0_#D5E2D6]
+           hover:bg-mint-field hover:border-forest/40
+           active:translate-y-[2px] active:shadow-none;
   }
   .btn-danger {
-    @apply btn bg-clay text-cream hover:bg-[#743427];
+    @apply btn bg-gradient-to-b from-[#B4452F] to-clay-deep text-white
+           shadow-[0_4px_0_0_#5E2015] hover:brightness-110
+           active:translate-y-[3px] active:shadow-[0_1px_0_0_#5E2015];
   }
   .btn-ghost {
-    @apply btn text-muted hover:text-ink hover:bg-ink/5;
+    @apply btn text-forest hover:bg-sage-soft;
   }
+
+  /* Actions placed in a green page hero (ui/PageHeader): the white button
+     becomes the loud one, the outlined one turns to glass. Only the hero's
+     direct children, so a dialog an action opens keeps the normal look. */
+  .hero-actions > .btn-primary {
+    @apply bg-none bg-paper text-forest-deep shadow-[0_4px_0_0_rgba(6,30,16,0.55)]
+           hover:bg-mint-field active:shadow-[0_1px_0_0_rgba(6,30,16,0.55)];
+  }
+  .hero-actions > .btn-secondary {
+    @apply bg-white/10 text-white border-white/30 shadow-[0_3px_0_0_rgba(6,30,16,0.35)]
+           hover:bg-white/20 hover:border-white/50;
+  }
+  .hero-actions > select,
+  .hero-actions > .input {
+    @apply bg-paper text-ink border-white h-11 font-medium shadow-[0_3px_0_0_rgba(6,30,16,0.35)];
+  }
+
+  /* Text fields (MTextField): white inside a clear 1.5px outline, 14px corners;
+     hover darkens the outline and focus draws it in forest. */
   .input {
-    @apply w-full px-3.5 py-2.5 border border-line-strong rounded text-[0.8438rem] bg-paper text-ink
-           focus:outline-none focus:border-forest focus:ring-1 focus:ring-forest
+    @apply w-full px-4 py-[0.8rem] border-[1.5px] border-line-strong rounded-field text-[1rem] bg-paper text-ink
+           hover:border-[#A9C2AE] focus:outline-none focus:border-forest focus:ring-[3px] focus:ring-forest/15
            placeholder-gray-400 transition;
   }
+
+  /* The white, rounded, outlined surface everything sits on (MCard). */
   .card {
-    @apply bg-paper rounded border border-line;
+    @apply bg-paper rounded-card shadow-card border border-line overflow-hidden;
   }
+  /* An icon on a soft rounded square (the app's MIconBadge). */
+  .icon-tile {
+    @apply inline-flex shrink-0 items-center justify-center w-11 h-11 rounded-[14px] bg-sage-soft text-forest;
+  }
+  /* A larger hand-drawn box (notes, quotes, heroes) that should round like a card. */
+  .soft-box {
+    border-radius: 20px;
+  }
+
+  /* Section headings: a raised pill, the icon on a dark green disc. Use as
+       <div class="heading-pill"><span class="heading-pill-icon">…</span><h2 class="heading-pill-text">…</h2></div>
+     ui/Panel draws one for every titled card. */
+  .heading-pill {
+    @apply inline-flex max-w-full items-center gap-3 pl-1.5 pr-5 py-1.5 rounded-full
+           bg-gradient-to-r from-sage-soft to-paper border-[1.5px] border-forest/20
+           shadow-[0_3px_0_0_rgba(30,107,63,0.12)];
+  }
+  .heading-pill-icon {
+    @apply inline-flex shrink-0 items-center justify-center w-10 h-10 rounded-full text-white
+           bg-gradient-to-br from-[#2E8B57] to-forest-deep shadow-green;
+  }
+  .heading-pill-text {
+    @apply min-w-0 font-serif text-[1.15rem] leading-tight text-forest-deep;
+  }
+  /* A smaller heading pill for sub-sections inside a card (Summary, Timeline…). */
+  .section-label {
+    @apply inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sage-soft border border-forest/20
+           text-[0.88rem] font-bold text-forest-deep
+           before:content-[''] before:w-1.5 before:h-1.5 before:rounded-full before:bg-forest;
+  }
+
+  /* Field and section labels (MText.label). */
   .label {
-    @apply block text-[0.5938rem] font-semibold uppercase tracking-[0.2em] text-muted mb-2;
+    @apply block text-[0.95rem] font-semibold text-body mb-2;
   }
 
   /* Type */
+  /* The small muted line above a title (MScreenHeading). */
   .eyebrow {
-    @apply text-[0.625rem] font-semibold uppercase tracking-[0.22em] text-muted;
+    @apply text-[0.92rem] font-medium text-muted;
   }
+  /* Stat labels and field labels (MSectionLabel). */
   .kicker {
-    @apply text-[0.5938rem] font-semibold uppercase tracking-[0.2em] text-muted;
+    @apply text-[0.92rem] font-medium text-muted;
   }
+  /* Table heads: a green band with dark green labels, sentence case. */
   .th {
-    @apply px-3 pt-4 pb-3.5 text-left text-[0.5938rem] font-semibold uppercase tracking-[0.2em] text-muted whitespace-nowrap;
+    @apply px-4 py-4 text-left text-[0.92rem] font-bold text-forest-deep whitespace-nowrap
+           bg-[#E8F2EA] border-b-[1.5px] border-forest/15;
   }
+  /* Status labels (MPill): a fully rounded wash with an outline and its ink on top. */
   .chip {
-    @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[0.5938rem] font-semibold uppercase tracking-[0.16em] whitespace-nowrap;
+    @apply inline-flex items-center gap-1.5 px-3.5 py-[0.32rem] rounded-full border-[1.5px] text-[0.88rem] font-semibold whitespace-nowrap;
   }
 }

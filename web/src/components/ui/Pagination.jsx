@@ -7,7 +7,7 @@ export default function Pagination({ pagination, onPageChange }) {
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-      <p className="text-[0.7813rem] text-muted">
+      <p className="text-[0.88rem] text-muted">
         Page {page} of {pages} · showing {from}–{to} of {total}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
@@ -33,11 +33,11 @@ function PagBtn({ children, onClick, disabled, active }) {
       onClick={onClick}
       disabled={disabled}
       aria-current={active ? 'page' : undefined}
-      className={`h-10 min-w-10 px-3.5 rounded border text-[0.6563rem] font-semibold uppercase tracking-[0.16em] transition
-        disabled:border-line disabled:text-gray-400 disabled:cursor-not-allowed ${
+      className={`h-10 min-w-10 px-3.5 rounded-xl border-[1.5px] text-[0.88rem] font-semibold transition
+        disabled:border-line-soft disabled:bg-transparent disabled:text-gray-400 disabled:cursor-not-allowed ${
         active
-          ? 'bg-forest border-forest text-cream'
-          : 'bg-transparent border-line-strong text-ink hover:bg-ink/5'
+          ? 'bg-gradient-to-b from-[#23804A] to-forest-deep border-forest-deep text-white shadow-[0_3px_0_0_#0E3B21]'
+          : 'bg-paper border-line-strong text-forest-deep shadow-[0_2px_0_0_#D5E2D6] hover:bg-sage-soft hover:text-forest'
       }`}
     >
       {children}

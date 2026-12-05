@@ -14,25 +14,28 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink/55" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
-        className={`soft-box relative bg-paper border border-line rounded shadow-[0_24px_60px_-20px_rgba(22,36,28,0.45)] w-full ${widths[size]} max-h-[90vh] flex flex-col`}
+        className={`relative bg-paper text-ink rounded-[28px] border border-line shadow-modal w-full ${widths[size]} max-h-[90vh] flex flex-col overflow-hidden`}
       >
         {title && (
-          <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 border-b border-line">
-            <h2 className="font-serif text-[1.625rem] leading-tight text-ink">{title}</h2>
+          <div className="flex items-center justify-between gap-4 px-7 py-5 bg-gradient-to-r from-[#EEF6EF] via-[#F6FAF6] to-paper border-b-[1.5px] border-line-soft">
+            <h2 className="flex items-center gap-3 font-serif text-[1.4rem] leading-tight text-forest-deep">
+              <span aria-hidden="true" className="w-2.5 h-7 rounded-full bg-gradient-to-b from-[#2E8B57] to-forest-deep" />
+              {title}
+            </h2>
             <button
               onClick={onClose}
               aria-label="Close"
-              className="p-1.5 rounded text-muted hover:bg-ink/5 hover:text-ink transition"
+              className="w-10 h-10 inline-flex items-center justify-center rounded-xl bg-paper border border-line text-muted hover:bg-sage-soft hover:text-forest transition"
             >
               <CloseIcon className="w-5 h-5" />
             </button>
           </div>
         )}
-        <div className="overflow-y-auto flex-1 px-6 py-5">{children}</div>
+        <div className="overflow-y-auto flex-1 px-7 py-6">{children}</div>
       </div>
     </div>
   );

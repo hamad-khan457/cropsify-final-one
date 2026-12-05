@@ -74,11 +74,11 @@ export default function CropPipeline() {
             key={s.n}
             className={`p-6 flex flex-col border-line ${i > 0 ? 'border-t sm:border-t-0' : ''} ${i % 2 === 1 ? 'sm:border-l' : ''} ${i >= 2 ? 'sm:border-t xl:border-t-0' : ''} ${i === 2 ? 'xl:border-l' : ''}`}
           >
-            <span className="font-figure tabular-nums text-[2.5rem] leading-none text-brass">{String(s.n).padStart(2, '0')}</span>
+            <span className="self-start inline-flex items-center justify-center w-10 h-10 rounded-[14px] bg-sage-soft font-figure tabular-nums text-base text-forest">{String(s.n).padStart(2, '0')}</span>
             <p className="mt-3 font-semibold">{s.title}</p>
-            <p className="mt-1.5 flex-1 text-[0.8125rem] leading-relaxed text-muted">{s.text}</p>
+            <p className="mt-1.5 flex-1 text-[0.94rem] leading-relaxed text-muted">{s.text}</p>
             {s.to && (
-              <Link to={s.to} className="self-start mt-4 pb-0.5 border-b border-brass/50 text-[0.6563rem] font-semibold uppercase tracking-[0.2em] text-brass-dark hover:text-ink hover:border-ink/50 transition-colors">
+              <Link to={s.to} className="self-start mt-4 -ml-2 px-2 py-1.5 rounded-lg text-[0.94rem] font-semibold text-forest hover:bg-sage-soft transition-colors">
                 Manage →
               </Link>
             )}
@@ -121,7 +121,7 @@ export default function CropPipeline() {
             </div>
           )}
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-[1rem]">
               <thead>
                 <tr className="border-b border-line">
                   <th className="th pl-6">Model</th>
@@ -139,7 +139,7 @@ export default function CropPipeline() {
                   <tr key={m.id} className="hover:bg-ink/[0.02]">
                     <td className="pl-6 pr-3 py-3.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-figure tabular-nums text-xl">#{m.id}</span>
+                        <span className="font-figure tabular-nums text-[1.05rem]">#{m.id}</span>
                         {m.is_active && <Badge variant="green" dot>Active</Badge>}
                       </div>
                       {m.notes && <p className="text-xs text-muted truncate max-w-72">{m.notes}</p>}
@@ -275,7 +275,7 @@ function ModelDetail({ model }) {
       {m.note && <p className="text-xs text-ochre bg-ochre-soft rounded px-3 py-2">{m.note}</p>}
       {m.k_search && (
         <div>
-          <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Pooling-strength search</p>
+          <p className="text-[0.94rem] font-medium text-muted mb-2">Pooling-strength search</p>
           <div className="flex flex-wrap gap-2">
             {m.k_search.map((k) => (
               <span key={k.k} className={`px-2.5 py-1 rounded-full text-xs border ${k.k === m.selected_k ? 'bg-primary-50 border-primary-300 text-primary-800' : 'bg-gray-50 border-gray-200 text-gray-600'}`}>
@@ -287,7 +287,7 @@ function ModelDetail({ model }) {
       )}
       {m.rows_per_crop && (
         <div>
-          <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Rows per crop</p>
+          <p className="text-[0.94rem] font-medium text-muted mb-2">Rows per crop</p>
           <div className="flex flex-wrap gap-2">
             {Object.entries(m.rows_per_crop).map(([crop, n]) => (
               <span key={crop} className="px-2.5 py-1 rounded-full text-xs bg-gray-50 border border-gray-200 text-gray-600">{crop}: {n}</span>

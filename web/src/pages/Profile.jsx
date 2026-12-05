@@ -16,25 +16,25 @@ export default function Profile() {
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8 items-start">
         {/* Who is signed in */}
-        <section className="soft-box rounded p-7 text-cream bg-forest bg-[radial-gradient(circle_at_88%_8%,rgba(169,140,75,0.16),#16281E_58%)]">
-          <div className="w-16 h-16 rounded-full bg-brass text-forest flex items-center justify-center font-serif text-3xl">
+        <section className="rounded-card p-7 text-white bg-gradient-to-br from-forest to-forest-deep shadow-[0_8px_20px_rgba(30,107,63,0.2)]">
+          <div className="w-16 h-16 rounded-full bg-white/15 ring-[1.5px] ring-mint-glow text-white flex items-center justify-center font-serif text-2xl">
             {user?.full_name?.[0]?.toUpperCase() ?? 'A'}
           </div>
-          <p className="mt-5 font-serif text-[2rem] leading-tight">{user?.full_name}</p>
-          <p className="mt-1 text-sm text-cream/70 break-all">{user?.email}</p>
+          <p className="mt-5 font-serif text-[1.5rem] leading-tight">{user?.full_name}</p>
+          <p className="mt-1 text-sm text-mint-hero break-all">{user?.email}</p>
           <div className="flex flex-wrap gap-2 mt-5">
-            <span className="chip border-brass/60 text-brass">{user?.role}</span>
-            <span className={`chip ${user?.is_verified ? 'border-cream/30 text-cream/80' : 'border-ochre text-ochre-soft'}`}>
+            <span className="chip capitalize border-transparent bg-white/15 text-white">{user?.role}</span>
+            <span className={`chip border-transparent ${user?.is_verified ? 'bg-mint-glow text-forest-deep' : 'bg-ochre-soft text-ochre'}`}>
               {user?.is_verified ? 'Verified' : 'Unverified'}
             </span>
           </div>
-          <dl className="mt-7 pt-5 border-t border-cream/[0.12] grid grid-cols-2 gap-4 text-sm">
+          <dl className="mt-7 pt-5 border-t border-white/15 grid grid-cols-2 gap-4 text-sm">
             <div>
-              <dt className="text-[0.5938rem] font-semibold uppercase tracking-[0.24em] text-brass">Joined</dt>
+              <dt className="text-[0.9rem] font-medium text-mint-glow">Joined</dt>
               <dd className="mt-1.5">{user?.created_at ? format(new Date(user.created_at), 'dd MMM yyyy') : '—'}</dd>
             </div>
             <div>
-              <dt className="text-[0.5938rem] font-semibold uppercase tracking-[0.24em] text-brass">Status</dt>
+              <dt className="text-[0.9rem] font-medium text-mint-glow">Status</dt>
               <dd className="mt-1.5">{user?.is_active === false ? 'Inactive' : 'Active'}</dd>
             </div>
           </dl>
@@ -97,7 +97,7 @@ function InfoTab({ user, onRefresh }) {
 
       {/* Editable fields */}
       <form onSubmit={handleSave} className="space-y-4">
-        <h3 className="text-sm font-semibold text-gray-700">Edit Details</h3>
+        <h3 className="section-label">Edit details</h3>
         <div className="grid sm:grid-cols-2 gap-4 items-start">
         <div>
           <label className="label">Full Name</label>

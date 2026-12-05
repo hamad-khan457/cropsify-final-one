@@ -66,10 +66,10 @@ export default function Settings() {
                       <p className="text-[0.9375rem] font-semibold">{s.label}</p>
                       <Switch setting={s} onClick={() => setEditing(s)} />
                     </div>
-                    <p className="mt-2 flex-1 text-[0.8125rem] leading-[1.55] text-muted">{s.description}</p>
+                    <p className="mt-2 flex-1 text-[0.94rem] leading-[1.55] text-muted">{s.description}</p>
                     <div className="mt-4 pt-3.5 border-t border-line-soft flex items-center justify-between gap-3">
                       <Meta setting={s} className="" />
-                      <span className={`text-[0.6875rem] font-semibold ${s.value ? 'text-sage' : 'text-muted'}`}>
+                      <span className={`text-[0.82rem] font-semibold ${s.value ? 'text-sage' : 'text-muted'}`}>
                         {s.value ? 'Running' : 'Switched off'}
                       </span>
                     </div>
@@ -82,7 +82,7 @@ export default function Settings() {
                   <div key={s.key} className="card p-6 flex flex-col gap-4">
                     <div>
                       <p className="text-[0.9375rem] font-semibold">{s.label}</p>
-                      <p className="mt-[5px] text-[0.8125rem] leading-[1.55] text-muted">{s.description}</p>
+                      <p className="mt-[5px] text-[0.94rem] leading-[1.55] text-muted">{s.description}</p>
                     </div>
                     <div className="mt-auto flex items-end justify-between gap-3">
                       <div>
@@ -107,7 +107,7 @@ export default function Settings() {
           <p className="mt-5 card px-6 py-8 text-sm text-muted text-center">No setting has been changed yet.</p>
         ) : (
           <div className="mt-5 card overflow-x-auto">
-            <table className="w-full min-w-[720px] text-[0.8438rem]">
+            <table className="w-full min-w-[720px] text-[0.96rem]">
               <thead>
                 <tr className="border-b border-line">
                   <th className="th pl-6">When</th>
@@ -123,7 +123,7 @@ export default function Settings() {
                     <td className="pl-6 pr-3 py-3.5 text-muted whitespace-nowrap font-data tabular-nums">{format(new Date(h.changed_at), 'dd MMM yyyy, HH:mm')}</td>
                     <td className="px-3 py-3.5 font-mono text-xs">{h.key}</td>
                     <td className="px-3 py-3.5 whitespace-nowrap">{show(h.old_value)} → <strong className="font-semibold">{show(h.new_value)}</strong></td>
-                    <td className="px-3 py-3.5 font-serif italic text-base">{h.reason}</td>
+                    <td className="px-3 py-3.5 text-body">{h.reason}</td>
                     <td className="pl-3 pr-6 py-3.5 text-muted">{h.changed_by_email}</td>
                   </tr>
                 ))}
@@ -153,8 +153,10 @@ const ROMAN = ['I.', 'II.', 'III.', 'IV.', 'V.', 'VI.', 'VII.', 'VIII.', 'IX.', 
 function SectionHead({ numeral, title, children }) {
   return (
     <div className="flex flex-wrap items-center gap-3.5">
-      <span className="rounded inline-flex items-center justify-center min-w-9 h-9 px-2 bg-brass-soft font-serif text-base text-brass-dark">{numeral.replace('.', '')}</span>
-      <h2 className="font-serif font-normal text-[1.875rem] leading-tight">{title}</h2>
+      <div className="heading-pill">
+        <span className="heading-pill-icon font-serif text-[0.96rem]">{numeral.replace('.', '')}</span>
+        <h2 className="heading-pill-text">{title}</h2>
+      </div>
       {children}
     </div>
   );
@@ -162,7 +164,7 @@ function SectionHead({ numeral, title, children }) {
 
 function Meta({ setting: s, className = 'mt-2' }) {
   return (
-    <p className={`${className} text-[0.5938rem] font-semibold uppercase tracking-[0.16em] ${s.isDefault ? 'text-muted' : 'text-ochre'}`}>
+    <p className={`${className} text-[0.86rem] font-medium ${s.isDefault ? 'text-muted' : 'text-ochre'}`}>
       {s.isDefault ? 'Default' : `Changed ${format(new Date(s.updatedAt), 'dd MMM yyyy')}${s.updatedBy ? ` by ${s.updatedBy}` : ''}`}
     </p>
   );
@@ -179,11 +181,11 @@ function Switch({ setting: s, onClick }) {
       aria-label={`${s.label}: ${s.value ? 'on' : 'off'}. Change`}
       title="Change (asks for a reason)"
       onClick={onClick}
-      className={`relative shrink-0 w-12 h-7 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+      className={`relative shrink-0 w-12 h-7 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${
         s.value ? 'bg-forest' : 'bg-line-strong'
       }`}
     >
-      <span className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-cream shadow transition-transform ${s.value ? 'translate-x-5' : ''}`} />
+      <span className={`absolute top-1 left-1 w-5 h-5 rounded-full bg-white shadow-lift transition-transform ${s.value ? 'translate-x-5' : ''}`} />
     </button>
   );
 }
@@ -191,16 +193,16 @@ function Switch({ setting: s, onClick }) {
 function Value({ setting: s }) {
   if (s.kind === 'flag') {
     return (
-      <span className={`min-w-11 px-2.5 py-[5px] rounded text-center text-[0.625rem] font-bold uppercase tracking-[0.16em] ${
-        s.value ? 'bg-forest text-cream' : 'bg-line text-ink'
+      <span className={`min-w-11 px-2.5 py-1 rounded-full text-center text-[0.86rem] font-semibold ${
+        s.value ? 'bg-forest text-white' : 'bg-neutral-soft text-neutral'
       }`}>
         {s.value ? 'On' : 'Off'}
       </span>
     );
   }
   return (
-    <p className="font-figure tabular-nums text-4xl leading-none text-forest">
-      {s.value} <span className="font-sans text-[0.8125rem] text-muted">{s.unit}</span>
+    <p className="font-figure tabular-nums text-[1.45rem] leading-none text-forest">
+      {s.value} <span className="font-sans text-[0.94rem] text-muted">{s.unit}</span>
     </p>
   );
 }
@@ -282,7 +284,7 @@ function Integrations({ numeral }) {
           {checking ? 'Checking…' : 'Check again'}
         </button>
       </SectionHead>
-      <p className="mt-3 text-[0.8125rem] text-muted">Keys are set only in the server&apos;s .env file and are never shown here.</p>
+      <p className="mt-3 text-[0.94rem] text-muted">Keys are set only in the server&apos;s .env file and are never shown here.</p>
       {!rows ? <PageLoader /> : (
         <div className="mt-5 grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
           {rows.map((i) => {
@@ -291,8 +293,8 @@ function Integrations({ numeral }) {
               <div key={i.key} className="card flex gap-4 p-6">
                 <div className="flex-1 min-w-0">
                   <p className="text-[0.9063rem] font-semibold">{i.label}</p>
-                  <p className="mt-[5px] text-[0.8125rem] text-muted">{i.detail}{i.ms !== undefined && ` · ${i.ms} ms`}</p>
-                  <p className="mt-2.5 font-mono text-[0.6875rem] leading-relaxed text-muted [overflow-wrap:anywhere]">{i.envVars.join(' · ')}</p>
+                  <p className="mt-[5px] text-[0.94rem] text-muted">{i.detail}{i.ms !== undefined && ` · ${i.ms} ms`}</p>
+                  <p className="mt-2.5 font-mono text-[0.82rem] leading-relaxed text-muted [overflow-wrap:anywhere]">{i.envVars.join(' · ')}</p>
                 </div>
                 <span className="self-start"><Badge variant={st.variant}>{st.label}</Badge></span>
               </div>

@@ -200,7 +200,7 @@ function TicketModal({ id, onClose, onChanged }) {
                   >
                     <p className="whitespace-pre-wrap">{m.body}</p>
                     {m.attachment_id && <Photo attachmentId={m.attachment_id} />}
-                    <p className={`mt-1 text-[0.6875rem] ${m.from_staff ? 'text-primary-100' : 'text-gray-400'}`}>
+                    <p className={`mt-1 text-[0.82rem] ${m.from_staff ? 'text-primary-100' : 'text-gray-400'}`}>
                       {m.from_staff ? 'Support' : m.author_name} · {format(new Date(m.created_at), 'd MMM, HH:mm')}
                     </p>
                   </div>
@@ -469,7 +469,7 @@ function Field({ label, error, children }) {
 function Panel({ title, children }) {
   return (
     <div className="soft-box rounded border border-gray-200 p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">{title}</p>
+      <p className="text-[0.94rem] font-medium text-muted mb-2">{title}</p>
       {children}
     </div>
   );

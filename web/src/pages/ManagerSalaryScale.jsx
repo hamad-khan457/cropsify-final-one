@@ -142,7 +142,7 @@ export default function ManagerSalaryScale() {
           flush
         >
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-[1rem]">
               <thead>
                 <tr className="border-b border-line">
                   <th className="th pl-6">From (acres)</th>
@@ -154,7 +154,7 @@ export default function ManagerSalaryScale() {
               <tbody className="divide-y divide-line-soft">
                 {bands.map((b, i) => (
                   <tr key={i}>
-                    <td className="pl-6 pr-3 py-3 font-figure tabular-nums text-xl">{b.min_acres}</td>
+                    <td className="pl-6 pr-3 py-3 font-figure tabular-nums text-[1.05rem]">{b.min_acres}</td>
                     <td className="px-3 py-3">
                       {i === bands.length - 1
                         ? <span className="text-muted">no limit</span>
@@ -207,7 +207,7 @@ export default function ManagerSalaryScale() {
                       {i === 0 && <Badge variant="green">current</Badge>}
                       <span className="text-muted">by {s.created_by_name ?? 'an admin'}</span>
                     </div>
-                    {s.note && <p className="mt-1 font-serif italic text-base text-ink/80">{s.note}</p>}
+                    {s.note && <p className="mt-1 text-[0.96rem] text-body">{s.note}</p>}
                     <p className="text-xs text-muted mt-1">
                       {s.bands.map((b) => `${bandLabel(b)}: ${pkr(b.monthly_salary_pkr)}`).join(' · ')}
                     </p>

@@ -35,11 +35,33 @@ Routes are declared in `App.jsx`; everything except `/login` and `/reset-passwor
   "overwrite silently" affordance.
 - **Numbers from the API arrive as strings** (`pg` DECIMAL). `Number(...)` before arithmetic or charting.
 - Tailwind utilities inline; reach for `src/components/ui/` before writing a new primitive.
-- **Look:** the phone app's — forest/cream/brass tokens, Manrope + Instrument Serif, 3px corners
-  (`tailwind.config.js`, `.btn-*`/`.card`/`.input`/`.label`/`.eyebrow`/`.kicker`/`.th` in `index.css`).
-  Use the named tokens (`forest`, `ink`, `muted`, `line`, `brass`, `sage`, `clay`, `ochre`, `steel`) in
-  new markup. `gray` and `primary` are remapped to the same palette so older pages follow it.
-  Design reference: the "Cropsify Admin Panel · App look" design canvas.
+- **Look:** the phone app's green theme (`cropsify/lib/manager_theme.dart`, used by every role) —
+  Lexend for text, Plus Jakarta Sans for titles and headline figures (`font-serif` / `font-figure`),
+  Fraunces italic (`font-accent`) only for one accent word in a hero headline; mint page, white
+  outlined cards with 24px corners, forest `#1E6B3F` as the action colour, pill-shaped status labels
+  with tinted outlines, sentence-case labels (no tracked capitals). Buttons are raised: a darker lip
+  under the face (`.btn-primary`/`.btn-secondary`). Every page opens with the dark green
+  `ui/PageHeader` hero; actions passed to it are restyled by `.hero-actions` (direct children only),
+  so never give that card a transform/filter — a dialog an action opens renders inside it.
+  Section headings are raised pills: `.heading-pill` (+ `-icon`, `-text`; `ui/Panel` draws one) and
+  the smaller `.section-label` for sub-sections inside a card. Sidebar and header are floating
+  rounded containers. Small Tailwind sizes are one step up (`fontSize` in `tailwind.config.js`).
+  Motion (`animate-spin-slow`, `float`, `glow`…) is decoration only and always paired with
+  `motion-reduce:animate-none`.
+  Tokens in `tailwind.config.js`; `.btn-*`/`.card`/`.input`/`.label`/`.eyebrow`/`.kicker`/`.th`/`.chip`
+  in `index.css`. Use the named tokens (`forest`, `ink`, `body`, `muted`, `line`, `mint`, `sage`, `clay`,
+  `ochre`, `steel`, `neutral`) and radii (`rounded-card`/`tile`/`btn`/`field`) in new markup. The older
+  names `brass`, `cream`, `paper`, `sand` and the `gray`/`primary` scales are remapped to the same
+  greens so older pages follow it. Tabs are the segmented `ui/Tabs` (or its `tabClass`).
+  Base size is `html { font-size: 18px }` — everything is in rem, so that one value scales the panel.
+  Icons sit on a rounded tile (`.icon-tile`); each page's icon lives once in `NAV` (`Sidebar.jsx`) and
+  `ui/PageHeader` draws it beside the title automatically, with the page's sidebar section in a pill
+  above (`eyebrow` overrides it, `footer` adds a row under the description). `ui/StatStrip` items and
+  `ui/Panel` take an optional `icon`. PageHeader keeps actions on the title's line and puts the
+  description on its own full-width row starting under the title — do not hand-place buttons next to
+  a long paragraph. StatStrip tiles are compact (icon, label, ~1.45rem figure); keep page figures at
+  that size rather than drawing oversized numbers.
+  Chart colours: fixed per entity in TaskInsights/FinancialOversight, checked with a palette validator.
 - Page titles: a page that draws its own `<h1>` (via `ui/PageHeader`) must be listed in `OWN_HEADING`
   in `AdminLayout.jsx`; any page not listed there gets its title from `TITLES` in `Header.jsx`.
 - Match the existing page structure when adding one — header, filters, table/cards, pagination.

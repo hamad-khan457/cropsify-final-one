@@ -67,7 +67,7 @@ export default function AuditLog() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-[1rem]">
             <thead>
               <tr className="border-b border-line">
                 <Th>When</Th>
@@ -160,7 +160,7 @@ function Target({ entry }) {
 
 function Th({ children, className = '' }) {
   return (
-    <th className={`px-4 pt-4 pb-3.5 text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap ${className}`}>
+    <th className={`px-4 pt-4 pb-3.5 text-left text-[0.9rem] font-semibold text-muted whitespace-nowrap bg-mint-quiet ${className}`}>
       {children}
     </th>
   );

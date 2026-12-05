@@ -154,7 +154,7 @@ export default function AgentRuns() {
       >
         {loading && !data ? <PageLoader /> : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-[1rem]">
               <thead>
                 <tr className="border-b border-line">
                   <th className="th pl-6">Time</th>
@@ -242,7 +242,7 @@ function RunDetail({ id, onClose }) {
           </div>
 
           <div>
-            <p className="kicker mb-2">Why it woke</p>
+            <p className="section-label mb-3">Why it woke</p>
             <ul className="flex flex-col gap-1.5">
               {(d.triggers || []).map((t, i) => (
                 <li key={i}><b className="text-ink">{TRIGGER[t.type] || t.type}</b> — {t.reason}</li>
@@ -259,13 +259,13 @@ function RunDetail({ id, onClose }) {
 
           {d.summary && (
             <div className="soft-box rounded border border-line p-4">
-              <p className="kicker">Summary</p>
+              <p className="section-label">Summary</p>
               <p className="mt-1.5 text-ink">{d.summary}</p>
             </div>
           )}
 
           <div>
-            <p className="kicker mb-3">Actions</p>
+            <p className="section-label mb-3">Actions</p>
             {d.actions.length === 0 ? <p className="text-muted">It proposed nothing. Doing nothing is a valid answer.</p> : (
               <div className="flex flex-col gap-3">
                 {d.actions.map((a) => (
@@ -287,7 +287,7 @@ function RunDetail({ id, onClose }) {
           </div>
 
           <div>
-            <p className="kicker mb-3">Steps</p>
+            <p className="section-label mb-3">Steps</p>
             <ol className="flex flex-col gap-3 border-l border-line pl-4">
               {d.steps.map((s) => (
                 <li key={s.seq}>

@@ -126,9 +126,9 @@ export default function MarketPrices() {
 
       <div className="card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-[1rem]">
             <thead>
-              <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
+              <tr className="border-b border-line text-left text-[0.9rem] font-semibold text-muted whitespace-nowrap bg-mint-quiet">
                 <th className="px-4 py-3">Crop</th>
                 <th className="px-4 py-3">Scope</th>
                 <th className="px-4 py-3 text-right">Price / 40 kg</th>

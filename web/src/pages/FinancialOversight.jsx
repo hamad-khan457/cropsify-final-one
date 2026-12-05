@@ -21,9 +21,11 @@ import Panel from '../components/ui/Panel';
  */
 
 const CATEGORY_COLORS = {
-  fertiliser: '#16281E', pesticide: '#8A3F31', seed: '#A98C4B',
-  labour:     '#3C5764', irrigation: '#7A9AA6', machinery: '#5A7A5C',
-  transport:  '#7A5618', other: '#8C877C',
+  // Checked with the dataviz palette validator on white (adjacent pairs in
+  // this order); "other" is the grey fold. Each slice is named in the legend.
+  fertiliser: '#1E7A45', pesticide: '#C0442C', seed: '#8A62B8',
+  labour:     '#C27C0E', irrigation: '#00909A', machinery: '#8E5A1C',
+  transport:  '#2A68B0', other: '#8A918B',
 };
 
 const pkr = (n) => `PKR ${Math.round(n).toLocaleString()}`;
@@ -82,21 +84,21 @@ export default function FinancialOversight() {
             <div className="grid sm:grid-cols-[220px_1fr] gap-6 items-center">
               <ResponsiveContainer width="100%" height={220}>
                 <PieChart>
-                  <Pie data={pie} dataKey="value" nameKey="name" innerRadius={62} outerRadius={100} stroke="#FBF9F5" strokeWidth={2}>
+                  <Pie data={pie} dataKey="value" nameKey="name" innerRadius={62} outerRadius={100} stroke="#FFFFFF" strokeWidth={2}>
                     {pie.map((c) => (
-                      <Cell key={c.name} fill={CATEGORY_COLORS[c.name] ?? '#8C877C'} />
+                      <Cell key={c.name} fill={CATEGORY_COLORS[c.name] ?? '#8A918B'} />
                     ))}
                   </Pie>
                   <Tooltip formatter={(v, n) => [pkr(v), n]} />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="border-t border-ink">
+              <div className="border-t border-line-soft">
                 {pie.map((c) => (
                   <div key={c.name} className="flex items-center gap-3 py-3 border-b border-line-soft text-sm">
-                    <span className="w-2.5 h-2.5" style={{ background: CATEGORY_COLORS[c.name] ?? '#8C877C' }} />
+                    <span className="w-2.5 h-2.5 shrink-0 rounded-full" style={{ background: CATEGORY_COLORS[c.name] ?? '#8A918B' }} />
                     <span className="flex-1 capitalize">{c.name}</span>
-                    <span className="font-figure tabular-nums text-lg">{pkr(c.value)}</span>
-                    <span className="w-12 text-right text-xs text-muted">{c.pct}%</span>
+                    <span className="font-figure tabular-nums text-base whitespace-nowrap">{pkr(c.value)}</span>
+                    <span className="w-12 shrink-0 text-right text-xs text-muted">{c.pct}%</span>
                   </div>
                 ))}
               </div>
@@ -118,7 +120,7 @@ export default function FinancialOversight() {
                       <span className="font-medium">{b.parcelName}</span>
                       <span className="text-muted text-xs ml-2">{b.ownerName}</span>
                     </span>
-                    <span className={`font-figure tabular-nums text-lg ${b.overThreshold ? 'text-clay' : 'text-ink'}`}>
+                    <span className={`font-figure tabular-nums text-base ${b.overThreshold ? 'text-clay' : 'text-ink'}`}>
                       {b.utilisationPct === null ? '—' : `${b.utilisationPct}%`}
                     </span>
                   </div>
@@ -151,7 +153,7 @@ export default function FinancialOversight() {
         {data.anomalies.length === 0 ? (
           <Empty>Nothing unusual.</Empty>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full text-[1rem]">
             <thead>
               <tr className="border-b border-line">
                 <th className="th pl-6">Claim</th>

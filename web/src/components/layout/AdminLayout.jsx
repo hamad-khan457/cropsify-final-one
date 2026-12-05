@@ -23,7 +23,7 @@ export default function AdminLayout() {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <Header onMenuClick={() => setSidebarOpen(true)} />
         <main className="flex-1 overflow-y-auto overscroll-contain scrollbar-light">
-          <div className="w-full px-4 sm:px-10 pt-8 sm:pt-10 pb-16">
+          <div className="w-full px-3 sm:px-6 pt-5 sm:pt-6 pb-16">
             {!OWN_HEADING.has(path) && (
               <div className="mb-8">
                 <PageHeader title={title} />

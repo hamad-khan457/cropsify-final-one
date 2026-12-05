@@ -45,12 +45,18 @@ export default function ReportSchedules() {
       </PageHeader>
 
       <section>
-        <p className="kicker mb-3">Download now</p>
+        <div className="heading-pill mb-4">
+          <span className="heading-pill-icon"><DownloadNowIcon className="w-5 h-5" /></span>
+          <h2 className="heading-pill-text">Download now</h2>
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
           {Object.entries(DATASETS).map(([k, label]) => (
-            <div key={k} className="card p-6 flex flex-col">
-              <h2 className="font-serif text-[1.75rem] leading-tight">{label}</h2>
-              <p className="mt-2 flex-1 text-[0.8125rem] leading-relaxed text-muted">{DATASET_HINTS[k]}</p>
+            <div key={k} className="card p-6 flex flex-col transition hover:-translate-y-0.5 hover:border-forest/30">
+              <span className="w-12 h-12 inline-flex items-center justify-center rounded-[15px] bg-sage-soft border border-forest/15 text-forest-deep">
+                <SheetIcon className="w-6 h-6" />
+              </span>
+              <h3 className="mt-4 font-serif text-[1.25rem] leading-tight text-forest-deep">{label}</h3>
+              <p className="mt-2 flex-1 text-[0.96rem] leading-relaxed text-muted">{DATASET_HINTS[k]}</p>
               <div className="mt-5">
                 <ExportButton dataset={k} label="Download" />
               </div>
@@ -71,7 +77,7 @@ export default function ReportSchedules() {
           </p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-[1rem]">
               <thead>
                 <tr className="border-b border-line">
                   <th className="th pl-6">Report</th><th className="th">Recipients</th>
@@ -204,5 +210,20 @@ function DisableModal({ schedule, onClose, onSaved }) {
         </div>
       </form>
     </Modal>
+  );
+}
+
+function DownloadNowIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 4v11m0 0l-4-4m4 4l4-4M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1" />
+    </svg>
+  );
+}
+function SheetIcon({ className }) {
+  return (
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8l-5-5z" /><path d="M14 3v5h5M9 13h6M9 17h6" />
+    </svg>
   );
 }
