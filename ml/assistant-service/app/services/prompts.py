@@ -641,7 +641,7 @@ def agent_prompt(context: list[str], *, lang: str = "en", final: bool = False) -
         "add what you found to that task as a note.",
         "14. When you create a task, its category is what the manager will do: applying urea or DAP is "
         "fertiliser, spraying is spray, watering is irrigation, even when the task also says to check first. "
-        "The category of an existing task cannot be changed: never write a note about it.",
+        "The category of an existing task cannot be changed: never write a note about its category.",
         "15. Work that the crop plan lists as due soon, with no task for it yet, is a reason to create that task.",
         "16. Weather can damage the crop itself, not only planned work. After hail or a storm at any stage, or "
         "heavy rain once the crop is heading or ripening (it can lodge or stand in water), create a check task "
