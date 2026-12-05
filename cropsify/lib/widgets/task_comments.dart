@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/task_comment_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import 'common.dart';
+import '../manager_theme.dart';
+import 'common.dart' show styleFor;
+import 'manager_ui.dart';
 import 'report_sheet.dart';
 
 /// The comment section of a task (M5 FE-3): the landowner and the manager talk
@@ -74,14 +75,17 @@ class _TaskCommentsState extends State<TaskComments> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SectionHeaderRow(title: 'Comments', titleSize: 20,
-            trailing: comments == null ? null : Kicker('${comments.length}')),
-        const SizedBox(height: 8),
+        Row(children: [
+          const MIconBadge(Icons.forum_outlined, size: 36),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Comments', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16))),
+          if (comments != null) MPill('${comments.length}', tone: MTone.leaf),
+        ]),
+        const SizedBox(height: 10),
         if (comments != null && comments.isEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text('No comments yet. Ask a question or post an update.',
-                style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('No comments yet. Ask a question or post an update.', style: MText.secondary()),
           ),
         for (final c in comments ?? const <TaskComment>[])
           GestureDetector(
@@ -93,61 +97,66 @@ class _TaskCommentsState extends State<TaskComments> {
               margin: const EdgeInsets.only(bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: c.authorId == me ? AppColors.brassWash : AppColors.card,
-                border: Border.all(color: AppColors.line),
-                borderRadius: context.corners.br,
+                color: c.authorId == me ? MColors.leafWash : MColors.field,
+                borderRadius: MShape.r(MShape.field),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${c.authorId == me ? 'You' : (c.authorName.isEmpty ? 'Someone' : c.authorName)}'
+                  Text(
+                      '${c.authorId == me ? 'You' : (c.authorName.isEmpty ? 'Someone' : c.authorName)}'
                       '  ·  ${_when(c.createdAt)}',
-                      style: AppText.sans(size: 10.5, color: AppColors.muted, weight: FontWeight.w500)),
+                      style: MText.pill(color: c.authorId == me ? MColors.forest : MColors.muted)),
                   const SizedBox(height: 4),
                   Text(c.body ?? 'Comment removed by a moderator.',
-                      style: AppText.sans(size: 13, color: c.hidden ? AppColors.faint : AppColors.ink,
-                          weight: FontWeight.w400, height: 1.45)),
+                      style: styleFor(c.body ?? '', MText.body(color: c.hidden ? MColors.muted : MColors.ink).copyWith(fontSize: 14),
+                          minUrdu: 14)),
                 ],
               ),
             ),
           ),
         if (_error != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(_error!, style: AppText.sans(size: 11.5, color: AppColors.clay)),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: MBanner(_error!, kind: MBannerKind.error),
           ),
-        Row(
-          children: [
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  border: Border.all(color: const Color(0xFFCFC7B6)),
-                  borderRadius: context.corners.br,
-                ),
+        const SizedBox(height: 4),
+        Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 2, 4, 2),
+          decoration: BoxDecoration(
+            color: MColors.field,
+            border: Border.all(color: MColors.fieldBorder),
+            borderRadius: MShape.r(24),
+          ),
+          child: Row(
+            children: [
+              Expanded(
                 child: TextField(
                   controller: _input,
                   minLines: 1,
                   maxLines: 4,
                   maxLength: 1000,
-                  style: AppText.sans(size: 13.5, weight: FontWeight.w400),
+                  style: MText.body(),
+                  cursorColor: MColors.forest,
                   decoration: InputDecoration(
+                    isDense: true,
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
                     counterText: '',
                     hintText: 'Write a comment…',
-                    hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
+                    hintStyle: MText.body(color: MColors.muted),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton(
-              onPressed: _sending ? null : _send,
-              tooltip: 'Send',
-              icon: const Icon(Icons.send, color: AppColors.forest, size: 20),
-            ),
-          ],
+              IconButton(
+                onPressed: _sending ? null : _send,
+                tooltip: 'Send',
+                icon: const Icon(Icons.send_rounded, color: MColors.forest, size: 22),
+              ),
+            ],
+          ),
         ),
       ],
     );

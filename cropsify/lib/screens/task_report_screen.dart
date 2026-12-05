@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/task_report_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 
 /// Task performance report (M5 FE-9): completion rate, average turnaround,
 /// overdue and escalated work, recurring tasks that keep running late, and who
@@ -73,31 +73,36 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
     }
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
       body: SafeArea(
         child: Column(
           children: [
-            const SubScreenHeader(title: 'Task report', subtitle: 'How the work is going'),
+            const MTopBar(title: 'Task report'),
             Expanded(
               child: RefreshIndicator(
-                color: AppColors.brass,
+                color: MColors.forest,
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+                  padding: mTabPadding(context),
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text('How the work on your land is going.', style: MText.secondary()),
+                    ),
+                    const SizedBox(height: 12),
                     if (parcels.length > 1) ...[
-                      SizedBox(
-                        height: 36,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        clipBehavior: Clip.none,
+                        child: Row(
                           children: [
                             _chip('All parcels', null),
                             for (final p in parcels) _chip(p.name, p.id),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      mGap,
                     ],
                     ..._content(r),
                   ],
@@ -117,148 +122,164 @@ class _TaskReportScreenState extends State<TaskReportScreen> {
             padding: EdgeInsets.only(top: 40),
             child: Center(
               child: SizedBox(width: 26, height: 26,
-                  child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass)),
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: MColors.forest)),
             ),
           ),
-        if (_error != null) _notice(_error!),
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
         if (r != null && r.total == 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text('No tasks yet, so there is nothing to report.',
-                style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+          const MEmptyState(
+            icon: Icons.insights_rounded,
+            compact: true,
+            message: 'No tasks yet, so there is nothing to report.',
           ),
         if (r != null && r.total > 0) ..._body(r),
       ];
 
   List<Widget> _body(TaskReport r) => [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _figure('Completed', r.completionRate == null ? '—' : '${r.completionRate}%',
-                '${r.approved} of ${r.total} approved')),
-            const SizedBox(width: 10),
-            Expanded(child: _figure('Turnaround', _hours(r.avgHoursToApprove), 'created to approved')),
+            Expanded(
+              child: MStatTile(
+                icon: Icons.task_alt_rounded,
+                value: r.completionRate == null ? '—' : '${r.completionRate}%',
+                label: 'Completed',
+                note: '${r.approved} of ${r.total} approved',
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: MStatTile(
+                icon: Icons.timer_outlined,
+                tone: MTone.slate,
+                value: _hours(r.avgHoursToApprove),
+                label: 'Turnaround',
+                note: 'created to approved',
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: _figure('Overdue', '${r.overdue}', 'past due, still open',
-                ink: r.overdue > 0 ? AppColors.clay : AppColors.ink)),
-            const SizedBox(width: 10),
-            Expanded(child: _figure('Escalated', '${r.escalated}', 'sent to you after 24 h late',
-                ink: r.escalated > 0 ? AppColors.amber : AppColors.ink)),
+            Expanded(
+              child: MStatTile(
+                icon: Icons.event_busy_rounded,
+                tone: r.overdue > 0 ? MTone.clay : MTone.neutral,
+                value: '${r.overdue}',
+                label: 'Overdue',
+                note: 'past due, still open',
+                noteColor: r.overdue > 0 ? MColors.clay : null,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: MStatTile(
+                icon: Icons.priority_high_rounded,
+                tone: r.escalated > 0 ? MTone.amber : MTone.neutral,
+                value: '${r.escalated}',
+                label: 'Escalated',
+                note: 'sent to you after 24 h late',
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 26),
-        const SectionHeaderRow(title: 'Who raised the work', titleSize: 20),
-        const SizedBox(height: 10),
-        for (final s in r.bySource) _sourceRow(s, r.total),
-        const SizedBox(height: 26),
-        const SectionHeaderRow(title: 'Often late', titleSize: 20),
-        const SizedBox(height: 10),
+        mGap,
+        const MSectionLabel('Who raised the work', strong: true),
+        const SizedBox(height: 8),
+        MCard(
+          child: Column(
+            children: [
+              for (var i = 0; i < r.bySource.length; i++) ...[
+                if (i > 0) const SizedBox(height: 14),
+                _sourceRow(r.bySource[i], r.total),
+              ],
+            ],
+          ),
+        ),
+        mGap,
+        const MSectionLabel('Often late', strong: true),
+        const SizedBox(height: 8),
         if (r.mostDelayed.isEmpty)
-          Text('No recurring task keeps running late. A task appears here once the same one '
-              'has been set at least twice.',
-              style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
-        for (final d in r.mostDelayed) _delayedRow(d),
+          const MEmptyState(
+            icon: Icons.thumb_up_alt_outlined,
+            compact: true,
+            message: 'No recurring task keeps running late. A task shows here once the same one '
+                'has been set at least twice.',
+          ),
+        for (final d in r.mostDelayed) ...[
+          _delayedRow(d),
+          const SizedBox(height: 10),
+        ],
       ];
 
   Widget _chip(String label, String? id) {
-    final on = _parcelId == id;
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: OutlinedButton(
-        onPressed: () => _pick(id),
-        style: OutlinedButton.styleFrom(
-          backgroundColor: on ? AppColors.forest : null,
-          side: BorderSide(color: on ? AppColors.forest : AppColors.line2),
-          shape: context.corners.border,
-          padding: const EdgeInsets.symmetric(horizontal: 13),
-        ),
-        child: Text(label, style: AppText.sans(size: 11, color: on ? AppColors.cream : AppColors.moss,
-            weight: FontWeight.w500)),
-      ),
+      child: MChoiceChip(label: label, selected: _parcelId == id, onTap: () => _pick(id)),
     );
   }
 
-  Widget _figure(String label, String value, String note, {Color ink = AppColors.ink}) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line),
-        borderRadius: context.corners.br,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Kicker(label),
-          const SizedBox(height: 8),
-          Text(value, style: AppText.serif(size: 26, color: ink)),
-          const SizedBox(height: 4),
-          Text(note, style: AppText.sans(size: 10.5, color: AppColors.muted, weight: FontWeight.w400)),
-        ],
-      ),
-    );
+  static IconData _sourceIcon(String label) {
+    final l = label.toLowerCase();
+    if (l.contains('landowner') || l.contains('you')) return Icons.person_rounded;
+    if (l.contains('manager')) return Icons.badge_rounded;
+    return Icons.smart_toy_outlined;
   }
 
   Widget _sourceRow(TaskSourceCount s, int total) {
     final share = total == 0 ? 0.0 : s.total / total;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Row(
+      children: [
+        MIconBadge(_sourceIcon(s.label), size: 36),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(s.label, style: AppText.sans(size: 12.5, weight: FontWeight.w500)),
-              Text('${s.total} · ${s.approved} approved',
-                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(s.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
+                  ),
+                  Text('${s.total} · ${s.approved} approved', style: MText.pill(color: MColors.muted)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              MProgressBar(share),
             ],
           ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: context.corners.brSmall,
-            child: LinearProgressIndicator(
-              value: share, minHeight: 5,
-              backgroundColor: AppColors.line, color: AppColors.moss,
+        ),
+      ],
+    );
+  }
+
+  Widget _delayedRow(DelayedTaskType d) {
+    return MCard(
+      radius: MShape.tile,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          const MIconBadge(Icons.schedule_rounded, tone: MTone.amber, size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(d.title.isEmpty ? '—' : d.title[0].toUpperCase() + d.title.substring(1),
+                    style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
+                const SizedBox(height: 2),
+                Text('${d.escalated} of ${d.total} escalated · avg ${_hours(d.avgHours)}',
+                    style: MText.secondary()),
+              ],
             ),
           ),
         ],
       ),
     );
   }
-
-  Widget _delayedRow(DelayedTaskType d) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line),
-        borderRadius: context.corners.br,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(d.title.isEmpty ? '—' : d.title[0].toUpperCase() + d.title.substring(1),
-                style: AppText.sans(size: 13, weight: FontWeight.w500)),
-          ),
-          Text('${d.escalated} of ${d.total} escalated · ${_hours(d.avgHours)}',
-              style: AppText.sans(size: 10.5, color: AppColors.muted, weight: FontWeight.w400)),
-        ],
-      ),
-    );
-  }
-
-  Widget _notice(String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.clayWash,
-          border: Border.all(color: AppColors.clay.withOpacity(.35)),
-          borderRadius: context.corners.br,
-        ),
-        child: Text(text, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
-      );
 }

@@ -149,7 +149,7 @@ void main() {
       await _pump(tester, finance, const BudgetEditorScreen());
 
       await tester.enterText(find.widgetWithText(TextField, '250000'), '100000');
-      await tester.tap(find.text('ALLOCATE BUDGET'));
+      await tester.tap(find.text('Allocate budget'));
       await tester.pumpAndSettle();
 
       // 30,000 was spent according to the server; the phone never computes it.
@@ -165,7 +165,7 @@ void main() {
       await _pump(tester, finance, const BudgetEditorScreen());
 
       await tester.enterText(find.widgetWithText(TextField, '250000'), '5');
-      await tester.tap(find.text('ALLOCATE BUDGET'));
+      await tester.tap(find.text('Allocate budget'));
       await tester.pumpAndSettle();
       expect(find.text('amountPkr must be a positive amount'), findsOneWidget);
     });
@@ -178,10 +178,10 @@ void main() {
       await _pump(tester, finance, const BudgetEditorScreen());
 
       await tester.enterText(find.widgetWithText(TextField, '250000'), '100000');
-      await tester.tap(find.text('ALLOCATE BUDGET'));
+      await tester.tap(find.text('Allocate budget'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('EDIT THAT BUDGET'));
+      await tester.tap(find.text('Edit that budget'));
       await tester.pumpAndSettle();
       expect(find.text('Edit budget'), findsOneWidget);
     });
@@ -201,7 +201,7 @@ void main() {
       expect(find.text('PARCEL'), findsNothing);
       await tester.enterText(find.byType(TextField).first, '150000');
       await tester.enterText(find.byType(TextField).last, '90');
-      await tester.tap(find.text('SAVE CHANGES'));
+      await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
 
       expect(finance.updated, (amount: 150000.0, pct: 90));
@@ -215,14 +215,14 @@ void main() {
       await _pump(tester, finance, const VendorsScreen());
 
       expect(find.text('Khan Agri Store'), findsOneWidget);
-      expect(find.text('2 PURCHASES — PKR 27,000'), findsOneWidget);
+      expect(find.text('2 purchases · PKR 27,000'), findsOneWidget);
 
       await tester.tap(find.byTooltip('Add vendor'));
       await tester.pumpAndSettle();
       await tester.enterText(find.widgetWithText(TextField, 'Khan Agri Store'), 'Chaudhry Seeds');
       await tester.enterText(find.widgetWithText(TextField, '30 days credit'), 'Cash');
       await tester.enterText(find.widgetWithText(TextField, 'Delivers to the farm gate'), 'Closed Fridays');
-      await tester.tap(find.text('SAVE VENDOR'));
+      await tester.tap(find.text('Save vendor'));
       await tester.pumpAndSettle();
 
       expect(finance.added, {'name': 'Chaudhry Seeds', 'phone': '', 'paymentTerms': 'Cash', 'notes': 'Closed Fridays'});
@@ -252,11 +252,11 @@ void main() {
       final finance = _FakeFinance()..budgetRows.add(budgetJson('b1'));
       await _pump(tester, finance, const FinanceTab());
 
-      await tester.tap(find.text('EMAIL REPORT'));
+      await tester.tap(find.text('Email report'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('East block').last);
       await tester.tap(find.text('Rabi 2026-27'));
-      await tester.tap(find.text('SEND REPORT'));
+      await tester.tap(find.text('Send report'));
       await tester.pumpAndSettle();
 
       expect(finance.emailed, (parcelId: 'p1', season: 'Rabi 2026-27', format: 'csv'));
@@ -267,10 +267,10 @@ void main() {
       final finance = _FakeFinance();
       await _pump(tester, finance, const FinanceTab());
 
-      await tester.tap(find.text('EMAIL REPORT'));
+      await tester.tap(find.text('Email report'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('PDF'));
-      await tester.tap(find.text('SEND REPORT'));
+      await tester.tap(find.text('Send report'));
       await tester.pumpAndSettle();
 
       expect(finance.emailed, (parcelId: null, season: null, format: 'pdf'));
@@ -282,9 +282,9 @@ void main() {
             statusCode: 422);
       await _pump(tester, finance, const FinanceTab());
 
-      await tester.tap(find.text('EMAIL REPORT'));
+      await tester.tap(find.text('Email report'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('SEND REPORT'));
+      await tester.tap(find.text('Send report'));
       await tester.pumpAndSettle();
       expect(find.text('Verify your email address before reports can be sent to it'), findsOneWidget);
     });

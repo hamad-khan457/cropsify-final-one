@@ -13,6 +13,9 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/form_fields.dart';
+// The salary sheet (opened from a hired manager's page) uses the new look.
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/transfer_tile.dart';
 import '../widgets/user_avatar.dart';
 import 'manager_performance_screen.dart';
@@ -1125,37 +1128,62 @@ class _SalarySheetState extends State<SalarySheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Propose a new salary', style: AppText.serif(size: 24)),
-            const SizedBox(height: 6),
-            FieldHelp('${widget.firstName} gets the offer and accepts or declines it. It applies from the day '
+          padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(2)),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const MIconBadge(Icons.payments_outlined, size: 40),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Propose a new salary', style: MText.pageTitle())),
+            ]),
+            const SizedBox(height: 8),
+            Text(
+                '${widget.firstName} gets the offer and accepts or declines it. It applies from the day '
                 'they accept; until then, and for days already worked, the current salary stands.'
                 '${s?.monthlyPkr != null ? ' The admin scale pays ${money(s!.monthlyPkr!.round())} a month for '
-                    '${s.areaAcres?.toStringAsFixed(1) ?? 'this'} acres.' : ''}'),
+                    '${s.areaAcres?.toStringAsFixed(1) ?? 'this'} acres.' : ''}',
+                style: MText.secondary()),
             if (widget.pay.salary != null) ...[
-              const SizedBox(height: 12),
-              Text('Now: ${money(widget.pay.salary!.monthlyPkr.round())} a month',
-                  style: AppText.sans(size: 12, color: AppColors.body, weight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: MPill('Now: ${money(widget.pay.salary!.monthlyPkr.round())} a month',
+                    tone: MTone.leaf, icon: Icons.payments_outlined),
+              ),
             ],
-            const SizedBox(height: 20),
-            const FieldLabel('New salary per month'),
-            const SizedBox(height: 8),
-            PkrField(controller: _amount),
-            const SizedBox(height: 18),
-            FieldLabel('Reason (${widget.firstName} sees it)'),
-            TextField(controller: _reason, decoration: const InputDecoration(hintText: 'e.g. Also runs the tubewell')),
-            if (_error != null) ...[const SizedBox(height: 14), ErrorNotice(_error!)],
-            const SizedBox(height: 18),
-            PrimaryButton(
-                label: 'Send to ${widget.firstName}', height: 54, loading: _saving, onTap: _saving ? null : _save),
+            mGap,
+            MCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                const MFieldLabel('New salary per month', required: true),
+                PkrField(controller: _amount),
+                const SizedBox(height: 14),
+                MTextField(
+                  controller: _reason,
+                  label: 'Reason (${widget.firstName} sees it)',
+                  hint: 'e.g. Also runs the tubewell',
+                ),
+              ]),
+            ),
+            if (_error != null) ...[const SizedBox(height: 12), MBanner(_error!, kind: MBannerKind.error)],
+            mGap,
+            MPrimaryButton(
+                label: 'Send to ${widget.firstName}',
+                icon: Icons.send_rounded,
+                loading: _saving,
+                onTap: _saving ? null : _save),
             if (s?.monthlyPkr != null && !onScale) ...[
               const SizedBox(height: 8),
-              OutlineActionButton(
+              MSecondaryButton(
                 label: 'Offer the admin scale (${money(s!.monthlyPkr!.round())})',
-                height: 48,
-                color: AppColors.forest,
-                borderColor: const Color(0xFFCFC7B6),
+                icon: Icons.straighten_rounded,
+                color: MColors.forest,
                 onTap: _saving ? null : () => _save(followScale: true),
               ),
             ],

@@ -105,7 +105,7 @@ void main() {
         (w) => w is TextField && w.controller?.text == '8.9'), '7.4');
     await tester.enterText(find.byWidgetPredicate(
         (w) => w is TextField && w.controller?.text == '120-60-60'), '');
-    await tester.tap(find.text('SAVE CHANGES'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
     expect(parcels.sent!['soilType'], 'sandy');
@@ -134,7 +134,7 @@ void main() {
 
     await tester.enterText(find.byWidgetPredicate(
         (w) => w is TextField && w.controller?.text == '8.9'), '15');
-    await tester.tap(find.text('SAVE CHANGES'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
 
     expect(find.text('pH must be between 0 and 14'), findsOneWidget);

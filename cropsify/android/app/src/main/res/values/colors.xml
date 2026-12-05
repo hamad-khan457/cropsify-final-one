@@ -2,4 +2,6 @@
 <resources>
     <!-- Tint of the push-notification icon: AppColors.forest. -->
     <color name="notification_tint">#16281E</color>
+    <!-- The launch screen, the same light green as the top of the app's splash. -->
+    <color name="launch_green">#E3F0E6</color>
 </resources>

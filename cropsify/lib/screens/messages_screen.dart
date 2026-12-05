@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
+import '../widgets/worker_ui.dart' show wSkeletons;
 import 'thread_screen.dart';
 
 /// Conversations, newest first, and "New message" to start one.
@@ -13,7 +16,11 @@ import 'thread_screen.dart';
 /// landowner ↔ manager ↔ worker — and the server is the one that decides
 /// (`/messages/contacts`); this screen only offers what it is given.
 class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key});
+  /// Shown as a bottom-bar tab (the worker's Messages): no back button, the
+  /// shell's header is above it, and [tabTitle] heads the list.
+  final bool asTab;
+  final String? tabTitle;
+  const MessagesScreen({super.key, this.asTab = false, this.tabTitle});
 
   @override
   State<MessagesScreen> createState() => _MessagesScreenState();
@@ -37,7 +44,8 @@ class _MessagesScreenState extends State<MessagesScreen> {
   Future<void> _newMessage() async {
     final contact = await showModalBottomSheet<ChatContact>(
       context: context,
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.card,
+      showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => const _ContactPicker(),
     );
@@ -55,125 +63,135 @@ class _MessagesScreenState extends State<MessagesScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final l = AppLocalizations.of(context);
     final threads = app.threads;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      floatingActionButton: app.isAuthenticated
-          ? FloatingActionButton.extended(
-              onPressed: _newMessage,
-              backgroundColor: AppColors.forest,
-              foregroundColor: AppColors.cream,
-              icon: const Icon(Icons.edit_outlined, size: 18),
-              label: Text('NEW MESSAGE', style: AppText.kicker(color: AppColors.cream, size: 10, letterSpacing: .16)),
-            )
-          : null,
-      body: SafeArea(
-        child: Column(
+    final actions = <Widget>[
+        if (app.isAuthenticated)
+          MIconButton(
+            icon: Icons.add,
+            tooltip: l.msgNew,
+            tone: const MTone(MColors.forest, Colors.white),
+            onTap: _newMessage,
+          ),
+    ];
+    final children = <Widget>[
+        // Still loading: placeholder rows, not an empty inbox.
+        if (threads.isEmpty && app.myThreads == null && app.isAuthenticated)
+          Column(children: wSkeletons(3))
+        else if (threads.isEmpty)
+          MEmptyState(
+            icon: Icons.forum_outlined,
+            tone: MTone.slate,
+            message: app.myThreads == null && app.isAuthenticated
+                ? l.msgLoading
+                : '${l.msgNoConversations} ${_emptyHint(l, app.role)}',
+            actions: [
+              if (app.isAuthenticated)
+                MPrimaryButton(label: l.msgNew, icon: Icons.add, compact: true, onTap: _newMessage),
+            ],
+          )
+        else
+          MCard(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+            child: Column(
+              children: [
+                for (var i = 0; i < threads.length; i++)
+                  Container(
+                    decoration: i == 0
+                        ? null
+                        : const BoxDecoration(border: Border(top: BorderSide(color: MColors.skeleton))),
+                    child: _row(threads[i]),
+                  ),
+              ],
+            ),
+          ),
+    ];
+    // As the worker's Messages tab: a heading in place of the back bar.
+    if (widget.asTab) {
+      return RefreshIndicator(
+        onRefresh: _refresh,
+        color: MColors.forest,
+        child: ListView(
+          padding: mTabPadding(context),
+          physics: const AlwaysScrollableScrollPhysics(),
           children: [
-            // The list header runs a size larger than other sub-screens and
-            // carries the conversation tally on the right.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 16),
-              child: Row(
-                children: [
-                  BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                  const SizedBox(width: 14),
-                  Expanded(child: Text('Messages', style: AppText.serif(size: 24))),
-                  Kicker('${threads.length}', size: 9, track: .16),
-                ],
-              ),
+            MScreenHeading(
+              title: widget.tabTitle ?? l.msgTitle,
+              trailing: actions.isEmpty ? null : actions.first,
             ),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.brass,
-                onRefresh: _refresh,
-                child: threads.isEmpty
-                    ? ListView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(30, 60, 30, 30),
-                        children: [
-                          const Icon(Icons.forum_outlined, size: 30, color: AppColors.faint),
-                          const SizedBox(height: 12),
-                          Text(app.myThreads == null && app.isAuthenticated ? 'Loading…' : 'No conversations yet',
-                              textAlign: TextAlign.center, style: AppText.serif(size: 20)),
-                          const SizedBox(height: 6),
-                          Text(_emptyHint(app.role),
-                              textAlign: TextAlign.center,
-                              style: AppText.sans(
-                                  size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
-                        ],
-                      )
-                    : ListView.builder(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(22, 0, 22, 96),
-                        itemCount: threads.length,
-                        itemBuilder: (context, i) => _row(threads[i]),
-                      ),
-              ),
-            ),
+            for (final c in children) ...[mGap, c],
           ],
         ),
-      ),
-    );
+      );
+    }
+    return MPage(title: l.msgTitle, onRefresh: _refresh, actions: actions, children: children);
   }
 
-  static String _emptyHint(String role) => switch (role) {
-        'manager' => 'Tap New message to write to a landowner you work for, or to a worker on your parcels.',
-        'worker' => 'Tap New message to write to the manager of your parcel.',
-        _ => 'Tap New message to write to a manager you have assigned to one of your parcels.',
+  static String _emptyHint(AppLocalizations l, String role) => switch (role) {
+        'manager' => l.msgHintManager,
+        'worker' => l.msgHintWorker,
+        _ => l.msgHintLandowner,
       };
 
   Widget _row(ThreadInfo t) {
-    final role = _roleLabel(t.role);
+    final role = _roleLabel(context, t.role);
+    final unread = t.unread > 0;
+    final voice = t.preview.startsWith('Voice message');
     return InkWell(
       onTap: () async {
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ThreadScreen(thread: t)));
         if (mounted) _refresh();
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            _Avatar(initials: t.initials),
-            const SizedBox(width: 14),
+            MAvatar(t.initials, size: 48, tone: _roleTone(t.role)),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.name, style: AppText.serif(size: 19, height: 1.1)),
-                  const SizedBox(height: 3),
-                  Kicker(role.isEmpty ? t.sub : '$role · ${t.sub}', size: 9, track: .12),
-                  const SizedBox(height: 6),
+                  Row(children: [
+                    Flexible(
+                      child: Text(t.name,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.body(weight: FontWeight.w600)),
+                    ),
+                    if (role.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      MPill(role, tone: const MTone(Color(0xFFF1F5F0), MColors.body)),
+                    ],
+                  ]),
                   Row(
                     children: [
-                      if (t.preview.startsWith('Voice message')) ...[
-                        const Icon(Icons.mic_none, size: 13, color: AppColors.muted),
+                      if (voice) ...[
+                        Icon(Icons.mic_none, size: 14, color: unread ? MColors.ink : MColors.muted),
                         const SizedBox(width: 4),
                       ],
                       Expanded(
                         child: Text(
-                          t.preview.isEmpty ? 'No messages yet' : t.preview,
+                          t.preview.isEmpty ? AppLocalizations.of(context).msgNoMessagesYet : t.preview,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppText.sans(
-                              size: 12,
-                              color: t.unread > 0 ? AppColors.ink : AppColors.muted,
-                              weight: t.unread > 0 ? FontWeight.w600 : FontWeight.w400),
+                          style: MText.secondary(
+                              color: unread ? MColors.ink : MColors.muted,
+                              weight: unread ? FontWeight.w500 : FontWeight.w400),
                         ),
                       ),
                     ],
                   ),
+                  if (t.sub.isNotEmpty)
+                    Text(t.sub, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
                 ],
               ),
             ),
-            const SizedBox(width: 14),
-            if (t.unread > 0)
+            const SizedBox(width: 10),
+            if (unread)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(color: AppColors.clay, borderRadius: BorderRadius.circular(10)),
-                child: Text('${t.unread}',
-                    style: AppText.sans(size: 10.5, color: AppColors.cream, weight: FontWeight.w700)),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(color: MColors.barGood, borderRadius: MShape.r(10)),
+                child: Text('${t.unread}', style: MText.pill(color: Colors.white, weight: FontWeight.w600)),
               ),
           ],
         ),
@@ -182,25 +200,18 @@ class _MessagesScreenState extends State<MessagesScreen> {
   }
 }
 
-String _roleLabel(String role) => switch (role) {
-      'landowner' => 'Landowner',
-      'manager' => 'Manager',
-      'worker' => 'Worker',
+String _roleLabel(BuildContext context, String role) => switch (role) {
+      'landowner' => AppLocalizations.of(context).msgRoleLandowner,
+      'manager' => AppLocalizations.of(context).msgRoleManager,
+      'worker' => AppLocalizations.of(context).msgRoleWorker,
       _ => '',
     };
 
-class _Avatar extends StatelessWidget {
-  final String initials;
-  const _Avatar({required this.initials});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 46,
-        height: 46,
-        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-        child: Center(child: Text(initials, style: AppText.serif(size: 14))),
-      );
-}
+MTone _roleTone(String role) => switch (role) {
+      'landowner' => MTone.brass,
+      'manager' => MTone.slate,
+      _ => MTone.leaf,
+    };
 
 /// Everyone the user may write to, grouped by role, each with the parcel that
 /// connects them. Pops with the chosen [ChatContact].
@@ -247,69 +258,52 @@ class _ContactPickerState extends State<_ContactPicker> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 20, 22, 6),
-              child: Text('New message', style: AppText.serif(size: 24)),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
+              child: Text(AppLocalizations.of(context).msgPickPerson, style: MText.cardTitle()),
             ),
             if (_error != null)
-              Padding(
-                padding: const EdgeInsets.all(22),
-                child: Text(_error!, style: AppText.sans(size: 12.5, color: AppColors.clay)),
-              )
+              Padding(padding: const EdgeInsets.all(18), child: MBanner(_error!, kind: MBannerKind.error))
             else if (contacts == null)
               const Padding(
                 padding: EdgeInsets.all(30),
                 child: Center(
-                  child: SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
+                  child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
                 ),
               )
             else if (contacts.isEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(22, 10, 22, 30),
-                child: Text(
-                  'There is nobody to message yet. Conversations open once a manager is '
-                  'assigned to a parcel, or a worker with a Cropsify account is registered on it.',
-                  style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6),
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+                child: MEmptyState(
+                  icon: Icons.forum_outlined,
+                  tone: MTone.slate,
+                  message: AppLocalizations.of(context).msgNobodyYet,
                 ),
               )
             else
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
-                  padding: const EdgeInsets.fromLTRB(22, 6, 22, 24),
+                  padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
                   children: [
                     for (final role in order)
                       if (groups[role] != null) ...[
                         Padding(
-                          padding: const EdgeInsets.only(top: 14, bottom: 6),
-                          child: Kicker('${_roleLabel(role)}s', size: 9, track: .2),
+                          padding: const EdgeInsets.only(top: 12, bottom: 6),
+                          child: Text(
+                              // English plurals with an s; Urdu has no such suffix.
+                              '${_roleLabel(context, role)}${AppLocalizations.of(context).isUrdu ? '' : 's'}${groups[role]!.length > 1 ? ' · ${groups[role]!.length}' : ''}',
+                              style: MText.pill(color: MColors.muted, weight: FontWeight.w600)),
                         ),
-                        for (final c in groups[role]!)
-                          InkWell(
+                        for (final c in groups[role]!) ...[
+                          MListRow(
+                            leading: MAvatar(c.initials, size: 40, tone: _roleTone(role)),
+                            title: c.name,
+                            subtitle: c.parcelName,
+                            trailing: const Icon(Icons.chevron_right, color: MColors.muted),
                             onTap: () => Navigator.of(context).pop(c),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Row(
-                                children: [
-                                  _Avatar(initials: c.initials),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(c.name, style: AppText.serif(size: 18, height: 1.1)),
-                                        const SizedBox(height: 3),
-                                        Kicker(c.parcelName, size: 9, track: .12),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(Icons.chevron_right, size: 18, color: AppColors.faint),
-                                ],
-                              ),
-                            ),
                           ),
+                          const SizedBox(height: 8),
+                        ],
                       ],
                   ],
                 ),

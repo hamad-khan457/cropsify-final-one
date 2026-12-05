@@ -1168,4 +1168,135 @@ class AppLocalizationsUr extends AppLocalizations {
   String chatPhotoOtherCrop(String crop) {
     return 'بغیر فصل چنے ماڈل نے اسے $crop کی بیماری سمجھا۔ فصل دوبارہ دیکھیں۔';
   }
+
+  @override
+  String get priorityHigh => 'زیادہ ضروری';
+
+  @override
+  String get priorityMedium => 'درمیانہ';
+
+  @override
+  String get priorityLow => 'کم ضروری';
+
+  @override
+  String get msgTitle => 'پیغامات';
+
+  @override
+  String get msgNew => 'نیا پیغام';
+
+  @override
+  String get msgLoading => 'لوڈ ہو رہا ہے…';
+
+  @override
+  String get msgNoConversations => 'ابھی کوئی بات چیت نہیں۔';
+
+  @override
+  String get msgHintManager => 'جس زمیندار کے لیے آپ کام کرتے ہیں یا اپنے کھیتوں کے کسی مزدور کو لکھیں۔';
+
+  @override
+  String get msgHintWorker => 'اپنے کھیت کے منیجر کو لکھیں۔';
+
+  @override
+  String get msgHintLandowner => 'اپنے کسی کھیت پر لگائے گئے منیجر کو لکھیں۔';
+
+  @override
+  String get msgNoMessagesYet => 'ابھی کوئی پیغام نہیں';
+
+  @override
+  String get msgRoleLandowner => 'زمیندار';
+
+  @override
+  String get msgRoleManager => 'منیجر';
+
+  @override
+  String get msgRoleWorker => 'مزدور';
+
+  @override
+  String get msgPickPerson => 'نیا پیغام · کسی کو چنیں';
+
+  @override
+  String get msgNobodyYet => 'ابھی کسی کو پیغام نہیں بھیجا جا سکتا۔ جب کھیت پر منیجر لگے یا کوئی مزدور رجسٹر ہو تو بات چیت شروع ہو گی۔';
+
+  @override
+  String get chatAllowMic => 'آواز کا پیغام بھیجنے کے لیے مائیکروفون کی اجازت دیں';
+
+  @override
+  String get chatCouldNotRecord => 'ریکارڈنگ شروع نہیں ہو سکی';
+
+  @override
+  String get chatTooShort => 'تھوڑی دیر اور دبائیں — یہ بھیجنے کے لیے بہت چھوٹا تھا';
+
+  @override
+  String get chatEmpty => 'ابھی کوئی پیغام نہیں۔ سلام لکھیں — یا آواز کا پیغام بھیجیں۔';
+
+  @override
+  String get chatWriteHint => 'پیغام لکھیں…';
+
+  @override
+  String get chatSend => 'بھیجیں';
+
+  @override
+  String get chatRecordVoice => 'آواز کا پیغام ریکارڈ کریں';
+
+  @override
+  String get chatDiscard => 'مٹا دیں';
+
+  @override
+  String get chatRecording => 'ریکارڈنگ';
+
+  @override
+  String get chatBack => 'واپس';
+
+  @override
+  String get chatVoiceFailed => 'یہ آواز کا پیغام نہیں چل سکا';
+
+  @override
+  String get chatSending => 'بھیجا جا رہا ہے…';
+
+  @override
+  String get notifTitle => 'اطلاعات';
+
+  @override
+  String get notifNothingLeft => 'پڑھنے کو کچھ باقی نہیں';
+
+  @override
+  String get notifReadAll => 'سب پڑھ لیے';
+
+  @override
+  String get notifEmpty => 'ابھی کچھ نہیں۔ کام، خرچ، موسم اور فصل کی اطلاعات یہاں — اور فون پر — آئیں گی۔';
+
+  @override
+  String get notifNew => 'نئی';
+
+  @override
+  String get notifEarlier => 'پہلے کی';
+
+  @override
+  String notifMarkedRead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count اطلاعات پڑھ لی گئیں',
+      one: '1 اطلاع پڑھ لی گئی',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attendanceDayPresent => 'حاضر';
+
+  @override
+  String get attendanceDayLate => 'دیر سے';
+
+  @override
+  String get attendanceDayLeave => 'چھٹی';
+
+  @override
+  String get attendanceThisMonth => 'اس مہینے';
+
+  @override
+  String get walletReceived => 'ملے';
+
+  @override
+  String get walletDeducted => 'کٹوتی';
 }

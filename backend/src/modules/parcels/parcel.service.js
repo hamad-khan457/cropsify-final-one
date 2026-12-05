@@ -23,12 +23,28 @@ async function registerParcel(ownerId, body) {
   // Counted here, by the server, before anything is written (402 PLAN_LIMIT).
   await billing.assertWithinLimit(ownerId, 'parcels');
 
-  return repo.create({
+  const parcel = await repo.create({
     ownerId, name, location, soilType, phLevel, soilEcDsM,
     nitrogen, phosphorus, potassium, irrigation,
     coordinates: coordinates || [],
   });
+  if (Array.isArray(coordinates) && coordinates.length >= 3) startFirstSatelliteScan(parcel);
+  return parcel;
 }
+
+/**
+ * Fetch NDVI / NDMI for a newly mapped parcel (one with a boundary) straight away, after the response
+ * (a pass takes seconds to minutes), then leave it to the weekly schedule. See
+ * satellite.jobs.scanNewParcel. Not under test, for the reason the scheduler
+ * refuses to start there: a real imagery call would race the tests' own passes.
+ */
+function startFirstSatelliteScan(parcel) {
+  if (!parcel?.id || process.env.NODE_ENV === 'test') return;
+  // Required here, not at the top: the satellite job reaches back into this module's neighbours.
+  const { scanNewParcel } = require('../../jobs/satellite.jobs');
+  setImmediate(() => { scanNewParcel(parcel.id); });
+}
+
 
 /**
  * Only the fields in the repository's allow-list are applied. A new `coordinates`

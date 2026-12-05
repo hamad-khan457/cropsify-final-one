@@ -5,8 +5,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/finance_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// Profit and loss per crop cycle (M7 FE-4), and cost per acre across parcels.
 ///
@@ -47,7 +48,7 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: Colors.transparent,
       builder: (_) => _SaleSheet(cycle: c),
     );
     if (saved == true && mounted) _load();
@@ -65,118 +66,123 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
   @override
   Widget build(BuildContext context) {
     final r = _report;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SubScreenHeader(title: 'Profit & loss', subtitle: 'Per crop cycle'),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.brass,
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    if (_loading && r == null)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 40),
-                        child: Center(child: SizedBox(width: 26, height: 26,
-                            child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass))),
-                      ),
-                    if (_error != null)
-                      Text(_error!, style: AppText.sans(size: 12, color: AppColors.clay)),
-                    if (r != null && r.cycles.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        child: Text('No crop plans yet. Accept a crop recommendation to start a cycle.',
-                            style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
-                      ),
-                    if (r != null) ...[
-                      for (final c in r.cycles) _cycleCard(c),
-                      if (r.comparison.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        const SectionHeaderRow(title: 'Cost per acre by parcel', titleSize: 20),
-                        const SizedBox(height: 6),
-                        Text('Approved spending in the last 12 months, over each parcel\'s measured area.',
-                            style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                        const SizedBox(height: 8),
-                        for (final p in r.comparison) _comparisonRow(p),
-                      ],
-                    ],
-                  ],
-                ),
-              ),
+    return MPage(
+      title: 'Profit & loss',
+      onRefresh: _load,
+      children: [
+        Text('What each crop cycle earned against what it cost.', style: MText.secondary()),
+        if (_loading && r == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 30),
+            child: Center(
+              child: SizedBox(
+                  width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.2, color: MColors.forest)),
             ),
-          ],
-        ),
-      ),
+          ),
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
+        if (r != null && r.cycles.isEmpty)
+          const MEmptyState(
+            icon: Icons.eco_outlined,
+            compact: true,
+            message: 'No crop plans yet. Accept a crop recommendation to start a cycle.',
+          ),
+        if (r != null)
+          for (final c in r.cycles) _cycleCard(c),
+        if (r != null && r.comparison.isNotEmpty)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const MSectionLabel('Cost per acre by parcel', strong: true),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text("Approved spending in the last 12 months, over each parcel's measured area.",
+                  style: MText.secondary()),
+            ),
+            const SizedBox(height: 8),
+            MCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+              child: Column(children: [
+                for (var i = 0; i < r.comparison.length; i++)
+                  _comparisonRow(r.comparison[i], last: i == r.comparison.length - 1),
+              ]),
+            ),
+          ]),
+      ],
     );
   }
 
   Widget _cycleCard(CropCycle c) {
     final profit = c.profitPkr;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line),
-        borderRadius: context.corners.br,
-      ),
+    final gain = profit != null && profit >= 0;
+    return MCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(child: Text('${c.cropName} · ${c.parcelName}', style: AppText.serif(size: 18))),
-              Kicker(c.status, size: 8),
+              const MIconBadge(Icons.eco_rounded, size: 40),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${c.cropName} · ${c.parcelName}', style: MText.cardTitle()),
+                  Text('Sown ${c.sowingDate} · harvest ${c.harvestDate}', style: MText.pill(color: MColors.muted)),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              MPill(c.status, tone: MTone.slate),
             ],
           ),
-          const SizedBox(height: 4),
-          Text('Sown ${c.sowingDate} · harvest ${c.harvestDate}',
-              style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-          const SizedBox(height: 12),
-          _line('Revenue', c.revenue.amountPkr == null ? '—' : money(c.revenue.amountPkr!),
-              badge: c.revenue.isActual ? 'ACTUAL' : c.revenue.isProjected ? 'PROJECTED' : null),
-          _line('Costs', money(c.costPkr)),
-          const Divider(height: 18, color: AppColors.line),
-          _line('Profit', profit == null ? '—' : money(profit), strong: true,
-              color: profit == null ? AppColors.ink : (profit >= 0 ? AppColors.moss : AppColors.clay)),
-          if (c.profitPerAcrePkr != null)
-            Text('${money(c.profitPerAcrePkr!)} per acre',
-                style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-          const SizedBox(height: 6),
-          Text('Costs counted ${c.costFrom} to ${c.costTo}'
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: MColors.field, borderRadius: MShape.r(MShape.field)),
+            child: Column(children: [
+              _line('Revenue', c.revenue.amountPkr == null ? '—' : money(c.revenue.amountPkr!),
+                  badge: c.revenue.isActual ? 'Actual' : c.revenue.isProjected ? 'Projected' : null),
+              _line('Costs', money(c.costPkr)),
+              const Divider(height: 16, color: MColors.line),
+              _line('Profit', profit == null ? '—' : money(profit),
+                  strong: true, color: profit == null ? MColors.ink : (gain ? MColors.forest : MColors.clay)),
+              if (c.profitPerAcrePkr != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Text('${money(c.profitPerAcrePkr!)} per acre', style: MText.pill(color: MColors.muted)),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Text(
+              'Costs counted ${c.costFrom} to ${c.costTo}'
               '${c.costByCategory.isEmpty ? '' : ': ${c.costByCategory.map((x) => '${x.category} ${money(x.amountPkr)}').join(', ')}'}',
-              style: AppText.sans(size: 10.5, color: AppColors.faint, weight: FontWeight.w400, height: 1.45)),
+              style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
           for (final s in c.sales)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(left: 12),
+              decoration: BoxDecoration(color: MColors.leafWash, borderRadius: MShape.r(MShape.field)),
               child: Row(
                 children: [
+                  const Icon(Icons.sell_outlined, size: 16, color: MColors.forest),
+                  const SizedBox(width: 8),
                   Expanded(
-                    child: Text('Sold ${s.soldOn}: ${s.quantity40kg.toStringAsFixed(0)} × 40 kg at '
+                    child: Text(
+                        'Sold ${s.soldOn}: ${s.quantity40kg.toStringAsFixed(0)} × 40 kg at '
                         '${money(s.pricePkrPer40kg.round())}${s.buyer == null ? '' : ' to ${s.buyer}'}',
-                        style: AppText.sans(size: 11.5, weight: FontWeight.w400)),
+                        style: MText.secondary(color: MColors.ink)),
                   ),
                   IconButton(
                     tooltip: 'Remove this sale',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => _removeSale(s),
-                    icon: const Icon(Icons.close, size: 16, color: AppColors.faint),
+                    icon: const Icon(Icons.close_rounded, size: 18, color: MColors.clay),
                   ),
                 ],
               ),
             ),
-          const SizedBox(height: 8),
-          OutlineActionButton(
+          const SizedBox(height: 12),
+          MSecondaryButton(
             label: 'Record sale',
-            icon: Icons.sell_outlined,
-            height: 40,
-            fontSize: 9.5,
-            color: AppColors.forest,
+            icon: Icons.add_rounded,
+            color: MColors.forest,
             onTap: () => _recordSale(c),
           ),
         ],
@@ -184,31 +190,39 @@ class _ProfitLossScreenState extends State<ProfitLossScreen> {
     );
   }
 
-  Widget _line(String label, String value, {String? badge, bool strong = false, Color color = AppColors.ink}) {
+  Widget _line(String label, String value, {String? badge, bool strong = false, Color color = MColors.ink}) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Text(label, style: AppText.sans(size: 12.5, weight: strong ? FontWeight.w600 : FontWeight.w400)),
+          Text(label,
+              style: strong ? MText.body(weight: FontWeight.w700) : MText.secondary(color: MColors.body)),
           if (badge != null) ...[
             const SizedBox(width: 8),
-            Kicker(badge, size: 7.5, color: badge == 'ACTUAL' ? AppColors.moss : AppColors.amber),
+            MPill(badge, tone: badge == 'Actual' ? MTone.leaf : MTone.amber),
           ],
           const Spacer(),
-          Text(value, style: strong ? AppText.serif(size: 18, color: color) : AppText.sans(size: 13, color: color)),
+          Text(value,
+              style: strong
+                  ? MText.figure(size: 18, color: color)
+                  : MText.body(color: color, weight: FontWeight.w600).copyWith(fontSize: 14)),
         ],
       ),
     );
   }
 
-  Widget _comparisonRow(ParcelCostPerAcre p) => Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+  Widget _comparisonRow(ParcelCostPerAcre p, {required bool last}) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          border: last ? null : const Border(bottom: BorderSide(color: MColors.skeleton)),
+        ),
         child: Row(
           children: [
-            Expanded(child: Text(p.parcelName, style: AppText.sans(size: 12.5, weight: FontWeight.w500))),
+            const MIconBadge(Icons.layers_rounded, size: 34),
+            const SizedBox(width: 12),
+            Expanded(child: Text(p.parcelName, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14))),
             Text(p.costPerAcrePkr == null ? 'no area' : '${money(p.costPerAcrePkr!)} / acre',
-                style: AppText.sans(size: 12, color: AppColors.moss)),
+                style: MText.secondary(color: MColors.forest, weight: FontWeight.w600)),
           ],
         ),
       );
@@ -264,59 +278,96 @@ class _SaleSheetState extends State<_SaleSheet> {
     }
   }
 
-  Widget _input(TextEditingController c, String hint, {bool number = true}) => Padding(
-        padding: const EdgeInsets.only(bottom: 10),
-        child: TextField(
-          controller: c,
-          keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(labelText: hint, border: const OutlineInputBorder()),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     final q = double.tryParse(_quantity.text.trim());
     final p = double.tryParse(_price.text.trim());
     return Padding(
-      padding: EdgeInsets.fromLTRB(22, 20, 22, 22 + MediaQuery.of(context).viewInsets.bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Record a sale', style: AppText.serif(size: 22)),
-          const SizedBox(height: 4),
-          Text('${widget.cycle.cropName} from ${widget.cycle.parcelName}',
-              style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-          const SizedBox(height: 16),
-          _input(_quantity, 'Quantity (40 kg units)'),
-          _input(_price, 'Price per 40 kg (PKR)'),
-          _input(_buyer, 'Buyer (optional)', number: false),
-          Row(
-            children: [
-              Text('Sold on $_date', style: AppText.sans(size: 13)),
-              const Spacer(),
-              TextButton(
-                onPressed: () async {
-                  final d = await showDatePicker(context: context, initialDate: _soldOn,
-                      firstDate: DateTime(2020), lastDate: DateTime.now());
-                  if (d != null) setState(() => _soldOn = d);
-                },
-                child: const Text('Change'),
-              ),
-            ],
-          ),
-          if (q != null && p != null && q > 0 && p > 0)
-            Text('About ${money((q * p).round())}',
-                style: AppText.sans(size: 12, color: AppColors.moss, weight: FontWeight.w500)),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!, style: AppText.sans(size: 11.5, color: AppColors.clay)),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: MColors.page,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card)),
+        ),
+        padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 20),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(2)),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(children: [
+                  const MIconBadge(Icons.sell_rounded, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Record a sale', style: MText.pageTitle()),
+                      Text('${widget.cycle.cropName} from ${widget.cycle.parcelName}', style: MText.secondary()),
+                    ]),
+                  ),
+                ]),
+                mGap,
+                MCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    MTextField(
+                      controller: _quantity,
+                      label: 'Quantity (40 kg units)',
+                      hint: '120',
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 14),
+                    MTextField(
+                      controller: _price,
+                      label: 'Price per 40 kg (PKR)',
+                      hint: '3900',
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    const SizedBox(height: 14),
+                    MTextField(controller: _buyer, label: 'Buyer (optional)', hint: 'Mandi trader'),
+                    const SizedBox(height: 14),
+                    const MFieldLabel('Sold on'),
+                    MSecondaryButton(
+                      label: _date,
+                      icon: Icons.event_outlined,
+                      color: MColors.forest,
+                      onTap: () async {
+                        final d = await showDatePicker(
+                            context: context, initialDate: _soldOn, firstDate: DateTime(2020), lastDate: DateTime.now());
+                        if (d != null) setState(() => _soldOn = d);
+                      },
+                    ),
+                  ]),
+                ),
+                if (q != null && p != null && q > 0 && p > 0) ...[
+                  const SizedBox(height: 10),
+                  MBanner('About ${money((q * p).round())}', kind: MBannerKind.success, icon: Icons.payments_outlined),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: 10),
+                  MBanner(_error!, kind: MBannerKind.error),
+                ],
+                mGap,
+                MPrimaryButton(
+                  label: 'Save sale',
+                  icon: Icons.check_rounded,
+                  loading: _saving,
+                  onTap: _saving ? null : _save,
+                ),
+              ],
             ),
-          const SizedBox(height: 14),
-          PrimaryButton(label: _saving ? 'Saving…' : 'Save sale', height: 50, onTap: _saving ? null : _save),
-        ],
+          ),
+        ),
       ),
     );
   }

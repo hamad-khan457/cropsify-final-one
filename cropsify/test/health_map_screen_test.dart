@@ -55,59 +55,43 @@ void main() {
   // No network in a widget test: draw the measured pixels without the photo.
   setUpAll(() => SatelliteFieldMap.loadImagery = false);
 
-  testWidgets('reads as an article: headline, what changed, what to do, short zone card', (tester) async {
+  testWidgets('draws the measured field, the zone with its task, and the limitations', (tester) async {
     await _pump(tester, _FakeSatellite(payload: healthJson()));
 
-    expect(find.textContaining('SENTINEL-2 · 2026-10-06'), findsOneWidget);
-    // Only one clear pass in the history, so there is nothing to compare yet.
-    expect(find.text('A first clear look at this field, with one patch to check.'), findsOneWidget);
-    expect(find.textContaining('Average greenness (NDVI) was 0.07'), findsOneWidget);
-
-    await tester.scrollUntilVisible(find.text('No earlier clear pass to compare with yet.'), 200);
-    await tester.scrollUntilVisible(find.text('Check that irrigation reaches zone 1.'), 200);
-    await tester.scrollUntilVisible(find.text('Latest pass'), 200);
+    expect(find.textContaining('pass of 2026-10-06'), findsOneWidget);
+    expect(find.text('0.07'), findsWidgets); // mean NDVI stat (and the history row)
 
     await tester.scrollUntilVisible(find.text('Zone 1'), 200);
-    expect(find.text('CRITICAL'), findsOneWidget);
-    expect(find.text('Greenness down 83% since 29 Sep'), findsOneWidget);
-    expect(find.text('Likely water stress'), findsOneWidget);
-    expect(find.text('INVESTIGATION TASK · PENDING · BILAL'), findsOneWidget);
-    expect(find.text('OPEN IN MAPS'), findsNothing);
-    // The measurement detail is one tap away, not on the card.
-    expect(find.textContaining('Confirmed: NDVI'), findsNothing);
-    await tester.tap(find.text('DETAILS'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Confirmed: NDVI'), findsOneWidget);
-
-    // The limitations are folded away at the end.
-    await tester.scrollUntilVisible(find.text('About this map'), 200);
-    expect(find.textContaining('half an acre'), findsNothing);
-    await tester.tap(find.text('About this map'));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.textContaining('half an acre'), 200);
     expect(find.textContaining('half an acre'), findsOneWidget);
+    expect(find.text('Critical'), findsOneWidget);
+    expect(find.text('Investigation task · pending · Bilal'), findsOneWidget);
+    expect(find.text('Likely water stress'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.textContaining('cloud — field not visible'), 200);
+    expect(find.textContaining('88% cloud'), findsOneWidget);
   });
 
   testWidgets('the map is drawn over the photo layer and opens full screen on tap', (tester) async {
     await _pump(tester, _FakeSatellite(payload: healthJson()));
     expect(find.byType(SatelliteFieldMap), findsOneWidget);
-    expect(find.text('FULL SCREEN'), findsOneWidget);
+    expect(find.text('Full screen'), findsOneWidget);
 
-    await tester.tap(find.byType(SatelliteFieldMap));
+    await tester.tap(find.byType(SatelliteFieldMap).first);
     await tester.pumpAndSettle();
     expect(find.byType(SatelliteFullscreenScreen), findsOneWidget);
-    expect(find.textContaining('SENTINEL-2 · 2026-10-06'), findsWidgets);
+    expect(find.textContaining('Sentinel-2 · 2026-10-06'), findsWidgets);
     expect(find.textContaining('different date'), findsOneWidget);
 
-    await tester.tap(find.text('MOISTURE · NDMI'));
+    await tester.tap(find.text('Moisture · NDMI'));
     await tester.pumpAndSettle();
-    expect(find.text('MOIST'), findsOneWidget);
+    expect(find.text('Moist'), findsOneWidget);
   });
 
   testWidgets('switching to moisture keeps the map and changes the legend', (tester) async {
     await _pump(tester, _FakeSatellite(payload: healthJson()));
-    await tester.tap(find.text('MOISTURE · NDMI'));
+    await tester.tap(find.text('Moisture (NDMI)'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.textContaining('water-stress signature'), 100);
     expect(find.textContaining('water-stress signature'), findsOneWidget);
   });
 
@@ -118,16 +102,16 @@ void main() {
       'thresholds': {'stressed_below': 0.4, 'healthy_from': 0.6},
       'limitations': ['Satellite monitoring starts on the next scheduled run — no data yet.'],
     }));
-    expect(find.text('NO SATELLITE MAP YET'), findsOneWidget);
+    expect(find.textContaining('No satellite map yet'), findsOneWidget);
     expect(find.textContaining('next scheduled run'), findsOneWidget);
-    expect(find.text('VEGETATION · NDVI'), findsNothing);
+    expect(find.text('Vegetation (NDVI)'), findsNothing);
     expect(find.text('Zone 1'), findsNothing);
   });
 
   testWidgets('an API failure is shown, not replaced by sample data', (tester) async {
     await _pump(tester, _FakeSatellite(failure: const AppException('Parcel not found', statusCode: 404)));
-    expect(find.text('COULD NOT LOAD SATELLITE DATA'), findsOneWidget);
-    expect(find.text('Parcel not found'), findsOneWidget);
+    expect(find.textContaining('Could not load the satellite data'), findsOneWidget);
+    expect(find.textContaining('Parcel not found'), findsOneWidget);
     expect(find.text('Zone 1'), findsNothing);
   });
 
@@ -145,13 +129,13 @@ void main() {
       child: MaterialApp(theme: buildAppTheme(), home: const HealthMapScreen()),
     ));
     await tester.pumpAndSettle();
-    expect(find.textContaining('ALIPUR01 · SENTINEL-2 · 2026-10-06'), findsOneWidget);
+    expect(find.textContaining('Alipur01 · pass of 2026-10-06'), findsOneWidget);
     expect(find.byType(SatelliteFieldMap), findsOneWidget);
   });
 
   testWidgets('signed out with no parcel, it says so instead of inventing a field', (tester) async {
     await _pump(tester, _FakeSatellite(payload: healthJson()), parcelId: null);
-    expect(find.text('NO PARCEL TO SHOW'), findsOneWidget);
-    expect(find.text('VEGETATION · NDVI'), findsNothing);
+    expect(find.textContaining('No parcel to show'), findsOneWidget);
+    expect(find.text('Vegetation (NDVI)'), findsNothing);
   });
 }

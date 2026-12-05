@@ -1177,4 +1177,135 @@ class AppLocalizationsEn extends AppLocalizations {
   String chatPhotoOtherCrop(String crop) {
     return 'Left to itself the model read this as a $crop disease. Check the crop.';
   }
+
+  @override
+  String get priorityHigh => 'High';
+
+  @override
+  String get priorityMedium => 'Medium';
+
+  @override
+  String get priorityLow => 'Low';
+
+  @override
+  String get msgTitle => 'Messages';
+
+  @override
+  String get msgNew => 'New message';
+
+  @override
+  String get msgLoading => 'Loading…';
+
+  @override
+  String get msgNoConversations => 'No conversations yet.';
+
+  @override
+  String get msgHintManager => 'Write to a landowner you work for, or to a worker on your parcels.';
+
+  @override
+  String get msgHintWorker => 'Write to the manager of your parcel.';
+
+  @override
+  String get msgHintLandowner => 'Write to a manager you have assigned to one of your parcels.';
+
+  @override
+  String get msgNoMessagesYet => 'No messages yet';
+
+  @override
+  String get msgRoleLandowner => 'Landowner';
+
+  @override
+  String get msgRoleManager => 'Manager';
+
+  @override
+  String get msgRoleWorker => 'Worker';
+
+  @override
+  String get msgPickPerson => 'New message · pick a person';
+
+  @override
+  String get msgNobodyYet => 'There is nobody to message yet. Conversations open once a manager is assigned to a parcel, or a worker with a Cropsify account is registered on it.';
+
+  @override
+  String get chatAllowMic => 'Allow the microphone to send voice messages';
+
+  @override
+  String get chatCouldNotRecord => 'Could not start recording';
+
+  @override
+  String get chatTooShort => 'Hold on a little longer — that was too short to send';
+
+  @override
+  String get chatEmpty => 'No messages yet. Say hello — or hold a quick voice note.';
+
+  @override
+  String get chatWriteHint => 'Write a message…';
+
+  @override
+  String get chatSend => 'Send';
+
+  @override
+  String get chatRecordVoice => 'Record a voice message';
+
+  @override
+  String get chatDiscard => 'Discard';
+
+  @override
+  String get chatRecording => 'Recording';
+
+  @override
+  String get chatBack => 'Back';
+
+  @override
+  String get chatVoiceFailed => 'This voice message could not be played';
+
+  @override
+  String get chatSending => 'Sending…';
+
+  @override
+  String get notifTitle => 'Notifications';
+
+  @override
+  String get notifNothingLeft => 'Nothing left to read';
+
+  @override
+  String get notifReadAll => 'Read all';
+
+  @override
+  String get notifEmpty => 'Nothing yet. Tasks, expenses, weather and crop alerts will appear here — and on your phone as they happen.';
+
+  @override
+  String get notifNew => 'New';
+
+  @override
+  String get notifEarlier => 'Earlier';
+
+  @override
+  String notifMarkedRead(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Marked $count notifications as read',
+      one: 'Marked 1 notification as read',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get attendanceDayPresent => 'Present';
+
+  @override
+  String get attendanceDayLate => 'Late';
+
+  @override
+  String get attendanceDayLeave => 'Leave';
+
+  @override
+  String get attendanceThisMonth => 'This month';
+
+  @override
+  String get walletReceived => 'Received';
+
+  @override
+  String get walletDeducted => 'Deducted';
 }

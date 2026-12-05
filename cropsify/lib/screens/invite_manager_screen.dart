@@ -3,8 +3,8 @@ import 'package:provider/provider.dart';
 
 import '../data/api/app_exception.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/manager_salary_field.dart';
 import 'plan_limit_prompt.dart';
@@ -149,130 +149,147 @@ class _InviteManagerScreenState extends State<InviteManagerScreen> {
     final choices = app.parcelChoices;
     final sent = _sentTo;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SubScreenHeader(title: 'Invite manager'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
-                children: sent != null ? _sentView(sent) : _form(app, choices),
-              ),
-            ),
-            if (sent == null)
-              Container(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-                decoration: const BoxDecoration(
-                  color: AppColors.paper,
-                  border: Border(top: BorderSide(color: AppColors.line)),
-                ),
-                child: PrimaryButton(
-                  label: 'Send invitation',
-                  height: 56,
-                  loading: _sending,
-                  onTap: _sending || choices.isEmpty ? null : _send,
-                ),
-              ),
-          ],
-        ),
-      ),
+    return MPage(
+      title: 'Invite manager',
+      bottom: sent == null
+          ? MPrimaryButton(
+              label: 'Send invitation',
+              icon: Icons.send_rounded,
+              loading: _sending,
+              onTap: _sending || choices.isEmpty ? null : _send,
+            )
+          : null,
+      children: sent != null ? _sentView(sent) : _form(app, choices),
     );
   }
 
   List<Widget> _form(AppState app, List<ParcelChoice> choices) {
     final existing = parcelId == null ? null : app.budgetForParcel(parcelId!);
     return [
-      Text(
-        'We will email them an invitation with the app download and the steps to '
-        'register. When they register in Cropsify as a Manager with this email '
-        'address, the parcel you choose is assigned to them automatically.',
-        style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
+      MCard(
+        color: MColors.hero,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: MShape.r(MShape.field)),
+            child: const Icon(Icons.forward_to_inbox_rounded, color: Colors.white, size: 24),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'We email them the app download and the steps to register. When they sign up as a '
+              'Manager with this email, the parcel you pick is assigned to them automatically.',
+              style: MText.secondary(color: MColors.heroText),
+            ),
+          ),
+        ]),
       ),
-      const SizedBox(height: 22),
-
-      UnderlineField(
-        label: 'Email',
-        hint: 'name@gmail.com',
-        controller: email,
-        keyboardType: TextInputType.emailAddress,
+      MFormSection(
+        number: 1,
+        title: 'Who to invite',
+        children: [
+          MTextField(
+            label: 'Email',
+            hint: 'name@gmail.com',
+            controller: email,
+            keyboardType: TextInputType.emailAddress,
+          ),
+          MTextField(
+            label: 'Mobile number (optional)',
+            hint: '03XXXXXXXXX',
+            controller: phone,
+            keyboardType: TextInputType.phone,
+          ),
+        ],
       ),
-
-      const SizedBox(height: 22),
-      UnderlineField(
-        label: 'Mobile number (optional)',
-        hint: '03XXXXXXXXX',
-        controller: phone,
-        keyboardType: TextInputType.phone,
+      MFormSection(
+        number: 2,
+        title: 'Parcel',
+        children: [
+          if (choices.isEmpty)
+            const MBanner('You have no parcels yet. Register one first — an invitation grants access to a parcel.',
+                icon: Icons.layers_outlined)
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in choices)
+                  MChoiceChip(
+                    label: c.name,
+                    icon: Icons.layers_outlined,
+                    selected: parcelId == c.id,
+                    onTap: () => setState(() => _pick(app, c.id)),
+                  ),
+              ],
+            ),
+        ],
       ),
-
-      const SizedBox(height: 26),
-      const FieldLabel('Parcel'),
-      const SizedBox(height: 10),
-      if (choices.isEmpty)
-        Text('You have no parcels yet. Register one first — an invitation grants '
-            'access to a specific parcel.',
-            style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w400, height: 1.5))
-      else
-        ParcelChips(
-          choices: choices,
-          selectedId: parcelId,
-          onSelected: (id) => setState(() => _pick(app, id)),
-        ),
-
-      const SizedBox(height: 26),
-      const FieldLabel('Parcel budget'),
-      const SizedBox(height: 6),
-      FieldHelp(existing == null
-          ? 'This season\'s budget for the parcel. Their expenses are counted against it.'
-          : 'The parcel\'s ${existing.season} budget. Change it here if needed.'),
-      const SizedBox(height: 8),
-      PkrField(controller: _budget, hint: '150,000'),
-      const SizedBox(height: 26),
-      ManagerSalaryField(key: _salaryKey, parcelId: parcelId, controller: _salary),
-
-      if (_error != null) ...[
-        const SizedBox(height: 20),
-        ErrorNotice(_error!),
-      ],
+      MFormSection(
+        number: 3,
+        title: 'Budget and salary',
+        children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const MFieldLabel('Parcel budget'),
+            Text(
+                existing == null
+                    ? "This season's budget for the parcel. Their expenses are counted against it."
+                    : "The parcel's ${existing.season} budget. Change it here if needed.",
+                style: MText.secondary()),
+            const SizedBox(height: 8),
+            PkrField(controller: _budget, hint: '150,000'),
+          ]),
+          ManagerSalaryField(key: _salaryKey, parcelId: parcelId, controller: _salary),
+        ],
+      ),
+      if (_error != null) MBanner(_error!, kind: MBannerKind.error),
     ];
   }
 
   List<Widget> _sentView(({String email, String parcelName, double budget}) sent) {
     return [
-      const SizedBox(height: 8),
-      const Icon(Icons.mark_email_read_outlined, size: 40, color: AppColors.moss),
-      const SizedBox(height: 14),
-      const Kicker('Invitation sent', color: AppColors.moss),
-      const SizedBox(height: 10),
-      Text('Email sent to ${sent.email}', style: AppText.serif(size: 24, height: 1.2)),
-      const SizedBox(height: 12),
-      Text(
-        'When they register in Cropsify as a Manager with this email address, '
-        '${sent.parcelName} is assigned to them automatically. You will get a '
-        'notification when they join.',
-        style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
+      MCard(
+        color: MColors.hero,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            width: 56,
+            height: 56,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: MShape.r(MShape.tile)),
+            child: const Icon(Icons.mark_email_read_rounded, color: Colors.white, size: 30),
+          ),
+          const SizedBox(height: 14),
+          const MPill('Invitation sent', tone: MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.check_rounded),
+          const SizedBox(height: 8),
+          Text('Email sent to ${sent.email}', style: MText.pageTitle(color: Colors.white)),
+        ]),
       ),
-      const SizedBox(height: 10),
-      Text(
-        '${sent.parcelName}\'s budget is set to PKR ${PkrField.format(sent.budget)}. '
-        'The invitation expires in 7 days — if it does not arrive, ask them to '
-        'check their spam folder.',
-        style: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w400, height: 1.5),
+      MCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          MMeta(Icons.layers_outlined, sent.parcelName, color: MColors.forest, weight: FontWeight.w600),
+          const SizedBox(height: 8),
+          Text(
+            'When they register in Cropsify as a Manager with this email address, '
+            '${sent.parcelName} is assigned to them automatically. You will get a '
+            'notification when they join.',
+            style: MText.body(color: MColors.body).copyWith(fontSize: 14),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            "${sent.parcelName}'s budget is set to PKR ${PkrField.format(sent.budget)}. "
+            'The invitation expires in 7 days — if it does not arrive, ask them to '
+            'check their spam folder.',
+            style: MText.secondary(),
+          ),
+        ]),
       ),
-      const SizedBox(height: 26),
-      PrimaryButton(
-        label: 'Done',
-        height: 52,
-        onTap: () => Navigator.of(context).maybePop(),
-      ),
-      const SizedBox(height: 10),
-      OutlineActionButton(
+      MPrimaryButton(label: 'Done', icon: Icons.check_rounded, onTap: () => Navigator.of(context).maybePop()),
+      MSecondaryButton(
         label: 'Invite someone else',
-        height: 48,
-        color: AppColors.forest,
-        borderColor: AppColors.hair,
+        icon: Icons.person_add_alt_1_rounded,
+        color: MColors.forest,
         onTap: () => setState(() {
           _sentTo = null;
           email.clear();

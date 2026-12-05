@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme.dart';
+import '../manager_theme.dart';
 import 'maps_link.dart';
 
 /// A task's instructions, short first.
@@ -38,7 +38,7 @@ class _TaskInstructionsState extends State<TaskInstructions> {
     final lines = TaskInstructions.linesOf(widget.text);
     final long = lines.length > widget.collapsedLines || lines.any((l) => l.length > 200);
     final shown = _expanded ? lines : lines.take(widget.collapsedLines).toList();
-    final style = AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.55);
+    final style = MText.body(color: MColors.body).copyWith(fontSize: 14, height: 1.5);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -51,7 +51,7 @@ class _TaskInstructionsState extends State<TaskInstructions> {
                 final m? => TextSpan(children: [
                     TextSpan(
                         text: '${m.group(1)}: ',
-                        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
+                        style: const TextStyle(fontWeight: FontWeight.w700, color: MColors.ink)),
                     TextSpan(text: m.group(2)),
                   ]),
                 null => TextSpan(text: line),
@@ -62,13 +62,13 @@ class _TaskInstructionsState extends State<TaskInstructions> {
             ),
           ),
         if (long)
-          InkWell(
-            onTap: () => setState(() => _expanded = !_expanded),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(_expanded ? 'SHOW LESS' : 'SHOW FULL INSTRUCTIONS',
-                  style: AppText.kicker(color: AppColors.brassDeep, size: 9, letterSpacing: .16)),
-            ),
+          TextButton.icon(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+            icon: Icon(_expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                size: 20, color: MColors.forest),
+            label: Text(_expanded ? 'Show less' : 'Show full instructions',
+                style: MText.secondary(color: MColors.forest, weight: FontWeight.w600)),
           ),
       ],
     );

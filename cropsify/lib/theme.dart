@@ -192,7 +192,8 @@ ThemeData buildAppTheme({bool soft = false}) {
   return base.copyWith(
     extensions: [shape],
     textTheme: GoogleFonts.manropeTextTheme(base.textTheme),
-    dialogTheme: soft ? DialogTheme(shape: shape.border) : null,
+    // Builds on Flutter 3.24 and 3.35 alike: see the note in manager_theme.dart.
+    dialogTheme: soft ? ThemeData().dialogTheme.copyWith(shape: shape.border) : null,
     bottomSheetTheme: soft
         ? BottomSheetThemeData(
             // Sheets paint their own linen container; clip it to the curve.

@@ -139,7 +139,9 @@ async function parcelHealth(userId, parcelId, { includePixels = true, now = new 
   if (!monitoring?.has_boundary) {
     limitations.push('Draw this parcel\'s boundary to start satellite monitoring.');
   } else if (!monitoring.status) {
-    limitations.push('Satellite monitoring starts on the next scheduled run — no data yet.');
+    // A new parcel's first scan starts when it is registered (scanNewParcel);
+    // if the imagery service was down, the next scheduled run picks it up.
+    limitations.push('The first satellite scan of this parcel is under way — check back in a few minutes.');
   }
   if (latestPass && latestPass.status === 'cloudy'
       && (!usable || latestPass.acquired_on > usable.acquired_on)) {

@@ -253,7 +253,7 @@ void main() {
 
     await tester.tap(find.text('RATING'));
     await tester.pumpAndSettle();
-    expect(find.text('HIRED MANAGER'), findsOneWidget);
+    expect(find.text('Hired manager'), findsOneWidget);
     final review = find.textContaining('Kept the canal schedule');
     await tester.scrollUntilVisible(review, 200, scrollable: _list);
     expect(review, findsOneWidget);
@@ -272,13 +272,13 @@ void main() {
       final managers = _FakeManagers();
       await _pump(tester, managers, home: detail, setUp: signIn);
 
-      await tester.tap(find.text('CHANGE SALARY'));
+      await tester.tap(find.text('Change salary'));
       await tester.pumpAndSettle();
       expect(find.text('Propose a new salary'), findsOneWidget);
       expect(find.byType(ParcelManagerScreen), findsNothing);
 
       await tester.enterText(find.byType(TextField).first, '40000');
-      await tester.tap(find.text('SEND TO GHINA'));
+      await tester.tap(find.text('Send to Ghina'));
       await tester.pumpAndSettle();
       expect(managers.proposed, [40000]);
     });
@@ -286,10 +286,10 @@ void main() {
     testWidgets('Pay & remove asks to pay what is owed and remove, right there', (tester) async {
       await _pump(tester, _FakeManagers(inApp: true), home: detail, setUp: signIn);
 
-      await tester.tap(find.text('PAY & REMOVE'));
+      await tester.tap(find.text('Pay & remove'));
       await tester.pumpAndSettle();
       expect(find.text('Pay PKR 9,677 to Ghina and remove'), findsOneWidget);
-      expect(find.text('PAY & REMOVE VIA SAFEPAY'), findsOneWidget);
+      expect(find.text('Pay & remove via Safepay'), findsOneWidget);
       expect(find.byType(ParcelManagerScreen), findsNothing);
     });
   });
@@ -343,7 +343,7 @@ void main() {
     expect(find.text('Propose a new salary'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '35000');
     await tester.enterText(find.byType(TextField).last, 'Also runs the tubewell');
-    await tester.tap(find.text('SEND TO GHINA'));
+    await tester.tap(find.text('Send to Ghina'));
     await tester.pumpAndSettle();
 
     expect(managers.proposed, [35000]);

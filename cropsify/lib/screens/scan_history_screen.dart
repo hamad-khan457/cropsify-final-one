@@ -5,8 +5,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/scan_result_model.dart';
 import '../data/models/scan_treatment_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/treatment_sheets.dart';
 import 'crop_scan_screen.dart';
 
@@ -103,134 +104,111 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
     final scans = _scans;
     final recurring = _insights.where((i) => i.recurring).toList();
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: 'Disease history',
-              subtitle: widget.parcelName ?? 'Your scans',
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.brass,
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                  children: [
-                    if (_loading && scans == null)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 40),
-                        child: Center(
-                          child: SizedBox(
-                            width: 26, height: 26,
-                            child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass),
-                          ),
-                        ),
-                      ),
-                    if (_error != null) _notice(_error!, AppColors.clay, AppColors.clayWash),
-
-                    if (recurring.isNotEmpty) ...[
-                      const SectionHeaderRow(title: 'Keeps coming back', titleSize: 20),
-                      const SizedBox(height: 12),
-                      for (final i in recurring)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _notice(i.summary, AppColors.amber, AppColors.amberWash),
-                        ),
-                      const SizedBox(height: 14),
-                    ],
-
-                    if (!_prevention.isEmpty) ...[
-                      PreventionSection(advice: _prevention, showParcel: widget.parcelId == null),
-                      const SizedBox(height: 22),
-                    ],
-
-                    if (scans != null) ...[
-                      SectionHeaderRow(
-                        title: 'Scans',
-                        titleSize: 20,
-                        trailing: Kicker('${scans.length}'),
-                      ),
-                      const SizedBox(height: 4),
-                      if (scans.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 18),
-                          child: Text(
-                            widget.parcelId == null
-                                ? 'No scans yet. Scan a leaf to start the record.'
-                                : 'No scans filed on this parcel yet. Prevention advice appears '
-                                    'once there is a detection to base it on.',
-                            style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
-                          ),
-                        ),
-                      for (final s in scans) _scanCard(s),
-                    ],
-                    const SizedBox(height: 16),
-                    PrimaryButton(
-                      label: 'New scan',
-                      height: 52,
-                      icon: Icons.center_focus_weak,
-                      onTap: () async {
-                        await Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => CropScanScreen(parcelId: widget.parcelId)));
-                        if (mounted) _load();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+    return MPage(
+      title: 'Disease history',
+      onRefresh: _load,
+      bottom: MPrimaryButton(
+        label: 'New scan',
+        icon: Icons.center_focus_weak,
+        onTap: () async {
+          await Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => CropScanScreen(parcelId: widget.parcelId)));
+          if (mounted) _load();
+        },
       ),
+      children: [
+        Row(children: [
+          const Icon(Icons.place_outlined, size: 16, color: MColors.muted),
+          const SizedBox(width: 6),
+          Expanded(child: Text(widget.parcelName ?? 'Your scans', style: MText.secondary())),
+        ]),
+        if (_loading && scans == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 30),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2.2, color: MColors.forest)),
+          ),
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
+        if (recurring.isNotEmpty)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const MSectionLabel('Keeps coming back', strong: true),
+            const SizedBox(height: 8),
+            for (final i in recurring) ...[
+              MBanner(i.summary, kind: MBannerKind.warning, icon: Icons.repeat_rounded),
+              const SizedBox(height: 8),
+            ],
+          ]),
+        if (!_prevention.isEmpty) MCard(child: PreventionSection(advice: _prevention, showParcel: widget.parcelId == null)),
+        if (scans != null)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            MSectionLabel('Scans', strong: true, trailing: MPill('${scans.length}', tone: MTone.leaf)),
+            const SizedBox(height: 8),
+            if (scans.isEmpty)
+              MEmptyState(
+                icon: Icons.center_focus_weak,
+                compact: true,
+                message: widget.parcelId == null
+                    ? 'No scans yet. Scan a leaf to start the record.'
+                    : 'No scans filed on this parcel yet. Prevention advice appears once there is a '
+                        'detection to base it on.',
+              ),
+            for (final s in scans) ...[
+              _scanCard(s),
+              const SizedBox(height: 10),
+            ],
+          ]),
+      ],
     );
   }
 
   Widget _scanCard(ScanResultModel s) {
     final tone = s.isLowConfidence
-        ? AppColors.amber
+        ? MTone.amber
         : switch (s.status) {
-            ScanStatus.healthy => AppColors.moss,
-            ScanStatus.warning => AppColors.amber,
-            ScanStatus.danger => AppColors.clay,
+            ScanStatus.healthy => MTone.leaf,
+            ScanStatus.warning => MTone.amber,
+            ScanStatus.danger => MTone.clay,
           };
     // Recording a treatment against a guess or a healthy leaf would put a record
     // on the parcel for a disease nobody confirmed.
-    final treatable = s.id != null && s.parcelId != null &&
-        s.status != ScanStatus.healthy && !s.isLowConfidence;
+    final treatable = s.id != null && s.parcelId != null && s.status != ScanStatus.healthy && !s.isLowConfidence;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+    return MCard(
+      radius: MShape.tile,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: Text(s.disease, style: AppText.serif(size: 18, height: 1.2))),
-              Text('${s.confidence.toStringAsFixed(0)}%',
-                  style: AppText.sans(size: 12, color: tone, weight: FontWeight.w700)),
+              MIconBadge(s.status == ScanStatus.healthy ? Icons.eco_rounded : Icons.coronavirus_outlined,
+                  size: 40, tone: tone),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(s.disease, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16)),
+                  Text(
+                    [
+                      _day(s.scanTime),
+                      if (s.scannedByName != null) s.scannedByName!,
+                      if (s.isLowConfidence) 'uncertain',
+                    ].join(' · '),
+                    style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                  ),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              MPill('${s.confidence.toStringAsFixed(0)}%', tone: tone),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            [
-              _day(s.scanTime),
-              if (s.scannedByName != null) s.scannedByName!,
-              if (s.isLowConfidence) 'uncertain',
-            ].join(' · '),
-            style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w500),
           ),
           for (final t in s.treatments) _treatmentRow(s, t),
           if (treatable) ...[
             const SizedBox(height: 10),
-            InkWell(
+            MSecondaryButton(
+              label: 'Record what was applied',
+              icon: Icons.add_rounded,
+              color: MColors.forest,
+              compact: true,
               onTap: () => _record(s),
-              child: Text('+ Record what was applied',
-                  style: AppText.sans(size: 12, color: AppColors.brassDeep, weight: FontWeight.w600)),
             ),
           ],
         ],
@@ -239,55 +217,49 @@ class _ScanHistoryScreenState extends State<ScanHistoryScreen> {
   }
 
   Widget _treatmentRow(ScanResultModel s, ScanTreatment t) {
-    final body = AppText.sans(size: 12, color: AppColors.body, weight: FontWeight.w400, height: 1.5);
+    final body = MText.secondary(color: MColors.body);
     final latest = t.latestFollowUp;
     return Container(
       margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.only(left: 12),
-      decoration: const BoxDecoration(border: Border(left: BorderSide(color: AppColors.brass, width: 2))),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: MColors.field, borderRadius: MShape.r(MShape.field)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${t.method.label}: ${t.summary}', style: body.copyWith(fontWeight: FontWeight.w600)),
+          Row(children: [
+            const Icon(Icons.healing_outlined, size: 16, color: MColors.forest),
+            const SizedBox(width: 6),
+            Expanded(child: Text('${t.method.label}: ${t.summary}', style: body.copyWith(fontWeight: FontWeight.w600))),
+          ]),
+          const SizedBox(height: 2),
           Text('Applied ${_day(t.appliedAt)}${t.appliedByName == null ? '' : ' by ${t.appliedByName}'}',
-              style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
+              style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
           if (t.notes != null) Text(t.notes!, style: body),
           for (final f in t.followUps)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
+              padding: const EdgeInsets.only(top: 6),
+              child: MPill(
                 'Rated ${f.effectiveness}/5 · ${f.effectivenessLabel} — ${_day(f.ratedAt)}'
                 '${f.ratedByName == null ? '' : ', ${f.ratedByName}'}'
                 '${f.photoId == null ? '' : ' · photo'}',
-                style: AppText.sans(
-                    size: 11.5,
-                    color: f.effectiveness >= 4 ? AppColors.moss : AppColors.amber,
-                    weight: FontWeight.w600),
+                tone: f.effectiveness >= 4 ? MTone.leaf : MTone.amber,
               ),
             ),
           if (latest == null && t.rescanTaskId != null)
-            Text('Re-scan task raised for the manager',
-                style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w500)),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('Re-scan task raised for the manager', style: MText.pill(color: MColors.muted)),
+            ),
           const SizedBox(height: 4),
-          InkWell(
-            onTap: () => _rate(s, t),
-            child: Text(latest == null ? 'Did it work? Rate it' : 'Rate again',
-                style: AppText.sans(size: 11.5, color: AppColors.brassDeep, weight: FontWeight.w600)),
+          TextButton.icon(
+            onPressed: () => _rate(s, t),
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, visualDensity: VisualDensity.compact),
+            icon: const Icon(Icons.star_outline_rounded, size: 18, color: MColors.forest),
+            label: Text(latest == null ? 'Did it work? Rate it' : 'Rate again',
+                style: MText.secondary(color: MColors.forest, weight: FontWeight.w600)),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _notice(String text, Color ink, Color wash) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: wash,
-        border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
-      child: Text(text, style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
     );
   }
 }
@@ -305,31 +277,37 @@ class PreventionSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (advice.isEmpty) return const SizedBox.shrink();
-    final body = AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.55);
+    final body = MText.secondary(color: MColors.body);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeaderRow(title: 'Prevent it next time', titleSize: 20),
+        Row(children: [
+          const MIconBadge(Icons.shield_outlined, size: 36),
+          const SizedBox(width: 10),
+          Expanded(
+              child: Text('Prevent it next time', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16))),
+        ]),
         for (final group in advice.byDisease.values) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             showParcel ? '${group.first.disease} · ${group.first.parcelName}' : group.first.disease,
-            style: AppText.sans(size: 13.5, color: AppColors.ink, weight: FontWeight.w600),
+            style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14),
           ),
-          const SizedBox(height: 2),
-          Text('Because: ${group.first.basis}.',
-              style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w500, height: 1.5)),
-          const SizedBox(height: 6),
+          Text('Because: ${group.first.basis}.', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+          const SizedBox(height: 4),
           for (final item in group)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(item.isRotation ? '↻  ' : '•  ', style: body),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2, right: 8),
+                    child: Icon(item.isRotation ? Icons.autorenew_rounded : Icons.check_circle_outline_rounded,
+                        size: 16, color: MColors.forest),
+                  ),
                   Expanded(
-                    child: Text(item.text,
-                        style: item.isRotation ? body.copyWith(fontWeight: FontWeight.w600) : body),
+                    child: Text(item.text, style: item.isRotation ? body.copyWith(fontWeight: FontWeight.w600) : body),
                   ),
                 ],
               ),
@@ -337,12 +315,12 @@ class PreventionSection extends StatelessWidget {
           if (group.first.source != null) ...[
             const SizedBox(height: 4),
             Text('Source: ${{for (final i in group) if (i.source != null) i.source!}.join(' · ')}',
-                style: AppText.sans(size: 10.5, color: AppColors.faint, weight: FontWeight.w400, height: 1.5)),
+                style: MText.pill(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 11)),
           ],
         ],
         for (final l in advice.limitations) ...[
           const SizedBox(height: 10),
-          Text(l, style: AppText.sans(size: 11.5, color: AppColors.amber, weight: FontWeight.w500, height: 1.5)),
+          MBanner(l, kind: MBannerKind.warning),
         ],
       ],
     );

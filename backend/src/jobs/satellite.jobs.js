@@ -30,6 +30,7 @@ const { managersOfParcel } = require('../modules/parcels/parcel.access');
 const notifications = require('../modules/notifications/notification.service');
 const riskService = require('../modules/risks/risk.service');
 const agentTriggers = require('../modules/agents/agents.triggers');
+const settings = require('../modules/settings/settings.service');
 
 const DEFAULTS = {
   intervalDays: 7,     // FR3.1: weekly
@@ -220,4 +221,30 @@ async function actOnZone(parcel, scene, zone) {
   return Boolean(risk.task_id);
 }
 
-module.exports = { pollSatellite, processParcel, serviceProvider, DEFAULTS, EARTH_SEARCH_DEFAULTS };
+/**
+ * The first look at a parcel the moment it is registered, so the landowner sees
+ * NDVI / NDMI on day one instead of waiting up to six hours for the next
+ * `poll_satellite` wake-up. It is that same run narrowed to the one parcel: the
+ * parcel has no satellite status yet, so it is due; the run marks it a success
+ * (or a retry) exactly as the schedule would, and from then on the weekly
+ * routine and its 6-hour retry take over unchanged.
+ *
+ * Started by the server on registration, never by a user button (CON-8), and
+ * bounded by the plan's parcel limit. Honours the admin switch that turns the
+ * satellite job off. Never throws: registering the parcel has already succeeded.
+ */
+async function scanNewParcel(parcelId, { provider = null, now = new Date() } = {}) {
+  try {
+    if (!(await settings.get('satellite_job_enabled'))) {
+      return { processed: 0, skipped: 'switched off by an admin', flag: 'satellite_job_enabled' };
+    }
+    return await pollSatellite({ provider, now, parcelIds: [parcelId], limit: 1 });
+  } catch (err) {
+    console.error(`[satellite] first scan of parcel ${parcelId} failed:`, err.message);
+    return { processed: 0, failed: 1, errors: [{ parcelId, message: err.message }] };
+  }
+}
+
+module.exports = {
+  pollSatellite, processParcel, scanNewParcel, serviceProvider, DEFAULTS, EARTH_SEARCH_DEFAULTS,
+};

@@ -155,7 +155,7 @@ void main() {
     expect(app.attendance, hasLength(2));
     await _pump(tester, app, const WorkerShell());
 
-    for (var tab = 0; tab < 4; tab++) {
+    for (var tab = 0; tab < 5; tab++) {
       app.setWorkerTab(tab);
       await tester.pump();
       expect(_englishOnScreen(tester), isEmpty, reason: 'worker tab $tab');

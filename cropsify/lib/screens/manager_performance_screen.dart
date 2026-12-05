@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/manager_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/user_avatar.dart';
 import 'thread_screen.dart';
 
@@ -148,176 +149,128 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     final m = widget.manager;
     final shared = _sharedParcels(app);
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SubScreenHeader(title: 'Performance'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                children: [
-                  _header(m),
-
-                  if (shared.length > 1) ...[
-                    const SizedBox(height: 18),
-                    const FieldLabel('Scored across'),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _chip('All your parcels', scopeParcelId == null, () {
-                          setState(() => scopeParcelId = null);
-                          _load();
-                        }),
-                        for (final p in shared)
-                          _chip(p.name, scopeParcelId == p.id, () {
-                            setState(() => scopeParcelId = p.id);
-                            _load();
-                          }),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-
-                  _headlineStats(),
-                  if (perf != null) _scoreCard(perf!),
-                  if (_perfFailed)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 18),
-                      child: Text(
-                        'Could not load the scorecard. That is not the same as a '
-                        'bad score — pull back and try again.',
-                        style: AppText.sans(
-                            size: 12, color: AppColors.amber,
-                            weight: FontWeight.w400, height: 1.5),
-                      ),
-                    ),
-
-                  if (perf != null) _tallies(perf!),
-
-                  const SizedBox(height: 22),
-                  const SectionHeaderRow(title: 'Your parcels they manage'),
-                  const SizedBox(height: 4),
-                  if (shared.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 22),
-                      child: Text(
-                        app.myManagers == null
-                            ? 'Loading…'
-                            : 'None of your parcels. This is their public profile.',
-                        style: AppText.sans(
-                            size: 12, color: AppColors.faint, weight: FontWeight.w400),
-                      ),
-                    ),
-                  for (final p in shared)
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 2),
-                      decoration: const BoxDecoration(
-                          border: Border(bottom: BorderSide(color: AppColors.line))),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.name, style: AppText.serif(size: 18, height: 1.1)),
-                          const SizedBox(height: 3),
-                          Kicker(p.crop ?? 'No crop recorded', size: 9, track: .12),
-                        ],
-                      ),
-                    ),
-
-                  const SizedBox(height: 22),
-                  const SectionHeaderRow(title: 'Rate this month'),
-                  const SizedBox(height: 14),
-                  _starRow(),
-                  const SizedBox(height: 14),
-                  Container(
-                    decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFFCFC7B6)),
-                      borderRadius: context.corners.br,
-                      color: AppColors.card,
-                    ),
-                    height: 80,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: TextField(
-                      controller: feedback,
-                      maxLines: null,
-                      expands: true,
-                      textAlignVertical: TextAlignVertical.top,
-                      style: AppText.sans(size: 14, weight: FontWeight.w400),
-                      decoration: InputDecoration(
-                        border: InputBorder.none,
-                        hintText: 'Note strengths, issues, or training needs…',
-                        hintStyle: AppText.sans(
-                            size: 14, color: AppColors.faint, weight: FontWeight.w400),
-                      ),
-                    ),
-                  ),
-
-                  if (_error != null) ...[
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: AppColors.clayWash,
-                        border: Border.all(color: AppColors.clay.withOpacity(.35)),
-                        borderRadius: context.corners.br,
-                      ),
-                      child: Text(_error!,
-                          style: AppText.sans(
-                              size: 12, color: AppColors.clay,
-                              weight: FontWeight.w500, height: 1.5)),
-                    ),
-                  ],
-
-                  const SizedBox(height: 14),
-                  OutlineActionButton(
-                    label: 'Message ${m.fullName}',
-                    height: 52,
-                    color: AppColors.forest,
-                    borderColor: const Color(0xFFCFC7B6),
-                    onTap: _message,
-                  ),
-                  const SizedBox(height: 8),
-                  PrimaryButton(
-                    label: 'Save rating',
-                    height: 54,
-                    track: .22,
-                    loading: _saving,
-                    onTap: _saving ? null : _saveRating,
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return MPage(
+      title: 'Performance',
+      bottom: Row(children: [
+        Expanded(
+          flex: 2,
+          child: MSecondaryButton(
+              label: 'Message', icon: Icons.chat_bubble_outline_rounded, color: MColors.forest, onTap: _message),
         ),
-      ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 3,
+          child: MPrimaryButton(
+              label: 'Save rating',
+              icon: Icons.star_rounded,
+              loading: _saving,
+              onTap: _saving ? null : _saveRating),
+        ),
+      ]),
+      children: [
+        _header(m),
+        if (shared.length > 1)
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const MFieldLabel('Scored across'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                MChoiceChip(
+                  label: 'All your parcels',
+                  selected: scopeParcelId == null,
+                  onTap: () {
+                    setState(() => scopeParcelId = null);
+                    _load();
+                  },
+                ),
+                for (final p in shared)
+                  MChoiceChip(
+                    label: p.name,
+                    icon: Icons.layers_outlined,
+                    selected: scopeParcelId == p.id,
+                    onTap: () {
+                      setState(() => scopeParcelId = p.id);
+                      _load();
+                    },
+                  ),
+              ],
+            ),
+          ]),
+        if (perf != null) _scoreCard(perf!),
+        _headlineStats(),
+        if (_perfFailed)
+          const MBanner(
+              'Could not load the scorecard. That is not the same as a bad score — pull back and try again.',
+              kind: MBannerKind.warning),
+        if (perf != null) _tallies(perf!),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const MSectionLabel('Your parcels they manage', strong: true),
+          const SizedBox(height: 8),
+          if (shared.isEmpty)
+            MEmptyState(
+              icon: Icons.layers_outlined,
+              compact: true,
+              message: app.myManagers == null ? 'Loading…' : 'None of your parcels. This is their public profile.',
+            ),
+          for (final p in shared) ...[
+            MCard(
+              radius: MShape.tile,
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                const MIconBadge(Icons.layers_rounded, size: 38),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 15)),
+                    Text(p.crop ?? 'No crop recorded', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                  ]),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const MSectionLabel('Rate this month', strong: true),
+          const SizedBox(height: 8),
+          MCard(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              _starRow(),
+              const SizedBox(height: 12),
+              TextField(
+                controller: feedback,
+                minLines: 3,
+                maxLines: 5,
+                style: MText.body(),
+                cursorColor: MColors.forest,
+                decoration: const InputDecoration(hintText: 'Note strengths, issues, or training needs…'),
+              ),
+            ]),
+          ),
+        ]),
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
+      ],
     );
   }
 
   // ── Pieces ──────────────────────────────────────────────────────────────────
 
   Widget _header(ManagerModel m) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(0, 14, 0, 22),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.ink))),
+    return MCard(
       child: Row(
         children: [
           UserAvatar(photoId: m.photoId, initials: m.initials, size: 60, initialsSize: 20),
-          const SizedBox(width: 15),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(m.fullName, style: AppText.serif(size: 26, height: 1.05)),
-                const SizedBox(height: 6),
-                Kicker(
-                  '${m.location ?? 'Location not given'} — '
-                  '${m.yearsExperience == null ? 'experience not given' : '${m.yearsExperience} yrs exp.'}',
-                  size: 9.5,
-                  track: .16,
-                ),
+                Text(m.fullName, style: MText.pageTitle()),
+                const SizedBox(height: 4),
+                MMeta(Icons.place_outlined, m.location ?? 'Location not given'),
+                MMeta(Icons.workspace_premium_outlined,
+                    m.yearsExperience == null ? 'Experience not given' : '${m.yearsExperience} years experience'),
               ],
             ),
           ),
@@ -328,39 +281,32 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
 
   Widget _headlineStats() {
     final p = perf;
-    return Container(
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-      child: Row(
-        children: [
-          // An unrated manager is unmeasured, not bad — a dash, never 0.0.
-          _stat(p?.avgStars?.toStringAsFixed(1) ?? '—',
-              p == null || p.ratingCount == 0 ? 'Unrated' : 'Rating (${p.ratingCount})',
-              AppColors.brass, right: true),
-          _stat(p?.completionRate == null ? '—' : '${p!.completionRate}%',
-              'Completion', AppColors.moss, right: true),
-          _stat(p == null ? '—' : '${p.tasksEscalated}', 'Escalated', AppColors.clay),
-        ],
-      ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // An unrated manager is unmeasured, not bad — a dash, never 0.0.
+        _stat(Icons.star_rounded, MTone.leaf, p?.avgStars?.toStringAsFixed(1) ?? '—',
+            p == null || p.ratingCount == 0 ? 'Unrated' : 'Rating (${p.ratingCount})'),
+        const SizedBox(width: 8),
+        _stat(Icons.task_alt_rounded, MTone.leaf, p?.completionRate == null ? '—' : '${p!.completionRate}%',
+            'Completion'),
+        const SizedBox(width: 8),
+        _stat(Icons.priority_high_rounded, (p?.tasksEscalated ?? 0) > 0 ? MTone.clay : MTone.neutral,
+            p == null ? '—' : '${p.tasksEscalated}', 'Escalated'),
+      ],
     );
   }
 
   Widget _tallies(ManagerPerformance p) {
-    return IntrinsicHeight(
-      child: Container(
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: _kv('Tasks approved', '${p.tasksApproved}/${p.tasksTotal}', AppColors.ink),
-            ),
-            Expanded(
-              child: _kv('On time', p.tasksTotal == 0 ? '—' : '${p.tasksOnTime}/${p.tasksTotal}',
-                  AppColors.moss, left: true),
-            ),
-          ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _kv(Icons.fact_check_outlined, 'Tasks approved', '${p.tasksApproved}/${p.tasksTotal}')),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _kv(Icons.schedule_rounded, 'On time', p.tasksTotal == 0 ? '—' : '${p.tasksOnTime}/${p.tasksTotal}'),
         ),
-      ),
+      ],
     );
   }
 
@@ -368,37 +314,42 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
     return Row(
       children: [
         for (var i = 1; i <= 5; i++)
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: InkWell(
-              onTap: () => setState(() { stars = i; _error = null; }),
-              child: Icon(
-                i <= stars ? Icons.star : Icons.star_border,
-                size: 30,
-                color: i <= stars ? AppColors.brass : AppColors.hair,
-              ),
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            tooltip: '$i star${i == 1 ? '' : 's'}',
+            onPressed: () => setState(() {
+              stars = i;
+              _error = null;
+            }),
+            icon: Icon(
+              i <= stars ? Icons.star_rounded : Icons.star_outline_rounded,
+              size: 32,
+              color: i <= stars ? MColors.forest : MColors.line,
             ),
           ),
-        const SizedBox(width: 8),
-        Text(stars == 0 ? 'Not rated yet' : '$stars of 5',
-            style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w500)),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(stars == 0 ? 'Not rated yet' : '$stars of 5',
+              style: MText.secondary(color: stars == 0 ? MColors.muted : MColors.forest, weight: FontWeight.w600)),
+        ),
       ],
     );
   }
 
-  Widget _kv(String label, String value, Color color, {bool left = false}) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(left ? 14 : 0, 16, 0, 16),
-      decoration:
-          left ? const BoxDecoration(border: Border(left: BorderSide(color: AppColors.line))) : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Kicker(label, size: 8, track: .14),
-          const SizedBox(height: 4),
-          Text(value, style: AppText.serif(size: 19, color: color)),
-        ],
-      ),
+  Widget _kv(IconData icon, String label, String value) {
+    return MCard(
+      radius: MShape.tile,
+      padding: const EdgeInsets.all(14),
+      child: Row(children: [
+        MIconBadge(icon, size: 36),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+            Text(value, style: MText.body(weight: FontWeight.w700).copyWith(fontSize: 16)),
+          ]),
+        ),
+      ]),
     );
   }
 
@@ -413,42 +364,47 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         .map((e) => _componentLabel(e.key))
         .toList();
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+    return MCard(
+      color: MColors.hero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const MPill('Performance score', tone: MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.insights_rounded),
+          const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(p.score?.toString() ?? '—',
-                  style: AppText.serif(size: 44, color: AppColors.forest, height: 1)),
-              const SizedBox(width: 10),
+              Text(p.score?.toString() ?? '—', style: MText.figure(size: 44, color: Colors.white)),
+              const SizedBox(width: 8),
               Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: Kicker(p.score == null ? 'Not yet scored' : 'out of 100',
-                    size: 9.5, track: .16),
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(p.score == null ? 'Not yet scored' : 'out of 100',
+                    style: MText.secondary(color: MColors.heroText)),
               ),
             ],
           ),
+          if (p.score != null) ...[
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: MShape.r(999),
+              child: LinearProgressIndicator(
+                value: (p.score! / 100).clamp(0.0, 1.0),
+                minHeight: 8,
+                backgroundColor: const Color(0x24FFFFFF),
+                color: const Color(0xFF9FE0B5),
+              ),
+            ),
+          ],
           if (p.score == null) ...[
             const SizedBox(height: 8),
             Text('Nothing measurable yet — no tasks, expenses or ratings on record.',
-                style: AppText.sans(
-                    size: 11.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.45)),
+                style: MText.secondary(color: MColors.heroText)),
           ] else if (p.isPartial) ...[
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-              child: Text(
-                'Based on ${(p.coverage * 100).round()}% of the full scoring — '
-                '${missing.isEmpty ? 'some inputs are' : missing.join(' and ')} '
-                'not measurable yet.',
-                style: AppText.sans(
-                    size: 11.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.45),
-              ),
+            Text(
+              'Based on ${(p.coverage * 100).round()}% of the full scoring — '
+              '${missing.isEmpty ? 'some inputs are' : missing.join(' and ')} not measurable yet.',
+              style: MText.secondary(color: MColors.heroText),
             ),
           ],
         ],
@@ -464,40 +420,23 @@ class _ManagerPerformanceScreenState extends State<ManagerPerformanceScreen> {
         _ => key,
       };
 
-  Widget _stat(String value, String label, Color color, {bool right = false}) {
+  Widget _stat(IconData icon, MTone tone, String value, String label) {
     return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: right
-            ? const BoxDecoration(border: Border(right: BorderSide(color: AppColors.line)))
-            : null,
-        alignment: Alignment.center,
+      child: MCard(
+        radius: MShape.tile,
+        padding: const EdgeInsets.all(12),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(value, style: AppText.serif(size: 19, color: color)),
-            const SizedBox(height: 3),
-            Kicker(label, size: 7.5, track: .12, color: const Color(0xFFA7ADA2)),
+            MIconBadge(icon, size: 32, tone: tone),
+            const SizedBox(height: 8),
+            Text(value, maxLines: 1, style: MText.figure(size: 20)),
+            Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MText.pill(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 11)),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _chip(String label, bool on, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: on ? AppColors.brassWash : Colors.transparent,
-          border: Border.all(color: on ? AppColors.brass : AppColors.line),
-          borderRadius: context.corners.br,
-        ),
-        child: Text(label,
-            style: AppText.sans(
-                size: 12,
-                color: on ? AppColors.brassDeep : AppColors.muted,
-                weight: FontWeight.w600)),
       ),
     );
   }

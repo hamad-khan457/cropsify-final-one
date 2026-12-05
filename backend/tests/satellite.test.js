@@ -173,6 +173,31 @@ describe('the agent loop', () => {
     expect(res.skipped).toMatch(/GEE_PROJECT/);
   });
 
+  test('a newly registered parcel is scanned at once, then left to the weekly schedule', async () => {
+    // resetParcel leaves it as registration does: no satellite status, no NDVI.
+    const stub = { isConfigured: () => true, fetchScenes: async () => [pass(dayFromNow(-2), pixelsFrom(grid, HEALTHY))] };
+    const now = new Date(Date.now() + 1000);
+
+    const first = await satelliteJobs.scanNewParcel(parcelId, { provider: stub, now });
+    expect(first).toMatchObject({ due: 1, processed: 1, scenes: 1 });
+    const { rows } = await pool.query(
+      `SELECT p.ndvi_score, s.status, s.last_success_at IS NOT NULL AS done
+       FROM parcels p JOIN satellite_parcel_status s ON s.parcel_id = p.id WHERE p.id = $1`, [parcelId],
+    );
+    expect(Number(rows[0].ndvi_score)).toBeCloseTo(0.72, 3);
+    expect(rows[0].done).toBe(true);
+
+    // The normal routine from here: not due again until the week is up.
+    const again = await satelliteJobs.scanNewParcel(parcelId, { provider: stub, now });
+    expect(again).toMatchObject({ due: 0, processed: 0 });
+  });
+
+  test('the first scan never throws, so registering a parcel cannot fail on it', async () => {
+    const broken = { isConfigured: () => true, fetchScenes: async () => { throw new Error('imagery down'); } };
+    const res = await satelliteJobs.scanNewParcel(parcelId, { provider: broken });
+    expect(res.failed).toBe(1);
+  });
+
   test('a healthy pass is stored, updates the badge and raises nothing', async () => {
     const { result } = await runFor(parcelId, [pass(dayFromNow(-3), pixelsFrom(grid, HEALTHY))]);
     expect(result).toMatchObject({ processed: 1, scenes: 1, zones: 0, tasksRaised: 0 });

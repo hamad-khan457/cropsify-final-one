@@ -6,8 +6,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/worker_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/user_avatar.dart';
 import 'add_worker_screen.dart';
 import 'edit_profile_screen.dart';
@@ -102,88 +103,72 @@ class _HireWorkersScreenState extends State<HireWorkersScreen> {
     final app = context.watch<AppState>();
     final searching = _query.length >= 2;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-              child: Row(children: [
-                BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                const SizedBox(width: 14),
-                Text('Hire workers', style: AppText.serif(size: 22)),
-              ]),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.brass,
-                onRefresh: searching ? _runSearch : _load,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                  children: [
-                    _searchBox(),
-                    const SizedBox(height: 12),
-                    OutlineActionButton(
-                      label: 'Register a worker by phone',
-                      icon: Icons.person_add_alt,
-                      height: 46,
-                      fontSize: 9.5,
-                      color: AppColors.forest,
-                      borderColor: AppColors.hair,
-                      onTap: _register,
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 10),
-                      Text(_error!,
-                          style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
-                    ],
-                    if (searching) ..._searchResults(app) else ..._nearby(app),
-                  ],
-                ),
-              ),
-            ),
-          ],
+    return MPage(
+      title: 'Hire workers',
+      onRefresh: searching ? _runSearch : _load,
+      children: [
+        _searchBox(),
+        MCard(
+          radius: MShape.empty,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          onTap: _register,
+          child: Row(
+            children: [
+              const MIconBadge(Icons.phone_outlined, size: 44),
+              const SizedBox(width: 12),
+              Expanded(child: Text('Register a worker by phone', style: MText.body(weight: FontWeight.w500))),
+              const Icon(Icons.chevron_right, color: MColors.ink),
+            ],
+          ),
         ),
-      ),
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
+        if (searching) ..._searchResults(app) else ..._nearby(app),
+      ],
     );
   }
 
-  Widget _searchBox() => Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        margin: const EdgeInsets.only(bottom: 8),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFCFC7B6)))),
-        child: Row(
-          children: [
-            const Icon(Icons.search, size: 16, color: Color(0xFFA7ADA2)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TextField(
-                controller: _search,
-                onChanged: _onQueryChanged,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _runSearch(),
-                style: AppText.sans(size: 14, weight: FontWeight.w400),
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: 'Search by name, area, skill or phone',
-                  hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
+  Widget _searchBox() => DecoratedBox(
+        decoration: BoxDecoration(
+          color: MColors.card,
+          borderRadius: MShape.r(999),
+          boxShadow: const [BoxShadow(color: Color(0x0D14241A), blurRadius: 10, offset: Offset(0, 2))],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          child: Row(
+            children: [
+              const Icon(Icons.search, size: 20, color: MColors.muted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  onChanged: _onQueryChanged,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _runSearch(),
+                  style: MText.body(),
+                  decoration: InputDecoration(
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 17),
+                    hintText: 'Search by name, area, skill or phone',
+                    hintStyle: MText.body(color: MColors.muted),
+                  ),
                 ),
               ),
-            ),
-            if (_query.isNotEmpty)
-              InkWell(
-                onTap: () {
-                  _debounce?.cancel();
-                  _search.clear();
-                  setState(() => _query = '');
-                },
-                child: const Icon(Icons.close, size: 16, color: Color(0xFFA7ADA2)),
-              ),
-          ],
+              if (_query.isNotEmpty)
+                IconButton(
+                  tooltip: 'Clear',
+                  onPressed: () {
+                    _debounce?.cancel();
+                    _search.clear();
+                    setState(() => _query = '');
+                  },
+                  icon: const Icon(Icons.close, size: 18, color: MColors.muted),
+                ),
+            ],
+          ),
         ),
       );
 
@@ -193,87 +178,86 @@ class _HireWorkersScreenState extends State<HireWorkersScreen> {
     if (results == null) return [_note('Type at least two characters.')];
     if (results.isEmpty) {
       return [
-        _note('Nobody matched "$_query". If they do not have the app, '
-            'register them by phone above.')
+        MEmptyState(
+          icon: Icons.person_search_outlined,
+          tone: MTone.slate,
+          message: 'Nobody matched "$_query". If they do not have the app, register them by phone above.',
+        )
       ];
     }
     return [
-      const SizedBox(height: 8),
-      Kicker('${results.length} match${results.length == 1 ? '' : 'es'}', size: 9, track: .2),
-      const SizedBox(height: 4),
+      _heading('${results.length} match${results.length == 1 ? '' : 'es'}', null),
       for (final w in results) _WorkerCard(worker: w, onTap: () => _hire(w)),
     ];
   }
 
+  Widget _heading(String title, Widget? trailing) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+        child: Row(
+          children: [
+            Expanded(child: Text(title, style: MText.cardTitle())),
+            if (trailing != null) Flexible(child: trailing),
+          ],
+        ),
+      );
+
   List<Widget> _nearby(AppState app) {
     final region = app.workerRegion;
     final all = app.nearbyWorkers;
-    final count = all == null ? '' : ' · ${all.length}${app.nearbyWorkersHasMore ? '+' : ''}';
-    final header = [
-      const SizedBox(height: 26),
-      Kicker('Workers in your region$count', size: 9, track: .2),
-      if (region.isNotEmpty) ...[
-        const SizedBox(height: 6),
-        Text('Near ${region.join(' · ')}',
-            style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
-      ],
-      const SizedBox(height: 4),
-    ];
+    final count = all == null ? '' : ' (${all.length}${app.nearbyWorkersHasMore ? '+' : ''})';
+    final header = _heading(
+      'In your region$count',
+      region.isEmpty ? null : MPill('Near ${region.join(' · ')}', tone: MTone.slate, icon: Icons.place_outlined),
+    );
 
     if (all == null) {
-      return [...header, _note(app.nearbyWorkersLoading ? 'Loading workers…' : 'Pull down to load.')];
+      return [header, _note(app.nearbyWorkersLoading ? 'Loading workers…' : 'Pull down to load.')];
     }
     // Neither the manager nor their parcels say where they are: there is no
     // region to match, and saying so is more use than an empty list.
     if (region.isEmpty) {
       return [
-        ...header,
-        _note('Your region is not known yet. Add your area to your profile — or ask the '
-            'landowner to give your parcels a location — and workers near you appear here. '
-            'Until then, search by name or phone.'),
-        OutlineActionButton(
-          label: 'Add your area',
+        header,
+        MEmptyState(
           icon: Icons.place_outlined,
-          height: 44,
-          fontSize: 9.5,
-          color: AppColors.forest,
-          borderColor: AppColors.hair,
-          onTap: () async {
-            await Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const EditProfileScreen()));
-            if (mounted) await _load();
-          },
+          message: 'Tell us where you work to see people nearby. Until then, search by name or phone.',
+          actions: [
+            MPrimaryButton(
+              label: 'Add your area',
+              compact: true,
+              onTap: () async {
+                await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen()));
+                if (mounted) await _load();
+              },
+            ),
+          ],
         ),
       ];
     }
     if (all.isEmpty) {
       return [
-        ...header,
-        _note('No workers near you have listed themselves yet. Search by name or phone, '
-            'or register someone by phone above.'),
+        header,
+        const MEmptyState(
+          icon: Icons.groups_outlined,
+          tone: MTone.slate,
+          message: 'No workers near you have listed themselves yet. Search by name or phone, or register someone.',
+        ),
       ];
     }
     return [
-      ...header,
+      header,
       for (final w in all) _WorkerCard(worker: w, onTap: () => _hire(w)),
-      if (app.nearbyWorkersHasMore) ...[
-        const SizedBox(height: 14),
-        OutlineActionButton(
+      if (app.nearbyWorkersHasMore)
+        MSecondaryButton(
           label: app.nearbyWorkersLoading ? 'Loading…' : 'Show more workers',
-          height: 44,
-          fontSize: 9.5,
-          color: AppColors.forest,
-          borderColor: AppColors.hair,
           onTap: app.nearbyWorkersLoading ? null : () => app.loadNearbyWorkers(more: true),
         ),
-      ],
     ];
   }
 
   Widget _note(String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 26),
-        child: Text(text,
-            style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+        child: Text(text, textAlign: TextAlign.center, style: MText.secondary()),
       );
 }
 
@@ -286,104 +270,57 @@ class _WorkerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = worker;
-    final status = w.isHired ? 'Hired' : (w.isAvailable ? 'Available' : 'Not available');
+    final line = w.isHired
+        ? 'Works on ${w.hiredParcels.join(' · ')}'
+        : w.isAvailable
+            ? [w.location ?? 'Area not given', if (w.yearsExperience != null) '${w.yearsExperience} yrs'].join(' · ')
+            : 'Not taking on work right now';
 
-    return InkWell(
+    return MCard(
+      radius: MShape.empty,
+      padding: const EdgeInsets.all(16),
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                UserAvatar(photoId: w.photoId, initials: w.initials, size: 46, initialsSize: 15),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(w.fullName, style: AppText.serif(size: 20, height: 1.1)),
-                      const SizedBox(height: 4),
-                      Kicker(
-                        '${w.location ?? 'Area not given'} — '
-                        '${w.yearsExperience == null ? 'experience not given' : '${w.yearsExperience} yrs exp.'}',
-                        size: 10.5,
-                        track: .12,
-                      ),
-                    ],
-                  ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              UserAvatar(photoId: w.photoId, initials: w.initials, size: 48, initialsSize: 15),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(w.fullName, style: MText.body(weight: FontWeight.w600)),
+                    Text(line,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                  ],
                 ),
-                Text(status.toUpperCase(),
-                    style: AppText.kicker(
-                        color: w.isHired
-                            ? AppColors.moss
-                            : w.isAvailable
-                                ? AppColors.forest
-                                : AppColors.faint,
-                        size: 8.5,
-                        letterSpacing: .14)),
+              ),
+              const SizedBox(width: 8),
+              if (w.isAvailable)
+                MPrimaryButton(label: w.isHired ? 'Add' : 'Hire', compact: true, onTap: onTap)
+              else
+                const MPill('Busy', tone: MTone.neutral),
+            ],
+          ),
+          if (w.skills.isNotEmpty || w.avgRating != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                // Unrated is unmeasured, not bad, so no pill for it.
+                if (w.avgRating != null)
+                  MPill('★ ${w.avgRating!.toStringAsFixed(1)} (${w.ratingCount})', tone: MTone.brass),
+                if (w.isHired) const MPill('Hired', tone: MTone.leaf),
+                for (final s in w.skills) MPill(s, tone: const MTone(Color(0xFFF1F5F0), MColors.body)),
               ],
             ),
-            if (w.isHired) ...[
-              const SizedBox(height: 10),
-              Text('Works on ${w.hiredParcels.join(' · ')}',
-                  style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
-            ],
-            if (w.skills.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(w.skills.join(' · '),
-                  style: AppText.sans(size: 11.5, color: AppColors.body, weight: FontWeight.w400)),
-            ],
-            Container(
-              margin: const EdgeInsets.only(top: 15),
-              decoration: const BoxDecoration(
-                  border: Border(
-                      top: BorderSide(color: AppColors.line), bottom: BorderSide(color: AppColors.line))),
-              child: Row(
-                children: [
-                  // Unrated is unmeasured, not bad.
-                  _stat(w.avgRating == null ? '—' : w.avgRating!.toStringAsFixed(1),
-                      w.ratingCount == 0 ? 'Unrated' : 'Rating (${w.ratingCount})', AppColors.brass,
-                      right: true),
-                  _stat('${w.activeFarms}', 'Farms now', AppColors.ink, right: true),
-                  _stat(w.yearsExperience == null ? '—' : '${w.yearsExperience}', 'Years', AppColors.moss),
-                ],
-              ),
-            ),
-            if (w.isAvailable) ...[
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Kicker(w.isHired ? 'Add to another parcel' : 'Hire',
-                      size: 8.5, track: .16, color: AppColors.forest),
-                  const SizedBox(width: 6),
-                  const Icon(Icons.arrow_forward, size: 13, color: AppColors.forest),
-                ],
-              ),
-            ],
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _stat(String value, String label, Color color, {bool right = false}) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration:
-            right ? const BoxDecoration(border: Border(right: BorderSide(color: AppColors.line))) : null,
-        alignment: Alignment.center,
-        child: Column(
-          children: [
-            Text(value, style: AppText.serif(size: 17, color: color)),
-            const SizedBox(height: 3),
-            Kicker(label, size: 7.5, track: .12, color: const Color(0xFFA7ADA2)),
-          ],
-        ),
+        ],
       ),
     );
   }

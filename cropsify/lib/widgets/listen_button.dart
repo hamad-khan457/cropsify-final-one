@@ -5,7 +5,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../data/device/speech_service.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
+import '../theme.dart' show AppText;
 import 'common.dart';
 
 /// Google's speech engine, which carries the Urdu voice on most Android phones.
@@ -36,29 +37,62 @@ Future<void> readAloudOrExplain(BuildContext context, String text) async {
   }
 }
 
-/// A small outlined speaker button that reads [text] aloud.
+/// A round white speaker button that reads [text] aloud: on each instruction
+/// step, and anywhere a single sentence can be heard.
 class ListenButton extends StatelessWidget {
   final String Function() text;
   final double size;
-  const ListenButton({super.key, required this.text, this.size = 38});
+  const ListenButton({super.key, required this.text, this.size = 40});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Tooltip(
-        message: l.listenTooltip,
-        child: OutlinedButton(
-          onPressed: () => readAloudOrExplain(context, text()),
-          style: OutlinedButton.styleFrom(
-            padding: EdgeInsets.zero,
-            backgroundColor: AppColors.card,
-            side: const BorderSide(color: AppColors.line2),
-            shape: context.corners.border,
+    return Tooltip(
+      message: l.listenTooltip,
+      child: Material(
+        color: MColors.leafWash,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => readAloudOrExplain(context, text()),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(Icons.volume_up_rounded, size: size * .5, color: MColors.forest),
           ),
-          child: Icon(Icons.volume_up_outlined, size: size * .45, color: AppColors.forest),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Listen" beside a page title: a green pill with a speaker that reads the
+/// page's main instruction aloud, for a worker who reads little (FR1.37).
+class ListenPill extends StatelessWidget {
+  final String Function() text;
+  const ListenPill({super.key, required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    return Material(
+      color: MColors.forest,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: () => readAloudOrExplain(context, text()),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.volume_up_rounded, size: 20, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(l.listenTooltip,
+                  style: styleFor(l.listenTooltip, MText.body(color: Colors.white, weight: FontWeight.w600).copyWith(fontSize: 14),
+                      minUrdu: 14, height: 1.5)),
+            ]),
+          ),
         ),
       ),
     );

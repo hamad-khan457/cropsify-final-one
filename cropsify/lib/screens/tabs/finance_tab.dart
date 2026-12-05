@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
-import '../../theme.dart';
-import '../../widgets/common.dart';
-import '../../widgets/ui_kit.dart';
+import '../../manager_theme.dart';
+import '../../widgets/common.dart' show showToast;
+import '../../widgets/manager_ui.dart';
 import '../../data/api/app_exception.dart';
 import '../budget_editor_screen.dart';
 import '../expense_decision.dart';
@@ -20,17 +20,28 @@ import '../vendors_screen.dart';
 /// now come from `GET /finance/summary`, where allocation and utilisation are
 /// derived from approved expenses on the server rather than from any running
 /// total a client could drift from.
-/// Same palette the admin panel's financial oversight uses, so a category is the
-/// same colour wherever it is charted.
+/// One colour per category, kept stable so a category reads the same wherever
+/// it is charted.
 Color _categoryColor(String category) => switch (category) {
-      'fertiliser' => AppColors.moss,
-      'pesticide' => AppColors.clay,
-      'seed' => AppColors.brass,
-      'labour' => AppColors.slate,
-      'irrigation' => AppColors.teal,
+      'fertiliser' => MColors.barGood,
+      'pesticide' => MColors.clay,
+      'seed' => MColors.brass,
+      'labour' => MColors.slate,
+      'irrigation' => const Color(0xFF2B7A78),
       'machinery' => const Color(0xFF6B5B8A),
-      'transport' => AppColors.amber,
-      _ => AppColors.faint,
+      'transport' => MColors.barWarn,
+      _ => MColors.neutral,
+    };
+
+IconData _categoryIcon(String category) => switch (category.toLowerCase()) {
+      'fertiliser' || 'fertilizer' => Icons.science_outlined,
+      'pesticide' => Icons.bug_report_outlined,
+      'seed' => Icons.grass_rounded,
+      'labour' || 'labor' => Icons.groups_outlined,
+      'irrigation' => Icons.water_drop_outlined,
+      'machinery' => Icons.agriculture_outlined,
+      'transport' => Icons.local_shipping_outlined,
+      _ => Icons.receipt_long_outlined,
     };
 
 /// "412k", "1.26M" — the short amounts on the parcel rows.
@@ -56,103 +67,93 @@ class FinanceTab extends StatelessWidget {
         .map((c) => DonutSlice(label: c.category, pct: c.pct, color: _categoryColor(c.category)))
         .toList();
 
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+      padding: mTabPadding(context),
       children: [
-        const PageTitle(kicker: 'Season 2026', title: 'Ledger'),
-        const SizedBox(height: 20),
+        MScreenHeading(
+          kicker: pending.isEmpty ? 'Season 2026 · all settled' : 'Season 2026 · ${pending.length} to approve',
+          title: 'Ledger',
+        ),
+        mGap,
         _SummaryCard(
           allocated: summary?.allocatedPkr ?? 0,
           remaining: summary?.remainingPkr ?? 0,
         ),
-
-        SectionHeader(
-          'Needs your approval',
-          trailing: pending.isEmpty ? null : SoftPill('${pending.length} · ${money(pendingTotal)}'),
-        ),
-        if (pending.isEmpty)
-          AppCard(
-            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
-            child: Column(children: [
-              Text('All settled', style: AppText.serif(size: 20, color: AppColors.muted)),
-              const SizedBox(height: 6),
-              Text('No expenses to review.',
-                  style: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w400)),
-            ]),
-          ),
-        for (final x in pending) _ExpenseCard(key: ValueKey(x.id), expense: x),
-
-        SectionHeader(
-          'By parcel',
-          trailing: TextButton.icon(
-            style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-            onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BudgetEditorScreen())),
-            icon: const Icon(Icons.add, size: 14, color: AppColors.brassDeep),
-            label: Text('BUDGET', style: AppText.kicker(color: AppColors.brassDeep, size: 9, letterSpacing: .16)),
-          ),
-        ),
-        if (budgetLines.isEmpty)
-          Text(
-              'No budgets allocated yet. Set one per parcel and season to see '
-              'spending measured against it.',
-              style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55))
-        else
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(children: [
-              for (var i = 0; i < budgetLines.length; i++) ...[
-                if (i > 0) const Divider(height: 1, color: AppColors.line),
-                _BudgetRow(line: budgetLines[i]),
-              ],
-            ]),
-          ),
-
-        const SectionHeader('Where the money went'),
-        if (slices.isEmpty)
-          Text('Nothing approved yet, so there is no breakdown to show.',
-              style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400))
-        else
-          _SpendBreakdown(slices: slices),
-
-        const SizedBox(height: 22),
-        Row(children: [
-          Expanded(
-            child: _ReportTile(
-              icon: Icons.query_stats,
-              label: 'Profit & loss',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfitLossScreen())),
-            ),
-          ),
+        mGap,
+        // Reports, one tap away at the top.
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _ReportTile(icon: Icons.query_stats_rounded, label: 'Profit & loss', onTap: () => open(const ProfitLossScreen())),
           const SizedBox(width: 10),
-          Expanded(
-            child: _ReportTile(
-              icon: Icons.storefront_outlined,
-              label: 'Vendors',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VendorsScreen())),
-            ),
-          ),
+          _ReportTile(icon: Icons.storefront_rounded, label: 'Vendors', onTap: () => open(const VendorsScreen())),
           const SizedBox(width: 10),
-          Expanded(
-            child: _ReportTile(
-              icon: Icons.mail_outline,
-              label: 'Email report',
-              onTap: () => showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: AppColors.paper,
-                builder: (_) => const _EmailReportSheet(),
-              ),
+          _ReportTile(
+            icon: Icons.forward_to_inbox_rounded,
+            label: 'Email report',
+            onTap: () => showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => const _EmailReportSheet(),
             ),
           ),
         ]),
+        mGap,
+        MSectionLabel(
+          'Needs your approval',
+          strong: true,
+          trailing: pending.isEmpty ? null : MPill('${pending.length} · ${money(pendingTotal)}', tone: MTone.amber),
+        ),
+        const SizedBox(height: 8),
+        if (pending.isEmpty)
+          const MEmptyState(icon: Icons.task_alt_rounded, compact: true, message: 'All settled — no expenses to review.'),
+        for (final x in pending) ...[
+          _ExpenseCard(key: ValueKey(x.id), expense: x),
+          const SizedBox(height: 12),
+        ],
+        mGap,
+        MSectionLabel(
+          'By parcel',
+          strong: true,
+          trailing: MSecondaryButton(
+            label: 'Budget',
+            icon: Icons.add_rounded,
+            color: MColors.forest,
+            compact: true,
+            onTap: () => open(const BudgetEditorScreen()),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (budgetLines.isEmpty)
+          const MEmptyState(
+            icon: Icons.account_balance_wallet_outlined,
+            compact: true,
+            message: 'No budgets yet. Set one per parcel and season to see spending against it.',
+          )
+        else
+          for (final line in budgetLines) ...[
+            _BudgetRow(line: line),
+            const SizedBox(height: 10),
+          ],
+        mGap,
+        const MSectionLabel('Where the money went', strong: true),
+        const SizedBox(height: 8),
+        if (slices.isEmpty)
+          const MEmptyState(
+            icon: Icons.pie_chart_outline_rounded,
+            compact: true,
+            message: 'Nothing approved yet, so there is no breakdown to show.',
+          )
+        else
+          _SpendBreakdown(slices: slices),
       ],
     );
   }
 }
 
-/// What is left of the season's budget, on the dark card. Every figure is the
-/// server's: spent is the allocation less what the server says remains.
+/// What is left of the season's budget, on the dark green card. Every figure is
+/// the server's: spent is the allocation less what the server says remains.
 class _SummaryCard extends StatelessWidget {
   final double allocated;
   final double remaining;
@@ -162,42 +163,53 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final spent = allocated - remaining;
     final pct = allocated > 0 ? (spent / allocated).clamp(0.0, 1.0) : 0.0;
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
-      child: allocated <= 0
-          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('LEFT TO SPEND', style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
-              const SizedBox(height: 10),
-              Text('No season budget set yet', style: AppText.serif(size: 26, color: AppColors.cream)),
-              const SizedBox(height: 8),
-              Text('Set a budget under By parcel to see spending measured against it.',
-                  style: AppText.sans(size: 12, color: AppColors.cream.withOpacity(.75), weight: FontWeight.w400)),
-            ])
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('LEFT TO SPEND', style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
-              const SizedBox(height: 10),
-              Text(money(remaining.round()), style: AppText.serif(size: 44, color: AppColors.cream, height: 1)),
-              const SizedBox(height: 18),
-              BarMeter(pct: pct, color: AppColors.brass, track: AppColors.cream.withOpacity(.14), height: 6),
-              const SizedBox(height: 16),
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: _figure('Spent · ${(pct * 100).round()}%', money(spent.round()), CrossAxisAlignment.start),
-                ),
-                Expanded(child: _figure('Season budget', money(allocated.round()), CrossAxisAlignment.end)),
-              ]),
-            ]),
+    return MCard(
+      color: MColors.hero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const MPill('Left to spend', tone: MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.account_balance_wallet_rounded),
+          const Spacer(),
+          if (allocated > 0)
+            Text('${(pct * 100).round()}% used', style: MText.secondary(color: MColors.heroText, weight: FontWeight.w600)),
+        ]),
+        const SizedBox(height: 12),
+        if (allocated <= 0) ...[
+          Text('No season budget set yet', style: MText.pageTitle(color: Colors.white)),
+          const SizedBox(height: 4),
+          Text('Add a budget under By parcel to see spending measured against it.',
+              style: MText.secondary(color: MColors.heroText)),
+        ] else ...[
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(money(remaining.round()), style: MText.figure(size: 34, color: Colors.white)),
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: MShape.r(999),
+            child: LinearProgressIndicator(
+              value: pct,
+              minHeight: 8,
+              backgroundColor: const Color(0x24FFFFFF),
+              color: pct > .9 ? const Color(0xFFF2A68F) : const Color(0xFF9FE0B5),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: _figure('Spent', money(spent.round()), CrossAxisAlignment.start)),
+            Expanded(child: _figure('Season budget', money(allocated.round()), CrossAxisAlignment.end)),
+          ]),
+        ],
+      ]),
     );
   }
 
   Widget _figure(String label, String value, CrossAxisAlignment align) => Column(
         crossAxisAlignment: align,
         children: [
-          Text(label.toUpperCase(),
-              style: AppText.kicker(color: AppColors.cream.withOpacity(.6), size: 8.5, letterSpacing: .16)),
-          const SizedBox(height: 4),
-          Text(value, style: AppText.serif(size: 18, color: AppColors.cream)),
+          Text(label, style: MText.pill(color: MColors.heroText, weight: FontWeight.w400)),
+          const SizedBox(height: 2),
+          Text(value, style: MText.body(color: Colors.white, weight: FontWeight.w600)),
         ],
       );
 }
@@ -224,41 +236,49 @@ class _ExpenseCardState extends State<_ExpenseCard> {
   @override
   Widget build(BuildContext context) {
     final x = widget.expense;
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: 12),
+    return MCard(
+      highlight: x.dup ? const Color(0xFFE9B9AD) : null,
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExpenseScreen(expense: x))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const IconTile(Icons.receipt_long_outlined),
+          MIconBadge(_categoryIcon(x.cat), tone: MTone.brass),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(x.cat.toUpperCase(), style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .18)),
+              Text(x.title, style: MText.cardTitle()),
               const SizedBox(height: 4),
-              Text(x.title, style: AppText.serif(size: 20, height: 1.25)),
-              const SizedBox(height: 4),
-              Text('${x.mgr} — ${x.date}',
-                  style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
-              if (x.dup) ...[
-                const SizedBox(height: 8),
-                const SoftPill('Possible duplicate',
-                    background: AppColors.clayWash, foreground: AppColors.clay, icon: Icons.warning_amber_outlined),
-              ],
+              Wrap(spacing: 12, runSpacing: 4, children: [
+                MMeta(Icons.sell_outlined, x.cat),
+                MMeta(Icons.person_outline, x.mgr),
+                MMeta(Icons.event_outlined, x.date),
+              ]),
             ]),
           ),
-          const SizedBox(width: 10),
-          Text(x.amountStr, style: AppText.serif(size: 19)),
+          const SizedBox(width: 8),
+          Text(x.amountStr, style: MText.body(weight: FontWeight.w700).copyWith(fontSize: 16)),
         ]),
+        if (x.dup) ...[
+          const SizedBox(height: 10),
+          const MPill('Possible duplicate', tone: MTone.clay, icon: Icons.warning_amber_rounded),
+        ],
         const SizedBox(height: 14),
         Row(children: [
           Expanded(
-            child: AppButton.outline('Reject',
-                color: AppColors.clay, expand: true, onTap: _busy ? null : () => _decide(rejectExpenseFlow)),
+            child: MSecondaryButton(
+                label: 'Reject',
+                icon: Icons.close_rounded,
+                color: MColors.clay,
+                compact: true,
+                onTap: _busy ? null : () => _decide(rejectExpenseFlow)),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: AppButton.primary('Approve',
-                expand: true, loading: _busy, onTap: _busy ? null : () => _decide(approveExpenseFlow)),
+            child: MPrimaryButton(
+                label: 'Approve',
+                icon: Icons.check_rounded,
+                compact: true,
+                loading: _busy,
+                onTap: _busy ? null : () => _decide(approveExpenseFlow)),
           ),
         ]),
       ]),
@@ -274,31 +294,41 @@ class _BudgetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final left = line.cap - line.spent;
-    return InkWell(
+    final over = left < 0;
+    return MCard(
+      radius: MShape.tile,
+      padding: const EdgeInsets.all(14),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParcelBudgetScreen(budget: line))),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text(line.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.sans(size: 13, weight: FontWeight.w700)),
-            ),
-            Text('PKR ${_short(line.spent)} of ${_short(line.cap)}',
-                style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+      child: Row(children: [
+        MIconBadge(Icons.layers_rounded, tone: over ? MTone.clay : MTone.leaf, size: 40),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                child: Text(line.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 15)),
+              ),
+              Text('${line.pct}%',
+                  style: MText.body(color: over ? MColors.clay : MColors.forest, weight: FontWeight.w700)),
+            ]),
+            const SizedBox(height: 8),
+            MProgressBar(line.pct / 100, budget: true),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: Text('PKR ${_short(line.spent)} of ${_short(line.cap)}', style: MText.pill(color: MColors.muted)),
+              ),
+              Text(over ? '${_short(-left)} over' : '${_short(left)} left',
+                  style: MText.pill(color: over ? MColors.clay : MColors.forest, weight: FontWeight.w600)),
+            ]),
           ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: BarMeter(pct: line.pct / 100, color: line.color)),
-            const SizedBox(width: 12),
-            Text('${line.pct}%', style: AppText.serif(size: 15, color: line.color)),
-          ]),
-          const SizedBox(height: 6),
-          Text(left >= 0 ? '${_short(left)} left' : '${_short(-left)} over',
-              style: AppText.sans(
-                  size: 11, color: left >= 0 ? AppColors.moss : AppColors.clay, weight: FontWeight.w600)),
-        ]),
-      ),
+        ),
+        const SizedBox(width: 4),
+        const Icon(Icons.chevron_right_rounded, color: MColors.forest),
+      ]),
     );
   }
 }
@@ -313,12 +343,12 @@ class _SpendBreakdown extends StatelessWidget {
     final rows = <List<DonutSlice>>[
       for (var i = 0; i < slices.length; i += 2) slices.sublist(i, i + 2 > slices.length ? slices.length : i + 2),
     ];
-    return AppCard(
+    return MCard(
       child: Column(children: [
         Semantics(
           label: slices.map((s) => '${s.label} ${s.pct}%').join(', '),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: MShape.r(999),
             child: SizedBox(
               height: 14,
               child: Row(children: [
@@ -330,7 +360,7 @@ class _SpendBreakdown extends StatelessWidget {
         const SizedBox(height: 14),
         for (final pair in rows)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Row(children: [
               for (var i = 0; i < 2; i++) ...[
                 if (i > 0) const SizedBox(width: 16),
@@ -343,19 +373,17 @@ class _SpendBreakdown extends StatelessWidget {
   }
 
   Widget _legend(DonutSlice s) => Row(children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: s.color, borderRadius: BorderRadius.circular(2))),
+        Container(width: 12, height: 12, decoration: BoxDecoration(color: s.color, shape: BoxShape.circle)),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(s.label.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppText.kicker(color: AppColors.moss, size: 9.5, letterSpacing: .1)),
+          child: Text(s.label[0].toUpperCase() + s.label.substring(1),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.secondary(color: MColors.body)),
         ),
-        Text('${s.pct}%', style: AppText.serif(size: 15)),
+        Text('${s.pct}%', style: MText.secondary(color: MColors.ink, weight: FontWeight.w700)),
       ]);
 }
 
-/// A small square link to a report: gold icon over an uppercase label.
+/// A report shortcut: a green icon badge over its label.
 class _ReportTile extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -364,16 +392,27 @@ class _ReportTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
-      child: Column(children: [
-        Icon(icon, size: 20, color: AppColors.brass),
-        const SizedBox(height: 9),
-        Text(label.toUpperCase(),
-            textAlign: TextAlign.center,
-            style: AppText.kicker(color: AppColors.forest, size: 8.5, letterSpacing: .14)),
-      ]),
+    return Expanded(
+      child: MCard(
+        radius: MShape.tile,
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+        child: Column(children: [
+          MIconBadge(icon, size: 40),
+          const SizedBox(height: 8),
+          // Two lines kept for every label, so the three tiles are one height.
+          SizedBox(
+            height: MediaQuery.textScalerOf(context).scale(13) * 1.3 * 2,
+            child: Center(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: MText.secondary(color: MColors.ink, weight: FontWeight.w600).copyWith(height: 1.3)),
+            ),
+          ),
+        ]),
+      ),
     );
   }
 }
@@ -418,87 +457,88 @@ class _EmailReportSheetState extends State<_EmailReportSheet> {
     final app = context.watch<AppState>();
     final seasons = {for (final b in app.budgets) b.season}.toList()..sort();
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 22, 22, 26),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Email me this report', style: AppText.serif(size: 22)),
-            const SizedBox(height: 6),
-            Text('Every expense, with links to the receipts, and a summary by parcel '
-                'and category, sent to your verified email. CSV opens in Excel; PDF is '
-                'for printing.',
-                style: AppText.sans(size: 11.5, color: AppColors.muted,
-                    weight: FontWeight.w400, height: 1.5)),
-            const SizedBox(height: 18),
-            const FieldLabel('Parcel'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _chip('All parcels', parcelId == null, () => setState(() => parcelId = null)),
-                ...app.parcelChoices.map((c) =>
-                    _chip(c.name, parcelId == c.id, () => setState(() => parcelId = c.id))),
+    return Container(
+      decoration: const BoxDecoration(
+        color: MColors.page,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card)),
+      ),
+      padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 20),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(2)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(children: [
+                const MIconBadge(Icons.forward_to_inbox_rounded, size: 40),
+                const SizedBox(width: 12),
+                Expanded(child: Text('Email me this report', style: MText.pageTitle())),
+              ]),
+              const SizedBox(height: 8),
+              Text('Every expense with its receipt link, and a summary by parcel and category, '
+                  'sent to your verified email. CSV opens in Excel; PDF is for printing.',
+                  style: MText.secondary()),
+              mGap,
+              MCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const MFieldLabel('Parcel'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      MChoiceChip(label: 'All parcels', selected: parcelId == null,
+                          onTap: () => setState(() => parcelId = null)),
+                      ...app.parcelChoices.map((c) => MChoiceChip(
+                          label: c.name, selected: parcelId == c.id, onTap: () => setState(() => parcelId = c.id))),
+                    ],
+                  ),
+                  if (seasons.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    const MFieldLabel('Season'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        MChoiceChip(label: 'All seasons', selected: season == null,
+                            onTap: () => setState(() => season = null)),
+                        ...seasons.map((s) =>
+                            MChoiceChip(label: s, selected: season == s, onTap: () => setState(() => season = s))),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  const MFieldLabel('Format'),
+                  MSegmented<String>(
+                    options: const ['csv', 'pdf'],
+                    value: format,
+                    label: (f) => f.toUpperCase(),
+                    onChanged: (f) => setState(() => format = f),
+                  ),
+                ]),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                MBanner(_error!, kind: MBannerKind.error),
               ],
-            ),
-            if (seasons.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              const FieldLabel('Season'),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _chip('All seasons', season == null, () => setState(() => season = null)),
-                  ...seasons.map((s) => _chip(s, season == s, () => setState(() => season = s))),
-                ],
+              mGap,
+              MPrimaryButton(
+                label: 'Send report',
+                icon: Icons.send_rounded,
+                loading: _sending,
+                onTap: _sending ? null : _send,
               ),
             ],
-            const SizedBox(height: 18),
-            const FieldLabel('Format'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              children: [
-                _chip('CSV', format == 'csv', () => setState(() => format = 'csv')),
-                _chip('PDF', format == 'pdf', () => setState(() => format = 'pdf')),
-              ],
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 16),
-              Text(_error!,
-                  style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
-            ],
-            const SizedBox(height: 24),
-            PrimaryButton(
-              label: 'Send report',
-              loading: _sending,
-              onTap: _sending ? null : _send,
-            ),
-          ],
+          ),
         ),
-      ),
-    );
-  }
-
-  Widget _chip(String label, bool on, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: on ? AppColors.brassWash : Colors.transparent,
-          border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-          borderRadius: context.corners.br,
-        ),
-        child: Text(label,
-            style: AppText.sans(
-                size: 12,
-                color: on ? AppColors.brassDeep : AppColors.muted,
-                weight: FontWeight.w600)),
       ),
     );
   }

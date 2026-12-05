@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
 import '../validators.dart';
-import '../widgets/common.dart';
+import '../widgets/auth_ui.dart';
+import '../widgets/manager_ui.dart';
 
 /// Reset a forgotten password with an emailed link.
 ///
@@ -55,8 +56,8 @@ class _ForgotScreenState extends State<ForgotScreen> {
       final address = email.text.trim().toLowerCase();
       await context.read<AppState>().forgotPassword(address);
       if (!mounted) return;
-      // The backend answers the same way whether or not the address exists, so
-      // there is nothing here to distinguish -- always show the sent state.
+      // An email with no account is refused (404 ACCOUNT_NOT_FOUND) and lands
+      // in the catch below, under the field; reaching here means it was sent.
       setState(() {
         target = address;
         sent = true;
@@ -98,95 +99,106 @@ class _ForgotScreenState extends State<ForgotScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-              child: Row(children: [BackSquareButton(onTap: () => Navigator.of(context).maybePop())]),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(34, 34, 34, 0),
-                child: sent
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: AppColors.brass)),
-                            child: const Icon(Icons.check, color: AppColors.ink, size: 24),
-                          ),
-                          const SizedBox(height: 26),
-                          Text('Check your inbox', style: AppText.serif(size: 32, height: 1.14)),
-                          const SizedBox(height: 12),
-                          Text.rich(
-                            TextSpan(
-                              style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.65),
-                              children: [
-                                const TextSpan(text: 'A password reset link is on its way to '),
-                                TextSpan(text: target, style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-                                TextSpan(
-                                    text: _signedIn
-                                        ? '. Open it and choose a new password — the link works once and '
-                                            'expires in 30 minutes. Then come back here and enter it as your '
-                                            'current password. This phone stays signed in; your other devices '
-                                            'are signed out.'
-                                        : '. Open it to choose a new password — the link '
-                                            'works once and expires in 30 minutes.'),
-                              ],
+      backgroundColor: MColors.page,
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                AuthHero(
+                  onBack: () => Navigator.of(context).maybePop(),
+                  icon: sent ? Icons.mark_email_read_outlined : Icons.lock_reset_rounded,
+                  kicker: sent ? 'Link sent' : 'Recovery',
+                  title: sent ? 'Check your inbox' : 'Reset password',
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 30, 20, 0),
+                  child: sent
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: const BoxDecoration(color: MColors.leafWash, shape: BoxShape.circle),
+                              child: const Icon(Icons.mark_email_read_rounded, color: MColors.forest, size: 30),
                             ),
-                          ),
-                        ],
-                      )
-                    : Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Kicker('Recovery', color: AppColors.brass, size: 9.5),
-                          const SizedBox(height: 10),
-                          Text('Reset password', style: AppText.serif(size: 34, height: 1.12)),
-                          const SizedBox(height: 12),
-                          if (_signedIn) ...[
+                            const SizedBox(height: 18),
                             Text.rich(
                               TextSpan(
-                                style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
+                                style: MText.body(color: MColors.body).copyWith(fontSize: 14),
                                 children: [
-                                  const TextSpan(text: 'We will send a reset link to '),
+                                  const TextSpan(text: 'A password reset link is on its way to '),
                                   TextSpan(
-                                      text: widget.signedInEmail,
-                                      style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600)),
-                                  const TextSpan(text: ', the email on your account.'),
+                                      text: target,
+                                      style: const TextStyle(color: MColors.forest, fontWeight: FontWeight.w700)),
+                                  TextSpan(
+                                      text: _signedIn
+                                          ? '. Open it and choose a new password — the link works once and '
+                                              'expires in 30 minutes. Then come back here and enter it as your '
+                                              'current password. This phone stays signed in; your other devices '
+                                              'are signed out.'
+                                          : '. Open it to choose a new password — the link '
+                                              'works once and expires in 30 minutes.'),
                                 ],
                               ),
                             ),
-                            if (err != null) ...[
-                              const SizedBox(height: 16),
-                              Text(err!, style: AppText.sans(size: 11.5, color: AppColors.clay, weight: FontWeight.w500)),
-                            ],
-                          ] else ...[
-                            Text('Enter your registered email and we will send a reset link.',
-                                style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-                            const SizedBox(height: 34),
-                            UnderlineField(label: 'Email', hint: 'you@email.com', controller: email, error: err, keyboardType: TextInputType.emailAddress),
                           ],
-                        ],
-                      ),
-              ),
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_signedIn) ...[
+                              Text.rich(
+                                TextSpan(
+                                  style: MText.body(color: MColors.body).copyWith(fontSize: 14),
+                                  children: [
+                                    const TextSpan(text: 'We will send a reset link to '),
+                                    TextSpan(
+                                        text: widget.signedInEmail,
+                                        style: const TextStyle(color: MColors.forest, fontWeight: FontWeight.w700)),
+                                    const TextSpan(text: ', the email on your account.'),
+                                  ],
+                                ),
+                              ),
+                              if (err != null) ...[
+                                const SizedBox(height: 14),
+                                MBanner(err!, kind: MBannerKind.error),
+                              ],
+                            ] else ...[
+                              Text('Enter your registered email and we will send a reset link.',
+                                  style: MText.body(color: MColors.body).copyWith(fontSize: 14)),
+                              const SizedBox(height: 20),
+                              AuthField(
+                                controller: email,
+                                label: 'Email',
+                                hint: 'you@email.com',
+                                icon: Icons.mail_outline_rounded,
+                                error: err,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.done,
+                                autofillHints: const [AutofillHints.email],
+                              ),
+                            ],
+                          ],
+                        ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(34, 24, 34, 46),
-              child: PrimaryButton(
-                label: sent
-                    ? (_signedIn ? 'Back to change password' : 'Back to sign in')
-                    : (loading ? 'Sending' : 'Send reset link'),
-                loading: loading,
-                onTap: loading ? null : _action,
-              ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.paddingOf(context).bottom),
+            child: MPrimaryButton(
+              label: sent
+                  ? (_signedIn ? 'Back to change password' : 'Back to sign in')
+                  : (loading ? 'Sending' : 'Send reset link'),
+              icon: sent ? Icons.arrow_back_rounded : Icons.send_rounded,
+              loading: loading,
+              onTap: loading ? null : _action,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

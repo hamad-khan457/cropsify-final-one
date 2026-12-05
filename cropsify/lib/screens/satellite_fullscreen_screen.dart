@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/models/satellite_model.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/satellite_field_map.dart';
 
 /// The crop-health map full screen: pan and pinch-zoom over the satellite photo,
@@ -60,18 +60,35 @@ class _SatelliteFullscreenScreenState extends State<SatelliteFullscreenScreen> {
             child: SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(MShape.gutter, 8, MShape.gutter, 0),
                 child: Row(
                   children: [
-                    BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                    const SizedBox(width: 12),
+                    MIconButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Back',
+                      onTap: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
-                      child: _Panel(
-                        child: Text(
-                          '${widget.parcelName} · Sentinel-2 · ${widget.scene.acquiredOn}'.toUpperCase(),
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.kicker(color: AppColors.cream, size: 9, letterSpacing: .14),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: MColors.card,
+                          borderRadius: MShape.r(999),
+                          boxShadow: MShape.iconButtonShadow,
                         ),
+                        child: Row(children: [
+                          const Icon(Icons.satellite_alt_rounded, size: 16, color: MColors.forest),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${widget.parcelName} · Sentinel-2 · ${widget.scene.acquiredOn}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MText.secondary(color: MColors.ink, weight: FontWeight.w600),
+                            ),
+                          ),
+                        ]),
                       ),
                     ),
                   ],
@@ -80,23 +97,25 @@ class _SatelliteFullscreenScreenState extends State<SatelliteFullscreenScreen> {
             ),
           ),
           Positioned(
-            left: 16,
-            right: 16,
+            left: MShape.gutter,
+            right: MShape.gutter,
             bottom: 0,
             child: SafeArea(
               top: false,
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: _Panel(
+                child: MCard(
+                  padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(children: [
-                        Expanded(child: _layerBtn('Vegetation · NDVI', 'ndvi')),
-                        const SizedBox(width: 6),
-                        Expanded(child: _layerBtn('Moisture · NDMI', 'ndmi')),
-                      ]),
+                      MSegmented<String>(
+                        options: const ['ndvi', 'ndmi'],
+                        value: layer,
+                        label: (l) => l == 'ndvi' ? 'Vegetation · NDVI' : 'Moisture · NDMI',
+                        onChanged: (l) => setState(() => layer = l),
+                      ),
                       const SizedBox(height: 10),
                       _Swatches(layer: layer, health: h),
                       const SizedBox(height: 8),
@@ -104,8 +123,7 @@ class _SatelliteFullscreenScreenState extends State<SatelliteFullscreenScreen> {
                         'Colours: the ${widget.scene.acquiredOn} Sentinel-2 pass, one square per '
                         '${widget.scene.pixelSizeM} m pixel. Outlined: stressed zones, bold when confirmed. '
                         'Photo underneath: Esri World Imagery, a different date — for orientation only.',
-                        style: AppText.sans(
-                            size: 10.5, color: AppColors.cream.withOpacity(.8), weight: FontWeight.w400, height: 1.4),
+                        style: MText.pill(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 11),
                       ),
                     ],
                   ),
@@ -117,38 +135,9 @@ class _SatelliteFullscreenScreenState extends State<SatelliteFullscreenScreen> {
       ),
     );
   }
-
-  Widget _layerBtn(String label, String id) {
-    final on = layer == id;
-    return InkWell(
-      onTap: () => setState(() => layer = id),
-      child: Container(
-        height: 34,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: context.corners.brSmall,
-          color: on ? AppColors.cream : Colors.transparent,
-          border: Border.all(color: AppColors.cream.withOpacity(.5)),
-        ),
-        child: Text(label.toUpperCase(),
-            style: AppText.kicker(color: on ? AppColors.forest : AppColors.cream, size: 8.5, letterSpacing: .12)),
-      ),
-    );
-  }
 }
 
-class _Panel extends StatelessWidget {
-  final Widget child;
-  const _Panel({required this.child});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(color: AppColors.forest.withOpacity(.86), borderRadius: context.corners.brSmall),
-        child: child,
-      );
-}
-
+/// The colour key. The colours are the map's own, so they stay as they are.
 class _Swatches extends StatelessWidget {
   final String layer;
   final SatelliteHealth health;
@@ -166,15 +155,19 @@ class _Swatches extends StatelessWidget {
             ('Healthy', ndviGood),
           ];
     return Wrap(
-      spacing: 8,
-      runSpacing: 4,
+      spacing: 10,
+      runSpacing: 6,
       children: [
         for (final (label, color) in items)
           Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 12, height: 8, color: color),
+            Container(
+              width: 14,
+              height: 10,
+              decoration: BoxDecoration(color: color, borderRadius: MShape.r(3)),
+            ),
             if (label.isNotEmpty) ...[
               const SizedBox(width: 5),
-              Text(label.toUpperCase(), style: AppText.kicker(color: AppColors.cream, size: 8, letterSpacing: .08)),
+              Text(label, style: MText.pill(color: MColors.body)),
             ],
           ]),
       ],

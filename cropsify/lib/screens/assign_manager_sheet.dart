@@ -4,8 +4,8 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/manager_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/form_fields.dart';
 import '../widgets/manager_salary_field.dart';
 import 'plan_limit_prompt.dart';
@@ -29,7 +29,7 @@ import 'plan_limit_prompt.dart';
 Future<bool> showAssignManagerSheet(BuildContext context, ManagerModel manager) async {
   final assigned = await showModalBottomSheet<bool>(
     context: context,
-    backgroundColor: AppColors.paper,
+    backgroundColor: Colors.transparent,
     isScrollControlled: true,
     builder: (_) => _AssignSheet(manager: manager),
   );
@@ -136,63 +136,96 @@ class _AssignSheetState extends State<_AssignSheet> {
 
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Assign ${widget.manager.fullName}', style: AppText.serif(size: 24)),
-              const SizedBox(height: 6),
-              Text('A parcel has one manager; a manager can run several parcels.',
-                  style: AppText.sans(
-                      size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
-              const SizedBox(height: 22),
-              const FieldLabel('Parcel'),
-              const SizedBox(height: 10),
-              if (choices.isEmpty)
-                Text(
-                    app.parcelChoices.isEmpty
-                        ? 'You have no parcels to assign yet.'
-                        : '${widget.manager.fullName} already manages all of your parcels.',
-                    style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w400))
-              else
-                ParcelChips(
-                  choices: choices,
-                  selectedId: parcelId,
-                  onSelected: (id) => setState(() => _pick(app, id)),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: MColors.page,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(2)),
+                  ),
                 ),
-              if (holder != null) ...[
                 const SizedBox(height: 14),
-                ErrorNotice('${holder.manager.fullName} manages this parcel now. Assigning '
-                    '${widget.manager.fullName} replaces them — ${holder.manager.fullName} '
-                    'loses access to it. Their past tasks and expenses stay on record.'),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const MIconBadge(Icons.add_task_rounded, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Assign ${widget.manager.fullName}', style: MText.pageTitle()),
+                      Text('A parcel has one manager; a manager can run several parcels.', style: MText.secondary()),
+                    ]),
+                  ),
+                ]),
+                mGap,
+                MCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const MFieldLabel('Parcel', required: true),
+                    if (choices.isEmpty)
+                      Text(
+                          app.parcelChoices.isEmpty
+                              ? 'You have no parcels to assign yet.'
+                              : '${widget.manager.fullName} already manages all of your parcels.',
+                          style: MText.secondary())
+                    else
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final c in choices)
+                          MChoiceChip(
+                            label: c.name,
+                            icon: Icons.layers_outlined,
+                            selected: parcelId == c.id,
+                            onTap: () => setState(() => _pick(app, c.id)),
+                          ),
+                      ]),
+                    if (holder != null) ...[
+                      const SizedBox(height: 12),
+                      MBanner(
+                          '${holder.manager.fullName} manages this parcel now. Assigning ${widget.manager.fullName} '
+                          'replaces them — ${holder.manager.fullName} loses access to it. Their past tasks and '
+                          'expenses stay on record.',
+                          kind: MBannerKind.warning),
+                    ],
+                  ]),
+                ),
+                mGap,
+                MCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const MFieldLabel('Parcel budget'),
+                    Text(
+                        existing == null
+                            ? "This season's budget for the parcel. Expenses they submit are counted against it, "
+                                'and you are alerted when 80% is spent.'
+                            : "The parcel's ${existing.season} budget. Change it here if their arrival changes the plan.",
+                        style: MText.secondary()),
+                    const SizedBox(height: 8),
+                    PkrField(controller: _budget, hint: '150,000'),
+                    const SizedBox(height: 14),
+                    ManagerSalaryField(key: _salaryKey, parcelId: parcelId, controller: _salary),
+                  ]),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: 12),
+                  MBanner(_error!, kind: MBannerKind.error),
+                ],
+                mGap,
+                MPrimaryButton(
+                  label: holder == null ? 'Assign' : 'Replace ${holder.manager.fullName}',
+                  icon: Icons.check_rounded,
+                  loading: _saving,
+                  onTap: _saving || choices.isEmpty ? null : _assign,
+                ),
               ],
-              const SizedBox(height: 22),
-              const FieldLabel('Parcel budget'),
-              const SizedBox(height: 6),
-              FieldHelp(existing == null
-                  ? 'This season\'s budget for the parcel. Expenses they submit are counted '
-                      'against it, and you are alerted when 80% is spent.'
-                  : 'The parcel\'s ${existing.season} budget. Change it here if their '
-                      'arrival changes the plan.'),
-              const SizedBox(height: 8),
-              PkrField(controller: _budget, hint: '150,000'),
-              const SizedBox(height: 22),
-              ManagerSalaryField(key: _salaryKey, parcelId: parcelId, controller: _salary),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                ErrorNotice(_error!),
-              ],
-              const SizedBox(height: 20),
-              PrimaryButton(
-                label: holder == null ? 'Assign' : 'Replace ${holder.manager.fullName}',
-                height: 54,
-                loading: _saving,
-                onTap: _saving || choices.isEmpty ? null : _assign,
-              ),
-            ],
+            ),
           ),
         ),
       ),

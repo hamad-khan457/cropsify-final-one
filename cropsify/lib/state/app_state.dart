@@ -2631,8 +2631,24 @@ class AppState extends ChangeNotifier {
     return out == null ? null : _clock(out.toLocal());
   }
 
+  /// True only while [loadMyWork] is running, so the worker's screens can show
+  /// placeholders instead of "nothing yet". Cleared when it ends, however it
+  /// ends — a failed load must not leave the placeholders up forever.
+  bool workLoading = false;
+
   Future<void> loadMyWork() async {
     if (!isAuthenticated) return;
+    workLoading = true;
+    notifyListeners();
+    try {
+      await _loadMyWork();
+    } finally {
+      workLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _loadMyWork() async {
     // Jobs first and on their own: a worker can be given a job before anyone
     // has registered them on the roster, and should still see it.
     final jobs = await _tasks.mySubtasks();

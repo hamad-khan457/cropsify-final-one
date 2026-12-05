@@ -5,8 +5,11 @@ import '../data/api/app_exception.dart';
 import '../data/models/platform_models.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+// AppText.urdu: notices read in Urdu, which Lexend cannot draw.
+import '../theme.dart' show AppText;
+import '../widgets/common.dart' show showToast, styleFor;
+import '../widgets/manager_ui.dart';
 
 /// Moderation notices (FE-2): each warning or hide on something the user
 /// wrote, the moderator's reason, and the one appeal they are allowed.
@@ -55,77 +58,75 @@ class _ModerationNoticesScreenState extends State<ModerationNoticesScreen> {
     final l = AppLocalizations.of(context);
     final ur = l.isUrdu;
     final notices = _notices;
-    TextStyle text(double size, {Color color = AppColors.ink, FontWeight weight = FontWeight.w400}) => ur
+    TextStyle text(double size, {Color color = MColors.ink, FontWeight weight = FontWeight.w400}) => ur
         ? AppText.urdu(size: size + 1, color: color, height: 1.8)
-        : AppText.sans(size: size, color: color, weight: weight);
+        : MText.body(color: color, weight: weight).copyWith(fontSize: size);
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      appBar: AppBar(
-        backgroundColor: AppColors.paper,
-        elevation: 0,
-        foregroundColor: AppColors.ink,
-        title: Text(l.moderationNoticesTitle, style: ur ? AppText.urdu(size: 18) : AppText.serif(size: 20)),
-      ),
-      body: _error != null && notices == null
-          ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: text(13))))
-          : notices == null
-              ? const Center(child: CircularProgressIndicator())
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(22, 8, 22, 30),
-                    children: [
-                      if (notices.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 40),
-                          child: Text(l.moderationNoticesEmpty, style: text(13, color: AppColors.muted)),
-                        ),
-                      for (final n in notices)
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 14),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: AppColors.card,
-                            border: Border.all(color: n.isHide ? AppColors.clay : AppColors.line),
-                            borderRadius: context.corners.br,
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(n.isHide ? l.moderationHidden : l.moderationWarned,
-                                  style: text(12, color: n.isHide ? AppColors.clay : AppColors.brass, weight: FontWeight.w700)),
-                              if (n.contentText != null && n.contentText!.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text('“${n.contentText}”', style: styleFor(n.contentText!, AppText.sans(size: 12.5, color: AppColors.body))),
-                              ],
-                              if (n.reason != null) ...[
-                                const SizedBox(height: 8),
-                                Text(n.reason!, style: styleFor(n.reason!, AppText.sans(size: 13))),
-                              ],
-                              const SizedBox(height: 10),
-                              if (n.canAppeal)
-                                OutlineActionButton(label: l.moderationAppeal, height: 42, onTap: () => _appeal(n))
-                              else
-                                Text(
-                                  switch (n.status) {
-                                    'appealed' => l.moderationAppealWaiting,
-                                    'upheld' => l.moderationAppealUpheld,
-                                    'overturned' => l.moderationAppealOverturned,
-                                    _ => '',
-                                  },
-                                  style: text(12, color: AppColors.muted, weight: FontWeight.w600),
-                                ),
-                              if (n.appealNote != null) ...[
-                                const SizedBox(height: 4),
-                                Text(n.appealNote!, style: styleFor(n.appealNote!, AppText.sans(size: 12, color: AppColors.muted))),
-                              ],
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
+    return MPage(
+      title: l.moderationNoticesTitle,
+      onRefresh: _load,
+      children: [
+        if (_error != null && notices == null)
+          MBanner(_error!, kind: MBannerKind.error, actionLabel: l.settingsTryAgain, onAction: _load)
+        else if (notices == null)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(30),
+              child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+            ),
+          )
+        else if (notices.isEmpty)
+          MEmptyState(icon: Icons.verified_outlined, message: l.moderationNoticesEmpty)
+        else
+          for (final n in notices)
+            MCard(
+              highlight: n.isHide ? const Color(0xFFEBC3B9) : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(children: [
+                    MIconBadge(n.isHide ? Icons.visibility_off_outlined : Icons.gavel_outlined,
+                        tone: n.isHide ? MTone.clay : MTone.leaf, size: 40),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(n.isHide ? l.moderationHidden : l.moderationWarned,
+                          style: text(14, color: n.isHide ? MColors.clay : MColors.forest, weight: FontWeight.w600)),
+                    ),
+                  ]),
+                  if (n.contentText != null && n.contentText!.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: const Color(0xFFF7F8F6), borderRadius: MShape.r(MShape.field)),
+                      child: Text('“${n.contentText}”',
+                          style: styleFor(n.contentText!, MText.secondary(color: MColors.body))),
+                    ),
+                  ],
+                  if (n.reason != null) ...[
+                    const SizedBox(height: 8),
+                    Text(n.reason!, style: styleFor(n.reason!, MText.body().copyWith(fontSize: 14))),
+                  ],
+                  const SizedBox(height: 12),
+                  if (n.canAppeal)
+                    MSecondaryButton(label: l.moderationAppeal, icon: Icons.reply, compact: true, onTap: () => _appeal(n))
+                  else if (n.status == 'appealed' || n.status == 'upheld' || n.status == 'overturned')
+                    MPill(
+                      switch (n.status) {
+                        'appealed' => l.moderationAppealWaiting,
+                        'upheld' => l.moderationAppealUpheld,
+                        _ => l.moderationAppealOverturned,
+                      },
+                      tone: n.status == 'overturned' ? MTone.leaf : MTone.neutral,
+                    ),
+                  if (n.appealNote != null) ...[
+                    const SizedBox(height: 6),
+                    Text(n.appealNote!, style: styleFor(n.appealNote!, MText.secondary())),
+                  ],
+                ],
+              ),
+            ),
+      ],
     );
   }
 }

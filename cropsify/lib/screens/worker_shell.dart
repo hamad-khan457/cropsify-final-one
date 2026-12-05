@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../l10n/l10n.dart';
+import '../manager_theme.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/listen_button.dart';
+import '../widgets/common.dart' show styleFor;
+import '../widgets/manager_ui.dart';
 import '../widgets/profile_avatar.dart';
 import 'ai_chat_screen.dart';
 import 'messages_screen.dart';
@@ -14,6 +16,9 @@ import 'tabs/worker_tasks_tab.dart';
 import 'tabs/worker_attendance_tab.dart';
 import 'tabs/worker_wallet_tab.dart';
 
+/// The worker's frame, in the same design as the landowner's and manager's:
+/// the header (green on Today), five tabs in the floating bottom bar, and the
+/// page in between. Urdu by default (FR1.34); every label is localised.
 class WorkerShell extends StatelessWidget {
   const WorkerShell({super.key});
 
@@ -22,199 +27,230 @@ class WorkerShell extends StatelessWidget {
     final app = context.watch<AppState>();
     final l = AppLocalizations.of(context);
     final rtl = app.lang == 'ur';
-    // Messages is the fifth nav item in the mock; it pushes a screen rather
-    // than switching tabs, so it owns no index in the IndexedStack.
+    final tab = app.workerTab;
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+    // Filled icons: the bottom bar draws them dark green, as on the other roles.
     final navItems = [
-      (Icons.home_outlined, l.workerToday),
-      (Icons.task_alt_outlined, l.workerTasks),
-      (Icons.schedule_outlined, l.workerAttend),
-      (Icons.account_balance_wallet_outlined, l.workerWallet),
-      (Icons.chat_bubble_outline, l.workerMessages),
+      (Icons.wb_sunny_rounded, l.workerToday),
+      (Icons.check_circle_rounded, l.workerTasks),
+      (Icons.schedule_rounded, l.workerAttend),
+      (Icons.account_balance_wallet_rounded, l.workerWallet),
+      (Icons.chat_bubble_rounded, l.workerMessages),
     ];
 
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
+      backgroundColor: MColors.page,
+      extendBody: false,
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        // Light status-bar icons over the green header, dark over the mint page.
+        value: tab == 0 ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
-              child: Row(
-                children: [
-                  const ProfileAvatar(size: 40, initialsSize: 15),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l.workerKicker, style: AppText.kicker(size: 9)),
-                        const SizedBox(height: 2),
-                        Text(app.displayName,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.serif(size: 20)),
-                      ],
-                    ),
-                  ),
-                  // Mock order: advisor, language, notifications, menu — 14px apart.
-                  _iconBtn(context, Icons.auto_awesome_outlined,
-                      iconColor: AppColors.brass,
-                      onTap: () =>
-                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AiChatScreen()))),
-                  const SizedBox(width: 14),
-                  _LangButton(label: l.workerSwitchLanguage, rtl: rtl, onTap: app.toggleLang),
-                  const SizedBox(width: 14),
-                  _iconBtn(context, Icons.notifications_none,
-                      badge: app.unreadNotifCount > 0,
-                      onTap: () => Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
-                  const SizedBox(width: 14),
-                  _iconBtn(context, Icons.menu,
-                      onTap: () =>
-                          Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))),
-                ],
-              ),
+            _Header(
+              green: tab == 0,
+              kicker: l.workerKicker,
+              name: app.displayName,
+              langLabel: l.workerSwitchLanguage,
+              rtl: rtl,
+              unreadNotifications: app.unreadNotifCount,
+              onHelper: () => open(const AiChatScreen()),
+              onLanguage: app.toggleLang,
+              onNotifications: () => open(const NotificationsScreen()),
+              onMenu: () => open(const ProfileScreen()),
             ),
-            const Divider(height: 1, color: AppColors.line),
             Expanded(
-              child: Stack(
+              child: IndexedStack(
+                index: tab,
                 children: [
-                  IndexedStack(
-                    index: app.workerTab,
-                    children: [
-                      WorkerTodayTab(onViewAllTasks: () => app.setWorkerTab(1)),
-                      const WorkerTasksTab(),
-                      const WorkerAttendanceTab(),
-                      const WorkerWalletTab(),
-                    ],
-                  ),
-                  // Reads the open tab's main instruction aloud (FR1.37), for a
-                  // worker who reads little. Each tab says what that is.
-                  PositionedDirectional(
-                    end: 18,
-                    bottom: 16,
-                    child: ListenButton(
-                      key: const ValueKey('worker-listen'),
-                      size: 46,
-                      text: () => _spokenSummary(l, app),
-                    ),
-                  ),
+                  WorkerTodayTab(onViewAllTasks: () => app.setWorkerTab(1)),
+                  const WorkerTasksTab(),
+                  const WorkerAttendanceTab(),
+                  const WorkerWalletTab(),
+                  MessagesScreen(asTab: true, tabTitle: l.workerMessages),
                 ],
-              ),
-            ),
-            Container(
-              decoration: const BoxDecoration(
-                  color: AppColors.linen, border: Border(top: BorderSide(color: AppColors.line))),
-              padding: const EdgeInsets.fromLTRB(8, 10, 8, 24),
-              child: Row(
-                children: List.generate(navItems.length, (i) {
-                  final isMessages = i == 4;
-                  final on = !isMessages && app.workerTab == i;
-                  final color = on ? AppColors.ink : const Color(0xFFA7ADA2);
-                  return Expanded(
-                    child: InkWell(
-                      onTap: () => isMessages
-                          ? Navigator.of(context)
-                              .push(MaterialPageRoute(builder: (_) => const MessagesScreen()))
-                          : app.setWorkerTab(i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
-                          children: [
-                            Icon(navItems[i].$1, size: 19, color: color),
-                            const SizedBox(height: 7),
-                            Text(
-                              rtl ? navItems[i].$2 : navItems[i].$2.toUpperCase(),
-                              maxLines: 1,
-                              style: rtl
-                                  ? AppText.urdu(size: 9.5, color: color, height: 1.4)
-                                  : AppText.sans(
-                                      size: 8.5,
-                                      color: color,
-                                      weight: FontWeight.w600,
-                                      letterSpacing: 8.5 * .14),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                }),
               ),
             ),
           ],
         ),
       ),
+      bottomNavigationBar: MBottomNav(items: navItems, index: tab, onTap: app.setWorkerTab),
     );
   }
+}
 
-  static String _spokenSummary(AppLocalizations l, AppState app) => switch (app.workerTab) {
-        0 => WorkerTodayTab.spokenSummary(l, app),
-        1 => WorkerTasksTab.spokenSummary(l, app),
-        2 => WorkerAttendanceTab.spokenSummary(l, app),
-        _ => WorkerWalletTab.spokenSummary(l, app),
-      };
+/// The worker's header: picture, "Worker" and the name, then the Work Helper,
+/// the language switch, and notifications and the menu in one white capsule.
+/// On Today it sits on a short dark green panel with rounded bottom corners.
+class _Header extends StatelessWidget {
+  final bool green;
+  final String kicker;
+  final String name;
+  final String langLabel;
+  final bool rtl;
+  final int unreadNotifications;
+  final VoidCallback onHelper;
+  final VoidCallback onLanguage;
+  final VoidCallback onNotifications;
+  final VoidCallback onMenu;
 
-  Widget _iconBtn(BuildContext context, IconData icon,
-      {bool badge = false, Color iconColor = AppColors.ink, VoidCallback? onTap}) {
-    return SizedBox(
-      width: 38,
-      height: 38,
-      child: Stack(
-        clipBehavior: Clip.none,
+  const _Header({
+    required this.green,
+    required this.kicker,
+    required this.name,
+    required this.langLabel,
+    required this.rtl,
+    required this.unreadNotifications,
+    required this.onHelper,
+    required this.onLanguage,
+    required this.onNotifications,
+    required this.onMenu,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final ink = green ? Colors.white : MColors.ink;
+    final row = Padding(
+      padding: EdgeInsets.fromLTRB(MShape.gutter, top + 12, MShape.gutter, green ? 20 : 6),
+      child: Row(
         children: [
-          OutlinedButton(
-            onPressed: onTap,
-            style: OutlinedButton.styleFrom(
-              padding: EdgeInsets.zero,
-              side: const BorderSide(color: AppColors.line2),
-              shape: context.corners.border,
+          const ProfileAvatar(size: 44, initialsSize: 16),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(kicker,
+                    maxLines: 1,
+                    style: styleFor(kicker, MText.pill(color: green ? MColors.heroText : MColors.muted),
+                        minUrdu: 12, height: 1.5)),
+                Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: styleFor(name, MText.cardTitle(color: ink), minUrdu: 16, height: 1.5)),
+              ],
             ),
-            child: Icon(icon, size: 17, color: iconColor),
           ),
-          if (badge)
-            Positioned(
-              top: 7,
-              right: 8,
-              child: Container(
-                  width: 5,
-                  height: 5,
-                  decoration:
-                      const BoxDecoration(shape: BoxShape.circle, color: Color(0xFF9A4B3C))),
+          const SizedBox(width: 6),
+          MIconButton(icon: Icons.auto_awesome_outlined, tooltip: 'Work Helper', tone: MTone.leaf, onTap: onHelper),
+          const SizedBox(width: 6),
+          _LangPill(label: langLabel, rtl: rtl, onTap: onLanguage),
+          const SizedBox(width: 6),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: MColors.card,
+              borderRadius: MShape.r(999),
+              boxShadow: MShape.iconButtonShadow,
             ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _CapsuleButton(
+                  icon: Icons.notifications_none_rounded,
+                  tooltip: 'Notifications',
+                  count: unreadNotifications,
+                  onTap: onNotifications,
+                ),
+                _CapsuleButton(icon: Icons.menu_rounded, tooltip: 'Menu', onTap: onMenu),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+    if (!green) return row;
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [MColors.forest, MColors.forestDeep],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        boxShadow: [BoxShadow(color: Color(0x331E6B3F), blurRadius: 18, offset: Offset(0, 6))],
+      ),
+      child: row,
+    );
+  }
+}
+
+/// The language switch: a white pill with a globe and the language it would
+/// switch to (اردو from English, EN from Urdu).
+class _LangPill extends StatelessWidget {
+  final String label;
+  final bool rtl;
+  final VoidCallback onTap;
+  const _LangPill({required this.label, required this.rtl, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: MShape.r(999), boxShadow: MShape.iconButtonShadow),
+      child: Material(
+        color: MColors.card,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            height: 44,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.language_rounded, size: 18, color: MColors.forest),
+                const SizedBox(width: 4),
+                Text(label,
+                    style: styleFor(label, MText.pill(color: MColors.forest, weight: FontWeight.w700),
+                        minUrdu: 13, height: 1.4)),
+              ]),
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// The worker-only language pill: a 38px-high outlined button carrying a globe
-/// glyph and the language it would switch to.
-class _LangButton extends StatelessWidget {
-  final String label;
-  final bool rtl;
+/// One button inside the header capsule, 40 × 44, with an unread count badge.
+class _CapsuleButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final int count;
   final VoidCallback onTap;
-  const _LangButton({required this.label, required this.rtl, required this.onTap});
+  const _CapsuleButton({required this.icon, required this.tooltip, required this.onTap, this.count = 0});
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 38,
-      child: OutlinedButton(
-        onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          side: const BorderSide(color: AppColors.line2),
-          shape: context.corners.border,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.language, size: 14, color: AppColors.forest),
-            const SizedBox(width: 6),
-            Text(label,
-                style: rtl
-                    ? AppText.sans(size: 9.5, weight: FontWeight.w600, letterSpacing: 9.5 * .08)
-                    : AppText.urdu(size: 9.5, height: 1.4)),
-          ],
+    return Tooltip(
+      message: tooltip,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 22,
+        child: SizedBox(
+          width: 40,
+          height: 44,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Icon(icon, size: 22, color: MColors.ink),
+              if (count > 0)
+                Positioned(
+                  top: 9,
+                  right: 8,
+                  child: Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: MColors.badge,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

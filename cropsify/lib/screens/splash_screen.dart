@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
 import '../widgets/marks.dart';
 import 'app_shell.dart';
 import 'onboarding_screen.dart';
@@ -49,52 +50,123 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.forest,
-      // expand: without it the Stack shrinks to its widest child (the tagline) and
-      // the Scaffold pins that narrow box to the left edge of the screen.
-      body: Stack(
-        fit: StackFit.expand,
-        alignment: Alignment.center,
-        children: [
-          const RulePattern(),
-          FadeTransition(
-            opacity: CurvedAnimation(parent: _c, curve: const Interval(0, .48)),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const CropsifyMark.splash(),
-                const SizedBox(height: 26),
-                Text('Cropsify', style: AppText.serif(size: 40, color: AppColors.cream, letterSpacing: 2.4)),
-                const SizedBox(height: 16),
-                Container(width: 34, height: 1, color: AppColors.brass),
-                const SizedBox(height: 14),
-                Text(
-                  'INTELLIGENT FARM MANAGEMENT SYSTEM',
-                  textAlign: TextAlign.center,
-                  style: AppText.kicker(color: AppColors.brass, size: 9.5, letterSpacing: .26),
-                ),
-              ],
-            ),
+      backgroundColor: MColors.page,
+      // Dark status-bar icons, so they show on the light background.
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: Container(
+        // Light, like the intro slides: a soft green wash fading into mint.
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFD3EADA), Color(0xFFE6F2E8), MColors.page],
+            stops: [0, .45, 1],
           ),
-          Positioned(
-            bottom: 64,
-            child: SizedBox(
-              width: 120,
-              height: 1,
-              child: Container(
-                color: const Color(0xFFE9E1CD).withOpacity(.2),
-                alignment: Alignment.centerLeft,
-                child: AnimatedBuilder(
-                  animation: _c,
-                  builder: (context, _) => FractionallySizedBox(
-                    widthFactor: Curves.easeInOut.transform(_c.value),
-                    child: Container(height: 1, color: AppColors.brass),
+        ),
+        // expand: without it the Stack shrinks to its widest child (the tagline)
+        // and the Scaffold pins that narrow box to the left edge of the screen.
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Two faint green rings in the corners.
+            const Positioned(top: -80, right: -70, child: _Ring(size: 240)),
+            const Positioned(bottom: -100, left: -80, child: _Ring(size: 280)),
+            // The logo group sits in the upper part of the screen.
+            Align(
+              alignment: const Alignment(0, -0.38),
+              child: FadeTransition(
+                opacity: CurvedAnimation(parent: _c, curve: const Interval(0, .48)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // The logo in a white circle with a light green rim, as the
+                    // intro slides frame their picture.
+                    Container(
+                      width: 148,
+                      height: 148,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: MColors.card,
+                        border: Border.all(color: MColors.leafWash, width: 8),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x2E1E6B3F), blurRadius: 32, offset: Offset(0, 14)),
+                        ],
+                      ),
+                      child: const CropsifyMark(
+                        size: 92,
+                        stem: MColors.forest,
+                        ring: MColors.barGood,
+                        accent: MColors.barGood,
+                        ringWidth: 1.6,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    Text('Cropsify',
+                        style: MText.figure(size: 38, color: MColors.forest).copyWith(letterSpacing: 1.2)),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: MColors.barGood, borderRadius: MShape.r(2)),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Intelligent farm management',
+                      textAlign: TextAlign.center,
+                      style: MText.body(color: MColors.body, weight: FontWeight.w500).copyWith(fontSize: 15),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 64 + MediaQuery.paddingOf(context).bottom,
+              child: Center(
+                child: SizedBox(
+                  width: 140,
+                  height: 5,
+                  child: ClipRRect(
+                    borderRadius: MShape.r(3),
+                    child: Container(
+                      color: const Color(0xFFCFE3D5),
+                      alignment: Alignment.centerLeft,
+                      child: AnimatedBuilder(
+                        animation: _c,
+                        builder: (context, _) => FractionallySizedBox(
+                          widthFactor: Curves.easeInOut.transform(_c.value),
+                          child: Container(height: 5, color: MColors.forest),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+      ),
+    );
+  }
+}
+
+/// A faint green ring for the splash background.
+class _Ring extends StatelessWidget {
+  final double size;
+  const _Ring({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: const Color(0x1A2E8B57), width: 30),
       ),
     );
   }

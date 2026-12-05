@@ -596,5 +596,51 @@
     "placeholders": {
       "crop": { "type": "String" }
     }
-  }
+  },
+  "priorityHigh": "High",
+  "priorityMedium": "Medium",
+  "priorityLow": "Low",
+  "msgTitle": "Messages",
+  "msgNew": "New message",
+  "msgLoading": "Loading…",
+  "msgNoConversations": "No conversations yet.",
+  "msgHintManager": "Write to a landowner you work for, or to a worker on your parcels.",
+  "msgHintWorker": "Write to the manager of your parcel.",
+  "msgHintLandowner": "Write to a manager you have assigned to one of your parcels.",
+  "msgNoMessagesYet": "No messages yet",
+  "msgRoleLandowner": "Landowner",
+  "msgRoleManager": "Manager",
+  "msgRoleWorker": "Worker",
+  "msgPickPerson": "New message · pick a person",
+  "msgNobodyYet": "There is nobody to message yet. Conversations open once a manager is assigned to a parcel, or a worker with a Cropsify account is registered on it.",
+  "chatAllowMic": "Allow the microphone to send voice messages",
+  "chatCouldNotRecord": "Could not start recording",
+  "chatTooShort": "Hold on a little longer — that was too short to send",
+  "chatEmpty": "No messages yet. Say hello — or hold a quick voice note.",
+  "chatWriteHint": "Write a message…",
+  "chatSend": "Send",
+  "chatRecordVoice": "Record a voice message",
+  "chatDiscard": "Discard",
+  "chatRecording": "Recording",
+  "chatBack": "Back",
+  "chatVoiceFailed": "This voice message could not be played",
+  "chatSending": "Sending…",
+  "notifTitle": "Notifications",
+  "notifNothingLeft": "Nothing left to read",
+  "notifReadAll": "Read all",
+  "notifEmpty": "Nothing yet. Tasks, expenses, weather and crop alerts will appear here — and on your phone as they happen.",
+  "notifNew": "New",
+  "notifEarlier": "Earlier",
+  "notifMarkedRead": "{count, plural, =1{Marked 1 notification as read} other{Marked {count} notifications as read}}",
+  "@notifMarkedRead": {
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "attendanceDayPresent": "Present",
+  "attendanceDayLate": "Late",
+  "attendanceDayLeave": "Leave",
+  "attendanceThisMonth": "This month",
+  "walletReceived": "Received",
+  "walletDeducted": "Deducted"
 }

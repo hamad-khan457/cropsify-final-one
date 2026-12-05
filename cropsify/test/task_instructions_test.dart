@@ -31,7 +31,7 @@ void main() {
     expect(find.textContaining('Likely cause', findRichText: true), findsOneWidget);
     expect(find.textContaining('Photograph', findRichText: true), findsNothing);
 
-    await tester.tap(find.text('SHOW FULL INSTRUCTIONS'));
+    await tester.tap(find.text('Show full instructions'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Photograph', findRichText: true), findsOneWidget);
     expect(find.textContaining('Location: 33.684210, 73.047950', findRichText: true), findsOneWidget);
@@ -43,7 +43,7 @@ void main() {
       theme: buildAppTheme(),
       home: const Scaffold(body: Center(child: MapsChip(url: _maps))),
     ));
-    expect(find.text('OPEN IN MAPS'), findsOneWidget);
+    expect(find.text('Open in Maps'), findsOneWidget);
     expect(tester.getSize(find.byType(MapsChip)).height, lessThan(40));
   });
 }

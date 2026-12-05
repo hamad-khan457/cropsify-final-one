@@ -6,9 +6,9 @@ import '../data/models/manager_model.dart';
 import '../data/models/task_template_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
-import '../widgets/ui_kit.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// Create and assign a task (FR5.1, ER14).
 ///
@@ -88,7 +88,8 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
     final picked = await showModalBottomSheet<TaskTemplate>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.card,
+      showDragHandle: true,
       builder: (_) => const _TemplatesSheet(),
     );
     if (picked != null && mounted) _applyTemplate(picked);
@@ -235,330 +236,231 @@ class _NewTaskScreenState extends State<NewTaskScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final selected = _selectedChoice(app);
-    final blocked = selected != null && !selected.canCreateTasks;
-    // The landowner's form is grouped into numbered cards; the manager's keeps
-    // its single column (the manager app is not part of this redesign).
-    final grouped = app.role == 'landowner';
-
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const SubScreenHeader(title: 'Create task'),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
-                children: [
-                  ...(grouped ? _groupedForm(app, blocked) : _flatForm(app, blocked)),
-                  if (_error != null) ...[
-                    const SizedBox(height: 18),
-                    _notice(_error!),
-                  ],
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-              decoration: const BoxDecoration(
-                color: AppColors.paper,
-                border: Border(top: BorderSide(color: AppColors.line)),
-              ),
-              child: PrimaryButton(
-                label: 'Create & assign task',
-                height: 56,
-                loading: _saving,
-                onTap: _saving || blocked ? null : _create,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Landowner: templates on top, then three numbered cards — what, where and
-  /// who, when.
-  List<Widget> _groupedForm(AppState app, bool blocked) => [
-        if (app.isAuthenticated) ...[
-          Row(children: [
-            Expanded(child: _useTemplateButton()),
-            const SizedBox(width: 10),
-            Expanded(child: _saveTemplateButton(outlined: true)),
-          ]),
-          const SizedBox(height: 8),
-          _hint('A template keeps the title, instructions, definition of done and priority. '
-              'The parcel, person and date are chosen each time.'),
-          const SizedBox(height: 16),
-        ],
-        _formCard(1, 'What needs doing', [
-          ..._whatFields(),
-        ]),
-        const SizedBox(height: 14),
-        _formCard(2, 'Where and who', [
-          ..._whereFields(app, blocked),
-        ]),
-        const SizedBox(height: 14),
-        _formCard(3, 'When', [
-          ..._whenFields(),
-        ]),
-      ];
-
-  /// Manager: the original single column.
-  List<Widget> _flatForm(AppState app, bool blocked) => [
-        if (app.isAuthenticated) ...[
-          Align(alignment: AlignmentDirectional.centerStart, child: _useTemplateButton()),
-          const SizedBox(height: 18),
-        ],
-        ..._whatFields(),
-        const SizedBox(height: 22),
-        ..._whereFields(app, blocked),
-        const SizedBox(height: 22),
-        ..._whenFields(),
-        if (app.isAuthenticated) ...[
-          const SizedBox(height: 22),
-          Align(alignment: AlignmentDirectional.centerStart, child: _saveTemplateButton(outlined: false)),
-          _hint('Keeps the title, instructions, definition of done and priority '
-              'for next time. The parcel, person and date are chosen each time.'),
-        ],
-      ];
-
-  Widget _formCard(int number, String title, List<Widget> children) => AppCard(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          StepHeader(number: number, title: title),
-          const SizedBox(height: 16),
-          ...children,
-        ]),
-      );
-
-  Widget _useTemplateButton() => OutlinedButton.icon(
-        onPressed: _saving ? null : _openTemplates,
-        icon: const Icon(Icons.bookmarks_outlined, size: 16, color: AppColors.forest),
-        label: Text('Use a template', style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest)),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(44, 46),
-          side: const BorderSide(color: AppColors.hair),
-          shape: context.corners.border,
-        ),
-      );
-
-  Widget _saveTemplateButton({required bool outlined}) {
-    final icon = _savingTemplate
-        ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-        : const Icon(Icons.bookmark_add_outlined, size: 16, color: AppColors.forest);
-    final label =
-        Text('Save as template', style: AppText.sans(size: 12, weight: FontWeight.w600, color: AppColors.forest));
-    final onPressed = _savingTemplate || _saving ? null : _saveAsTemplate;
-    if (!outlined) return TextButton.icon(onPressed: onPressed, icon: icon, label: label);
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: icon,
-      label: label,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(44, 46),
-        side: const BorderSide(color: AppColors.hair),
-        shape: context.corners.border,
-      ),
-    );
-  }
-
-  /// Title, instructions, and what done looks like.
-  List<Widget> _whatFields() => [
-        UnderlineField(
-          label: 'Task title',
-          hint: 'e.g. Apply potassium spray',
-          controller: title,
-        ),
-        const SizedBox(height: 22),
-        const FieldLabel('Instructions'),
-        const SizedBox(height: 8),
-        _multiline(details, 'Quantities, method, anything the manager needs…', 4),
-        const SizedBox(height: 22),
-        // Separate from the instructions because the review flow turns
-        // on it: FR5.9 lets the landowner reject work, and a reviewer
-        // who cannot see what "done" meant is guessing.
-        const FieldLabel('What does done look like?'),
-        const SizedBox(height: 6),
-        Text(
-          'Shown to whoever reviews the work. Optional, but a task '
-          'without it can only be judged on how it looks in a photo.',
-          style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
-        ),
-        const SizedBox(height: 8),
-        _multiline(criteria, 'e.g. All 12 acres sprayed, no runoff into the channel', 2),
-      ];
-
-  /// Parcel and assignee.
-  List<Widget> _whereFields(AppState app, bool blocked) {
     final choices = app.parcelChoices;
     final selected = _selectedChoice(app);
-    return [
-      const FieldLabel('Parcel'),
-      const SizedBox(height: 10),
-      if (choices.isEmpty)
-        _hint(app.parcelsLoading ? 'Loading your parcels…' : 'No parcels yet. Register one before creating tasks.')
-      else
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: choices.map((c) {
-            return _chip(c.name, parcelId == c.id, () {
-              setState(() => parcelId = c.id);
-              _loadManagers(c.id);
-            });
-          }).toList(),
-        ),
-      if (blocked) ...[
-        const SizedBox(height: 12),
-        _notice('Your landowner has not given you permission to create '
-            'tasks on ${selected!.name}.'),
+    final blocked = selected != null && !selected.canCreateTasks;
+    final lockedNames = choices.where((c) => !c.canCreateTasks).map((c) => c.name).toList();
+    final quick = _quickDates();
+    final custom = dueAt != null && !quick.any((q) => _sameDay(dueAt, q.$2));
+
+    return MPage(
+      title: 'Create task',
+      bottom: MPrimaryButton(
+        label: assigneeId == null ? 'Create task' : 'Create & assign',
+        loading: _saving,
+        onTap: _saving || blocked ? null : _create,
+      ),
+      children: [
+        // Templates: two buttons side by side.
+        if (app.isAuthenticated)
+          Row(
+            children: [
+              Expanded(
+                child: MSecondaryButton(
+                  label: 'Use a template',
+                  icon: Icons.article_outlined,
+                  onTap: _saving ? null : _openTemplates,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: MSecondaryButton(
+                  label: _savingTemplate ? 'Saving…' : 'Save as template',
+                  icon: Icons.bookmark_border,
+                  onTap: _savingTemplate || _saving ? null : _saveAsTemplate,
+                ),
+              ),
+            ],
+          ),
+
+        MFormSection(number: 1, title: 'What', children: [
+          _field(title, 'Title', 'e.g. Spray fungicide on rust patches', 1, required: true,
+              error: _error == 'Enter a task title' ? 'Add a title so workers know what to do.' : null),
+          _field(details, 'Instructions', 'Steps, tools, anything to watch out for', 3),
+          // Kept separate from the instructions: the reviewer judges the work
+          // against it (FR5.9).
+          _field(criteria, 'When is it done?', 'e.g. All 3 rows sprayed, photo of each', 1),
+        ]),
+
+        MFormSection(number: 2, title: 'Where and who', children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MFieldLabel('Parcel'),
+              if (choices.isEmpty)
+                _hint(app.parcelsLoading ? 'Loading parcels…' : 'No parcels yet.')
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final c in choices)
+                      MChoiceChip(
+                        label: c.name,
+                        selected: parcelId == c.id,
+                        enabled: c.canCreateTasks || parcelId == c.id,
+                        icon: c.canCreateTasks ? null : Icons.lock_outline,
+                        onTap: () {
+                          setState(() => parcelId = c.id);
+                          _loadManagers(c.id);
+                        },
+                      ),
+                  ],
+                ),
+            ],
+          ),
+          if (lockedNames.isNotEmpty || blocked)
+            MBanner('You are not allowed to create tasks on '
+                '${blocked ? selected.name : lockedNames.join(', ')}. The landowner manages '
+                '${(blocked ? 1 : lockedNames.length) == 1 ? 'it' : 'them'}.'),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [const MFieldLabel('Assign to'), _assigneePicker()],
+          ),
+        ]),
+
+        MFormSection(number: 3, title: 'When', children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MFieldLabel('Priority'),
+              MSegmented<Priority>(
+                options: Priority.values,
+                value: priority,
+                label: (p) => p.label,
+                colorFor: (p) => p == Priority.high ? MColors.clay : null,
+                onChanged: (p) => setState(() => priority = p),
+              ),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MFieldLabel('Due'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final q in quick)
+                    MChoiceChip(
+                      label: q.$1,
+                      selected: _sameDay(dueAt, q.$2),
+                      onTap: () => setState(() => dueAt = q.$2),
+                    ),
+                  MChoiceChip(
+                    label: custom ? _dayLabel(dueAt!) : 'Pick date',
+                    selected: custom,
+                    icon: Icons.calendar_today_outlined,
+                    onTap: _pickDue,
+                  ),
+                  MChoiceChip(
+                    label: 'No date',
+                    selected: dueAt == null,
+                    onTap: () => setState(() => dueAt = null),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              _hint(dueAt == null
+                  ? 'Without a date it never shows as overdue.'
+                  : 'Due at 5 PM. "Today" shows only before 5 PM.'),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MFieldLabel('Repeat'),
+              MSegmented<String>(
+                options: _recurrences,
+                value: recurrence,
+                label: (r) => r == 'none' ? 'Once' : _titleCase(r),
+                onChanged: (r) => setState(() => recurrence = r),
+              ),
+              if (recurrence != 'none') ...[
+                const SizedBox(height: 8),
+                _hint('The next one is created after this one is approved.'),
+              ],
+            ],
+          ),
+        ]),
+
+        if (_error != null && _error != 'Enter a task title')
+          MBanner(_error!, kind: MBannerKind.error),
       ],
-      const SizedBox(height: 22),
-      const FieldLabel('Assign to'),
-      const SizedBox(height: 10),
-      _assigneePicker(),
-    ];
+    );
   }
 
-  /// Priority, due date and repeat.
-  List<Widget> _whenFields() => [
-        const FieldLabel('Priority'),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          children: Priority.values.map((p) {
-            return _chip(p.label, priority == p, () => setState(() => priority = p), wide: true);
-          }).toList(),
-        ),
-        const SizedBox(height: 22),
-        const FieldLabel('Due'),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            _chip(dueAt == null ? 'Pick a date' : _dayLabel(dueAt!), dueAt != null, _pickDue),
-            if (dueAt != null) ...[
-              const SizedBox(width: 8),
-              _chip('Clear', false, () => setState(() => dueAt = null)),
-            ],
-          ],
-        ),
-        const SizedBox(height: 6),
-        _hint(dueAt == null
-            ? 'Without a due date nothing is ever overdue, so this task '
-                'can never be escalated.'
-            : 'If it is still open 24 hours past this date, the '
-                'landowner and the assignee are both told.'),
-        const SizedBox(height: 22),
-        const FieldLabel('Repeat'),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _recurrences.map((r) {
-            return _chip(r == 'none' ? 'Once' : _titleCase(r), recurrence == r, () => setState(() => recurrence = r));
-          }).toList(),
-        ),
-        if (recurrence != 'none') ...[
-          const SizedBox(height: 6),
-          _hint(dueAt == null
-              ? 'The next one appears once this is approved or cancelled. '
-                  'Without a due date it is counted from that moment, so '
-                  'the schedule drifts — set a date to keep it fixed.'
-              : 'The next one appears once this is approved or '
-                  'cancelled, counted forward from the due date above so a '
-                  'late approval does not drag the schedule with it.'),
-        ],
-      ];
-
   Widget _assigneePicker() {
-    if (parcelId == null) {
-      return _hint('Pick a parcel first — only its managers can be assigned.');
-    }
+    if (parcelId == null) return _hint('Pick a parcel first.');
     if (_managersFailed) {
-      return _hint('Could not load the managers on this parcel. You can still '
-          'create the task unassigned.');
+      return _hint('Could not load people. You can still create it unassigned.');
     }
-    if (_managers == null) return _hint('Loading managers…');
+    if (_managers == null) return _hint('Loading…');
     if (_managers!.isEmpty) {
-      return _hint('No managers on this parcel yet. The task will be created '
-          'unassigned and you can assign it later.');
+      return _hint('Nobody on this parcel yet — it will be created unassigned.');
     }
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         for (final m in _managers!)
-          _chip(m.fullName, assigneeId == m.id, () => setState(() => assigneeId = m.id)),
-        _chip('Unassigned', assigneeId == null, () => setState(() => assigneeId = null)),
+          MChoiceChip(
+            label: m.fullName,
+            selected: assigneeId == m.id,
+            onTap: () => setState(() => assigneeId = m.id),
+          ),
+        MChoiceChip(
+          label: 'Unassigned',
+          selected: assigneeId == null,
+          onTap: () => setState(() => assigneeId = null),
+        ),
       ],
     );
   }
 
-  Widget _multiline(TextEditingController c, String hint, int lines) {
-    return TextField(
-      controller: c,
-      maxLines: lines,
-      style: AppText.sans(
-          size: 14, color: AppColors.ink, weight: FontWeight.w400, height: 1.5),
-      cursorColor: AppColors.brass,
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
-        filled: true,
-        fillColor: AppColors.card,
-        contentPadding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        border: const OutlineInputBorder(borderSide: BorderSide(color: AppColors.hair)),
-        enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppColors.hair)),
-        focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: AppColors.brass)),
-      ),
+  Widget _field(TextEditingController c, String label, String hint, int lines,
+      {bool required = false, String? error}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MFieldLabel(label, required: required),
+        TextField(
+          controller: c,
+          minLines: lines,
+          maxLines: lines == 1 ? 1 : lines + 2,
+          textCapitalization: TextCapitalization.sentences,
+          style: MText.body(),
+          cursorColor: MColors.forest,
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          decoration: InputDecoration(hintText: hint, errorText: error, errorMaxLines: 2),
+        ),
+      ],
     );
   }
 
-  Widget _hint(String text) => Text(text,
-      style: AppText.sans(
-          size: 11.5, color: AppColors.faint, weight: FontWeight.w400, height: 1.55));
-
-  Widget _notice(String text) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.clayWash,
-        border: Border.all(color: AppColors.clay.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
-      child: Text(text,
-          style: AppText.sans(
-              size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.55)),
-    );
+  /// One-tap due dates, at 17:00 like the picker. "Today" only while 17:00 is
+  /// still ahead: a task created already overdue would be escalated at once.
+  List<(String, DateTime)> _quickDates() {
+    final now = DateTime.now();
+    DateTime at(int days) => DateTime(now.year, now.month, now.day + days, 17);
+    return [
+      if (now.hour < 17) ('Today', at(0)),
+      ('Tomorrow', at(1)),
+      ('In 3 days', at(3)),
+      ('In a week', at(7)),
+    ];
   }
+
+  bool _sameDay(DateTime? a, DateTime b) =>
+      a != null && a.year == b.year && a.month == b.month && a.day == b.day;
+
+  Widget _hint(String text) => Text(text, style: MText.pill(color: MColors.muted, weight: FontWeight.w400));
 
   String _titleCase(String s) => s[0].toUpperCase() + s.substring(1);
-
-  /// Option chip: brass-wash fill when picked, matching the mock's selected state.
-  Widget _chip(String label, bool on, VoidCallback onTap, {bool wide = false}) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        // Priority chips are padded 16px either side; the rest 14px.
-        padding: EdgeInsets.symmetric(horizontal: wide ? 16 : 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: on ? AppColors.brassWash : Colors.transparent,
-          border: Border.all(color: on ? AppColors.brass : AppColors.line),
-          borderRadius: context.corners.br,
-        ),
-        child: Text(label,
-            style: AppText.sans(
-                size: 12,
-                color: on ? AppColors.brassDeep : AppColors.muted,
-                weight: FontWeight.w600)),
-      ),
-    );
-  }
 }
 
-/// The user's saved templates: tap one to fill the form, or delete it.
 class _TemplatesSheet extends StatefulWidget {
   const _TemplatesSheet();
   @override
@@ -604,21 +506,20 @@ class _TemplatesSheetState extends State<_TemplatesSheet> {
     final templates = context.watch<AppState>().taskTemplates;
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .7),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Your task templates', style: AppText.serif(size: 22)),
-              const SizedBox(height: 6),
-              Text('Tap one to fill in the form.',
-                  style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
+              Text('Your task templates', style: MText.cardTitle()),
+              const SizedBox(height: 4),
+              Text('Tap one to fill in the form.', style: MText.secondary()),
               const SizedBox(height: 14),
               if (_error != null) ...[
-                Text(_error!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
-                TextButton(onPressed: _loading ? null : _reload, child: const Text('Try again')),
+                MBanner(_error!, kind: MBannerKind.error, actionLabel: 'Retry', onAction: _loading ? null : _reload),
+                const SizedBox(height: 10),
               ],
               if (templates == null && _loading)
                 const Padding(
@@ -626,42 +527,33 @@ class _TemplatesSheetState extends State<_TemplatesSheet> {
                   child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                 )
               else if (templates != null && templates.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 18),
-                  child: Text(
-                    'No templates yet. Fill in a task you give often and tap '
-                    '"Save as template" at the bottom of the form.',
-                    style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
-                  ),
+                const MEmptyState(
+                  icon: Icons.article_outlined,
+                  message: 'No templates yet. Fill in a task you give often and tap "Save as template".',
                 )
               else if (templates != null)
                 Flexible(
                   child: ListView.separated(
                     shrinkWrap: true,
                     itemCount: templates.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.line),
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, i) {
                       final t = templates[i];
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(t.title, style: AppText.sans(size: 14, weight: FontWeight.w600)),
-                        subtitle: Text(
-                          [
-                            '${t.priority.label} priority',
-                            if (t.instructions != null && t.instructions!.trim().isNotEmpty)
-                              t.instructions!.trim().split('\n').first,
-                          ].join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400),
-                        ),
+                      return MListRow(
+                        leading: MIconBadge(Icons.article_outlined, tone: t.priority.tone, size: 40),
+                        title: t.title,
+                        subtitle: [
+                          '${t.priority.label} priority',
+                          if (t.instructions != null && t.instructions!.trim().isNotEmpty)
+                            t.instructions!.trim().split('\n').first,
+                        ].join(' · '),
                         onTap: () => Navigator.of(context).pop(t),
                         trailing: _deleting.contains(t.id)
                             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                             : IconButton(
                                 tooltip: 'Delete template',
                                 onPressed: () => _delete(t),
-                                icon: const Icon(Icons.delete_outline, size: 18, color: AppColors.muted),
+                                icon: const Icon(Icons.delete_outline, size: 20, color: MColors.muted),
                               ),
                       );
                     },

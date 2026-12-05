@@ -5,8 +5,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/scan_treatment_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import 'common.dart';
+import '../manager_theme.dart';
+import 'common.dart' show showToast;
+import 'manager_ui.dart';
 
 /// "What was applied?" — records a treatment against a scan (FR6.5, M6 FE-5).
 ///
@@ -68,18 +69,38 @@ class _SheetFrame extends StatelessWidget {
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SafeArea(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(26, 26, 26, 20),
-          decoration: const BoxDecoration(color: AppColors.linen),
+          padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 20),
+          decoration: const BoxDecoration(
+            color: MColors.page,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card)),
+          ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(title, style: AppText.serif(size: 24)),
-                const SizedBox(height: 4),
-                Kicker(kicker),
-                const SizedBox(height: 18),
-                ...children,
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(2)),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const MIconBadge(Icons.healing_rounded, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title, style: MText.pageTitle()),
+                      Text(kicker, style: MText.secondary()),
+                    ]),
+                  ),
+                ]),
+                mGap,
+                MCard(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                ),
               ],
             ),
           ),
@@ -89,27 +110,12 @@ class _SheetFrame extends StatelessWidget {
   }
 }
 
-Widget _choice(BuildContext context, String label, bool on, VoidCallback onTap) {
-  return InkWell(
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: on ? AppColors.brassWash : Colors.transparent,
-        border: Border.all(color: on ? AppColors.brass : AppColors.line),
-        borderRadius: context.corners.br,
-      ),
-      child: Text(label,
-          style: AppText.sans(
-              size: 12, color: on ? AppColors.brassDeep : AppColors.muted, weight: FontWeight.w600)),
-    ),
-  );
-}
+Widget _choice(BuildContext context, String label, bool on, VoidCallback onTap) =>
+    MChoiceChip(label: label, selected: on, onTap: onTap);
 
 Widget _errorLine(String text) => Padding(
       padding: const EdgeInsets.only(top: 12),
-      child: Text(text,
-          style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.5)),
+      child: MBanner(text, kind: MBannerKind.error),
     );
 
 class _RecordTreatmentSheet extends StatefulWidget {
@@ -172,14 +178,13 @@ class _RecordTreatmentSheetState extends State<_RecordTreatmentSheet> {
       title: 'What was applied?',
       kicker: widget.disease,
       children: [
-        const FieldLabel('Method'),
-        const SizedBox(height: 10),
+        const MFieldLabel('Method'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final m in TreatmentMethod.values)
             _choice(context, m.label, _method == m, () => setState(() => _method = m)),
         ]),
         const SizedBox(height: 18),
-        UnderlineField(
+        MTextField(
           label: chemical ? 'Product sprayed' : 'What was done (optional)',
           hint: chemical ? 'Name on the label, e.g. Propiconazole 25 EC' : 'e.g. Removed infected plants',
           controller: _product,
@@ -187,7 +192,7 @@ class _RecordTreatmentSheetState extends State<_RecordTreatmentSheet> {
         ),
         if (chemical) ...[
           const SizedBox(height: 16),
-          UnderlineField(
+          MTextField(
             label: 'Dose used',
             hint: 'As mixed, e.g. 200 ml in 100 L per acre',
             controller: _dose,
@@ -195,7 +200,7 @@ class _RecordTreatmentSheetState extends State<_RecordTreatmentSheet> {
           ),
         ],
         const SizedBox(height: 16),
-        UnderlineField(
+        MTextField(
           label: 'Notes (optional)',
           hint: 'Which part of the field, weather, anything unusual',
           controller: _notes,
@@ -205,17 +210,16 @@ class _RecordTreatmentSheetState extends State<_RecordTreatmentSheet> {
         Text(
           'Saved with today’s date and your name. A record cannot be edited later — '
           'if something was wrong, add another one.',
-          style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400, height: 1.5),
+          style: MText.secondary(),
         ),
         if (general != null) _errorLine(general),
-        const SizedBox(height: 18),
-        PrimaryButton(label: 'Save treatment', height: 54, loading: _saving, onTap: _saving ? null : _save),
+        const SizedBox(height: 16),
+        MPrimaryButton(
+            label: 'Save treatment', icon: Icons.check_rounded, loading: _saving, onTap: _saving ? null : _save),
         const SizedBox(height: 8),
-        OutlineActionButton(
+        MSecondaryButton(
           label: 'Not now',
-          height: 48,
-          color: AppColors.forest,
-          borderColor: AppColors.hair,
+          color: MColors.forest,
           onTap: () => Navigator.of(context).pop(false),
         ),
       ],
@@ -288,8 +292,7 @@ class _RateTreatmentSheetState extends State<_RateTreatmentSheet> {
       title: 'Did it work?',
       kicker: '${widget.disease} · ${widget.treatment.summary}',
       children: [
-        const FieldLabel('How well was it controlled?'),
-        const SizedBox(height: 10),
+        const MFieldLabel('How well was it controlled?'),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (final e in ScanFollowUp.labels.entries)
             _choice(context, '${e.key} · ${e.value}', _score == e.key, () => setState(() => _score = e.key)),
@@ -299,15 +302,15 @@ class _RateTreatmentSheetState extends State<_RateTreatmentSheet> {
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            activeColor: AppColors.brass,
+            activeColor: MColors.forest,
             value: _linkScan,
             onChanged: (v) => setState(() => _linkScan = v ?? false),
             title: Text('Compare with the scan of ${widget.followUpScanLabel ?? 'this spot'}',
-                style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w500)),
+                style: MText.secondary(color: MColors.body, weight: FontWeight.w500)),
           ),
         ],
         const SizedBox(height: 14),
-        UnderlineField(
+        MTextField(
           label: 'Notes (optional)',
           hint: 'What you saw on the plants',
           controller: _notes,
@@ -320,23 +323,22 @@ class _RateTreatmentSheetState extends State<_RateTreatmentSheet> {
               ? 'You can add an after photo. It is uploaded to Cropsify so the landowner '
                   'can see it — leave it out to keep photos on this phone.'
               : 'Photo added. It will be uploaded when you save.',
-          style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
+          style: MText.secondary(),
         ),
         const SizedBox(height: 8),
-        OutlineActionButton(
+        MSecondaryButton(
           label: _photoPath == null ? 'Add an after photo' : 'Remove the photo',
-          height: 46,
-          color: AppColors.forest,
-          borderColor: AppColors.hair,
+          icon: _photoPath == null ? Icons.add_a_photo_outlined : Icons.delete_outline_rounded,
+          color: MColors.forest,
           onTap: _photoPath == null ? _pickPhoto : () => setState(() => _photoPath = null),
         ),
         if (fieldError != null) _errorLine(fieldError),
         if (_error != null && fieldError == null && _error!.errorFor('notes') == null)
           _errorLine(_error!.message),
-        const SizedBox(height: 18),
-        PrimaryButton(
+        const SizedBox(height: 16),
+        MPrimaryButton(
           label: 'Save rating',
-          height: 54,
+          icon: Icons.check_rounded,
           loading: _saving,
           onTap: _score == null || _saving ? null : _save,
         ),

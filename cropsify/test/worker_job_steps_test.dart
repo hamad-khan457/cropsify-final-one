@@ -9,7 +9,7 @@ import 'package:cropsify/models.dart';
 import 'package:cropsify/screens/worker_task_detail_screen.dart';
 import 'package:cropsify/state/app_state.dart';
 import 'package:cropsify/theme.dart';
-import 'package:cropsify/widgets/common.dart';
+import 'package:cropsify/widgets/manager_ui.dart';
 
 /// The worker finishing a job (FR5.18, FR5.20, FR5.21): steps unlock in order,
 /// the photo comes after the last one, and "Mark done" waits for both.
@@ -78,8 +78,8 @@ void main() {
     expect(find.text('Do every step and take the photo to finish the job'), findsOneWidget);
 
     // "Mark done" is there but switched off until the steps and photo are done.
-    final markDone = tester.widget<PrimaryButton>(
-        find.byWidgetPredicate((w) => w is PrimaryButton && w.label == 'Mark done'));
+    final markDone = tester.widget<MPrimaryButton>(
+        find.byWidgetPredicate((w) => w is MPrimaryButton && w.label == 'Mark done'));
     expect(markDone.onTap, isNull);
     expect(task.status, TaskStatus.assigned);
   });
@@ -97,8 +97,8 @@ void main() {
     expect(find.text('Photo sent with its location'), findsOneWidget);
     expect(find.text('This photo was taken outside the farm — your manager will see that'), findsOneWidget);
     expect(find.text('Do every step and take the photo to finish the job'), findsNothing);
-    final markDone = tester.widget<PrimaryButton>(
-        find.byWidgetPredicate((w) => w is PrimaryButton && w.label == 'Mark done'));
+    final markDone = tester.widget<MPrimaryButton>(
+        find.byWidgetPredicate((w) => w is MPrimaryButton && w.label == 'Mark done'));
     expect(markDone.onTap, isNotNull);
   });
 

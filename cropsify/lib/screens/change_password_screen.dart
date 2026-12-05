@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
 import '../validators.dart';
-import '../widgets/common.dart';
+import '../widgets/common.dart' show showToast, styleFor;
+import '../widgets/manager_ui.dart';
 import 'forgot_screen.dart';
 
 /// Change the password while signed in. The current one is asked for first, so
@@ -91,98 +92,86 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     void clear(String _) => setState(() => _errors = const {});
-    final ur = context.watch<AppState>().workerUrdu;
-    TextStyle note() => ur
-        ? AppText.urdu(size: 12, color: AppColors.muted, height: 1.9)
-        : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5);
-    return Scaffold(
-    backgroundColor: AppColors.paper,
-    body: SafeArea(
-      child: Column(
-        children: [
-          SubScreenHeader(title: l.passwordChangePassword, onBack: () => Navigator.of(context).maybePop()),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+    TextStyle note([Color color = MColors.muted]) =>
+        styleFor(l.passwordUse8MoreCharacters, MText.secondary(color: color), minUrdu: 13);
+    return MPage(
+      title: l.passwordChangePassword,
+      bottom: MPrimaryButton(
+        label: _saving ? l.profileSaving : l.passwordChangePassword,
+        icon: Icons.lock_reset_rounded,
+        loading: _saving,
+        onTap: _saving ? null : _submit,
+      ),
+      children: [
+        if (_justReset)
+          MCard(
+            color: MColors.leafWash,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (_justReset) ...[
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: const Color(0xFFEFEADF), borderRadius: context.corners.br),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.info_outline, size: 16, color: AppColors.brassDeep),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Text(
-                            l.passwordOnceHaveChosenNew,
-                            style: note(),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 22),
-                ],
-                UnderlineField(
-                  label: l.passwordCurrentPassword,
-                  hint: '••••••••',
-                  controller: _current,
-                  obscure: true,
-                  error: _errors['currentPassword'],
-                  onChanged: clear,
+                const Icon(Icons.info_outline_rounded, size: 20, color: MColors.forest),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(l.passwordOnceHaveChosenNew,
+                      style: styleFor(l.passwordOnceHaveChosenNew, MText.secondary(color: MColors.forest), minUrdu: 13)),
                 ),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton(
-                    onPressed: _saving ? null : _forgot,
-                    child: Text(l.passwordForgotPassword,
-                        style: styleFor(
-                            l.passwordForgotPassword,
-                            AppText.sans(
-                                size: 12,
-                                color: _errors['currentPassword'] != null ? AppColors.clay : AppColors.forest,
-                                weight: FontWeight.w600),
-                            minUrdu: 13)),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                UnderlineField(
-                  label: l.passwordNewPassword,
-                  hint: l.passwordAtLeast8Characters,
-                  controller: _new,
-                  obscure: true,
-                  error: _errors['newPassword'],
-                  onChanged: clear,
-                ),
-                const SizedBox(height: 24),
-                UnderlineField(
-                  label: l.passwordConfirmNewPassword,
-                  hint: l.passwordTypeAgain,
-                  controller: _confirm,
-                  obscure: true,
-                  error: _errors['confirm'],
-                  onChanged: clear,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                    l.passwordUse8MoreCharacters,
-                    style: note()),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
-            child: PrimaryButton(
-              label: _saving ? l.profileSaving : l.passwordChangePassword,
-              loading: _saving,
-              onTap: _saving ? null : _submit,
-            ),
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Align(alignment: AlignmentDirectional.centerStart, child: MIconBadge(Icons.lock_outline_rounded)),
+              const SizedBox(height: 14),
+              MTextField(
+                label: l.passwordCurrentPassword,
+                hint: '••••••••',
+                controller: _current,
+                obscure: true,
+                error: _errors['currentPassword'],
+                onChanged: clear,
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(
+                  onPressed: _saving ? null : _forgot,
+                  child: Text(l.passwordForgotPassword,
+                      style: styleFor(
+                          l.passwordForgotPassword,
+                          MText.secondary(
+                              color: _errors['currentPassword'] != null ? MColors.clay : MColors.forest,
+                              weight: FontWeight.w600),
+                          minUrdu: 13)),
+                ),
+              ),
+              MTextField(
+                label: l.passwordNewPassword,
+                hint: l.passwordAtLeast8Characters,
+                controller: _new,
+                obscure: true,
+                error: _errors['newPassword'],
+                onChanged: clear,
+              ),
+              const SizedBox(height: 14),
+              MTextField(
+                label: l.passwordConfirmNewPassword,
+                hint: l.passwordTypeAgain,
+                controller: _confirm,
+                obscure: true,
+                error: _errors['confirm'],
+                onChanged: clear,
+              ),
+              const SizedBox(height: 12),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.shield_outlined, size: 18, color: MColors.forest),
+                const SizedBox(width: 8),
+                Expanded(child: Text(l.passwordUse8MoreCharacters, style: note())),
+              ]),
+            ],
           ),
-        ],
-      ),
-    ),
-  );
+        ),
+      ],
+    );
   }
 }

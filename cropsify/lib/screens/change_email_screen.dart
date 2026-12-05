@@ -4,9 +4,10 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/registration_draft.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
 import '../validators.dart';
-import '../widgets/common.dart';
+import '../widgets/auth_ui.dart';
+import '../widgets/manager_ui.dart';
 
 /// Corrects the address a verification code was sent to.
 ///
@@ -76,88 +77,69 @@ class _ChangeEmailScreenState extends State<ChangeEmailScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-              child: Row(
-                children: [BackSquareButton(onTap: () => Navigator.of(context).maybePop())],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(34, 34, 34, 0),
-                children: [
-                  Kicker('Verification', color: AppColors.brass, size: 9.5),
-                  const SizedBox(height: 10),
-                  Text('Change your email', style: AppText.serif(size: 34, height: 1.12)),
-                  const SizedBox(height: 12),
-                  Text.rich(
-                    TextSpan(
-                      style: AppText.sans(
-                          size: 13.5,
-                          color: AppColors.body,
-                          weight: FontWeight.w400,
-                          height: 1.6),
-                      children: [
-                        const TextSpan(text: 'We sent the code to '),
+      backgroundColor: MColors.page,
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                AuthHero(
+                  onBack: () => Navigator.of(context).maybePop(),
+                  icon: Icons.alternate_email_rounded,
+                  kicker: 'Verification',
+                  title: 'Change your email',
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 30, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text.rich(
                         TextSpan(
-                          text: widget.draft.email,
-                          style: const TextStyle(
-                              color: AppColors.ink, fontWeight: FontWeight.w600),
+                          style: MText.body(color: MColors.body).copyWith(fontSize: 14),
+                          children: [
+                            const TextSpan(text: 'We sent the code to '),
+                            TextSpan(
+                              text: widget.draft.email,
+                              style: const TextStyle(color: MColors.forest, fontWeight: FontWeight.w700),
+                            ),
+                            const TextSpan(text: '. Enter the correct address and we will send a new code there.'),
+                          ],
                         ),
-                        const TextSpan(
-                            text: '. Enter the correct address and we will send a '
-                                'new code there.'),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(height: 20),
+                      AuthField(
+                        controller: email,
+                        label: 'New email',
+                        hint: 'you@email.com',
+                        icon: Icons.mail_outline_rounded,
+                        error: err,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.done,
+                        onChanged: (_) => setState(() => err = null),
+                      ),
+                      const SizedBox(height: 16),
+                      const MBanner(
+                        'Your other details stay as you entered them. The previous code stops working straight away.',
+                        icon: Icons.info_outline_rounded,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 34),
-                  UnderlineField(
-                    label: 'New email',
-                    hint: 'you@email.com',
-                    controller: email,
-                    error: err,
-                    keyboardType: TextInputType.emailAddress,
-                    onChanged: (_) => setState(() => err = null),
-                  ),
-                  const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: const Color(0xFFEFEADF), borderRadius: context.corners.br),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.info_outline, size: 16, color: AppColors.brassDeep),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Text(
-                            'Your other details stay as you entered them. The '
-                            'previous code stops working straight away.',
-                            style: AppText.sans(
-                                size: 11.5,
-                                color: AppColors.muted,
-                                weight: FontWeight.w400,
-                                height: 1.5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(34, 24, 34, 46),
-              child: PrimaryButton(
-                label: loading ? 'Sending' : 'Send code to this email',
-                loading: loading,
-                onTap: loading ? null : _submit,
-              ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.paddingOf(context).bottom),
+            child: MPrimaryButton(
+              label: loading ? 'Sending' : 'Send code to this email',
+              icon: Icons.send_rounded,
+              loading: loading,
+              onTap: loading ? null : _submit,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

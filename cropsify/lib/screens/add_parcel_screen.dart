@@ -11,8 +11,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/parcel_model.dart';
 import '../data/models/place_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import 'plan_limit_prompt.dart';
 
 enum _DrawPhase { place, connect }
@@ -573,84 +574,143 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     }
   }
 
+  static const _stepNames = ['Boundary', 'Details', 'Review'];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
       // The map step keeps its size when the search keyboard opens.
       resizeToAvoidBottomInset: step != 1,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
+              padding: const EdgeInsets.fromLTRB(MShape.gutter, 8, MShape.gutter, 8),
               child: Row(
                 children: [
-                  BackSquareButton(onTap: _back),
-                  const SizedBox(width: 14),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Kicker(_editing ? widget.editing!.name : 'Step $step of 3',
-                          color: AppColors.brass, size: 9, track: .18),
-                      const SizedBox(height: 2),
-                      Text(
-                          !_editing
-                              ? 'Register parcel'
-                              : step == 1
-                                  ? 'Edit boundary'
-                                  : 'Edit details',
-                          style: AppText.serif(size: 22)),
-                    ],
+                  MIconButton(icon: Icons.arrow_back_rounded, tooltip: 'Back', onTap: _back),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(_editing ? widget.editing!.name : 'Step $step of 3 · ${_stepNames[step - 1]}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MText.secondary(color: MColors.brassDeep, weight: FontWeight.w600)),
+                        Text(
+                            !_editing
+                                ? 'Register parcel'
+                                : step == 1
+                                    ? 'Edit boundary'
+                                    : 'Edit details',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: MText.pageTitle()),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 8),
+                  const MIconBadge(Icons.landscape_rounded, size: 40),
                 ],
               ),
             ),
-            if (!_editing) Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              child: Row(
-                children: List.generate(3, (i) {
-                  final on = step >= i + 1;
-                  return Expanded(
-                    child: Container(
-                      margin: EdgeInsets.only(right: i < 2 ? 5 : 0),
-                      height: 2,
-                      color: on ? AppColors.forest : AppColors.line2,
-                    ),
-                  );
-                }),
-              ),
-            ),
+            if (!_editing) _stepper(),
             Expanded(
               child: step == 1
                   ? Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 12),
+                      padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 12),
                       child: _step1(),
                     )
                   : ListView(
-                      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                      padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 24),
                       children: [
                         if (step == 2) ..._step2(),
                         if (step == 3) ..._step3(),
                       ],
                     ),
             ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-              decoration: const BoxDecoration(
-                color: AppColors.paper,
-                border: Border(top: BorderSide(color: AppColors.line)),
-              ),
-              child: PrimaryButton(
+            MPinnedBar(
+              child: MPrimaryButton(
                 label: _editing
                     ? (step == 1 ? 'Save boundary' : 'Save changes')
                     : step == 3
                         ? 'Save and activate'
                         : 'Continue',
+                icon: _editing || step == 3 ? Icons.check_rounded : Icons.arrow_forward_rounded,
                 loading: _saving,
                 onTap: _saving ? null : _next,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Boundary · Details · Review: numbered dots joined by a line. A finished
+  /// step shows a tick and can be tapped to go back to it.
+  Widget _stepper() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(MShape.gutter, 2, MShape.gutter, 4),
+      child: MCard(
+        radius: MShape.tile,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        child: Row(
+          children: [
+            for (var i = 0; i < 3; i++) ...[
+              if (i > 0)
+                Expanded(
+                  child: Container(
+                    height: 3,
+                    margin: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: step > i ? MColors.forest : MColors.track,
+                      borderRadius: MShape.r(2),
+                    ),
+                  ),
+                ),
+              _stepDot(i + 1),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stepDot(int n) {
+    final done = step > n;
+    final current = step == n;
+    return InkWell(
+      borderRadius: MShape.r(MShape.field),
+      onTap: done && !_saving ? () => setState(() => step = n) : null,
+      child: Padding(
+        padding: const EdgeInsets.all(2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done || current ? MColors.forest : MColors.card,
+                border: Border.all(color: done || current ? MColors.forest : MColors.line, width: 1.5),
+              ),
+              child: done
+                  ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                  : Text('$n',
+                      style: MText.pill(color: current ? Colors.white : MColors.muted, weight: FontWeight.w600)),
+            ),
+            // Only the current step is named, so the bar fits a small phone.
+            if (current) ...[
+              const SizedBox(width: 6),
+              Text(_stepNames[n - 1], style: MText.pill(color: MColors.forest, weight: FontWeight.w700)),
+            ],
           ],
         ),
       ),
@@ -662,22 +722,32 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   Widget _step1() {
     final q = placeQuery.text.trim();
     final suggestions = _suggestions(context.watch<AppState>());
+    final focused = _queryFocus.hasFocus;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // `border:1px solid hair;background:card;border-radius:3px;padding:0 12px;height:44px`
-        Container(
-          height: 44,
-          padding: const EdgeInsets.only(left: 12),
+        // The search bar: a white pill with a green search icon, as on the
+        // other pages, outlined in green while it is being typed in.
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 52,
+          padding: const EdgeInsets.only(left: 6, right: 4),
           decoration: BoxDecoration(
-            color: AppColors.card,
-            border: Border.all(color: AppColors.hair),
-            borderRadius: context.corners.br,
+            color: MColors.card,
+            borderRadius: MShape.r(MShape.button),
+            border: Border.all(color: focused ? MColors.forest : MColors.cardBorder, width: focused ? 1.6 : 1),
+            boxShadow: MShape.iconButtonShadow,
           ),
           child: Row(
             children: [
-              const Icon(Icons.search, size: 16, color: AppColors.label),
+              Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: MColors.leafWash, borderRadius: MShape.r(12)),
+                child: const Icon(Icons.search_rounded, size: 20, color: MColors.forest),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: TextField(
@@ -686,12 +756,18 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
                   textInputAction: TextInputAction.search,
                   onChanged: _onQueryChanged,
                   onSubmitted: (_) => _submitQuery(suggestions),
-                  style: AppText.sans(size: 13.5, weight: FontWeight.w400),
+                  style: MText.body(),
+                  cursorColor: MColors.forest,
                   decoration: InputDecoration(
                     isDense: true,
+                    filled: false,
                     border: InputBorder.none,
-                    hintText: 'Search a village, landmark, district or coordinates',
-                    hintStyle: AppText.sans(size: 13.5, color: AppColors.faint, weight: FontWeight.w400),
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: EdgeInsets.zero,
+                    hintText: 'Search village, district or coordinates',
+                    hintMaxLines: 1,
+                    hintStyle: MText.body(color: MColors.muted).copyWith(overflow: TextOverflow.ellipsis),
                   ),
                 ),
               ),
@@ -699,9 +775,9 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 14),
                   child: SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 1.6, color: AppColors.brass),
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest),
                   ),
                 )
               else if (q.isNotEmpty)
@@ -715,44 +791,73 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
                       _searchError = null;
                     });
                   },
-                  visualDensity: VisualDensity.compact,
                   tooltip: 'Clear',
-                  icon: const Icon(Icons.close, size: 16, color: AppColors.label),
+                  icon: const Icon(Icons.cancel_rounded, size: 20, color: MColors.muted),
+                )
+              else
+                IconButton(
+                  onPressed: _goToMyLocation,
+                  tooltip: 'My location',
+                  icon: const Icon(Icons.my_location_rounded, size: 20, color: MColors.forest),
                 ),
             ],
           ),
         ),
         if (_searchError != null && q.isNotEmpty) ...[
           const SizedBox(height: 6),
-          Text(_searchError!,
-              style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(_searchError!, style: MText.secondary()),
+          ),
         ],
-        const SizedBox(height: 12),
-        Text(mapHint,
-            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+        const SizedBox(height: 10),
+        // What to do next, in one short line.
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: closed ? MColors.leafWash : MColors.brassWash,
+            borderRadius: MShape.r(MShape.field),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(closed ? Icons.check_circle_rounded : Icons.touch_app_rounded,
+                  size: 18, color: closed ? MColors.forest : MColors.brassDeep),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(mapHint,
+                    style: MText.secondary(color: closed ? MColors.forest : MColors.brassDeep, weight: FontWeight.w500)),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 10),
         Expanded(
           child: Container(
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(color: const Color(0xFF3A5140), border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
+            decoration: BoxDecoration(
+              color: const Color(0xFF3A5140),
+              borderRadius: MShape.r(MShape.card),
+              boxShadow: MShape.navShadow,
+            ),
             child: Stack(
               children: [
                 _satelliteMap(),
                 Positioned(
-                  top: 12,
-                  left: 12,
+                  top: 10,
+                  left: 10,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 190),
-                    child: _mapChip('🛰 $placeName'),
+                    child: _mapChip(Icons.satellite_alt_rounded, placeName),
                   ),
                 ),
-                Positioned(top: 12, right: 12, child: _phaseChip(phaseBadge)),
-                Positioned(bottom: 12, left: 12, child: _mapChip('${points.length} points')),
+                Positioned(top: 10, right: 10, child: _phaseChip(phaseBadge)),
+                Positioned(bottom: 10, left: 10, child: _mapChip(Icons.place_rounded, '${points.length} points')),
                 Positioned(
                   bottom: 6,
-                  right: 58,
+                  right: 60,
                   child: Text('Imagery © Esri',
-                      style: AppText.sans(size: 8, color: const Color(0xCCEDE7D6), weight: FontWeight.w500)),
+                      style: MText.pill(color: const Color(0xCCFFFFFF), weight: FontWeight.w400).copyWith(fontSize: 9)),
                 ),
                 Positioned(bottom: 10, right: 10, child: _locateButton()),
                 if (suggestions.isNotEmpty)
@@ -761,55 +866,58 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Row(
           children: [
-            if (canConnect) ...[
-              Expanded(child: _smallBtn('Connect the dots →', _startConnect, accent: true)),
-              const SizedBox(width: 8),
-            ] else if (phase == _DrawPhase.connect && !closed && points.length >= 3) ...[
-              Expanded(child: _smallBtn('Join in order', _joinInOrder, accent: true)),
-              const SizedBox(width: 8),
-            ] else
-              const Spacer(),
-            _smallBtn('Undo', _undo),
+            if (canConnect)
+              Expanded(child: _toolBtn('Connect dots', Icons.timeline_rounded, _startConnect, accent: true))
+            else if (phase == _DrawPhase.connect && !closed && points.length >= 3)
+              Expanded(child: _toolBtn('Join in order', Icons.polyline_rounded, _joinInOrder, accent: true))
+            else
+              Expanded(child: _areaCard()),
             const SizedBox(width: 8),
-            _smallBtn('Reset', _reset),
+            _iconTool('Undo', Icons.undo_rounded, _undo),
+            const SizedBox(width: 8),
+            _iconTool('Reset', Icons.refresh_rounded, _reset),
           ],
         ),
-        Container(
-          padding: const EdgeInsets.fromLTRB(0, 12, 0, 2),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Kicker('Calculated area', size: 8.5, track: .18),
-                  const SizedBox(height: 2),
-                  Text.rich(TextSpan(
-                    children: [
-                      TextSpan(
-                          text: area.toStringAsFixed(area < 10 ? 2 : 1),
-                          style: AppText.serif(size: 28, color: AppColors.forest)),
-                      TextSpan(
-                          text: ' acres',
-                          style: AppText.sans(size: 14, color: AppColors.muted, weight: FontWeight.w400)),
-                    ],
-                  )),
-                ],
-              ),
-              if (closed)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(border: Border.all(color: const Color(0xFFB6C7B4)), borderRadius: context.corners.brSmall),
-                  child: Text('✓ Boundary closed'.toUpperCase(),
-                      style: AppText.kicker(size: 8.5, color: AppColors.moss, letterSpacing: .16)),
-                ),
-            ],
-          ),
-        ),
+        if (canConnect || (phase == _DrawPhase.connect && !closed && points.length >= 3)) ...[
+          const SizedBox(height: 8),
+          _areaCard(),
+        ],
       ],
+    );
+  }
+
+  /// The measured area, with a tick once the boundary is closed.
+  Widget _areaCard() {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        color: closed ? MColors.leafWash : MColors.card,
+        borderRadius: MShape.r(MShape.button),
+        border: Border.all(color: closed ? MColors.forest.withOpacity(.35) : MColors.cardBorder),
+      ),
+      child: Row(
+        children: [
+          Icon(closed ? Icons.check_circle_rounded : Icons.straighten_rounded,
+              size: 20, color: closed ? MColors.forest : MColors.muted),
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: area.toStringAsFixed(area < 10 ? 2 : 1),
+                    style: MText.figure(size: 20, color: MColors.forest)),
+                TextSpan(text: ' acres', style: MText.secondary()),
+              ])),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -849,19 +957,19 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
           PolygonLayer(polygons: [
             Polygon(
               points: ordered,
-              color: AppColors.brass.withOpacity(.32),
-              borderColor: AppColors.cream,
-              borderStrokeWidth: 1.8,
+              color: const Color(0xFF7DDC9C).withOpacity(.30),
+              borderColor: Colors.white,
+              borderStrokeWidth: 2.2,
             ),
           ])
         else if (ordered.length >= 2)
           PolylineLayer(polylines: [
             Polyline(
               points: ordered,
-              color: AppColors.cream,
-              strokeWidth: 1.6,
+              color: Colors.white,
+              strokeWidth: 2,
               // flutter_map 7 asserts on segments.length, so this cannot be const.
-              pattern: StrokePattern.dashed(segments: const [4, 3]),
+              pattern: StrokePattern.dashed(segments: const [5, 4]),
             ),
           ]),
         MarkerLayer(
@@ -869,8 +977,8 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
             for (var i = 0; i < points.length; i++)
               Marker(
                 point: points[i],
-                width: 34,
-                height: 34,
+                width: 36,
+                height: 36,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _tapDot(i),
@@ -890,29 +998,30 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
   Widget _dot(int i) {
     final isHead = connectOrder.isNotEmpty && connectOrder.first == i;
     final fill = isHead && !closed
-        ? AppColors.brass
+        ? MColors.brass
         : connectOrder.contains(i)
-            ? const Color(0xFF7FA88A)
-            : AppColors.cream;
-    final size = (isHead && phase == _DrawPhase.connect && !closed) || _dragging == i ? 16.0 : 12.0;
+            ? const Color(0xFF7DDC9C)
+            : Colors.white;
+    final size = (isHead && phase == _DrawPhase.connect && !closed) || _dragging == i ? 18.0 : 14.0;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         color: fill,
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.forest, width: 1.6),
+        border: Border.all(color: MColors.forest, width: 2),
+        boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 1))],
       ),
     );
   }
 
   static IconData _iconFor(String kind) => switch (kind) {
-        'city' => Icons.location_city_outlined,
-        'village' => Icons.holiday_village_outlined,
-        'region' => Icons.map_outlined,
+        'city' => Icons.location_city_rounded,
+        'village' => Icons.holiday_village_rounded,
+        'region' => Icons.map_rounded,
         'road' => Icons.add_road,
         'point' => Icons.gps_fixed,
-        _ => Icons.place_outlined,
+        _ => Icons.place_rounded,
       };
 
   /// Google-Maps-style rows: an icon for the kind of place, the name, and where
@@ -921,30 +1030,30 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
     final recent = context.read<AppState>().recentPlaces;
     final showingRecent = placeQuery.text.trim().isEmpty;
     return Container(
+      margin: const EdgeInsets.all(8),
       clipBehavior: Clip.antiAlias,
       constraints: const BoxConstraints(maxHeight: 260),
       decoration: BoxDecoration(
-        borderRadius: context.corners.br,
-        color: const Color(0xFFFFFDF8),
-        border: Border.all(color: AppColors.hair),
-        boxShadow: [
-          BoxShadow(color: AppColors.forest.withOpacity(.12), blurRadius: 24, offset: const Offset(0, 12)),
-        ],
+        borderRadius: MShape.r(MShape.tile),
+        color: MColors.card,
+        boxShadow: MShape.navShadow,
       ),
-      child: ListView(
-        padding: EdgeInsets.zero,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(vertical: 6),
         shrinkWrap: true,
-        children: suggestions.map((p) {
+        itemCount: suggestions.length,
+        separatorBuilder: (_, __) => const Divider(height: 1, indent: 60, color: MColors.skeleton),
+        itemBuilder: (_, i) {
+          final p = suggestions[i];
           final isRecent = showingRecent && recent.contains(p);
           return InkWell(
             onTap: () => _pickPlace(p),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration:
-                  const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFEDE7D6)))),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               child: Row(
                 children: [
-                  Icon(isRecent ? Icons.history : _iconFor(p.kind), size: 16, color: AppColors.brass),
+                  MIconBadge(isRecent ? Icons.history_rounded : _iconFor(p.kind),
+                      size: 36, tone: isRecent ? MTone.neutral : MTone.leaf),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -953,105 +1062,137 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
                         Text(p.kind == 'point' ? 'Go to ${p.name}' : p.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: AppText.sans(size: 13.5, weight: FontWeight.w600)),
-                        if (p.subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 2),
+                            style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
+                        if (p.subtitle.isNotEmpty)
                           Text(p.subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.sans(
-                                  size: 11.5, color: AppColors.muted, weight: FontWeight.w400)),
-                        ],
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
                       ],
                     ),
                   ),
+                  const Icon(Icons.north_west_rounded, size: 16, color: MColors.muted),
                 ],
               ),
             ),
           );
-        }).toList(),
+        },
       ),
     );
   }
 
   Widget _locateButton() {
-    return Material(
-      color: AppColors.cream,
-      borderRadius: context.corners.br,
-      child: InkWell(
-        borderRadius: context.corners.br,
-        onTap: _goToMyLocation,
-        child: SizedBox(
-          width: 38,
-          height: 38,
-          child: Center(
-            child: _locating
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 1.6, color: AppColors.forest),
-                  )
-                : const Icon(Icons.my_location, size: 17, color: AppColors.forest),
+    return DecoratedBox(
+      decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: MShape.iconButtonShadow),
+      child: Material(
+        color: MColors.card,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: _goToMyLocation,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Center(
+              child: _locating
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest),
+                    )
+                  : const Icon(Icons.my_location_rounded, size: 20, color: MColors.forest),
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// `background:rgba(22,40,30,.55);padding:5px 10px` — the map overlay chips.
-  Widget _mapChip(String text) {
+  /// A dark glass pill over the map: an icon and a short label.
+  Widget _mapChip(IconData icon, String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: AppColors.forest.withOpacity(.55), borderRadius: context.corners.brSmall),
-      child: Text(text.toUpperCase(),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: AppText.kicker(size: 8.5, color: const Color(0xFFEDE7D6), letterSpacing: .16)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: const Color(0xB314241A), borderRadius: MShape.r(999)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: Colors.white),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(text,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MText.pill(color: Colors.white, weight: FontWeight.w500)),
+          ),
+        ],
+      ),
     );
   }
 
-  /// The inverted badge in the map's top-right corner.
+  /// The drawing phase, in a white pill in the map's top-right corner.
   Widget _phaseChip(String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(color: AppColors.cream, borderRadius: context.corners.brSmall),
-      child: Text(text.toUpperCase(),
-          style: AppText.kicker(
-              size: 8, color: AppColors.forest, weight: FontWeight.w700, letterSpacing: .16)),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: closed ? MColors.forest : Colors.white,
+        borderRadius: MShape.r(999),
+      ),
+      child: Text(text,
+          style: MText.pill(color: closed ? Colors.white : MColors.forest, weight: FontWeight.w600)),
     );
   }
 
-  Widget _smallBtn(String label, VoidCallback onTap, {bool accent = false}) {
-    // The accent button is filled forest and stretches; the two utility
-    // buttons are hair-outlined and sized to their label.
-    if (accent) {
-      return Material(
-        color: AppColors.forest,
-        borderRadius: context.corners.br,
-        child: InkWell(
-          borderRadius: context.corners.br,
-          onTap: onTap,
-          child: Container(
-            height: 39,
-            alignment: Alignment.center,
-            child: Text(label.toUpperCase(),
-                style: AppText.kicker(size: 9.5, color: AppColors.cream, letterSpacing: .18)),
+  /// The accent button is filled forest and stretches; Undo and Reset are
+  /// white with a green icon.
+  Widget _toolBtn(String label, IconData icon, VoidCallback onTap, {bool accent = false}) {
+    final fg = accent ? Colors.white : MColors.forest;
+    return Material(
+      color: accent ? MColors.forest : MColors.card,
+      borderRadius: MShape.r(MShape.button),
+      child: InkWell(
+        borderRadius: MShape.r(MShape.button),
+        onTap: onTap,
+        child: Container(
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: MShape.r(MShape.button),
+            border: accent ? null : Border.all(color: MColors.cardBorder),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: MText.body(color: fg, weight: FontWeight.w600).copyWith(fontSize: 14)),
+              ),
+            ],
           ),
         ),
-      );
-    }
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        side: const BorderSide(color: AppColors.hair),
-        backgroundColor: Colors.transparent,
-        shape: context.corners.border,
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-        minimumSize: Size.zero,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      child: Text(label.toUpperCase(),
-          style: AppText.kicker(color: AppColors.ink, size: 9, letterSpacing: .14)),
+    );
+  }
+
+  /// Undo and Reset: a 48 px white square with a green icon and its name as
+  /// the tooltip.
+  Widget _iconTool(String label, IconData icon, VoidCallback onTap) {
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: MColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: MShape.r(MShape.button),
+          side: const BorderSide(color: MColors.cardBorder),
+        ),
+        child: InkWell(
+          borderRadius: MShape.r(MShape.button),
+          onTap: onTap,
+          child: SizedBox(width: 48, height: 48, child: Icon(icon, size: 22, color: MColors.forest)),
+        ),
+      ),
     );
   }
 
@@ -1059,73 +1200,87 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
 
   List<Widget> _step2() {
     return [
-      UnderlineField(
-        label: 'Parcel name',
-        hint: 'e.g. Chak 45 South',
-        controller: name,
-        error: _nameError,
-        onChanged: (_) {
-          if (_nameError != null) setState(() => _nameError = null);
-        },
-      ),
-      const SizedBox(height: 22),
-      UnderlineField(label: 'Location / village', hint: 'e.g. Chak 45, Multan', controller: location),
-      const SizedBox(height: 22),
-      const FieldLabel('Soil type'),
-      const SizedBox(height: 10),
-      _chips(_soilChoices, soil, (v) => setState(() => soil = v)),
-      const SizedBox(height: 22),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      MFormSection(
+        number: 1,
+        title: 'Name and place',
         children: [
-          Expanded(
-              child: UnderlineField(
-                  label: 'Soil pH',
-                  hint: '7.2',
-                  controller: ph,
-                  error: _phError,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true))),
-          const SizedBox(width: 16),
-          Expanded(
-              child: UnderlineField(
-                  label: 'NPK kg/ac', hint: '120-60-60', controller: npk, error: _npkError)),
+          MTextField(
+            label: 'Parcel name',
+            hint: 'e.g. Chak 45 South',
+            controller: name,
+            error: _nameError,
+            onChanged: (_) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
+          ),
+          MTextField(label: 'Location / village', hint: 'e.g. Chak 45, Multan', controller: location),
         ],
       ),
-      const SizedBox(height: 22),
-      const FieldLabel('Irrigation source'),
-      const SizedBox(height: 10),
-      _chips(_irrigationChoices, irrigation, (v) => setState(() => irrigation = v)),
+      mGap,
+      MFormSection(
+        number: 2,
+        title: 'Soil',
+        children: [
+          _chips(_soilChoices, soil, (v) => setState(() => soil = v), Icons.grass_rounded),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                  child: MTextField(
+                      label: 'Soil pH',
+                      hint: '7.2',
+                      controller: ph,
+                      error: _phError,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true))),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: MTextField(label: 'NPK kg/ac', hint: '120-60-60', controller: npk, error: _npkError)),
+            ],
+          ),
+          Text('pH and NPK are optional — add them from a soil test for better crop advice.',
+              style: MText.secondary()),
+        ],
+      ),
+      mGap,
+      MFormSection(
+        number: 3,
+        title: 'Irrigation source',
+        children: [
+          _chips(_irrigationChoices, irrigation, (v) => setState(() => irrigation = v), Icons.water_drop_rounded),
+        ],
+      ),
       if (_editing) ...[
-        const SizedBox(height: 22),
-        Text(
-            'Leave pH or NPK empty to clear a value entered by mistake. An accepted crop '
-            'plan keeps the figures it was made with — change the crop plan for one that '
-            'reads the corrected soil.',
-            style: AppText.sans(
-                size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
+        mGap,
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: MColors.brassWash, borderRadius: MShape.r(MShape.field)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline_rounded, size: 18, color: MColors.brassDeep),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    'Leave pH or NPK empty to clear a value entered by mistake. An accepted crop '
+                    'plan keeps the figures it was made with — change the crop plan for one that '
+                    'reads the corrected soil.',
+                    style: MText.secondary(color: MColors.brassDeep)),
+              ),
+            ],
+          ),
+        ),
       ],
     ];
   }
 
-  Widget _chips(List<String> options, String? value, ValueChanged<String> onPick) {
+  Widget _chips(List<String> options, String? value, ValueChanged<String> onPick, IconData icon) {
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: options.map((o) {
-        final on = o == value;
-        return OutlinedButton(
-          onPressed: () => onPick(o),
-          style: OutlinedButton.styleFrom(
-            side: BorderSide(color: on ? AppColors.brass : const Color(0xFFDFD8CA)),
-            backgroundColor: on ? AppColors.brassWash : Colors.transparent,
-            shape: context.corners.border,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          ),
-          child: Text(o,
-              style: AppText.sans(
-                  size: 12, color: on ? AppColors.brassDeep : AppColors.muted, weight: FontWeight.w600)),
-        );
-      }).toList(),
+      children: [
+        for (final o in options)
+          MChoiceChip(label: o, selected: o == value, icon: icon, onTap: () => onPick(o)),
+      ],
     );
   }
 
@@ -1133,56 +1288,98 @@ class _AddParcelScreenState extends State<AddParcelScreen> {
 
   List<Widget> _step3() {
     String orDash(String s) => s.trim().isEmpty ? '—' : s.trim();
+    void goTo(int s) => setState(() => step = s);
     return [
-      Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 4),
-        child: Column(
+      MCard(
+        color: MColors.hero,
+        child: Row(
           children: [
-            const Icon(Icons.eco_outlined, size: 52, color: AppColors.brass),
-            const SizedBox(height: 14),
-            Text('Ready to activate', style: AppText.serif(size: 26)),
-            const SizedBox(height: 6),
-            Text('Review the details before registering.',
-                style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
+            Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: MShape.r(MShape.tile)),
+              child: const Icon(Icons.eco_rounded, size: 30, color: Colors.white),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Ready to activate', style: MText.cardTitle(color: Colors.white)),
+                  const SizedBox(height: 2),
+                  Text.rich(TextSpan(children: [
+                    TextSpan(
+                        text: area.toStringAsFixed(area < 10 ? 2 : 1),
+                        style: MText.figure(size: 26, color: Colors.white)),
+                    TextSpan(text: ' acres', style: MText.secondary(color: MColors.heroText)),
+                  ])),
+                  Text('Check the details, tap any row to change it.',
+                      style: MText.secondary(color: MColors.heroText)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
-      Container(
-        margin: const EdgeInsets.only(top: 20),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
+      mGap,
+      const MSectionLabel('Parcel', strong: true),
+      const SizedBox(height: 8),
+      MCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(
           children: [
-            _reviewRow('Name', orDash(name.text)),
-            _reviewRow('Location', orDash(location.text)),
-            _reviewRow('Area', '${area.toStringAsFixed(2)} acres'),
-            _reviewRow('Boundary', '${_orderedPoints.length} GPS points'),
-            _reviewRow('Soil', soil ?? '—'),
-            _reviewRow('Soil pH', orDash(ph.text)),
-            _reviewRow('NPK kg/ac', orDash(npk.text)),
-            _reviewRow('Irrigation', irrigation ?? '—'),
+            _reviewRow(Icons.badge_rounded, 'Name', orDash(name.text), () => goTo(2)),
+            _reviewRow(Icons.place_rounded, 'Location', orDash(location.text), () => goTo(2)),
+            _reviewRow(Icons.crop_free_rounded, 'Area', '${area.toStringAsFixed(2)} acres', () => goTo(1)),
+            _reviewRow(Icons.polyline_rounded, 'Boundary', '${_orderedPoints.length} GPS points', () => goTo(1),
+                last: true),
+          ],
+        ),
+      ),
+      mGap,
+      const MSectionLabel('Soil and water', strong: true),
+      const SizedBox(height: 8),
+      MCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: Column(
+          children: [
+            _reviewRow(Icons.grass_rounded, 'Soil', soil ?? '—', () => goTo(2)),
+            _reviewRow(Icons.science_rounded, 'Soil pH', orDash(ph.text), () => goTo(2)),
+            _reviewRow(Icons.spa_rounded, 'NPK kg/ac', orDash(npk.text), () => goTo(2)),
+            _reviewRow(Icons.water_drop_rounded, 'Irrigation', irrigation ?? '—', () => goTo(2), last: true),
           ],
         ),
       ),
     ];
   }
 
-  Widget _reviewRow(String label, String value) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Kicker(label, size: 9.5, track: .16),
-          const SizedBox(width: 16),
-          Flexible(
-            child: Text(value,
-                textAlign: TextAlign.right,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: AppText.serif(size: 16)),
-          ),
-        ],
+  Widget _reviewRow(IconData icon, String label, String value, VoidCallback onEdit, {bool last = false}) {
+    return InkWell(
+      onTap: _saving ? null : onEdit,
+      borderRadius: MShape.r(MShape.field),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          border: last ? null : const Border(bottom: BorderSide(color: MColors.skeleton)),
+        ),
+        child: Row(
+          children: [
+            MIconBadge(icon, size: 34),
+            const SizedBox(width: 12),
+            Text(label, style: MText.secondary()),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(value,
+                  textAlign: TextAlign.right,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: MText.body(weight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 6),
+            const Icon(Icons.edit_rounded, size: 16, color: MColors.forest),
+          ],
+        ),
       ),
     );
   }

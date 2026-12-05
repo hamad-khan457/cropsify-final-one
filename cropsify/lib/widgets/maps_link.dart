@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../theme.dart';
+import '../manager_theme.dart';
 import 'common.dart';
 
 /// The Google Maps link the server writes into a satellite zone and into its
@@ -31,19 +31,19 @@ class MapsChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () => openMapsLink(context, url),
-      borderRadius: BorderRadius.circular(4),
+      borderRadius: MShape.r(999),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          border: Border.all(color: const Color(0xFFCFC7B6)),
-          borderRadius: BorderRadius.circular(4),
+          color: MColors.leafWash,
+          borderRadius: MShape.r(999),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.map_outlined, size: 13, color: AppColors.forest),
+            const Icon(Icons.map_outlined, size: 15, color: MColors.forest),
             const SizedBox(width: 6),
-            Text('OPEN IN MAPS', style: AppText.kicker(color: AppColors.forest, size: 8.5, letterSpacing: .14)),
+            Text('Open in Maps', style: MText.pill(color: MColors.forest, weight: FontWeight.w600)),
           ],
         ),
       ),

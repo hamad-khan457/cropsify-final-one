@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../data/models/task_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
 
 /// A task's proof photos as a row of thumbnails, fetched behind auth (the file
 /// endpoint needs the token, so a plain network image will not do).
@@ -35,7 +35,7 @@ class ProofPhotoStrip extends StatelessWidget {
                       builder: (_) => _ProofPhotoViewer(photo: p),
                     )),
                     child: ClipRRect(
-                      borderRadius: context.corners.br,
+                      borderRadius: MShape.r(MShape.field),
                       child: _ProofImage(photo: p, fit: BoxFit.cover),
                     ),
                   ),
@@ -49,7 +49,7 @@ class ProofPhotoStrip extends StatelessWidget {
                       child: Container(
                         padding: const EdgeInsets.all(3),
                         decoration: const BoxDecoration(color: Color(0xCC101A14), shape: BoxShape.circle),
-                        child: const Icon(Icons.close, size: 14, color: AppColors.cream),
+                        child: const Icon(Icons.close, size: 14, color: Colors.white),
                       ),
                     ),
                   ),
@@ -77,7 +77,7 @@ class ProofPhotoTile extends StatelessWidget {
           builder: (_) => _ProofPhotoViewer(photo: photo),
         )),
         child: ClipRRect(
-          borderRadius: context.corners.br,
+          borderRadius: MShape.r(MShape.field),
           child: _ProofImage(photo: photo, fit: BoxFit.cover),
         ),
       ),
@@ -111,12 +111,12 @@ class _ProofImage extends StatelessWidget {
       builder: (context, snap) {
         if (snap.data != null) return Image.memory(snap.data!, fit: fit);
         return Container(
-          color: AppColors.line,
+          color: MColors.skeleton,
           alignment: Alignment.center,
           child: snap.connectionState == ConnectionState.done
-              ? const Icon(Icons.broken_image_outlined, color: AppColors.faint)
+              ? const Icon(Icons.broken_image_outlined, color: MColors.muted)
               : const SizedBox(
-                  width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                  width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
         );
       },
     );

@@ -266,10 +266,18 @@ async function login({ identifier, password, deviceInfo, ipAddress, deviceName, 
         details: { code: 'REGISTRATION_INCOMPLETE', email: pending.email },
       });
     }
-    throw Object.assign(new Error('Invalid credentials'), {
-      statusCode: 401,
-      details: { code: 'INVALID_CREDENTIALS' },
-    });
+    // Told apart from a wrong password so the app can offer "Create account".
+    // This says the identifier is unused, which the pending-registration branch
+    // above and the register endpoint's "already in use" already reveal.
+    throw Object.assign(
+      new Error(isEmail
+        ? 'No account uses this email. Check it, or create an account.'
+        : 'No account uses this phone number. Check it, or create an account.'),
+      {
+        statusCode: 404,
+        details: { code: 'ACCOUNT_NOT_FOUND' },
+      },
+    );
   }
   if (!user.is_active) {
     throw Object.assign(new Error('Account is deactivated'), {
@@ -582,10 +590,32 @@ async function reportSessionLocation(sessionId, location) {
 
 // ─── Forgot Password ──────────────────────────────────────────────────────────
 
-async function forgotPassword(email, { keepSessionId = null } = {}) {
+/**
+ * The account a reset is for, or a clear refusal. "Forgot password" says when
+ * no account uses the email, so a typo is caught here instead of the person
+ * waiting for a link that will never come. Sign-in (ACCOUNT_NOT_FOUND) and
+ * sign-up ("already in use") already reveal whether an email is registered,
+ * and /auth is rate-limited (authLimiter).
+ */
+async function accountForReset(email) {
   const user = await repo.findUserByEmail(email);
-  // Always return the same message to prevent email enumeration
-  if (!user || !user.is_active) return { message: 'If that email exists, a reset link was sent.' };
+  if (!user) {
+    throw Object.assign(new Error('No account uses this email. Check it, or create an account.'), {
+      statusCode: 404,
+      details: { code: 'ACCOUNT_NOT_FOUND' },
+    });
+  }
+  if (!user.is_active) {
+    throw Object.assign(new Error('This account is deactivated. Contact support to restore it.'), {
+      statusCode: 403,
+      details: { code: 'ACCOUNT_DEACTIVATED' },
+    });
+  }
+  return user;
+}
+
+async function forgotPassword(email, { keepSessionId = null } = {}) {
+  const user = await accountForReset(email);
 
   const rawToken  = crypto.randomBytes(32).toString('hex');
   const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -600,7 +630,7 @@ async function forgotPassword(email, { keepSessionId = null } = {}) {
     console.error('[forgotPassword] email send failed:', err.message);
   });
 
-  return { message: 'If that email exists, a reset link was sent.' };
+  return { message: `A reset link was sent to ${user.email}.` };
 }
 
 /**
@@ -618,11 +648,7 @@ async function forgotPasswordSignedIn(userId, sessionId) {
 // ─── OTP-based Password Reset ─────────────────────────────────────────────────
 
 async function forgotPasswordOtp(email) {
-  const user = await repo.findUserByEmail(email);
-  // Always return generic message to prevent email enumeration
-  if (!user || !user.is_active) {
-    return { message: 'If that email is registered, you will receive a reset code.' };
-  }
+  const user = await accountForReset(email);
 
   const code = generateOtp();
   // A reset code has to survive "go read your email and come back", so it uses

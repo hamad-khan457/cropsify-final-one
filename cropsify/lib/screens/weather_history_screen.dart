@@ -6,9 +6,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/farm_models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
-import 'health_map_screen.dart' show SectionHeaderRowLite;
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
+
 
 /// Past weather for one parcel (FR8.6), up to two years, and the parcel's
 /// recorded seasons beside the weather they grew in (FE-3).
@@ -87,71 +87,73 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
   Widget build(BuildContext context) {
     final h = history;
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
       body: SafeArea(
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-              child: Row(children: [
-                BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Weather history', style: AppText.serif(size: 22)),
-                      Text(widget.parcelName.toUpperCase(),
-                          style: AppText.kicker(
-                              color: AppColors.brass,
-                              size: 9,
-                              letterSpacing: .16)),
-                    ],
-                  ),
-                ),
+            MTopBar(
+              title: 'Weather history',
+              actions: [
                 if (loading)
                   const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: AppColors.forest),
-                  ),
+                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(MShape.gutter + 4, 0, MShape.gutter, 8),
+              child: Row(children: [
+                const Icon(Icons.place_outlined, size: 16, color: MColors.muted),
+                const SizedBox(width: 6),
+                Expanded(child: Text(widget.parcelName, style: MText.secondary())),
               ]),
             ),
             _periodChips(),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _load,
-                color: AppColors.forest,
+                color: MColors.forest,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 12, 22, 26),
+                  padding: mPagePadding,
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
-                    if (error != null) _note(error!, error: true),
+                    if (error != null) MBanner(error!, kind: MBannerKind.error),
                     if (h != null && h.daysRecorded == 0)
-                      _note('No weather on record for this period yet. History '
-                          'is filled from the weather archive for parcels with a '
-                          'drawn boundary, a few times a day.'),
-                    if (h != null && h.thisSeason != null)
+                      const MEmptyState(
+                        icon: Icons.cloud_off_rounded,
+                        compact: true,
+                        message: 'No weather on record for this period yet. History is filled from the weather '
+                            'archive for parcels with a drawn boundary, a few times a day.',
+                      ),
+                    if (h != null && h.thisSeason != null) ...[
                       _thisSeason(h.thisSeason!),
+                      mGap,
+                    ],
                     if (h != null && h.daysRecorded > 0) ...[
-                      const SizedBox(height: 18),
                       _totals(h),
-                      const SizedBox(height: 22),
-                      SectionHeaderRowLite(
-                          title: periodDays <= 31 ? 'Daily rain' : 'Monthly rain'),
-                      const SizedBox(height: 12),
-                      periodDays <= 31 ? _dailyBars(h.days) : _monthlyBars(h.months),
+                      mGap,
+                      MSectionLabel(periodDays <= 31 ? 'Daily rain' : 'Monthly rain', strong: true),
+                      const SizedBox(height: 8),
+                      MCard(child: periodDays <= 31 ? _dailyBars(h.days) : _monthlyBars(h.months)),
                     ],
                     if (h != null) ...[
-                      const SizedBox(height: 22),
-                      const SectionHeaderRowLite(title: 'Seasons and yield'),
+                      mGap,
+                      const MSectionLabel('Seasons and yield', strong: true),
+                      const SizedBox(height: 8),
                       if (h.seasons.isEmpty)
-                        _note('No past seasons recorded for this parcel. Add them '
-                            'under the parcel\'s cultivation history to compare '
-                            'each harvest with the weather it grew in.')
+                        const MEmptyState(
+                          icon: Icons.agriculture_outlined,
+                          compact: true,
+                          message: "No past seasons recorded for this parcel. Add them under the parcel's "
+                              'cultivation history to compare each harvest with the weather it grew in.',
+                        )
                       else
-                        ...h.seasons.map(_seasonRow),
+                        MCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                          child: Column(children: [
+                            for (var i = 0; i < h.seasons.length; i++)
+                              _seasonRow(h.seasons[i], last: i == h.seasons.length - 1),
+                          ]),
+                        ),
                     ],
                   ],
                 ),
@@ -165,35 +167,15 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
 
   // ── Period ───────────────────────────────────────────────────────────────
 
-  Widget _periodChips() => SizedBox(
-        height: 38,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          itemCount: _periods.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (_, i) {
-            final (label, days) = _periods[i];
-            final on = days == periodDays;
-            return InkWell(
-              onTap: () => _pick(days),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: on ? AppColors.forest : Colors.transparent,
-                  border: Border.all(color: on ? AppColors.forest : AppColors.line),
-                  borderRadius: context.corners.br,
-                ),
-                child: Text(label,
-                    style: AppText.sans(
-                        size: 12,
-                        color: on ? AppColors.cream : AppColors.ink,
-                        weight: FontWeight.w600)),
-              ),
-            );
-          },
-        ),
+  Widget _periodChips() => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(MShape.gutter, 0, MShape.gutter, 8),
+        child: Row(children: [
+          for (final (label, days) in _periods) ...[
+            MChoiceChip(label: label, selected: days == periodDays, onTap: () => _pick(days)),
+            const SizedBox(width: 8),
+          ],
+        ]),
       );
 
   // ── This season against normal ───────────────────────────────────────────
@@ -206,41 +188,37 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
             ? 'Rain on par with the last ${s.comparedSeasons.length} seasons'
             : '${diff.abs()}% ${diff < 0 ? 'less' : 'more'} rain than normal';
     final dry = diff != null && diff <= -25;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
+    return MCard(
+      color: MColors.hero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('THIS ${s.season.toUpperCase()} SO FAR',
-              style: AppText.kicker(
-                  color: AppColors.brass, size: 9, letterSpacing: .16)),
-          const SizedBox(height: 8),
-          Text(headline,
-              style: AppText.serif(size: 22, color: AppColors.cream, height: 1.2)),
-          const SizedBox(height: 8),
+          MPill('This ${_cap(s.season)} so far',
+              tone: const MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.water_drop_outlined),
+          const SizedBox(height: 10),
+          Text(headline, style: MText.pageTitle(color: Colors.white)),
+          const SizedBox(height: 6),
           Text(
             diff == null
                 ? 'Not enough recorded weather from earlier seasons to compare yet.'
                 : '${s.rainMm.round()} mm since ${_short(s.from)}, against '
                     '${s.normalRainMm?.round() ?? '—'} mm on the same dates in '
                     '${s.comparedSeasons.join(' and ')}${_tempNote(s.tempDiffC)}.',
-            style: AppText.sans(
-                size: 12,
-                color: const Color(0xFFC7CFC3),
-                weight: FontWeight.w400,
-                height: 1.45),
+            style: MText.secondary(color: MColors.heroText),
           ),
           if (dry) ...[
             const SizedBox(height: 10),
-            Text(
-              'A dry season — budget for extra tube-well irrigation before the '
-              'crop shows stress.',
-              style: AppText.sans(
-                  size: 12,
-                  color: AppColors.brass,
-                  weight: FontWeight.w600,
-                  height: 1.45),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: MShape.r(MShape.field)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.warning_amber_rounded, size: 18, color: Colors.white),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('A dry season — budget for extra tube-well irrigation before the crop shows stress.',
+                      style: MText.secondary(color: Colors.white, weight: FontWeight.w600)),
+                ),
+              ]),
             ),
           ],
         ],
@@ -251,27 +229,36 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
   // ── Totals ───────────────────────────────────────────────────────────────
 
   Widget _totals(WeatherHistory h) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _stat('${h.rainMm.round()} mm', 'Rain'),
-          _stat('${h.rainyDays}', 'Rainy days'),
-          _stat(h.meanTempC == null ? '—' : '${h.meanTempC!.round()}°', 'Mean'),
+          _stat(Icons.water_drop_rounded, '${h.rainMm.round()} mm', 'Rain'),
+          const SizedBox(width: 8),
+          _stat(Icons.umbrella_rounded, '${h.rainyDays}', 'Rainy days'),
+          const SizedBox(width: 8),
+          _stat(Icons.thermostat_rounded, h.meanTempC == null ? '—' : '${h.meanTempC!.round()}°', 'Mean'),
+          const SizedBox(width: 8),
           _stat(
-              h.maxTempC == null || h.minTempC == null
-                  ? '—'
-                  : '${h.minTempC!.round()}–${h.maxTempC!.round()}°',
+              Icons.swap_vert_rounded,
+              h.maxTempC == null || h.minTempC == null ? '—' : '${h.minTempC!.round()}–${h.maxTempC!.round()}°',
               'Range'),
         ],
       );
 
-  Widget _stat(String value, String label) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value, style: AppText.serif(size: 20)),
-            const SizedBox(height: 2),
-            Text(label.toUpperCase(),
-                style: AppText.kicker(size: 8.5, letterSpacing: .14)),
-          ],
+  Widget _stat(IconData icon, String value, String label) => Expanded(
+        child: MCard(
+          radius: MShape.tile,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          child: Column(
+            children: [
+              Icon(icon, size: 18, color: MColors.forest),
+              const SizedBox(height: 4),
+              FittedBox(fit: BoxFit.scaleDown, child: Text(value, style: MText.body(weight: FontWeight.w700))),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MText.pill(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 11)),
+            ],
+          ),
         ),
       );
 
@@ -293,7 +280,7 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
                     top: top,
                     label: _monthLabel(m.month),
                     sub: m.meanTempC == null ? '' : '${m.meanTempC!.round()}°',
-                    width: 34,
+                    width: 30,
                   ))
               .toList(),
         ),
@@ -318,7 +305,7 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
                     top: top,
                     label: d.day.length >= 10 ? d.day.substring(8, 10) : d.day,
                     sub: d.maxTempC == null ? '' : '${d.maxTempC!.round()}°',
-                    width: 24,
+                    width: 20,
                   ))
               .toList(),
         ),
@@ -335,28 +322,28 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
     required String sub,
     required double width,
   }) {
-    const maxH = 104.0;
+    const maxH = 100.0;
     final h = top <= 0 ? 0.0 : (value / top) * maxH;
     return SizedBox(
-      width: width + 6,
+      width: width + 8,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           Text(value >= 1 ? '${value.round()}' : '',
-              style: AppText.sans(
-                  size: 9, color: AppColors.slate, weight: FontWeight.w600)),
+              style: MText.pill(color: MColors.slate, weight: FontWeight.w600).copyWith(fontSize: 10)),
           const SizedBox(height: 2),
           Container(
             width: width,
-            height: math.max(h, value > 0 ? 2 : 0),
-            color: AppColors.slate,
+            height: math.max(h, value > 0 ? 3 : 0),
+            decoration: const BoxDecoration(
+              color: Color(0xFF4A8FB0),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
+            ),
           ),
-          Container(width: width, height: 1, color: AppColors.ink),
+          Container(width: width + 8, height: 1, color: MColors.line),
           const SizedBox(height: 4),
-          Text(label, style: AppText.kicker(size: 8, letterSpacing: .08)),
-          Text(sub,
-              style: AppText.sans(
-                  size: 9, color: AppColors.faint, weight: FontWeight.w400)),
+          Text(label, style: MText.pill(color: MColors.body).copyWith(fontSize: 10)),
+          Text(sub, style: MText.pill(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 10)),
         ],
       ),
     );
@@ -364,21 +351,22 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
 
   // ── Seasons and yield ────────────────────────────────────────────────────
 
-  Widget _seasonRow(HistorySeason s) => Container(
+  Widget _seasonRow(HistorySeason s, {required bool last}) => Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.line))),
+        decoration: BoxDecoration(
+          border: last ? null : const Border(bottom: BorderSide(color: MColors.skeleton)),
+        ),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const MIconBadge(Icons.agriculture_rounded, size: 36),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${s.cropName} · ${_cap(s.season)} ${s.year}',
-                      style: AppText.sans(
-                          size: 13, color: AppColors.ink, weight: FontWeight.w600)),
-                  const SizedBox(height: 4),
+                      style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
+                  const SizedBox(height: 2),
                   Text(
                     s.daysRecorded == 0
                         ? 'No weather on record for this season'
@@ -387,20 +375,18 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
                             if (s.meanTempC != null) 'mean ${s.meanTempC!.round()} °C',
                             if (!s.complete) 'only ${s.daysRecorded} days on record',
                           ].join(' · '),
-                    style: AppText.sans(
-                        size: 11.5,
-                        color: s.complete ? AppColors.moss : AppColors.faint,
-                        weight: FontWeight.w400),
+                    style: MText.pill(color: s.complete ? MColors.forest : MColors.muted, weight: FontWeight.w400),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(s.yieldMds == null ? '—' : s.yieldMds!.toStringAsFixed(0),
-                    style: AppText.serif(size: 20)),
-                Text('MDS / ACRE', style: AppText.kicker(size: 8, letterSpacing: .12)),
+                    style: MText.figure(size: 20, color: MColors.forest)),
+                Text('mds / acre', style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
               ],
             ),
           ],
@@ -408,21 +394,6 @@ class _WeatherHistoryScreenState extends State<WeatherHistoryScreen> {
       );
 
   // ── Small parts ──────────────────────────────────────────────────────────
-
-  Widget _note(String text, {bool error = false}) => Container(
-        padding: const EdgeInsets.all(14),
-        margin: const EdgeInsets.only(top: 12),
-        decoration: BoxDecoration(
-            borderRadius: context.corners.br,
-            border: Border.all(
-                color: error ? const Color(0xFFE4CFC8) : AppColors.line)),
-        child: Text(text,
-            style: AppText.sans(
-                size: 12,
-                color: error ? AppColors.clay : AppColors.moss,
-                weight: FontWeight.w400,
-                height: 1.5)),
-      );
 
   static const _months = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../manager_theme.dart' show MColors;
 import '../theme.dart';
 
 /// Building blocks for the landowner screens (Ledger, Managers, Manager detail,
@@ -267,7 +268,8 @@ class StarRating extends StatelessWidget {
   final double size;
   final Color color;
   final ValueChanged<int>? onChanged;
-  const StarRating({super.key, required this.value, this.size = 14, this.color = AppColors.brass, this.onChanged});
+  // Dark green, as every rating in the app is drawn.
+  const StarRating({super.key, required this.value, this.size = 14, this.color = MColors.forest, this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -280,7 +282,7 @@ class StarRating extends StatelessWidget {
                   ? Icons.star_half_rounded
                   : Icons.star_outline_rounded,
           size: size,
-          color: value >= i - .5 ? color : AppColors.hair,
+          color: value >= i - .5 ? color : MColors.line,
         ),
     ];
     if (onChanged == null) {

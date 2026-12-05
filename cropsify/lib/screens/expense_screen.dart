@@ -4,8 +4,8 @@ import '../data/models/finance_model.dart';
 import '../data/models/task_model.dart' show ProofPhoto;
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/proof_photos.dart';
 import 'expense_decision.dart';
 
@@ -43,150 +43,138 @@ class ExpenseScreen extends StatelessWidget {
     // A sample expense (before sign-in) has no server record and stays reviewable.
     final pending = model == null || model.status == 'pending';
     final receiptId = model?.receiptAttachmentId;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-              child: Row(children: [
-                BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                const SizedBox(width: 14),
-                Text('Review expense', style: AppText.serif(size: 22)),
-              ]),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
-                    decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-                    child: Column(
-                      children: [
-                        Text(expense.cat.toUpperCase(),
-                            style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
-                        const SizedBox(height: 8),
-                        Text(expense.amountStr, style: AppText.serif(size: 40, height: 1)),
-                        const SizedBox(height: 8),
-                        Text(expense.title, style: AppText.sans(size: 13, color: AppColors.muted, weight: FontWeight.w400)),
-                      ],
-                    ),
-                  ),
-                  if (expense.dup) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: const Color(0xFFF6E9E4), border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: context.corners.br),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Icon(Icons.warning_amber_outlined, size: 16, color: AppColors.clay),
-                          const SizedBox(width: 11),
-                          Expanded(
-                            child: Text.rich(TextSpan(
-                              style: AppText.sans(size: 12, color: const Color(0xFF7A4A40), weight: FontWeight.w400, height: 1.55),
-                              children: [
-                                const TextSpan(text: 'Possible duplicate. ', style: TextStyle(fontWeight: FontWeight.w700)),
-                                TextSpan(text: _duplicateText(app, model)),
-                              ],
-                            )),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  const Kicker('Receipt', size: 9, track: .2),
-                  const SizedBox(height: 10),
-                  if (receiptId != null) ...[
-                    // The manager's photo of the receipt, fetched behind auth.
-                    ProofPhotoTile(photo: ProofPhoto(id: receiptId, createdAt: model?.submittedAt)),
-                    const SizedBox(height: 6),
-                    Text('Tap the receipt to zoom in',
-                        style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
-                  ] else
-                    Container(
-                      height: 120,
-                      decoration: BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line), borderRadius: context.corners.br),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.receipt_long_outlined, size: 30, color: AppColors.brass),
-                          const SizedBox(height: 8),
-                          Text(model == null ? 'Sample expense — no receipt photo' : 'No receipt photo on this expense',
-                              style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
-                        ],
-                      ),
-                    ),
-                  Container(
-                    margin: const EdgeInsets.only(top: 16),
-                    decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
-                    child: Column(
-                      children: [
-                        _row('Submitted by', expense.mgr),
-                        _row('Parcel', expense.parcel),
-                        _row('Date', expense.date),
-                        if (!pending) _row('Decision', expense.status),
-                        if (!pending && (model.reviewNote ?? '').isNotEmpty) _row('Note', model.reviewNote!),
-                      ],
-                    ),
-                  ),
-                ],
+    final (statusTone, statusIcon) = switch (expense.status) {
+      'Approved' => (MTone.leaf, Icons.check_rounded),
+      'Rejected' => (MTone.clay, Icons.close_rounded),
+      _ => (MTone.amber, Icons.schedule_rounded),
+    };
+
+    return MPage(
+      title: 'Review expense',
+      bottom: pending
+          ? Row(children: [
+              Expanded(
+                flex: 2,
+                child: MSecondaryButton(
+                  label: 'Reject',
+                  icon: Icons.close_rounded,
+                  color: MColors.clay,
+                  onTap: () => _reject(context),
+                ),
               ),
-            ),
-            // Decided already: nothing left to approve or reject.
-            if (pending)
-            Container(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
-              child: Row(
-                children: [
-                  // `flex:1` against `flex:1.5` in the mock.
-                  Expanded(
-                    flex: 2,
-                    child: OutlineActionButton(
-                      label: 'Reject',
-                      height: 56,
-                      fontSize: 10,
-                      track: .2,
-                      color: AppColors.clay,
-                      borderColor: const Color(0xFFE4CFC8),
-                      onTap: () => _reject(context),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 3,
-                    child: PrimaryButton(
-                      label: 'Approve expense',
-                      height: 56,
-                      fontSize: 10,
-                      track: .2,
-                      onTap: () => _approve(context),
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 3,
+                child: MPrimaryButton(
+                  label: 'Approve expense',
+                  icon: Icons.check_rounded,
+                  onTap: () => _approve(context),
+                ),
               ),
+            ])
+          : null,
+      children: [
+        // The amount, large, on the green card.
+        MCard(
+          color: MColors.hero,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Flexible(
+                child: MPill(expense.cat,
+                    tone: const MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.sell_outlined),
+              ),
+              const SizedBox(width: 8),
+              Flexible(child: MPill(expense.status, tone: statusTone, icon: statusIcon)),
+            ]),
+            const SizedBox(height: 14),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(expense.amountStr, style: MText.figure(size: 36, color: Colors.white)),
             ),
-          ],
+            const SizedBox(height: 4),
+            Text(expense.title, style: MText.body(color: MColors.heroText)),
+          ]),
         ),
-      ),
+
+        if (expense.dup)
+          MCard(
+            color: MColors.clayWash,
+            highlight: const Color(0xFFE9B9AD),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.warning_amber_rounded, size: 22, color: MColors.clay),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Possible duplicate', style: MText.body(color: MColors.clay, weight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(_duplicateText(app, model), style: MText.secondary(color: MColors.severe)),
+                ]),
+              ),
+            ]),
+          ),
+
+        MCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const MIconBadge(Icons.receipt_long_rounded, size: 36, tone: MTone.brass),
+              const SizedBox(width: 10),
+              Expanded(child: Text('Receipt', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16))),
+            ]),
+            const SizedBox(height: 12),
+            if (receiptId != null) ...[
+              // The manager's photo of the receipt, fetched behind auth.
+              ProofPhotoTile(photo: ProofPhoto(id: receiptId, createdAt: model?.submittedAt)),
+              const SizedBox(height: 6),
+              Text('Tap the receipt to zoom in.', style: MText.secondary()),
+            ] else
+              Container(
+                height: 110,
+                width: double.infinity,
+                decoration: BoxDecoration(color: MColors.quiet, borderRadius: MShape.r(MShape.field)),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  const Icon(Icons.image_not_supported_outlined, size: 28, color: MColors.muted),
+                  const SizedBox(height: 6),
+                  Text(model == null ? 'Sample expense — no receipt photo' : 'No receipt photo on this expense',
+                      style: MText.secondary()),
+                ]),
+              ),
+          ]),
+        ),
+
+        MCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(children: [
+            _row(Icons.person_outline, 'Submitted by', expense.mgr),
+            _row(Icons.layers_outlined, 'Parcel', expense.parcel),
+            _row(Icons.event_outlined, 'Date', expense.date, last: pending),
+            if (!pending)
+              _row(Icons.gavel_rounded, 'Decision', expense.status,
+                  last: (model.reviewNote ?? '').isEmpty),
+            if (!pending && (model.reviewNote ?? '').isNotEmpty)
+              _row(Icons.notes_rounded, 'Note', model.reviewNote!, last: true),
+          ]),
+        ),
+      ],
     );
   }
 
-  Widget _row(String label, String value) {
+  Widget _row(IconData icon, String label, String value, {bool last = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: MColors.skeleton)),
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Kicker(label, size: 9.5, track: .16),
+          MIconBadge(icon, size: 34),
+          const SizedBox(width: 12),
+          Text(label, style: MText.secondary()),
           const SizedBox(width: 16),
           // A review note can be a sentence; it wraps rather than overflowing.
-          Flexible(child: Text(value, textAlign: TextAlign.end, style: AppText.serif(size: 16))),
+          Expanded(
+            child: Text(value, textAlign: TextAlign.end, style: MText.body(weight: FontWeight.w600)),
+          ),
         ],
       ),
     );

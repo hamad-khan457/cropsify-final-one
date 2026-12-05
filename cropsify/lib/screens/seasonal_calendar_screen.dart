@@ -5,8 +5,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/farm_models.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// The dated season plan for a parcel (FR2.12, FR5.5, FR8.5).
 ///
@@ -78,70 +79,64 @@ class _SeasonalCalendarScreenState extends State<SeasonalCalendarScreen> {
   Widget build(BuildContext context) {
     final p = widget.parcel;
     final list = activities;
-    final crop = widget.crop.isEmpty
-        ? (list?.firstOrNull?.cropName ?? 'Season')
-        : widget.crop;
+    final crop = widget.crop.isEmpty ? (list?.firstOrNull?.cropName ?? 'Season') : widget.crop;
 
     final done = list?.where((a) => a.status == 'done').length ?? 0;
     final moved = list?.where((a) => a.scheduledDate != a.originalDate).length ?? 0;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: '$crop calendar',
-              subtitle: p == null ? null : '${p.name} · ${p.acres} ac',
+    return MPage(
+      title: '$crop calendar',
+      onRefresh: _load,
+      children: [
+        if (p != null)
+          Row(children: [
+            const Icon(Icons.place_outlined, size: 16, color: MColors.muted),
+            const SizedBox(width: 6),
+            Expanded(child: Text('${p.name} · ${p.acres} ac', style: MText.secondary())),
+          ]),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(
+            child: MStatTile(
+              icon: Icons.task_alt_rounded,
+              value: list == null ? '—' : '$done/${list.length}',
+              label: 'Activities done',
             ),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.brass,
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                  children: [
-                    Container(
-                      decoration: const BoxDecoration(
-                        border: Border(
-                            top: BorderSide(color: AppColors.ink),
-                            bottom: BorderSide(color: AppColors.line)),
-                      ),
-                      child: Row(
-                        children: [
-                          _stat('Activities',
-                              list == null ? '—' : '$done of ${list.length} done',
-                              AppColors.ink),
-                          // Surfaced, not hidden: a plan that moved under the
-                          // owner's feet is the thing they most need told.
-                          _stat('Rescheduled', list == null ? '—' : '$moved',
-                              moved > 0 ? AppColors.amber : AppColors.moss, left: true),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 22),
-                    const Kicker('Full schedule', size: 9, track: .2),
-                    const SizedBox(height: 14),
-
-                    if (_error != null)
-                      _note('Could not load the calendar. $_error', AppColors.amber)
-                    else if (list == null)
-                      _note('Loading the season plan…', AppColors.faint)
-                    else if (list.isEmpty)
-                      _note(
-                          'No seasonal plan for this parcel yet. A plan is generated '
-                          'when you accept a crop recommendation — until then there '
-                          'is nothing dated to show.',
-                          AppColors.muted)
-                    else
-                      ...list.asMap().entries.map((e) => _row(e.value, e.key == list.length - 1)),
-                  ],
-                ),
-              ),
+          ),
+          const SizedBox(width: 12),
+          // Surfaced, not hidden: a plan that moved under the owner's feet is the
+          // thing they most need told.
+          Expanded(
+            child: MStatTile(
+              icon: Icons.event_repeat_rounded,
+              tone: moved > 0 ? MTone.amber : MTone.leaf,
+              value: list == null ? '—' : '$moved',
+              label: 'Rescheduled',
             ),
-          ],
-        ),
-      ),
+          ),
+        ]),
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const MSectionLabel('Full schedule', strong: true),
+          const SizedBox(height: 10),
+          if (_error != null)
+            MBanner('Could not load the calendar. $_error', kind: MBannerKind.error)
+          else if (list == null)
+            const MEmptyState(icon: Icons.hourglass_empty, compact: true, message: 'Loading the season plan…')
+          else if (list.isEmpty)
+            const MEmptyState(
+              icon: Icons.calendar_month_outlined,
+              compact: true,
+              message: 'No seasonal plan for this parcel yet. A plan is generated when you accept a crop '
+                  'recommendation — until then there is nothing dated to show.',
+            )
+          else
+            MCard(
+              padding: const EdgeInsets.fromLTRB(14, 16, 14, 4),
+              child: Column(children: [
+                for (final e in list.asMap().entries) _row(e.value, e.key == list.length - 1),
+              ]),
+            ),
+        ]),
+      ],
     );
   }
 
@@ -154,136 +149,72 @@ class _SeasonalCalendarScreenState extends State<SeasonalCalendarScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // The rail sits under the dot centre; a completed stage is filled in
-          // moss, the last one in clay.
+          // A timeline: a dot per activity on a thin rail; a finished one is a
+          // green tick.
           SizedBox(
-            width: 9,
+            width: 22,
             child: Column(
               children: [
                 Container(
-                  width: 9,
-                  height: 9,
-                  margin: const EdgeInsets.only(top: 3),
+                  width: 22,
+                  height: 22,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isDone
-                        ? AppColors.moss
-                        : last
-                            ? AppColors.clay
-                            : AppColors.brass,
-                    border: Border.all(color: AppColors.paper, width: 2),
+                    color: isDone ? MColors.forest : MColors.card,
+                    border: Border.all(color: isDone ? MColors.forest : MColors.line, width: 2),
                   ),
+                  child: isDone ? const Icon(Icons.check_rounded, size: 14, color: Colors.white) : null,
                 ),
-                Expanded(
-                  child: Container(
-                    width: 1,
-                    margin: EdgeInsets.only(bottom: last ? 6 : 0),
-                    color: AppColors.line2,
-                  ),
-                ),
+                if (!last) Expanded(child: Container(width: 2, color: MColors.track)),
               ],
             ),
           ),
-          const SizedBox(width: 13),
+          const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(bottom: 22),
+              padding: const EdgeInsets.only(bottom: 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Kicker(
-                    [
-                      a.scheduledDate,
-                      if (a.stage != null && a.stage!.isNotEmpty) a.stage!,
-                    ].join(' · '),
-                    size: 8.5,
-                    track: .14,
-                    color: isDone ? AppColors.moss : AppColors.brass,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(a.title, style: AppText.serif(size: 19, height: 1.2)),
+                  Wrap(spacing: 6, runSpacing: 4, children: [
+                    MPill(a.scheduledDate, tone: isDone ? MTone.leaf : MTone.slate, icon: Icons.event_outlined),
+                    if (a.stage != null && a.stage!.isNotEmpty) MPill(a.stage!, tone: MTone.neutral),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(a.title, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16)),
                   if (a.details != null && a.details!.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    Text(a.details!,
-                        style: AppText.sans(
-                            size: 12,
-                            color: AppColors.muted,
-                            weight: FontWeight.w400,
-                            height: 1.5)),
+                    const SizedBox(height: 2),
+                    Text(a.details!, style: MText.secondary()),
                   ],
 
                   // FR8.5: the move is the news, not the new date.
                   if (movedFrom != null) ...[
-                    const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.amberWash,
-                        border: Border.all(color: AppColors.amber.withOpacity(.3)),
-                        borderRadius: context.corners.br,
-                      ),
-                      child: Text(
-                        'Moved from $movedFrom'
-                        '${a.rescheduleReason == null ? '' : ' — ${a.rescheduleReason}'}',
-                        style: AppText.sans(
-                            size: 11.5,
-                            color: AppColors.amber,
-                            weight: FontWeight.w500,
-                            height: 1.45),
-                      ),
+                    const SizedBox(height: 8),
+                    MBanner(
+                      'Moved from $movedFrom${a.rescheduleReason == null ? '' : ' — ${a.rescheduleReason}'}',
+                      kind: MBannerKind.warning,
+                      icon: Icons.event_repeat_rounded,
                     ),
                   ],
 
                   const SizedBox(height: 8),
                   if (isDone)
-                    Text('DONE',
-                        style: AppText.kicker(color: AppColors.moss, size: 8.5, letterSpacing: .16))
+                    const MPill('Done', tone: MTone.leaf, icon: Icons.check_rounded)
                   else if (hasTask)
-                    Text('TASK CREATED',
-                        style: AppText.kicker(color: AppColors.slate, size: 8.5, letterSpacing: .16))
+                    const MPill('Task created', tone: MTone.slate, icon: Icons.assignment_turned_in_outlined)
                   else
-                    SizedBox(
-                      height: 38,
-                      child: OutlineActionButton(
-                        label: _busyActivityId == a.id ? 'Creating…' : 'Create task',
-                        height: 38,
-                        fontSize: 9,
-                        color: AppColors.forest,
-                        borderColor: AppColors.line2,
-                        onTap: _busyActivityId == null ? () => _createTask(a) : null,
-                      ),
+                    MSecondaryButton(
+                      label: _busyActivityId == a.id ? 'Creating…' : 'Create task',
+                      icon: Icons.add_task_rounded,
+                      color: MColors.forest,
+                      compact: true,
+                      onTap: _busyActivityId == null ? () => _createTask(a) : null,
                     ),
                 ],
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _note(String text, Color color) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 30),
-        child: Text(text,
-            style: AppText.sans(
-                size: 12.5, color: color, weight: FontWeight.w400, height: 1.6)),
-      );
-
-  Widget _stat(String label, String value, Color color, {bool left = false}) {
-    return Expanded(
-      child: Container(
-        padding: EdgeInsets.fromLTRB(left ? 14 : 0, 16, 0, 16),
-        decoration: left
-            ? const BoxDecoration(border: Border(left: BorderSide(color: AppColors.line)))
-            : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Kicker(label, size: 8, track: .14),
-            const SizedBox(height: 4),
-            Text(value, style: AppText.serif(size: 20, color: color, height: 1.2)),
-          ],
-        ),
       ),
     );
   }

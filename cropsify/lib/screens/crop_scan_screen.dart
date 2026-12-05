@@ -11,8 +11,9 @@ import '../data/ml/treatment_guide.dart';
 import '../data/models/scan_result_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import 'scan_history_screen.dart';
 
 /// Disease scan (FR6.1–FR6.3).
@@ -106,7 +107,12 @@ class _CropScanScreenState extends State<CropScanScreen> {
     } on DiseaseModelUnavailable catch (e) {
       if (mounted) setState(() => _modelError = e.message);
     } catch (e) {
-      if (mounted) setState(() => _modelError = 'Could not load the disease model. $e');
+      // The technical cause is for the developer's console, not the farmer.
+      debugPrint('Disease model failed to load: $e');
+      if (mounted) {
+        setState(() => _modelError =
+            'The crop scanner could not start on this phone. Close the app, open it again and retry.');
+      }
     }
   }
 
@@ -128,7 +134,11 @@ class _CropScanScreenState extends State<CropScanScreen> {
     } catch (e) {
       // Denied camera permission lands here, and on a desktop build so does
       // "no camera at all".
-      if (mounted) setState(() => _error = 'Could not open the camera or gallery. $e');
+      debugPrint('Image picker failed: $e');
+      if (mounted) {
+        setState(() => _error = 'Could not open the camera or gallery. Allow Cropsify to use the '
+            'camera and photos in your phone settings, then try again.');
+      }
     }
   }
 
@@ -149,10 +159,21 @@ class _CropScanScreenState extends State<CropScanScreen> {
     } on DiseaseModelUnavailable catch (e) {
       if (mounted) setState(() { _modelError = e.message; phase = _Phase.idle; });
       return;
-    } catch (e) {
+    } on NotACropPhoto {
       if (mounted) {
         setState(() {
-          _error = 'Could not read that photo. Try another one. ($e)';
+          _error = 'This photo does not look like a crop leaf. Take a close photo of one '
+              'leaf in daylight, filling most of the frame, and try again.';
+          phase = _Phase.idle;
+        });
+      }
+      return;
+    } catch (e) {
+      debugPrint('Scan failed: $e');
+      if (mounted) {
+        setState(() {
+          _error = 'Could not read that photo. Please take a new photo, or choose a '
+              'different one from the gallery.';
           phase = _Phase.idle;
         });
       }
@@ -178,7 +199,14 @@ class _CropScanScreenState extends State<CropScanScreen> {
       final saved = await app.recordScan(result, parcelId: _parcelId, taskId: forTask);
       if (mounted) setState(() { _result = saved; _saved = true; });
     } on AppException catch (e) {
-      if (mounted) setState(() => _error = 'Diagnosed, but not saved: ${e.message}');
+      debugPrint('Scan save failed: ${e.message}');
+      if (mounted) {
+        setState(() => _error = e.isNetwork
+            ? 'Diagnosis done, but it was not saved to history because there is no '
+                'connection. The result above is still correct.'
+            : 'Diagnosis done, but it could not be saved to history. The result above '
+                'is still correct.');
+      }
     }
   }
 
@@ -284,106 +312,131 @@ class _CropScanScreenState extends State<CropScanScreen> {
     final app = context.watch<AppState>();
     final targets = app.parcelChoices;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: 'Disease scan',
-              trailing: app.isAuthenticated
-                  ? IconButton(
-                      tooltip: 'Disease history',
-                      icon: const Icon(Icons.history, color: AppColors.forest),
-                      onPressed: () {
-                        final parcel = targets.where((t) => t.id == _parcelId).firstOrNull;
-                        Navigator.of(context).push(MaterialPageRoute(
-                          builder: (_) => ScanHistoryScreen(parcelId: parcel?.id, parcelName: parcel?.name),
-                        ));
-                      },
-                    )
-                  : null,
+    return MPage(
+      title: 'Disease scan',
+      actions: [
+        if (app.isAuthenticated)
+          MIconButton(
+            icon: Icons.history,
+            tooltip: 'Past scans',
+            onTap: () {
+              final parcel = targets.where((t) => t.id == _parcelId).firstOrNull;
+              Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => ScanHistoryScreen(parcelId: parcel?.id, parcelName: parcel?.name),
+              ));
+            },
+          ),
+      ],
+      children: [
+        _preview(),
+        if (_modelError != null) _modelUnavailable(),
+        if (_modelError == null) ...[
+          if (phase != _Phase.result) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: MPrimaryButton(
+                    label: _imagePath == null ? 'Camera' : 'Retake',
+                    icon: Icons.photo_camera_outlined,
+                    onTap: phase == _Phase.scanning ? null : () => _pick(ImageSource.camera),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: MSecondaryButton(
+                    label: 'Gallery',
+                    icon: Icons.photo_library_outlined,
+                    onTap: phase == _Phase.scanning ? null : () => _pick(ImageSource.gallery),
+                  ),
+                ),
+              ],
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
+            MCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _preview(),
-                  const SizedBox(height: 20),
-
-                  if (_modelError != null) _modelUnavailable(),
-
-                  if (_modelError == null) ...[
-                    if (phase != _Phase.result) ...[
-                      _cropPicker(app),
-                      if (targets.isNotEmpty) ...[
-                        const SizedBox(height: 22),
-                        _parcelPicker(targets),
-                      ],
-                      const SizedBox(height: 22),
-                      _captureButtons(),
-                    ],
-
-                    if (phase == _Phase.scanning) ...[
-                      const SizedBox(height: 22),
-                      _analysing(),
-                    ],
-
-                    if (phase == _Phase.result && _result != null) _resultBlock(_result!, targets),
-                  ],
-
-                  if (_error != null) ...[
+                  _cropPicker(app),
+                  if (targets.isNotEmpty) ...[
                     const SizedBox(height: 16),
-                    _notice(_error!, AppColors.clay, AppColors.clayWash),
+                    _parcelPicker(targets),
+                  ],
+                  if (_imagePath != null) ...[
+                    const SizedBox(height: 16),
+                    MPrimaryButton(
+                      label: 'Diagnose',
+                      icon: Icons.auto_awesome,
+                      loading: phase == _Phase.scanning,
+                      onTap: phase == _Phase.scanning ? null : _diagnose,
+                    ),
                   ],
                 ],
               ),
             ),
           ],
-        ),
-      ),
+          if (phase == _Phase.scanning) _analysing(),
+          if (phase == _Phase.result && _result != null) _resultBlock(_result!, targets),
+        ],
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
+      ],
     );
   }
 
   // ── Pieces ──────────────────────────────────────────────────────────────────
 
+  /// The camera frame: the photo once there is one, else a dark panel with
+  /// corner guides and a leaf outline showing how to frame the shot.
   Widget _preview() {
-    return AspectRatio(
-      aspectRatio: 1,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: context.corners.br,
-          color: const Color(0xFF2A3D30),
-          border: Border.all(color: AppColors.line),
-        ),
-        alignment: Alignment.center,
-        child: _imagePath == null
-            ? const Icon(Icons.center_focus_weak, size: 44, color: AppColors.brass)
-            : Image.file(File(_imagePath!), fit: BoxFit.cover, width: double.infinity,
+    return ClipRRect(
+      borderRadius: MShape.r(28),
+      child: SizedBox(
+        height: 300,
+        child: _imagePath != null
+            ? Image.file(File(_imagePath!), fit: BoxFit.cover, width: double.infinity,
                 // A file that vanished between picking and building (a temp
                 // camera file the OS cleaned up) must not take the screen down.
-                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined,
-                    size: 44, color: AppColors.brass)),
+                errorBuilder: (_, __, ___) => const ColoredBox(
+                      color: Color(0xFF1D3A28),
+                      child: Center(child: Icon(Icons.broken_image_outlined, size: 44, color: Color(0xFF8FC4A0))),
+                    ))
+            : ColoredBox(
+                color: const Color(0xFF1D3A28),
+                child: Stack(
+                  children: [
+                    const Positioned(top: 40, left: 60, child: _Corner(top: true, left: true)),
+                    const Positioned(top: 40, right: 60, child: _Corner(top: true, left: false)),
+                    const Positioned(bottom: 70, left: 60, child: _Corner(top: false, left: true)),
+                    const Positioned(bottom: 70, right: 60, child: _Corner(top: false, left: false)),
+                    const Align(
+                      alignment: Alignment(0, -.2),
+                      child: Icon(Icons.eco_outlined, size: 96, color: Color(0xFF8FC4A0)),
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 22,
+                      child: Text('Fit one leaf inside the frame, in daylight',
+                          textAlign: TextAlign.center,
+                          style: MText.secondary(color: const Color(0xFFE3F0E6)).copyWith(fontSize: 14)),
+                    ),
+                  ],
+                ),
+              ),
       ),
     );
   }
 
   Widget _modelUnavailable() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Kicker('Model unavailable', color: AppColors.clay),
-        const SizedBox(height: 8),
-        Text(
-          'Scanning is off on this build.',
-          style: AppText.serif(size: 22),
-        ),
-        const SizedBox(height: 10),
-        Text(_modelError!,
-            style: AppText.sans(
-                size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
-      ],
+    return MCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const MPill('Model unavailable', tone: MTone.clay),
+          const SizedBox(height: 10),
+          Text('Scanning is off on this build.', style: MText.cardTitle()),
+          const SizedBox(height: 6),
+          Text(_modelError!, style: MText.secondary()),
+        ],
+      ),
     );
   }
 
@@ -395,34 +448,30 @@ class _CropScanScreenState extends State<CropScanScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const FieldLabel('Which crop?'),
-        const SizedBox(height: 6),
         // Stated, not buried: the crop is the single biggest lever the user has
         // over whether the answer is right.
-        Text(
-          open == null || conditioned == null
-              ? 'Naming the crop narrows the model to that crop’s diseases and '
-                  'improves accuracy.'
-              : 'Naming the crop lifts field accuracy from '
-                  '${(open * 100).round()}% to ${(conditioned * 100).round()}%.',
-          style: AppText.sans(
-              size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
-        ),
-        const SizedBox(height: 10),
+        Text.rich(TextSpan(
+          text: 'Crop',
+          style: MText.label(color: MColors.body),
+          children: [
+            TextSpan(
+              text: open == null || conditioned == null
+                  ? ' · makes the result more accurate'
+                  : ' · lifts accuracy from ${(open * 100).round()}% to ${(conditioned * 100).round()}%',
+              style: MText.secondary(),
+            ),
+          ],
+        )),
+        const SizedBox(height: 8),
         if (crops.isEmpty)
-          Text('Loading the model…',
-              style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w400))
+          Text('Loading the model…', style: MText.secondary())
         else
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final c in crops)
-                _chip(_title(c), _crop == c, () => setState(() => _crop = c)),
-              // Allowed, but it is the weaker mode and the copy above says why.
-              _chip('Not sure', _crop == null, () => setState(() => _crop = null)),
-            ],
-          ),
+          _chipRow([
+            for (final c in crops)
+              MChoiceChip(label: _title(c), selected: _crop == c, onTap: () => setState(() => _crop = c)),
+            // Allowed, but it is the weaker mode and the line above says why.
+            MChoiceChip(label: 'Not sure', selected: _crop == null, onTap: () => setState(() => _crop = null)),
+          ]),
       ],
     );
   }
@@ -431,234 +480,198 @@ class _CropScanScreenState extends State<CropScanScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const FieldLabel('Which parcel?'),
-        const SizedBox(height: 6),
-        Text(
-          'A scan filed against a parcel joins its record and can become a task. '
-          'Without one it is only saved to your own scan history.',
-          style: AppText.sans(
-              size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final t in targets)
-              _chip(t.name, _parcelId == t.id, () {
+        const MFieldLabel('Parcel'),
+        const SizedBox(height: 2),
+        _chipRow([
+          for (final t in targets)
+            MChoiceChip(
+              label: t.name,
+              selected: _parcelId == t.id,
+              onTap: () {
                 setState(() {
                   _parcelId = t.id;
                   final crop = t.crop?.toLowerCase();
                   final known = context.read<AppState>().diseaseCrops.contains(crop);
                   if (crop != null && known) _crop = crop;
                 });
-              }),
-            _chip('No parcel', _parcelId == null, () => setState(() => _parcelId = null)),
-          ],
-        ),
+              },
+            ),
+          MChoiceChip(label: 'No parcel', selected: _parcelId == null, onTap: () => setState(() => _parcelId = null)),
+        ]),
+        const SizedBox(height: 6),
+        Text('A scan on a parcel joins its record and can become a task.',
+            style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
       ],
     );
   }
 
-  Widget _captureButtons() {
-    return Column(
-      children: [
-        PrimaryButton(
-          label: _imagePath == null ? 'Take a photo' : 'Retake photo',
-          height: 56,
-          icon: Icons.photo_camera_outlined,
-          onTap: () => _pick(ImageSource.camera),
-        ),
-        const SizedBox(height: 8),
-        OutlineActionButton(
-          label: 'Choose from gallery',
-          height: 52,
-          color: AppColors.forest,
-          borderColor: AppColors.hair,
-          onTap: () => _pick(ImageSource.gallery),
-        ),
-        if (_imagePath != null) ...[
-          const SizedBox(height: 14),
-          PrimaryButton(
-            label: 'Diagnose',
-            height: 56,
-            background: AppColors.brassDeep,
-            onTap: phase == _Phase.scanning ? null : _diagnose,
-          ),
+  /// Chips in one line that scrolls sideways, running to the card's edges.
+  Widget _chipRow(List<Widget> chips) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        children: [
+          for (final c in chips) ...[c, const SizedBox(width: 8)],
         ],
-      ],
+      ),
     );
   }
 
   Widget _analysing() {
-    return Column(
-      children: [
-        const SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(strokeWidth: 1.8, color: AppColors.brass),
-        ),
-        const SizedBox(height: 16),
-        Text('Analysing leaf…', style: AppText.serif(size: 20)),
-        const SizedBox(height: 6),
-        Text('On this device · nothing is uploaded',
-            style: AppText.sans(
-                size: 11, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
-      ],
+    return const MEmptyState(
+      icon: Icons.autorenew,
+      message: 'Checking the leaf… works without internet.',
     );
   }
 
   Widget _resultBlock(ScanResultModel r, List<ParcelChoice> targets) {
     final uncertain = r.isLowConfidence;
-    final tone = uncertain
-        ? AppColors.amber
+    final (MTone tone, String label, IconData icon) = uncertain
+        ? (MTone.amber, 'Uncertain', Icons.help_outline)
         : switch (r.status) {
-            ScanStatus.healthy => AppColors.moss,
-            ScanStatus.warning => AppColors.amber,
-            ScanStatus.danger => AppColors.clay,
+            ScanStatus.healthy => (MTone.goodSolid, 'No disease found', Icons.check),
+            ScanStatus.warning => (const MTone(MColors.barWarn, Colors.white), 'Detected', Icons.warning_amber_rounded),
+            ScanStatus.danger => (MTone.warningSolid, 'Detected — act soon', Icons.warning_amber_rounded),
           };
-    final kicker = uncertain
-        ? 'UNCERTAIN'
+    final barColor = uncertain
+        ? MColors.barWarn
         : switch (r.status) {
-            ScanStatus.healthy => 'NO DISEASE FOUND',
-            ScanStatus.warning => 'DETECTED',
-            ScanStatus.danger => 'DETECTED — ACT SOON',
+            ScanStatus.healthy => MColors.barGood,
+            ScanStatus.warning => MColors.barWarn,
+            ScanStatus.danger => MColors.barOver,
           };
+    final border = r.status == ScanStatus.danger && !uncertain ? const Color(0xFFEBC3B9) : null;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.only(top: 18, bottom: 6),
-          decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
+        MCard(
+          highlight: border,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$kicker — ${r.confidence.toStringAsFixed(0)}% CONFIDENCE',
-                  style: AppText.kicker(color: tone, size: 8.5)),
-              const SizedBox(height: 8),
-              Text(r.disease, style: AppText.serif(size: 28, height: 1.1)),
-              const SizedBox(height: 6),
+              Row(
+                children: [
+                  MPill(label, tone: tone, icon: icon),
+                  const Spacer(),
+                  MMeta(_saved ? Icons.check : Icons.cloud_off_outlined,
+                      _saved ? 'Saved to history' : 'Not saved yet'),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(r.disease, style: MText.cardTitle().copyWith(fontSize: 22, height: 1.25)),
+              const SizedBox(height: 4),
               Text(
                 r.crop == null
                     ? 'Crop not declared — weighed against all 67 classes.'
                     : 'Weighed against ${_title(r.crop!)} diseases only.',
-                style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400),
+                style: MText.secondary(),
               ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(child: Text('Confidence', style: MText.secondary())),
+                  Text('${r.confidence.toStringAsFixed(0)}%', style: MText.body(weight: FontWeight.w600)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: MShape.r(99),
+                child: LinearProgressIndicator(
+                  value: (r.confidence / 100).clamp(0.0, 1.0),
+                  minHeight: 10,
+                  backgroundColor: barColor.withOpacity(.15),
+                  color: barColor,
+                ),
+              ),
+
+              // FR6.6 / ER26: a low score is a guess. Say so, withhold the
+              // treatment below, and give the farmer someone to call.
+              if (uncertain) ...[
+                const SizedBox(height: 14),
+                MBanner(
+                  'The model is not sure — ${r.confidence.toStringAsFixed(0)}% is below the '
+                  '${ScanResultModel.lowConfidenceBelow.toStringAsFixed(0)}% it needs. Retake the photo in '
+                  'daylight, close to one affected leaf. Treatment is hidden until an expert checks.',
+                  kind: MBannerKind.warning,
+                ),
+                const SizedBox(height: 10),
+                MPrimaryButton(label: 'Call $_helplineName · $_helplineDisplay', icon: Icons.call, onTap: _callHelpline),
+              ],
+
+              // The one warning this screen exists to give. Crop conditioning
+              // renormalises inside the chosen crop, so a wrong crop produces a
+              // confident, wrong, unfalsifiable-looking answer.
+              if (r.crossesCrop) ...[
+                const SizedBox(height: 12),
+                MBanner(
+                  'This looks like ${_title(r.openTopCrop!)}, not ${_title(r.crop!)}. The percentage is '
+                  'calculated within ${_title(r.crop!)} only — check the crop before you treat anything.',
+                  kind: MBannerKind.warning,
+                ),
+              ],
+
+              if (r.top5.length > 1) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(color: const Color(0xFFF7F8F6), borderRadius: MShape.r(16)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Other possibilities', style: MText.pill(color: MColors.muted)),
+                      for (final c in r.top5.skip(1).take(3))
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(c.disease, style: MText.body().copyWith(fontSize: 14))),
+                              Text('${c.confidence.toStringAsFixed(0)}%', style: MText.secondary()),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+
+              if (r.status != ScanStatus.healthy && !uncertain) ...[
+                const SizedBox(height: 16),
+                _treatmentBlock(r),
+              ],
+
+              // ER27: the server's disease agent may already have raised the
+              // treatment task and alerted the landowner. Say so, and do not
+              // offer a second task for the same disease.
+              if (r.agentMessage != null) ...[
+                const SizedBox(height: 12),
+                MBanner(r.agentMessage!, kind: MBannerKind.success, icon: Icons.auto_awesome),
+              ],
+
+              // No treatment task off an uncertain result: it would carry steps
+              // for a disease the model could not confirm.
+              if (r.status != ScanStatus.healthy && !uncertain && r.agentTaskId == null) ...[
+                const SizedBox(height: 16),
+                MPrimaryButton(
+                  label: _parcelId == null ? 'Pick a parcel to open a task' : 'Create treatment task',
+                  icon: Icons.add,
+                  loading: _taskCreating,
+                  onTap: _parcelId == null || _taskCreating ? null : _createTask,
+                ),
+                if (_parcelId == null && targets.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text('A task belongs to a parcel. Scan again with one selected to open one.',
+                      style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                ],
+              ],
             ],
           ),
         ),
-
-        // FR6.6 / ER26: a low score is a guess. Say so, withhold the treatment
-        // below, and give the farmer someone to call.
-        if (uncertain) ...[
-          const SizedBox(height: 14),
-          _notice(
-            'The model is not sure — ${r.confidence.toStringAsFixed(0)}% is below the '
-            '${ScanResultModel.lowConfidenceBelow.toStringAsFixed(0)}% it needs. '
-            'Retake the photo in daylight, close to one affected leaf, with the crop '
-            'selected above. If it stays uncertain, call the $_helplineName before '
-            'spraying anything.',
-            AppColors.amber,
-            AppColors.amberWash,
-          ),
-          const SizedBox(height: 10),
-          OutlineActionButton(
-            label: 'Call $_helplineDisplay',
-            height: 48,
-            color: AppColors.amber,
-            borderColor: AppColors.amber.withOpacity(.45),
-            onTap: _callHelpline,
-          ),
-        ],
-
-        // The one warning this screen exists to give. Crop conditioning
-        // renormalises inside the chosen crop, so a wrong crop produces a
-        // confident, wrong, unfalsifiable-looking answer.
-        if (r.crossesCrop) ...[
-          const SizedBox(height: 14),
-          _notice(
-            'Left to itself the model read this leaf as ${_title(r.openTopCrop!)}, '
-            'not ${_title(r.crop!)}. The percentage above is calculated within '
-            '${_title(r.crop!)} only. Check the crop before you treat anything.',
-            AppColors.clay,
-            AppColors.clayWash,
-          ),
-        ],
-
-        if (r.top5.length > 1) ...[
-          const SizedBox(height: 18),
-          const Kicker('Other possibilities'),
-          const SizedBox(height: 10),
-          for (final c in r.top5.skip(1).take(3))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(c.disease,
-                        style: AppText.sans(
-                            size: 12.5, color: AppColors.body, weight: FontWeight.w500)),
-                  ),
-                  Text('${c.confidence.toStringAsFixed(0)}%',
-                      style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w600)),
-                ],
-              ),
-            ),
-        ],
-
-        if (r.status != ScanStatus.healthy && !uncertain) ...[
-          const SizedBox(height: 22),
-          _treatmentBlock(r),
-        ],
-        if (r.status != ScanStatus.healthy && uncertain) ...[
-          const SizedBox(height: 22),
-          Text(
-            'Treatment is hidden until a clearer photo confirms the disease. '
-            'A wrong spray costs money and can harm the crop.',
-            style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5),
-          ),
-        ],
-
-        const SizedBox(height: 14),
-        Text(
-          _saved
-              ? 'Saved to scan history.'
-              : 'Not saved — this diagnosis is on this phone only.',
-          style: AppText.sans(
-              size: 11, color: _saved ? AppColors.faint : AppColors.amber, weight: FontWeight.w500),
-        ),
-
-        // ER27: the server's disease agent may already have raised the
-        // treatment task and alerted the landowner. Say so, and do not offer a
-        // second task for the same disease.
-        if (r.agentMessage != null) ...[
-          const SizedBox(height: 12),
-          _notice(r.agentMessage!, AppColors.forest, AppColors.linen),
-        ],
-
-        const SizedBox(height: 16),
-        // No treatment task off an uncertain result: it would carry steps for a
-        // disease the model could not confirm.
-        if (r.status != ScanStatus.healthy && !uncertain && r.agentTaskId == null)
-          PrimaryButton(
-            label: _parcelId == null ? 'Pick a parcel to open a task' : 'Create treatment task',
-            height: 54,
-            loading: _taskCreating,
-            onTap: _parcelId == null || _taskCreating ? null : _createTask,
-          ),
-        if (r.status != ScanStatus.healthy && !uncertain && _parcelId == null && targets.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text('A task belongs to a parcel. Scan again with one selected to open one.',
-              style: AppText.sans(
-                  size: 11, color: AppColors.faint, weight: FontWeight.w400, height: 1.5)),
-        ],
-        const SizedBox(height: 8),
-        OutlineActionButton(
+        mGap,
+        MSecondaryButton(
           label: 'Scan again',
-          height: 52,
-          color: AppColors.forest,
-          borderColor: const Color(0xFFCFC7B6),
+          icon: Icons.refresh,
           onTap: () => setState(() {
             phase = _Phase.idle;
             _result = null;
@@ -678,81 +691,49 @@ class _CropScanScreenState extends State<CropScanScreen> {
   /// alternative is a made-up chemical name on a leaf the model was
   /// three-quarters sure about.
   Widget _treatmentBlock(ScanResultModel r) {
-    if (!_treatmentLoaded) {
-      return Text('Looking up treatment…',
-          style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w400));
-    }
+    if (!_treatmentLoaded) return Text('Looking up treatment…', style: MText.secondary());
 
     final t = _treatment;
     if (t == null) {
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(color: AppColors.line),
-            bottom: BorderSide(color: AppColors.line),
-          ),
-        ),
-        child: Text(
-          'Cropsify does not yet carry treatment guidance for this disease, so '
-          'it will not suggest a chemical or a dose. Open a task and have '
-          'whoever treats the field record what they applied.',
-          style: AppText.sans(
-              size: 13, color: AppColors.moss, weight: FontWeight.w400, height: 1.62),
-        ),
+      return const MBanner(
+        'Cropsify does not yet carry treatment guidance for this disease, so it will not suggest a '
+        'chemical or a dose. Open a task and have whoever treats the field record what they applied.',
       );
     }
 
     final steps = t.steps;
     final hosts = t.sourceHosts;
-    return Container(
-      padding: const EdgeInsets.only(top: 18),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Kicker('Treatment — step by step'),
-          const SizedBox(height: 8),
-          Text(t.standardName, style: AppText.serif(size: 22, height: 1.15)),
-          if (!t.cropSpecific) ...[
-            const SizedBox(height: 12),
-            _notice(
-              'General guidance for this disease group, taken from the '
-              '${t.sourceCrop} entry — there is no entry written for '
-              '${r.crop == null ? 'this crop' : _title(r.crop!)}. Check product '
-              'labels cover your crop before spraying.',
-              AppColors.amber,
-              AppColors.amberWash,
-            ),
-          ],
-          if (t.mappingNote != null || t.dataNote != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              [t.mappingNote, t.dataNote].whereType<String>().join(' '),
-              style: AppText.sans(
-                  size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
-            ),
-          ],
-          if (t.hasDiagnosis) ...[
-            const SizedBox(height: 18),
-            _diagnosis(t),
-          ],
-          if (t.hasSafety) ...[
-            const SizedBox(height: 14),
-            _safetyCard(t),
-          ],
-          const SizedBox(height: 16),
-          for (var i = 0; i < steps.length; i++) _stepRow(i + 1, steps[i]),
-          if (hosts.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Source: ${hosts.join(' · ')} (record ${t.recordId}).',
-              style: AppText.sans(
-                  size: 10.5, color: AppColors.faint, weight: FontWeight.w400, height: 1.5),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Treatment', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16)),
+        Text(t.standardName, style: MText.secondary()),
+        if (!t.cropSpecific) ...[
+          const SizedBox(height: 10),
+          MBanner(
+            'General guidance for this disease group, from the ${t.sourceCrop} entry — there is none written '
+            'for ${r.crop == null ? 'this crop' : _title(r.crop!)}. Check product labels cover your crop.',
+            kind: MBannerKind.warning,
+          ),
         ],
-      ),
+        if (t.mappingNote != null || t.dataNote != null) ...[
+          const SizedBox(height: 8),
+          Text([t.mappingNote, t.dataNote].whereType<String>().join(' '), style: MText.secondary()),
+        ],
+        if (t.hasDiagnosis) ...[
+          const SizedBox(height: 12),
+          _diagnosis(t),
+        ],
+        if (t.hasSafety) ...[
+          const SizedBox(height: 12),
+          _safetyCard(t),
+        ],
+        const SizedBox(height: 12),
+        for (var i = 0; i < steps.length; i++) _stepRow(i + 1, steps[i]),
+        if (hosts.isNotEmpty)
+          Text('Source: ${hosts.join(' · ')} (record ${t.recordId}).',
+              style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+      ],
     );
   }
 
@@ -764,30 +745,25 @@ class _CropScanScreenState extends State<CropScanScreen> {
       if (t.spread != null) ('Spreads by', t.spread!),
       if (t.favourableConditions != null) ('Favoured by', t.favourableConditions!),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Kicker('Diagnosis'),
-        const SizedBox(height: 8),
-        for (final (label, text) in rows)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 86,
-                  child: Text(label,
-                      style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w600, height: 1.5)),
-                ),
-                Expanded(
-                  child: Text(text,
-                      style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
-                ),
-              ],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(color: const Color(0xFFF7F8F6), borderRadius: MShape.r(16)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (label, text) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 92, child: Text(label, style: MText.secondary(weight: FontWeight.w500))),
+                  Expanded(child: Text(text, style: MText.secondary(color: MColors.body))),
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -795,44 +771,23 @@ class _CropScanScreenState extends State<CropScanScreen> {
   /// intervals are label figures, so without a sourced one the card says to read
   /// the label rather than print a number nobody can trace.
   Widget _safetyCard(Treatment t) {
-    final style = AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500, height: 1.55);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.clayWash,
-        border: Border.all(color: AppColors.clay.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Kicker('Safety before you spray', color: AppColors.clay),
-          const SizedBox(height: 8),
-          if (t.ppe != null) Text('Wear: ${t.ppe}.', style: style),
-          const SizedBox(height: 4),
-          Text(
-            t.reentryHours == null
-                ? 'Re-entry: keep people out of the sprayed area for the time on the product label.'
-                : 'Re-entry: keep people out for ${t.reentryHours} hours after spraying.',
-            style: style,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            t.phiDays == null
-                ? 'Harvest: wait the pre-harvest interval (PHI) printed on the label before picking or grazing.'
-                : 'Harvest: wait ${t.phiDays} days after the last spray (pre-harvest interval).',
-            style: style,
-          ),
-        ],
-      ),
-    );
+    final lines = [
+      if (t.ppe != null) 'Wear: ${t.ppe}.',
+      t.reentryHours == null
+          ? 'Re-entry: keep people out of the sprayed area for the time on the product label.'
+          : 'Re-entry: keep people out for ${t.reentryHours} hours after spraying.',
+      t.phiDays == null
+          ? 'Harvest: wait the pre-harvest interval (PHI) printed on the label before picking or grazing.'
+          : 'Harvest: wait ${t.phiDays} days after the last spray (pre-harvest interval).',
+    ];
+    return MBanner('Safety before you spray\n${lines.join('\n')}',
+        kind: MBannerKind.error, icon: Icons.health_and_safety_outlined);
   }
 
   Widget _stepRow(int n, TreatmentStep step) {
-    final bodyStyle =
-        AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.55);
+    final bodyStyle = MText.body(color: MColors.body).copyWith(fontSize: 14);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -840,12 +795,8 @@ class _CropScanScreenState extends State<CropScanScreen> {
             width: 26,
             height: 26,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.brass),
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Text('$n',
-                style: AppText.sans(size: 12, color: AppColors.brassDeep, weight: FontWeight.w700)),
+            decoration: const BoxDecoration(color: MColors.clayWash, shape: BoxShape.circle),
+            child: Text('$n', style: MText.secondary(color: MColors.clay, weight: FontWeight.w600)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -853,15 +804,14 @@ class _CropScanScreenState extends State<CropScanScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const SizedBox(height: 3),
-                Text(step.title,
-                    style: AppText.sans(size: 13.5, color: AppColors.ink, weight: FontWeight.w600)),
+                Text(step.title, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
                 if (step.body != null) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(step.body!, style: bodyStyle),
                 ],
                 for (final p in step.points)
                   Padding(
-                    padding: const EdgeInsets.only(top: 4),
+                    padding: const EdgeInsets.only(top: 3),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -871,10 +821,8 @@ class _CropScanScreenState extends State<CropScanScreen> {
                     ),
                   ),
                 if (step.warning != null) ...[
-                  const SizedBox(height: 6),
-                  Text(step.warning!,
-                      style: AppText.sans(
-                          size: 11.5, color: AppColors.clay, weight: FontWeight.w600, height: 1.5)),
+                  const SizedBox(height: 4),
+                  Text(step.warning!, style: MText.secondary(color: MColors.clay, weight: FontWeight.w600)),
                 ],
               ],
             ),
@@ -894,38 +842,35 @@ class _CropScanScreenState extends State<CropScanScreen> {
     if (!opened && mounted) showToast(context, 'No phone app found — dial $_helplineDisplay');
   }
 
-  Widget _notice(String text, Color ink, Color wash) {
+  String _title(String raw) => raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
+}
+
+/// One white corner of the framing guide.
+class _Corner extends StatelessWidget {
+  final bool top;
+  final bool left;
+  const _Corner({required this.top, required this.left});
+
+  @override
+  Widget build(BuildContext context) {
+    const side = BorderSide(color: Colors.white, width: 4);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      width: 34,
+      height: 34,
       decoration: BoxDecoration(
-        color: wash,
-        border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
-      child: Text(text,
-          style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
-    );
-  }
-
-  Widget _chip(String label, bool on, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: on ? AppColors.brassWash : Colors.transparent,
-          border: Border.all(color: on ? AppColors.brass : AppColors.line),
-          borderRadius: context.corners.br,
+        border: Border(
+          top: top ? side : BorderSide.none,
+          bottom: top ? BorderSide.none : side,
+          left: left ? side : BorderSide.none,
+          right: left ? BorderSide.none : side,
         ),
-        child: Text(label,
-            style: AppText.sans(
-                size: 12,
-                color: on ? AppColors.brassDeep : AppColors.muted,
-                weight: FontWeight.w600)),
+        borderRadius: BorderRadius.only(
+          topLeft: top && left ? const Radius.circular(14) : Radius.zero,
+          topRight: top && !left ? const Radius.circular(14) : Radius.zero,
+          bottomLeft: !top && left ? const Radius.circular(14) : Radius.zero,
+          bottomRight: !top && !left ? const Radius.circular(14) : Radius.zero,
+        ),
       ),
     );
   }
-
-  String _title(String raw) =>
-      raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
 }

@@ -7,8 +7,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/task_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/task_comments.dart';
 import '../widgets/maps_link.dart';
 import '../widgets/task_instructions.dart';
@@ -186,245 +187,313 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
         _ => s,
       };
 
-  static Color _statusColor(String s) => switch (s) {
-        'pending_review' => AppColors.amber,
-        'approved' => AppColors.moss,
-        'needs_redo' || 'cancelled' => AppColors.clay,
-        _ => AppColors.slate,
+  static MTone _statusTone(String s) => switch (s) {
+        'pending_review' => MTone.amber,
+        'approved' => MTone.leaf,
+        'needs_redo' || 'cancelled' => MTone.clay,
+        _ => MTone.slate,
       };
+
+  TextStyle get _cardHead => MText.body(weight: FontWeight.w600).copyWith(fontSize: 16);
 
   @override
   Widget build(BuildContext context) {
     final t = widget.task;
     final d = _detail;
     final status = _status;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-              child: Row(children: [
-                BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                const SizedBox(width: 14),
-                Text(_awaitingReview ? 'Review task' : 'Task', style: AppText.serif(size: 22)),
+    final criteria = d?.successCriteria ?? t.successCriteria;
+    final instructions = d?.instructions ?? t.details;
+    final doneJobs = d?.subtasks.where((s) => s.isDone).length ?? 0;
+
+    return MPage(
+      title: _awaitingReview ? 'Review task' : 'Task',
+      onRefresh: _live ? _load : null,
+      bottom: _bottomBar(d),
+      children: [
+        // What the task is, where, and who has it.
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                MPill(status == null ? t.status.label : _statusLabel(status),
+                    tone: status == null ? t.status.tone : _statusTone(status)),
+                MPill(t.priority.label, tone: t.priority.tone),
               ]),
-            ),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _live ? _load : () async {},
-                color: AppColors.forest,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
+              const SizedBox(height: 12),
+              Text(d?.title ?? t.title, style: MText.pageTitle()),
+              const SizedBox(height: 10),
+              Wrap(spacing: 14, runSpacing: 4, children: [
+                MMeta(Icons.place_outlined, t.parcel),
+                MMeta(Icons.person_outline, t.mgr),
+                if (t.due.isNotEmpty) MMeta(Icons.event_outlined, 'Due ${t.due}'),
+              ]),
+            ],
+          ),
+        ),
+
+        if (_live && d == null) const MBanner('Loading the task…', icon: Icons.hourglass_empty),
+
+        if (status == 'needs_redo' && (d?.rejectionReason ?? '').isNotEmpty)
+          MBanner('You sent it back: ${d!.rejectionReason}', kind: MBannerKind.error, icon: Icons.replay),
+
+        // The proof the manager sent.
+        MCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                const MIconBadge(Icons.photo_library_rounded, size: 36),
+                const SizedBox(width: 10),
+                Expanded(child: Text('Photo proof', style: _cardHead)),
+                if (d != null)
+                  Text('${d.photos.length} photo${d.photos.length == 1 ? '' : 's'}', style: MText.secondary()),
+              ]),
+              const SizedBox(height: 12),
+              if (!_live)
+                Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line))),
-                      child: Column(
+                    Expanded(child: _photo(const Color(0xFF3A4E3E), t.gps, mirrored: false)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _photo(const Color(0xFF44583C), t.when, mirrored: true)),
+                  ],
+                )
+              else if (d != null && d.photos.isNotEmpty) ...[
+                ProofPhotoStrip(photos: d.photos),
+                const SizedBox(height: 8),
+                Text('Tap a photo to see it full size.', style: MText.secondary()),
+              ] else if (d != null)
+                Text('No photos yet. The manager adds them before submitting.', style: MText.secondary()),
+            ],
+          ),
+        ),
+
+        // The criteria the landowner actually set. This used to be one invented
+        // sentence shown on every task — the reviewer's whole basis for approving
+        // or rejecting somebody's day of work, made up. When none was set, say
+        // so: an empty standard is a reason to look at the photos, not a reason
+        // to be told a fake one.
+        MCard(
+          color: criteria.isEmpty ? MColors.quiet : MColors.leafWash,
+          outlined: criteria.isEmpty,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(criteria.isEmpty ? Icons.info_outline_rounded : Icons.verified_rounded,
+                  size: 22, color: criteria.isEmpty ? MColors.muted : MColors.forest),
+              const SizedBox(width: 10),
+              Expanded(
+                child: criteria.isEmpty
+                    ? Text(
+                        'No success criteria were set for this task. Judge it on '
+                        'the instructions and the proof above.',
+                        style: MText.secondary(),
+                      )
+                    : Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text((status == null ? t.status.label : _statusLabel(status)).toUpperCase(),
-                              style: AppText.kicker(
-                                  color: status == null ? t.status.color : _statusColor(status),
-                                  size: 8.5,
-                                  letterSpacing: .18)),
-                          const SizedBox(height: 9),
-                          Text(d?.title ?? t.title, style: AppText.serif(size: 26, height: 1.18)),
-                          const SizedBox(height: 8),
-                          Kicker('${t.parcel} — ${t.mgr}', size: 10.5, track: .13),
+                          Text('Success criteria', style: MText.body(color: MColors.forest, weight: FontWeight.w600)),
+                          const SizedBox(height: 4),
+                          Text(criteria, style: MText.body(color: MColors.body).copyWith(fontSize: 14)),
                         ],
                       ),
-                    ),
-                    if (_live && d == null)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 40),
-                        child: Center(child: CircularProgressIndicator()),
-                      ),
-                    if (status == 'needs_redo' && (d?.rejectionReason ?? '').isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      Text('You sent it back: ${d!.rejectionReason}',
-                          style: AppText.sans(size: 12.5, color: AppColors.clay, weight: FontWeight.w500, height: 1.5)),
-                    ],
-                    const SizedBox(height: 18),
-                    const Kicker('Photo proof', size: 9, track: .2),
-                    const SizedBox(height: 10),
-                    if (!_live)
-                      Row(
-                        children: [
-                          Expanded(child: _photo(const Color(0xFF3A4E3E), t.gps, mirrored: false)),
-                          const SizedBox(width: 8),
-                          Expanded(child: _photo(const Color(0xFF44583C), t.when, mirrored: true)),
-                        ],
-                      )
-                    else if (d != null && d.photos.isNotEmpty) ...[
-                      ProofPhotoStrip(photos: d.photos),
-                      const SizedBox(height: 8),
-                      Text('${d.photos.length} photo${d.photos.length == 1 ? '' : 's'} · tap one to see it full size',
-                          style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                    ] else if (d != null)
-                      Text('No photos yet. The manager adds them before submitting.',
-                          style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400)),
-                    // The criteria the landowner actually set. This used to be one
-                    // invented sentence shown on every task — the reviewer's whole
-                    // basis for approving or rejecting somebody's day of work, made
-                    // up. When none was set, say so: an empty standard is a reason
-                    // to look at the photos, not a reason to be told a fake one.
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      margin: const EdgeInsets.only(top: 16),
-                      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line), bottom: BorderSide(color: AppColors.line))),
-                      child: (d?.successCriteria ?? t.successCriteria).isEmpty
-                          ? Text(
-                              'No success criteria were set for this task. Judge it on '
-                              'the instructions and the proof above.',
-                              style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6),
-                            )
-                          : Text.rich(TextSpan(
-                              style: AppText.sans(size: 12.5, color: AppColors.moss, weight: FontWeight.w400, height: 1.6),
-                              children: [
-                                const TextSpan(text: 'Success criteria — ', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.ink)),
-                                TextSpan(text: d?.successCriteria ?? t.successCriteria),
-                              ],
-                            )),
-                    ),
-                    if ((d?.instructions ?? t.details).isNotEmpty) ...[
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          const Expanded(child: Kicker('Instructions given', size: 9, track: .2)),
-                          if (findMapsLink(d?.instructions ?? t.details) case final maps?) MapsChip(url: maps),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      TaskInstructions(text: d?.instructions ?? t.details),
-                    ],
-                    if (d != null && d.subtasks.isNotEmpty) ...[
-                      const SizedBox(height: 20),
-                      Kicker('Jobs · ${d.subtasks.where((s) => s.isDone).length} of ${d.subtasks.length} done',
-                          size: 9, track: .2),
-                      const SizedBox(height: 6),
-                      for (final s in d.subtasks)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          child: Row(
-                            children: [
-                              Icon(s.isDone ? Icons.check_circle : Icons.radio_button_unchecked,
-                                  size: 17, color: s.isDone ? AppColors.forest : AppColors.faint),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(s.title,
-                                    style: AppText.sans(size: 13, weight: FontWeight.w500)),
-                              ),
-                              Text(s.assignedWorkerName ?? 'Unassigned',
-                                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                            ],
-                          ),
-                        ),
-                    ],
-                    if (d != null && d.events.isNotEmpty) ...[
-                      const SizedBox(height: 20),
-                      const Kicker('History', size: 9, track: .2),
-                      const SizedBox(height: 6),
-                      for (final e in d.events.reversed)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          child: Text(
-                            '${_when(e.createdAt)}  ·  ${_eventLabel(e)}',
-                            style: AppText.sans(size: 11.5, color: AppColors.body, weight: FontWeight.w400, height: 1.4),
-                          ),
-                        ),
-                    ],
-                    // M5 FE-3: only a saved task has a thread on the server.
-                    if (context.read<AppState>().isLiveTask(widget.task)) ...[
-                      const SizedBox(height: 24),
-                      TaskComments(taskId: widget.task.id),
-                    ],
-                    if (rejecting) ...[
-                      const SizedBox(height: 18),
-                      const Kicker('What needs redoing (required)', color: AppColors.clay, size: 9.5, track: .2),
-                      const SizedBox(height: 8),
-                      Container(
-                        decoration: BoxDecoration(border: Border.all(color: const Color(0xFFE4CFC8)), borderRadius: context.corners.br, color: AppColors.card),
-                        height: 88,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        child: TextField(
-                          controller: feedback,
-                          maxLines: null,
-                          expands: true,
-                          textAlignVertical: TextAlignVertical.top,
-                          style: AppText.sans(size: 14, weight: FontWeight.w400),
-                          decoration: InputDecoration(border: InputBorder.none, hintText: 'Explain what needs to be redone…', hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400)),
-                        ),
-                      ),
-                    ],
-                    if (_awaitingReview) ...[
-                      const SizedBox(height: 16),
-                      Text('This decision is written to the immutable activity log with a timestamp.',
-                          style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.55)),
-                    ],
+              ),
+            ],
+          ),
+        ),
+
+        if (instructions.isNotEmpty)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const MIconBadge(Icons.description_rounded, size: 36),
+                    const SizedBox(width: 10),
+                    Expanded(child: Text('Instructions given', style: _cardHead)),
+                    if (findMapsLink(instructions) case final maps?) MapsChip(url: maps),
                   ],
                 ),
-              ),
+                const SizedBox(height: 10),
+                TaskInstructions(text: instructions),
+              ],
             ),
-            if (_awaitingReview && (!_live || d != null))
-              _bar(
-                OutlineActionButton(
-                  label: rejecting ? 'Back' : 'Needs redo',
-                  height: 56,
-                  fontSize: 10,
-                  track: .2,
-                  color: AppColors.clay,
-                  borderColor: const Color(0xFFE4CFC8),
-                  onTap: () => setState(() => rejecting = !rejecting),
-                ),
-                PrimaryButton(
-                  label: rejecting ? 'Send back' : 'Approve task',
-                  height: 56,
-                  fontSize: 10,
-                  track: .2,
-                  background: rejecting ? AppColors.clay : AppColors.forest,
-                  onTap: _saving ? null : (rejecting ? _confirmReject : _approve),
-                ),
-              )
-            else if (_withManager)
-              _bar(
-                OutlineActionButton(
-                  label: d?.source == 'landowner' ? 'Delete' : 'Cancel task',
-                  height: 56,
-                  fontSize: 10,
-                  track: .2,
-                  color: AppColors.clay,
-                  borderColor: const Color(0xFFE4CFC8),
-                  onTap: _saving
-                      ? null
-                      : (d?.source == 'landowner' ? _delete : () => _cancel(context.read<AppState>())),
-                ),
-                PrimaryButton(
-                  label: 'Edit task',
-                  height: 56,
-                  fontSize: 10,
-                  track: .2,
-                  onTap: _saving ? null : _edit,
-                ),
-              ),
-          ],
-        ),
-      ),
+          ),
+
+        if (d != null && d.subtasks.isNotEmpty)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const MIconBadge(Icons.checklist_rounded, size: 36),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('Jobs', style: _cardHead)),
+                  Text('$doneJobs of ${d.subtasks.length}',
+                      style: MText.secondary(color: MColors.ink, weight: FontWeight.w600)),
+                ]),
+                const SizedBox(height: 10),
+                MProgressBar(doneJobs / d.subtasks.length),
+                const SizedBox(height: 6),
+                for (final s in d.subtasks)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        Icon(s.isDone ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+                            size: 20, color: s.isDone ? MColors.forest : MColors.line),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(s.title,
+                              style: MText.body(
+                                  color: s.isDone ? MColors.muted : MColors.ink, weight: FontWeight.w500)
+                                  .copyWith(fontSize: 14)),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: MPill(s.assignedWorkerName ?? 'Unassigned',
+                              tone: s.assignedWorkerName == null ? MTone.neutral : MTone.slate),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+        if (d != null && d.events.isNotEmpty)
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const MIconBadge(Icons.history_rounded, size: 36, tone: MTone.neutral),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text('History', style: _cardHead)),
+                ]),
+                const SizedBox(height: 8),
+                // A timeline: a dot per event, joined by a thin line.
+                for (var i = 0; i < d.events.length; i++)
+                  _historyRow(d.events.reversed.elementAt(i), last: i == d.events.length - 1),
+              ],
+            ),
+          ),
+
+        // M5 FE-3: only a saved task has a thread on the server.
+        if (context.read<AppState>().isLiveTask(widget.task)) MCard(child: TaskComments(taskId: widget.task.id)),
+
+        if (rejecting)
+          MCard(
+            highlight: const Color(0xFFE9B9AD),
+            child: MTextField(
+              controller: feedback,
+              label: 'What needs redoing (required)',
+              hint: 'Explain what needs to be redone…',
+              lines: 3,
+            ),
+          ),
+
+        if (_awaitingReview)
+          Row(children: [
+            const Icon(Icons.lock_clock_outlined, size: 16, color: MColors.muted),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text('Your decision is saved to the activity log with the time.', style: MText.pill(color: MColors.muted)),
+            ),
+          ]),
+      ],
     );
   }
 
-  Widget _bar(Widget left, Widget right) => Container(
-        padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
-        // `flex:1` against `flex:1.5` in the mock.
-        child: Row(children: [
-          Expanded(flex: 2, child: left),
+  /// Approve / send back while it waits for review; edit / delete while it is
+  /// still with the manager; nothing once it is closed.
+  Widget? _bottomBar(TaskModel? d) {
+    if (_awaitingReview && (!_live || d != null)) {
+      return Row(children: [
+        Expanded(
+          flex: 2,
+          child: MSecondaryButton(
+            label: rejecting ? 'Back' : 'Needs redo',
+            icon: rejecting ? Icons.close_rounded : Icons.replay_rounded,
+            color: MColors.clay,
+            onTap: () => setState(() => rejecting = !rejecting),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 3,
+          child: MPrimaryButton(
+            label: rejecting ? 'Send back' : 'Approve task',
+            icon: rejecting ? Icons.send_rounded : Icons.check_rounded,
+            color: rejecting ? MColors.clay : MColors.forest,
+            loading: _saving,
+            onTap: _saving ? null : (rejecting ? _confirmReject : _approve),
+          ),
+        ),
+      ]);
+    }
+    if (_withManager) {
+      final own = d?.source == 'landowner';
+      return Row(children: [
+        Expanded(
+          flex: 2,
+          child: MSecondaryButton(
+            label: own ? 'Delete' : 'Cancel task',
+            icon: own ? Icons.delete_outline_rounded : Icons.block_rounded,
+            color: MColors.clay,
+            onTap: _saving ? null : (own ? _delete : () => _cancel(context.read<AppState>())),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 3,
+          child: MPrimaryButton(
+            label: 'Edit task',
+            icon: Icons.edit_rounded,
+            loading: _saving,
+            onTap: _saving ? null : _edit,
+          ),
+        ),
+      ]);
+    }
+    return null;
+  }
+
+  Widget _historyRow(TaskEventModel e, {required bool last}) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 16,
+            child: Column(children: [
+              const SizedBox(height: 6),
+              Container(
+                width: 9,
+                height: 9,
+                decoration: const BoxDecoration(color: MColors.forest, shape: BoxShape.circle),
+              ),
+              if (!last) Expanded(child: Container(width: 2, color: MColors.track)),
+            ]),
+          ),
           const SizedBox(width: 10),
-          Expanded(flex: 3, child: right),
-        ]),
-      );
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(_eventLabel(e), style: MText.body(weight: FontWeight.w500).copyWith(fontSize: 14)),
+                  Text(_when(e.createdAt), style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   static String _when(DateTime? at) => at == null
       ? '—'
@@ -463,20 +532,19 @@ class _TaskReviewScreenState extends State<TaskReviewScreen> {
       aspectRatio: 1,
       child: Container(
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: color, borderRadius: context.corners.br),
+        decoration: BoxDecoration(color: color, borderRadius: MShape.r(MShape.field)),
         child: CustomPaint(
           painter: _HatchPainter(mirrored: mirrored),
           child: Container(
             alignment: Alignment.bottomLeft,
             padding: const EdgeInsets.all(8),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              decoration: BoxDecoration(
-                  borderRadius: context.corners.brSmall,
-                  border: Border.all(color: const Color(0xFFEDE7D6).withOpacity(.4))),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: const Color(0xB314241A), borderRadius: MShape.r(999)),
               child: Text(caption.isEmpty ? '—' : caption,
-                  style: AppText.sans(
-                      size: 8, color: const Color(0xFFEDE7D6), weight: FontWeight.w400, letterSpacing: .4)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MText.pill(color: Colors.white, weight: FontWeight.w400).copyWith(fontSize: 10)),
             ),
           ),
         ),
@@ -544,57 +612,86 @@ class _EditTaskSheetState extends State<_EditTaskSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
-        decoration: const BoxDecoration(color: AppColors.linen),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Edit task', style: AppText.serif(size: 24)),
-              const SizedBox(height: 12),
-              TextField(controller: title, decoration: const InputDecoration(labelText: 'Title')),
-              TextField(
-                  controller: instructions,
-                  maxLines: null,
-                  decoration: const InputDecoration(labelText: 'Instructions')),
-              TextField(
-                  controller: criteria,
-                  maxLines: null,
-                  decoration: const InputDecoration(labelText: 'Success criteria')),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (final p in Priority.values) ...[
-                    ChoiceChip(
-                      label: Text(p.label),
-                      selected: priority == p,
-                      onSelected: (_) => setState(() => priority = p),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                icon: const Icon(Icons.event_outlined, size: 18),
-                label: Text(due == null
-                    ? 'Set a due date'
-                    : 'Due ${due!.day}/${due!.month}/${due!.year}'),
-                onPressed: () async {
-                  final now = DateTime.now();
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: due ?? now,
-                    firstDate: now.subtract(const Duration(days: 1)),
-                    lastDate: now.add(const Duration(days: 365)),
-                  );
-                  if (picked != null) setState(() => due = picked);
-                },
-              ),
-              const SizedBox(height: 12),
-              PrimaryButton(label: saving ? 'Saving…' : 'Save changes', height: 52, onTap: saving ? null : _save),
-            ],
+        padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 20),
+        decoration: const BoxDecoration(
+          color: MColors.page,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(2)),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(children: [
+                  const MIconBadge(Icons.edit_rounded, size: 40),
+                  const SizedBox(width: 12),
+                  Text('Edit task', style: MText.pageTitle()),
+                ]),
+                const SizedBox(height: 14),
+                MCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      MTextField(controller: title, label: 'Title'),
+                      const SizedBox(height: 14),
+                      MTextField(controller: instructions, label: 'Instructions', lines: 3),
+                      const SizedBox(height: 14),
+                      MTextField(controller: criteria, label: 'Success criteria', lines: 2),
+                    ],
+                  ),
+                ),
+                mGap,
+                MCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const MFieldLabel('Priority'),
+                      MSegmented<Priority>(
+                        options: Priority.values,
+                        value: priority,
+                        label: (p) => p.label,
+                        colorFor: (p) => p == Priority.high ? MColors.clay : null,
+                        onChanged: (p) => setState(() => priority = p),
+                      ),
+                      const SizedBox(height: 14),
+                      const MFieldLabel('Due date'),
+                      MSecondaryButton(
+                        label: due == null ? 'Set a due date' : 'Due ${due!.day}/${due!.month}/${due!.year}',
+                        icon: Icons.event_outlined,
+                        color: MColors.forest,
+                        onTap: () async {
+                          final now = DateTime.now();
+                          final picked = await showDatePicker(
+                            context: context,
+                            initialDate: due ?? now,
+                            firstDate: now.subtract(const Duration(days: 1)),
+                            lastDate: now.add(const Duration(days: 365)),
+                          );
+                          if (picked != null) setState(() => due = picked);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                mGap,
+                MPrimaryButton(
+                  label: 'Save changes',
+                  icon: Icons.check_rounded,
+                  loading: saving,
+                  onTap: saving ? null : _save,
+                ),
+              ],
+            ),
           ),
         ),
       ),

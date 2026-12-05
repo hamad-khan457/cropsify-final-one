@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/registration_draft.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
 import '../validators.dart';
-import '../widgets/common.dart';
+import '../widgets/auth_ui.dart';
+import '../widgets/manager_ui.dart';
 import 'otp_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -160,143 +161,229 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
+  void _back() {
+    if (step == 2) {
+      setState(() => step = 1);
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-              child: Row(
-                children: [
-                  BackSquareButton(onTap: () {
-                    if (step == 2) {
-                      setState(() => step = 1);
-                    } else {
-                      Navigator.of(context).maybePop();
-                    }
-                  }),
-                  const SizedBox(width: 16),
+      backgroundColor: MColors.page,
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          AuthHero(
+            onBack: _back,
+            icon: step == 1 ? Icons.person_add_alt_1_rounded : Icons.verified_user_outlined,
+            kicker: 'Step $step of 2',
+            title: step == 1 ? 'Your details' : 'Role and security',
+            subtitle: step == 1
+                ? 'Create your Cropsify account.'
+                : 'Choose how you will use Cropsify, then set a password.',
+            footer: Row(
+              children: [
+                for (var i = 1; i <= 2; i++) ...[
+                  if (i > 1) const SizedBox(width: 6),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Kicker('Step $step of 2', color: AppColors.brass, size: 9.5),
-                        const SizedBox(height: 3),
-                        Text(step == 1 ? 'Your details' : 'Role and security',
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.serif(size: 24)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 22, 28, 0),
-              child: Row(
-                children: [
-                  const Expanded(child: SizedBox(height: 2, child: ColoredBox(color: AppColors.forest))),
-                  const SizedBox(width: 5),
-                  Expanded(child: SizedBox(height: 2, child: ColoredBox(color: step >= 2 ? AppColors.forest : AppColors.line2))),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.all(28),
-                children: [
-                  if (step == 1) ..._step1() else ..._step2(),
-                  const SizedBox(height: 34),
-                  PrimaryButton(
-                    label: step == 1
-                        ? 'Continue'
-                        : (loading ? 'Creating account' : 'Create account'),
-                    loading: loading,
-                    onTap: loading ? null : _next,
-                  ),
-                  const SizedBox(height: 18),
-                  Center(
-                    child: Text.rich(
-                      TextSpan(
-                        style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400, height: 1.6),
-                        children: const [
-                          TextSpan(text: 'By continuing you agree to our '),
-                          TextSpan(text: 'Terms', style: TextStyle(color: AppColors.brass, fontWeight: FontWeight.w600)),
-                          TextSpan(text: ' and '),
-                          TextSpan(text: 'Privacy Policy', style: TextStyle(color: AppColors.brass, fontWeight: FontWeight.w600)),
-                        ],
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: step >= i ? const Color(0xFF9FE0B5) : const Color(0x33FFFFFF),
+                        borderRadius: MShape.r(3),
                       ),
-                      textAlign: TextAlign.center,
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 30, 20, 24 + MediaQuery.paddingOf(context).bottom),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (step == 1) ..._step1() else ..._step2(),
+                const SizedBox(height: 24),
+                MPrimaryButton(
+                  label: step == 1 ? 'Continue' : (loading ? 'Creating account' : 'Create account'),
+                  icon: step == 1 ? Icons.arrow_forward_rounded : Icons.check_rounded,
+                  loading: loading,
+                  onTap: loading ? null : _next,
+                ),
+                const SizedBox(height: 16),
+                Text.rich(
+                  TextSpan(
+                    style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                    children: const [
+                      TextSpan(text: 'By continuing you agree to our '),
+                      TextSpan(text: 'Terms', style: TextStyle(color: MColors.forest, fontWeight: FontWeight.w700)),
+                      TextSpan(text: ' and '),
+                      TextSpan(
+                          text: 'Privacy Policy', style: TextStyle(color: MColors.forest, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
   List<Widget> _step1() {
     return [
-      UnderlineField(label: 'Full name', hint: 'Ahmed Raza', controller: name, error: errs['name']),
-      const SizedBox(height: 24),
-      UnderlineField(label: 'Email', hint: 'you@email.com', controller: email, error: errs['email'], keyboardType: TextInputType.emailAddress),
-      const SizedBox(height: 24),
-      UnderlineField(label: 'Phone', hint: '03xx-xxxxxxx', controller: phone, error: errs['phone'], keyboardType: TextInputType.phone),
-      const SizedBox(height: 24),
-      UnderlineField(label: 'CNIC', hint: 'XXXXX-XXXXXXX-X', controller: cnic, error: errs['cnic'], keyboardType: TextInputType.number, onChanged: _formatCnic),
+      AuthField(
+        controller: name,
+        label: 'Full name',
+        hint: 'Ahmed Raza',
+        icon: Icons.person_outline_rounded,
+        error: errs['name'],
+        textInputAction: TextInputAction.next,
+        autofillHints: const [AutofillHints.name],
+      ),
+      const SizedBox(height: 14),
+      AuthField(
+        controller: email,
+        label: 'Email',
+        hint: 'you@email.com',
+        icon: Icons.mail_outline_rounded,
+        error: errs['email'],
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
+        autofillHints: const [AutofillHints.email],
+      ),
+      const SizedBox(height: 14),
+      AuthField(
+        controller: phone,
+        label: 'Phone',
+        hint: '03xx-xxxxxxx',
+        icon: Icons.phone_iphone_rounded,
+        error: errs['phone'],
+        keyboardType: TextInputType.phone,
+        textInputAction: TextInputAction.next,
+        autofillHints: const [AutofillHints.telephoneNumber],
+      ),
+      const SizedBox(height: 14),
+      AuthField(
+        controller: cnic,
+        label: 'CNIC',
+        hint: 'XXXXX-XXXXXXX-X',
+        icon: Icons.badge_outlined,
+        error: errs['cnic'],
+        keyboardType: TextInputType.number,
+        onChanged: _formatCnic,
+      ),
     ];
   }
 
+  static const _roleIcons = {
+    'Landowner': Icons.landscape_rounded,
+    'Manager': Icons.engineering_rounded,
+    'Worker': Icons.agriculture_rounded,
+  };
+
   List<Widget> _step2() {
     return [
-      FieldLabel('Your role'),
-      const SizedBox(height: 12),
-      ...roles.map((r) {
-        final on = role == r.$1;
-        return InkWell(
-          onTap: () => setState(() => role = r.$1),
-          child: Container(
-            decoration: BoxDecoration(
-              border: const Border(bottom: BorderSide(color: AppColors.line2)),
-              color: on ? AppColors.brassWash : Colors.transparent,
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+      Padding(
+        padding: const EdgeInsets.only(left: 4, bottom: 10),
+        child: Text('I am a…', style: MText.body(weight: FontWeight.w700).copyWith(fontSize: 16)),
+      ),
+      for (final r in roles) ...[
+        _roleCard(r.$1, r.$2),
+        const SizedBox(height: 10),
+      ],
+      const SizedBox(height: 10),
+      AuthField(
+        controller: pass,
+        label: 'Password',
+        hint: '8+ chars, a capital and a number',
+        icon: Icons.lock_outline_rounded,
+        password: true,
+        error: errs['pass'],
+        textInputAction: TextInputAction.next,
+        autofillHints: const [AutofillHints.newPassword],
+      ),
+      const SizedBox(height: 14),
+      AuthField(
+        controller: confirm,
+        label: 'Confirm password',
+        hint: 'Re-enter password',
+        icon: Icons.lock_reset_rounded,
+        password: true,
+        error: errs['confirm'],
+        textInputAction: TextInputAction.done,
+      ),
+      const SizedBox(height: 10),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 1, left: 4, right: 8),
+          child: Icon(Icons.shield_outlined, size: 16, color: MColors.forest),
+        ),
+        Expanded(
+          child: Text('Use at least 8 characters, with a capital letter and a number.',
+              style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+        ),
+      ]),
+    ];
+  }
+
+  /// One role, as a large card: an icon, the name and what it is for, and a
+  /// tick once chosen.
+  Widget _roleCard(String name, String description) {
+    final on = role == name;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: on ? MColors.leafWash : MColors.card,
+        borderRadius: MShape.r(MShape.tile),
+        border: Border.all(color: on ? MColors.forest : MColors.cardBorder, width: on ? 2 : 1),
+        boxShadow: on ? null : MShape.iconButtonShadow,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: MShape.r(MShape.tile),
+          onTap: () => setState(() => role = name),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
             child: Row(
               children: [
-                SizedBox(width: 18, child: Text(r.$3, style: AppText.serif(size: 16, color: on ? AppColors.brass : AppColors.faint))),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: on ? MColors.forest : MColors.leafWash,
+                    borderRadius: MShape.r(MShape.field),
+                  ),
+                  child: Icon(_roleIcons[name], color: on ? Colors.white : MColors.forest, size: 26),
+                ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(r.$1, style: AppText.sans(size: 14.5, weight: FontWeight.w600)),
+                      Text(name, style: MText.body(color: on ? MColors.forest : MColors.ink, weight: FontWeight.w700)),
                       const SizedBox(height: 2),
-                      Text(r.$2, style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
+                      Text(description, style: MText.secondary()),
                     ],
                   ),
                 ),
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: on ? AppColors.brass : const Color(0xFFCFC7B6))),
-                  child: on
-                      ? Center(child: Container(width: 7, height: 7, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.brass)))
-                      : null,
-                ),
+                const SizedBox(width: 8),
+                Icon(on ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                    color: on ? MColors.forest : MColors.line, size: 24),
               ],
             ),
           ),
-        );
-      }),
-      const SizedBox(height: 24),
-      UnderlineField(label: 'Password', hint: '8+ chars, a capital and a number', controller: pass, obscure: true, error: errs['pass']),
-      const SizedBox(height: 24),
-      UnderlineField(label: 'Confirm password', hint: 'Re-enter password', controller: confirm, obscure: true, error: errs['confirm']),
-    ];
+        ),
+      ),
+    );
   }
 }

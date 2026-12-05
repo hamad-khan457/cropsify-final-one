@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 import '../../data/api/app_exception.dart';
 import '../../state/app_state.dart';
 import '../../models.dart';
-import '../../theme.dart';
+import '../../manager_theme.dart';
 import '../../widgets/common.dart';
+import '../../widgets/landowner_ui.dart';
+import '../../widgets/manager_ui.dart';
 import '../add_parcel_screen.dart';
 import '../parcel_detail_screen.dart';
 
@@ -46,81 +48,58 @@ class _PortfolioTabState extends State<PortfolioTab> {
       return matchesFilter && matchesQuery;
     }).toList();
 
+    void openAdd() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddParcelScreen()));
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+      padding: mTabPadding(context),
       children: [
-        const Kicker('Holdings', track: .24),
-        const SizedBox(height: 9),
-        Text('Land portfolio', style: AppText.serif(size: 31, height: 1.16)),
-        const SizedBox(height: 18),
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
-          decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: Color(0xFFCFC7B6)))),
-          child: Row(
-            children: [
-              const Icon(Icons.search, size: 16, color: Color(0xFFA7ADA2)),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  onChanged: (v) => setState(() => query = v),
-                  style: AppText.sans(size: 14, weight: FontWeight.w400),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    border: InputBorder.none,
-                    hintText: 'Search parcels or districts',
-                    hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
-                  ),
-                ),
-              ),
-            ],
-          ),
+        MScreenHeading(
+          kicker: 'Holdings',
+          title: 'Land portfolio',
+          trailing: MPrimaryButton(label: 'Register', icon: Icons.add, compact: true, onTap: openAdd),
         ),
-        const SizedBox(height: 18),
+        mGap,
+        MSearchField(
+          hint: 'Search parcels or districts',
+          onChanged: (v) => setState(() => query = v),
+        ),
+        const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
-            children: filters.map((f) {
-              final on = f == filter;
-              // `gap:24px` — spacing sits between chips, not after the last.
-              return Padding(
-                padding: EdgeInsets.only(right: f == filters.last ? 0 : 24),
-                child: InkWell(
+            children: [
+              for (final f in filters) ...[
+                MChoiceChip(
+                  label: f == 'All' ? 'All · ${state.parcels.length}' : f,
+                  selected: f == filter,
                   onTap: () => setState(() => filter = f),
-                  child: Container(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    decoration: BoxDecoration(border: Border(bottom: BorderSide(color: on ? AppColors.ink : Colors.transparent, width: 1.5))),
-                    child: Text(f.toUpperCase(), style: AppText.kicker(color: on ? AppColors.ink : AppColors.faint, size: 9.5, letterSpacing: .18)),
-                  ),
                 ),
-              );
-            }).toList(),
+                if (f != filters.last) const SizedBox(width: 8),
+              ],
+            ],
           ),
         ),
+        mGap,
         if (loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 44),
             child: Center(
-              child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 1.6, color: AppColors.brass)),
+              child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: MColors.forest)),
             ),
           )
         else ...[
-          ...parcels.map((p) => _ParcelCard(parcel: p)),
+          for (final p in parcels) ...[
+            _ParcelCard(parcel: p),
+            const SizedBox(height: MShape.gap),
+          ],
           if (parcels.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 44),
-              child: Center(
-                child: Text(state.myParcels?.isEmpty ?? false ? 'No parcels registered yet.' : 'No parcels match.',
-                    style: AppText.sans(size: 12.5, color: AppColors.faint)),
-              ),
+            MEmptyState(
+              icon: Icons.layers_outlined,
+              message: state.myParcels?.isEmpty ?? false ? 'No parcels registered yet.' : 'No parcels match.',
             ),
         ],
-        const SizedBox(height: 24),
-        OutlineActionButton(
-          label: 'Register a parcel',
-          icon: Icons.add,
-          color: AppColors.forest,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddParcelScreen())),
-        ),
+        const SizedBox(height: 10),
+        MSecondaryButton(label: 'Register a parcel', icon: Icons.add, color: MColors.forest, onTap: openAdd),
       ],
     );
   }
@@ -131,53 +110,47 @@ class _ParcelCard extends StatelessWidget {
   const _ParcelCard({required this.parcel});
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final tone = parcel.status.tone;
+    return MCard(
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ParcelDetailScreen(parcel: parcel))),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 2),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(parcel.name, style: AppText.serif(size: 23, height: 1.2)),
-                      const SizedBox(height: 6),
-                      Text('${parcel.loc.toUpperCase()} — ${parcel.crop.toUpperCase()}',
-                          style: AppText.kicker(size: 10.5, letterSpacing: .14)),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MIconBadge(Icons.layers_outlined),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${parcel.acres}', style: AppText.serif(size: 24, color: AppColors.forest, height: 1)),
-                    const SizedBox(height: 4),
-                    Text('ACRES', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 8, letterSpacing: .16)),
+                    Text(parcel.name, style: MText.cardTitle()),
+                    const SizedBox(height: 2),
+                    Text('${parcel.loc} · ${parcel.crop}', style: MText.secondary()),
                   ],
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(parcel.status.label.toUpperCase(), style: AppText.kicker(color: parcel.status.color, size: 8.5, letterSpacing: .18)),
-                const SizedBox(width: 12),
-                Expanded(child: ProgressLine(pct: parcel.ndvi, color: parcel.status.color, track: const Color(0xFFE7E1D3), thickness: 1)),
-                const SizedBox(width: 12),
-                Text(parcel.ndvi.toStringAsFixed(2), style: AppText.serif(size: 15, color: parcel.status.color)),
-                const SizedBox(width: 12),
-                Text('NDVI', style: AppText.kicker(color: const Color(0xFFA7ADA2), size: 7.5, letterSpacing: .14)),
-              ],
-            ),
-          ],
-        ),
+              ),
+              const SizedBox(width: 8),
+              MPill(parcel.status.label, tone: tone),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('${parcel.acres}', style: MText.figure(size: 26)),
+              const SizedBox(width: 6),
+              Padding(padding: const EdgeInsets.only(bottom: 4), child: Text('acres', style: MText.secondary())),
+              const Spacer(),
+              Text(parcel.ndvi.toStringAsFixed(2), style: MText.body(color: tone.fg, weight: FontWeight.w600)),
+              const SizedBox(width: 6),
+              Padding(padding: const EdgeInsets.only(bottom: 1), child: Text('NDVI', style: MText.pill(color: MColors.muted))),
+            ],
+          ),
+          const SizedBox(height: 10),
+          MProgressBar(parcel.ndvi),
+        ],
       ),
     );
   }

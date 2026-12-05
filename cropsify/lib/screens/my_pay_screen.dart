@@ -4,10 +4,11 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/manager_pay_model.dart';
 import '../data/models/payout_model.dart';
+import '../manager_theme.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/transfer_tile.dart';
 import 'payout_account_screen.dart';
 
@@ -61,135 +62,127 @@ class _MyPayScreenState extends State<MyPayScreen> {
     }
   }
 
+  static const _onHero = MTone(Color(0x24FFFFFF), Colors.white);
+
   @override
   Widget build(BuildContext context) {
     final p = pay;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(children: [
-          SubScreenHeader(title: 'My pay', onBack: () => Navigator.of(context).maybePop()),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _load,
-              color: AppColors.forest,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  if (error != null) _note(error!, color: AppColors.clay),
-                  if (loading && p == null) _note('Loading…'),
-                  if (p != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('OWED TO YOU', style: AppText.kicker(color: AppColors.brass, size: 9)),
-                        const SizedBox(height: 8),
-                        Text(money(p.totalOwedPkr.round()),
-                            style: AppText.serif(size: 38, color: AppColors.cream, height: 1)),
-                        const SizedBox(height: 10),
-                        Text('Earned ${money(p.earnedPkr.round())} · paid ${money(p.paidPkr.round())}'
-                            '${p.reimbursementOwedPkr > 0 ? '\nExpenses you paid, to repay: ${money(p.reimbursementOwedPkr.round())}' : ''}',
-                            style: AppText.sans(size: 11.5, color: const Color(0xFFC7CFC3), weight: FontWeight.w400, height: 1.45)),
-                      ]),
-                    ),
-                    const SizedBox(height: 8),
-                    Text('A day is paid once it is over: earned runs up to yesterday.',
-                        style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
-                    for (final a in p.assignments)
-                      if (a.salaryProposal != null && a.isActive) ...[
-                        const SizedBox(height: 16),
-                        _offerCard(a, a.salaryProposal!),
-                      ],
-                    const SizedBox(height: 16),
-                    _accountRow(p.payoutAccount),
-                    if (p.transfers.isNotEmpty) ...[
-                      const SizedBox(height: 26),
-                      const SectionHeaderRow(title: 'Paid through Cropsify', titleSize: 20),
-                      for (final t in p.transfers) _transfer(t),
-                    ],
-                    if (p.assignments.isEmpty) _note('You have no parcels yet, so no salary.'),
-                    for (final a in p.assignments) ..._parcel(a),
-                  ],
-                ],
-              ),
+    return MPage(
+      title: 'My pay',
+      onRefresh: _load,
+      children: [
+        if (error != null) MBanner(error!, kind: MBannerKind.error, actionLabel: 'Retry', onAction: _load),
+        if (loading && p == null) const MBanner('Loading…', icon: Icons.hourglass_empty),
+        if (p != null) ...[
+          MCard(
+            color: MColors.hero,
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Owed to you', style: MText.secondary(color: MColors.heroText).copyWith(fontSize: 14)),
+                const SizedBox(height: 4),
+                Text(money(p.totalOwedPkr.round()), style: MText.figure(size: 38, color: Colors.white)),
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  MPill('Earned ${money(p.earnedPkr.round())}', tone: _onHero),
+                  MPill('Paid ${money(p.paidPkr.round())}', tone: _onHero),
+                  if (p.reimbursementOwedPkr > 0)
+                    MPill('Expenses to repay ${money(p.reimbursementOwedPkr.round())}', tone: _onHero),
+                ]),
+                const SizedBox(height: 10),
+                Text('A day is paid once it is over: earned runs up to yesterday.',
+                    style: MText.pill(color: MColors.heroText, weight: FontWeight.w400)),
+              ],
             ),
           ),
-        ]),
-      ),
+          for (final a in p.assignments)
+            if (a.salaryProposal != null && a.isActive) _offerCard(a, a.salaryProposal!),
+          if (p.transfers.isNotEmpty) ...[
+            const MSectionLabel('Paid through Cropsify'),
+            for (final t in p.transfers) _transfer(t),
+          ],
+          if (p.assignments.isEmpty)
+            const MEmptyState(
+              icon: Icons.account_balance_wallet_outlined,
+              tone: MTone.brass,
+              message: 'You have no parcels yet, so no salary.',
+            ),
+          for (final a in p.assignments) _parcel(a),
+          _accountCard(p.payoutAccount),
+        ],
+      ],
     );
   }
 
-  List<Widget> _parcel(ManagerPay a) => [
-        const SizedBox(height: 26),
-        SectionHeaderRow(
-          title: a.parcelName,
-          titleSize: 20,
-          trailing: Kicker(a.isActive ? 'CURRENT' : 'ENDED', size: 8.5,
-              color: a.isActive ? AppColors.moss : AppColors.faint),
+  Widget _parcel(ManagerPay a) => MCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(a.parcelName, style: MText.cardTitle())),
+                MPill(a.isActive ? 'Current' : 'Ended', tone: a.isActive ? MTone.leaf : MTone.neutral),
+              ],
+            ),
+            const SizedBox(height: 10),
+            _line('Salary', a.salary == null ? 'Not set yet' : '${money(a.salary!.monthlyPkr.round())} a month'),
+            if (a.salary?.reason != null) _line('Why', a.salary!.reason!),
+            _line('Earned', money(a.earnedPkr.round())),
+            _line('Paid', money(a.paidPkr.round())),
+            _line('Owed', money(a.owedPkr.round()), strong: true),
+            if (a.reimbursements.owedPkr > 0)
+              _line('Expenses', '${money(a.reimbursements.owedPkr.round())} to repay'),
+            if (a.payments.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Payments', style: MText.label()),
+              for (var i = 0; i < a.payments.length; i++) _payment(a.payments[i], first: i == 0),
+            ],
+          ],
         ),
-        const SizedBox(height: 10),
-        _line('Salary', a.salary == null ? 'Not set yet' : '${money(a.salary!.monthlyPkr.round())} a month'),
-        if (a.salary?.reason != null) _line('Why', a.salary!.reason!),
-        _line('Earned', money(a.earnedPkr.round())),
-        _line('Paid', money(a.paidPkr.round())),
-        _line('Owed', money(a.owedPkr.round()), strong: true),
-        if (a.reimbursements.owedPkr > 0) _line('Expenses', '${money(a.reimbursements.owedPkr.round())} to repay'),
-        if (a.payments.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          const Kicker('Payments', size: 8.5),
-          for (final pm in a.payments) _payment(pm),
-        ],
-      ];
+      );
 
   /// A salary change the landowner proposed. Nothing changes until it is
   /// accepted; it then applies from today.
   Widget _offerCard(ManagerPay a, SalaryProposal o) {
     final busy = _answering == a.assignmentId;
     final current = a.salary;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
-        color: AppColors.amberWash,
-        border: Border.all(color: AppColors.amber.withOpacity(.4)),
-        borderRadius: context.corners.br,
-      ),
+    return MCard(
+      color: MColors.amberWash,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Kicker('New salary offered · ${a.parcelName}', size: 8.5, color: AppColors.amber),
-        const SizedBox(height: 8),
-        Text('${money(o.monthlyPkr.round())} a month', style: AppText.serif(size: 26, height: 1.1)),
-        const SizedBox(height: 4),
-        Text(
-          [
-            if (current != null) 'Now ${money(current.monthlyPkr.round())}',
-            if (o.fromScale) 'the admin scale',
-          ].join(' · '),
-          style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400),
-        ),
+        MPill('New salary offered · ${a.parcelName}', tone: MTone.amber),
+        const SizedBox(height: 10),
+        Text('${money(o.monthlyPkr.round())} a month', style: MText.figure(size: 26)),
+        if (current != null || o.fromScale) ...[
+          const SizedBox(height: 4),
+          Text(
+            [
+              if (current != null) 'Now ${money(current.monthlyPkr.round())}',
+              if (o.fromScale) 'the admin scale',
+            ].join(' · '),
+            style: MText.secondary(),
+          ),
+        ],
         if (o.reason != null && o.reason!.trim().isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text('“${o.reason}”', style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w500, height: 1.4)),
+          Text('“${o.reason}”', style: MText.body(weight: FontWeight.w500)),
         ],
         const SizedBox(height: 6),
         Text('If you accept, it applies from today. Days already worked stay at the current salary.',
-            style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.4)),
+            style: MText.secondary()),
         const SizedBox(height: 14),
         Row(children: [
           Expanded(
-            child: OutlineActionButton(
+            child: MSecondaryButton(
               label: 'Decline',
-              height: 46,
-              color: AppColors.clay,
-              borderColor: AppColors.clay.withOpacity(.45),
+              color: MColors.clay,
               onTap: busy ? null : () => _decline(a),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: PrimaryButton(
+            child: MPrimaryButton(
               label: 'Accept',
-              height: 46,
               loading: busy,
               onTap: busy ? null : () => _answer(a, accept: true),
             ),
@@ -237,86 +230,106 @@ class _MyPayScreenState extends State<MyPayScreen> {
   }
 
   Widget _line(String label, String value, {bool strong = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(children: [
-          SizedBox(width: 80, child: Kicker(label.toUpperCase(), size: 8.5)),
+          SizedBox(width: 84, child: Text(label, style: MText.secondary())),
           Expanded(
-            child: Text(value,
-                style: AppText.sans(size: 13, weight: strong ? FontWeight.w700 : FontWeight.w500)),
+            child: Text(value, style: MText.body(weight: strong ? FontWeight.w600 : FontWeight.w400).copyWith(fontSize: 14)),
           ),
         ]),
       );
 
-  Widget _payment(SalaryPayment pm) {
+  Widget _payment(SalaryPayment pm, {required bool first}) {
     final struck = pm.isVoided ? TextDecoration.lineThrough : null;
+    final date = pm.paidOn == null ? null : '${pm.paidOn!.day}/${pm.paidOn!.month}/${pm.paidOn!.year}';
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: first
+          ? null
+          : const BoxDecoration(border: Border(top: BorderSide(color: MColors.skeleton))),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(
+                child: Text(
+                  pm.isSettlement ? 'Final settlement' : pm.methodLabel,
+                  style: MText.body(
+                    color: pm.isVoided ? MColors.muted : MColors.ink,
+                    weight: FontWeight.w500,
+                  ).copyWith(decoration: struck),
+                ),
+              ),
+              if (pm.isVoided) ...[const SizedBox(width: 8), const MPill('Voided', tone: MTone.neutral)],
+            ]),
             Text(
-              [
-                if (pm.paidOn != null) '${pm.paidOn!.day}/${pm.paidOn!.month}/${pm.paidOn!.year}',
-                pm.methodLabel,
-                if (pm.isSettlement) 'final settlement',
-              ].join(' · '),
-              style: AppText.sans(size: 12, weight: FontWeight.w600).copyWith(decoration: struck),
+              pm.isVoided
+                  ? 'Landowner: "${pm.voidReason ?? ''}"'
+                  : [if (date != null) date, if (pm.isSettlement) pm.methodLabel].join(' · '),
+              style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
             ),
-            if (pm.isVoided)
-              Text('Voided by the landowner: ${pm.voidReason ?? ''}',
-                  style: AppText.sans(size: 11, color: AppColors.clay, weight: FontWeight.w400)),
           ]),
         ),
         Text(money(pm.amountPkr.round()),
-            style: AppText.serif(size: 16, color: pm.isVoided ? AppColors.faint : AppColors.ink)
+            style: MText.body(color: pm.isVoided ? MColors.muted : MColors.ink, weight: FontWeight.w600)
                 .copyWith(decoration: struck)),
       ]),
     );
   }
 
-  Widget _accountRow(PayoutAccount? a) => InkWell(
+  Widget _accountCard(PayoutAccount? a) => MCard(
+        color: a == null ? MColors.warnBannerBg : MColors.card,
         onTap: () => Navigator.of(context)
             .push(MaterialPageRoute(builder: (_) => const PayoutAccountScreen()))
             .then((_) => _load()),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            color: a == null ? AppColors.amberWash : AppColors.card,
-            border: Border.all(color: a == null ? AppColors.amber : AppColors.line),
-            borderRadius: context.corners.br,
+        child: Row(children: [
+          const MIconBadge(Icons.account_balance_outlined, tone: MTone.brass, size: 40),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(a == null ? 'Add payout details' : 'Payout details', style: MText.body(weight: FontWeight.w600)),
+              Text(
+                a == null
+                    ? 'Your Easypaisa, JazzCash, Raast ID or bank — so landowners can pay you through Cropsify.'
+                    : a.onHold
+                        ? '${a.summary} · new details, in their safety hold'
+                        : a.summary,
+                style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+              ),
+            ]),
           ),
-          child: Row(children: [
-            Icon(Icons.account_balance_wallet_outlined, size: 20, color: a == null ? AppColors.amber : AppColors.forest),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(a == null ? 'Add payout details' : 'Paid to ${a.summary}',
-                    style: AppText.sans(size: 13, weight: FontWeight.w600)),
-                Text(
-                  a == null
-                      ? 'Your Easypaisa, JazzCash, Raast ID or bank — so landowners can pay you through Cropsify.'
-                      : a.onHold
-                          ? 'New details — in their safety hold'
-                          : a.accountTitle,
-                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.4),
-                ),
-              ]),
-            ),
-            const Icon(Icons.chevron_right, color: AppColors.faint),
-          ]),
-        ),
+          const Icon(Icons.chevron_right, color: MColors.ink),
+        ]),
       );
 
-  Widget _transfer(ManagerTransfer t) => TransferTile(
-        transfer: t,
-        counterpart: [if (t.ownerName != null) 'from ${t.ownerName}', if (t.parcelName != null) t.parcelName!].join(', '),
-        actions: [
-          if (t.canConfirm)
-            FilledButton.tonal(onPressed: () => _confirm(t), child: const Text('Received')),
-          if (t.canDispute)
-            TextButton(onPressed: () => _dispute(t), child: const Text('Not received')),
-        ],
+  Widget _transfer(ManagerTransfer t) => MCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TransferTile(
+              transfer: t,
+              counterpart:
+                  [if (t.ownerName != null) 'from ${t.ownerName}', if (t.parcelName != null) t.parcelName!].join(', '),
+              actions: const [],
+            ),
+            if (t.canConfirm || t.canDispute) ...[
+              const SizedBox(height: 8),
+              Text('Did this reach you?', style: MText.secondary()),
+              const SizedBox(height: 8),
+              Row(children: [
+                if (t.canConfirm)
+                  Expanded(
+                    child: MPrimaryButton(label: 'Received', icon: Icons.check, onTap: () => _confirm(t)),
+                  ),
+                if (t.canConfirm && t.canDispute) const SizedBox(width: 10),
+                if (t.canDispute)
+                  Expanded(
+                    child: MSecondaryButton(label: 'Not received', color: MColors.clay, onTap: () => _dispute(t)),
+                  ),
+              ]),
+            ],
+          ],
+        ),
       );
 
   Future<void> _confirm(ManagerTransfer t) async {
@@ -334,15 +347,20 @@ class _MyPayScreenState extends State<MyPayScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('${money(t.amountPkr.round())} not received?'),
+        title: Text('Mark ${money(t.amountPkr.round())} as not received?'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Check your ${t.accountSummary ?? 'account'} first — transfers can take a few minutes. '
               'If it still has not arrived, Cropsify support will check with the payout network.'),
+          const SizedBox(height: 12),
           TextField(controller: note, decoration: const InputDecoration(hintText: 'Anything support should know (optional)')),
         ]),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Report')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: MColors.clay, minimumSize: const Size(0, 44)),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Not received'),
+          ),
         ],
       ),
     );
@@ -360,9 +378,4 @@ class _MyPayScreenState extends State<MyPayScreen> {
       note.dispose();
     }
   }
-
-  Widget _note(String text, {Color color = AppColors.faint}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        child: Text(text, style: AppText.sans(size: 12, color: color, weight: FontWeight.w400, height: 1.5)),
-      );
 }

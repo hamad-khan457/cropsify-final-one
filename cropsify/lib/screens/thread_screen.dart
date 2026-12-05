@@ -11,8 +11,9 @@ import '../data/models/farm_models.dart' show MessageModel;
 import '../l10n/l10n.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast, styleFor;
+import '../widgets/manager_ui.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/voice_message.dart';
 
@@ -157,7 +158,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   Future<void> _startRecording() async {
     try {
       if (!await _recorder.hasPermission()) {
-        if (mounted) showToast(context, 'Allow the microphone to send voice messages');
+        if (mounted) showToast(context, AppLocalizations.of(context).chatAllowMic);
         return;
       }
       final dir = await getTemporaryDirectory();
@@ -179,7 +180,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
         _recorded = Duration.zero;
       });
     } catch (_) {
-      if (mounted) showToast(context, 'Could not start recording');
+      if (mounted) showToast(context, AppLocalizations.of(context).chatCouldNotRecord);
     }
   }
 
@@ -194,7 +195,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
     final durationMs = DateTime.now().difference(start).inMilliseconds;
     if (durationMs < 700) {
-      showToast(context, 'Hold on a little longer — that was too short to send');
+      showToast(context, AppLocalizations.of(context).chatTooShort);
       _deleteQuietly(path);
       return;
     }
@@ -225,10 +226,10 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
   // ── UI ───────────────────────────────────────────────────────────────────
 
-  static String _roleLabel(String role) => switch (role) {
-        'landowner' => 'Landowner',
-        'manager' => 'Manager',
-        'worker' => 'Worker',
+  static String _roleLabel(AppLocalizations l, String role) => switch (role) {
+        'landowner' => l.msgRoleLandowner,
+        'manager' => l.msgRoleManager,
+        'worker' => l.msgRoleWorker,
         _ => '',
       };
 
@@ -236,33 +237,43 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   Widget build(BuildContext context) {
     context.watch<AppState>();
     final t = thread;
-    final role = _roleLabel(widget.thread.role);
+    final role = _roleLabel(AppLocalizations.of(context), widget.thread.role);
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
+              padding: const EdgeInsets.fromLTRB(MShape.gutter, 8, MShape.gutter, 8),
               child: Row(
                 children: [
-                  BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                  const SizedBox(width: 13),
+                  MIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: AppLocalizations.of(context).chatBack,
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: 10),
+                  MAvatar(widget.thread.initials, size: 42),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.thread.name, style: AppText.serif(size: 20, height: 1.1)),
-                        const SizedBox(height: 3),
-                        Kicker(role.isEmpty ? widget.thread.sub : '$role · ${widget.thread.sub}',
-                            size: 8.5, track: .14),
+                        Text(widget.thread.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: styleFor(widget.thread.name, MText.cardTitle(), minUrdu: 15, height: 1.4)),
+                        Text(role.isEmpty ? widget.thread.sub : '$role · ${widget.thread.sub}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: styleFor(widget.thread.sub, MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                                minUrdu: 11, height: 1.4)),
                       ],
                     ),
                   ),
                 ],
               ),
             ),
-            const ThinDivider(),
             Expanded(
               // A spinner only while the conversation is still arriving and
               // there is nothing to show. Once anything has loaded, a refresh
@@ -270,25 +281,25 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
               child: _loading && t.messages.isEmpty
                   ? const Center(
                       child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest),
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.2, color: MColors.forest),
                       ),
                     )
                   : t.messages.isEmpty
                       ? Center(
                           child: Padding(
-                            padding: const EdgeInsets.all(30),
-                            child: Text(
-                              'No messages yet. Say hello — or hold a quick voice note.',
-                              textAlign: TextAlign.center,
-                              style: AppText.sans(size: 12.5, color: AppColors.faint, weight: FontWeight.w400),
+                            padding: const EdgeInsets.all(MShape.gutter),
+                            child: MEmptyState(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              compact: true,
+                              message: AppLocalizations.of(context).chatEmpty,
                             ),
                           ),
                         )
                       : ListView.builder(
                           controller: scroll,
-                          padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+                          padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 12),
                           itemCount: t.messages.length,
                           itemBuilder: (context, i) => _bubble(t.messages[i]),
                         ),
@@ -301,30 +312,36 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
   }
 
   Widget _bubble(ChatBubble m) {
-    final fg = m.me ? AppColors.cream : AppColors.ink;
+    final fg = m.me ? Colors.white : MColors.ink;
     final l = AppLocalizations.of(context);
     // Someone else's message, already on the server and not already hidden,
     // can be reported with a long press (FE-2).
     final reportable = !m.me && !m.hidden && m.id != null;
+    const r = Radius.circular(20);
     return GestureDetector(
       onLongPress: reportable ? () => showReportSheet(context, target: ReportTarget.message, entityId: m.id!) : null,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 14),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Align(
           alignment: m.me ? Alignment.centerRight : Alignment.centerLeft,
           child: ConstrainedBox(
-            // `max-width:80%` of the 22px-inset column.
-            constraints: BoxConstraints(maxWidth: (MediaQuery.of(context).size.width - 44) * .8),
+            constraints: BoxConstraints(maxWidth: (MediaQuery.of(context).size.width - 32) * .8),
             child: Opacity(
               opacity: m.sending ? .7 : 1,
               child: Container(
                 padding: m.voice
                     ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
-                    : const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+                    : const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: m.me ? AppColors.forest : AppColors.card,
-                  border: Border.all(color: m.me ? AppColors.forest : AppColors.line),
-                  borderRadius: context.corners.br,
+                  color: m.me ? MColors.forest : MColors.card,
+                  // A chat-bubble shape: the corner nearest the sender is tight.
+                  borderRadius: BorderRadius.only(
+                    topLeft: r,
+                    topRight: r,
+                    bottomLeft: m.me ? r : const Radius.circular(6),
+                    bottomRight: m.me ? const Radius.circular(6) : r,
+                  ),
+                  boxShadow: m.me ? null : MShape.iconButtonShadow,
                 ),
                 child: Column(
                   crossAxisAlignment: m.me ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -332,12 +349,12 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
                   children: [
                     if (m.hidden)
                       Text(l.moderationHiddenMessage,
-                          style: AppText.sans(size: 13, color: fg.withOpacity(.6), weight: FontWeight.w400)
+                          style: styleFor(l.moderationHiddenMessage, MText.body(color: fg.withOpacity(.7)), minUrdu: 13)
                               .copyWith(fontStyle: FontStyle.italic))
                     else if (m.voice)
-                      VoiceMessage(bubble: m, tint: m.me ? AppColors.cream : AppColors.brass, text: fg)
+                      VoiceMessage(bubble: m, tint: m.me ? Colors.white : MColors.forest, text: fg)
                     else
-                      Text(m.text, style: AppText.sans(size: 13.5, color: fg, weight: FontWeight.w400, height: 1.55)),
+                      Text(m.text, style: styleFor(m.text, MText.body(color: fg).copyWith(fontSize: 14.5), minUrdu: 14)),
                     if (m.at != null) ...[
                       const SizedBox(height: 4),
                       Row(
@@ -348,7 +365,7 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
                             const SizedBox(width: 4),
                           ],
                           Text(m.outboxId != null ? '${_time(m.at!)} · waiting for signal' : _time(m.at!),
-                              style: AppText.sans(size: 9.5, color: fg.withOpacity(.6), weight: FontWeight.w500)),
+                              style: MText.pill(color: fg.withOpacity(.65), weight: FontWeight.w400).copyWith(fontSize: 10.5)),
                         ],
                       ),
                     ],
@@ -364,79 +381,79 @@ class _ThreadScreenState extends State<ThreadScreen> with WidgetsBindingObserver
 
   Widget _composer() {
     final hasText = input.text.trim().isNotEmpty;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 30),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.ink))),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: input,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _send(),
-              minLines: 1,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              style: AppText.sans(size: 14, weight: FontWeight.w400),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                hintText: 'Write a message…',
-                hintStyle: AppText.sans(size: 14, color: AppColors.faint, weight: FontWeight.w400),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 6, 6),
+        decoration: BoxDecoration(color: MColors.card, borderRadius: MShape.r(28), boxShadow: MShape.navShadow),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: input,
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _send(),
+                minLines: 1,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                style: styleFor(input.text, MText.body(), minUrdu: 15),
+                cursorColor: MColors.forest,
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  hintText: AppLocalizations.of(context).chatWriteHint,
+                  hintStyle: styleFor(AppLocalizations.of(context).chatWriteHint, MText.body(color: MColors.muted), minUrdu: 15),
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          // Text typed → send it; nothing typed → record a voice message.
-          InkWell(
-            onTap: hasText ? _send : _startRecording,
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.forest),
-              child: Icon(hasText ? Icons.arrow_forward : Icons.mic_none, size: 18, color: AppColors.cream),
+            const SizedBox(width: 8),
+            // Text typed → send it; nothing typed → record a voice message.
+            MIconButton(
+              icon: hasText ? Icons.send_rounded : Icons.mic_none_rounded,
+              tooltip: hasText ? AppLocalizations.of(context).chatSend : AppLocalizations.of(context).chatRecordVoice,
+              tone: const MTone(MColors.forest, Colors.white),
+              onTap: hasText ? _send : _startRecording,
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _recordingBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 22, 30),
-      decoration: const BoxDecoration(
-        color: AppColors.clayWash,
-        border: Border(top: BorderSide(color: Color(0xFFE4CFC8))),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: _discardRecording,
-            tooltip: 'Discard',
-            icon: const Icon(Icons.delete_outline, color: AppColors.clay),
-          ),
-          Container(
-            width: 9,
-            height: 9,
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.clay),
-          ),
-          const SizedBox(width: 10),
-          Text('Recording  ${formatVoiceDuration(_recorded.inMilliseconds)}',
-              style: AppText.sans(size: 13, color: AppColors.clay, weight: FontWeight.w600)),
-          const Spacer(),
-          InkWell(
-            onTap: _sendRecording,
-            customBorder: const CircleBorder(),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.forest),
-              child: const Icon(Icons.send, size: 17, color: AppColors.cream),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(4, 6, 6, 6),
+        decoration: BoxDecoration(color: MColors.clayWash, borderRadius: MShape.r(28), boxShadow: MShape.navShadow),
+        child: Row(
+          children: [
+            IconButton(
+              onPressed: _discardRecording,
+              tooltip: AppLocalizations.of(context).chatDiscard,
+              icon: const Icon(Icons.delete_outline_rounded, color: MColors.clay),
             ),
-          ),
-        ],
+            Container(
+              width: 10,
+              height: 10,
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: MColors.clay),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text('${AppLocalizations.of(context).chatRecording}  ${formatVoiceDuration(_recorded.inMilliseconds)}',
+                  style: styleFor(AppLocalizations.of(context).chatRecording, MText.body(color: MColors.clay, weight: FontWeight.w600), minUrdu: 15)),
+            ),
+            MIconButton(
+              icon: Icons.send_rounded,
+              tooltip: AppLocalizations.of(context).chatSend,
+              tone: const MTone(MColors.forest, Colors.white),
+              onTap: _sendRecording,
+            ),
+          ],
+        ),
       ),
     );
   }

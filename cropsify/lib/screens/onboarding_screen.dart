@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import '../widgets/marks.dart';
 import 'login_screen.dart';
 
@@ -45,96 +45,122 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final s = _slides[index];
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(34, 12, 22, 0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Cropsify', style: AppText.serif(size: 19, letterSpacing: .95)),
-                  TextButton(
-                    onPressed: _goLogin,
-                    child: Text('Skip', style: AppText.kicker(color: AppColors.muted, size: 9.5)),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: LayoutBuilder(builder: (context, constraints) {
-                return SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(horizontal: 34),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(s.index, style: AppText.serif(size: 15, color: AppColors.brass)),
-                            const SizedBox(width: 14),
-                            const Expanded(child: ThinDivider(color: AppColors.line2)),
-                            const SizedBox(width: 14),
-                            Text('03', style: AppText.kicker(color: AppColors.faint, size: 9.5)),
-                          ],
-                        ),
-                        const SizedBox(height: 26),
-                        const SizedBox(
-                          height: 196,
-                          width: double.infinity,
-                          child: Center(child: OnboardingMark()),
-                        ),
-                        const SizedBox(height: 30),
-                        Text(s.title, style: AppText.serif(size: 34, height: 1.12, letterSpacing: -.34)),
-                        const SizedBox(height: 14),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 300),
-                          child: Text(
-                            s.body,
-                            style: AppText.sans(size: 14, color: AppColors.body, height: 1.62, weight: FontWeight.w400),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(34, 0, 34, 46),
-              child: Column(
-                children: [
-                  Row(
-                    children: List.generate(_slides.length, (i) {
-                      final on = i == index;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 400),
-                          height: 2,
-                          width: on ? 30 : 12,
-                          color: on ? AppColors.brass : AppColors.stone,
-                        ),
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 26),
-                  PrimaryButton(label: index < _slides.length - 1 ? 'Continue' : 'Enter Cropsify', onTap: _next),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: TextButton(
+      backgroundColor: MColors.page,
+      body: Container(
+        // A soft wash of green from the top, fading into the mint page.
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFDCEEDF), MColors.page],
+            stops: [0, .55],
+          ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 12, 0),
+                child: Row(
+                  children: [
+                    const CropsifyMark.compact(size: 32),
+                    const SizedBox(width: 8),
+                    Text('Cropsify', style: MText.body(color: MColors.forest, weight: FontWeight.w700).copyWith(fontSize: 18)),
+                    const Spacer(),
+                    TextButton(
                       onPressed: _goLogin,
-                      child: Text('I already have an account', style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w500)),
+                      child: Text('Skip', style: MText.secondary(color: MColors.forest, weight: FontWeight.w700)),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: LayoutBuilder(builder: (context, constraints) {
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // The picture in a soft white circle.
+                          Center(
+                            child: Container(
+                              width: 236,
+                              height: 236,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: MColors.card,
+                                boxShadow: const [
+                                  BoxShadow(color: Color(0x261E6B3F), blurRadius: 30, offset: Offset(0, 12)),
+                                ],
+                                border: Border.all(color: MColors.leafWash, width: 8),
+                              ),
+                              child: const OnboardingMark(),
+                            ),
+                          ),
+                          const SizedBox(height: 34),
+                          Row(
+                            children: [
+                              MPill(s.index, tone: const MTone(MColors.forest, Colors.white)),
+                              const SizedBox(width: 8),
+                              Text('of 03', style: MText.secondary()),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(s.title, style: MText.screenTitle().copyWith(fontSize: 26, height: 1.2)),
+                          const SizedBox(height: 10),
+                          Text(s.body, style: MText.body(color: MColors.body).copyWith(fontSize: 15, height: 1.55)),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(_slides.length, (i) {
+                        final on = i == index;
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 3),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 300),
+                            height: 8,
+                            width: on ? 28 : 8,
+                            decoration: BoxDecoration(
+                              color: on ? MColors.forest : const Color(0xFFB9D6C1),
+                              borderRadius: MShape.r(4),
+                            ),
+                          ),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 22),
+                    MPrimaryButton(
+                      label: index < _slides.length - 1 ? 'Continue' : 'Enter Cropsify',
+                      icon: index < _slides.length - 1 ? Icons.arrow_forward_rounded : Icons.login_rounded,
+                      onTap: _next,
+                    ),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: TextButton(
+                        onPressed: _goLogin,
+                        child: Text('I already have an account',
+                            style: MText.secondary(color: MColors.forest, weight: FontWeight.w600)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

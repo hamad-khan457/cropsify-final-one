@@ -2140,6 +2140,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Left to itself the model read this as a {crop} disease. Check the crop.'**
   String chatPhotoOtherCrop(String crop);
+
+  /// No description provided for @priorityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get priorityHigh;
+
+  /// No description provided for @priorityMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get priorityMedium;
+
+  /// No description provided for @priorityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get priorityLow;
+
+  /// No description provided for @msgTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages'**
+  String get msgTitle;
+
+  /// No description provided for @msgNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New message'**
+  String get msgNew;
+
+  /// No description provided for @msgLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get msgLoading;
+
+  /// No description provided for @msgNoConversations.
+  ///
+  /// In en, this message translates to:
+  /// **'No conversations yet.'**
+  String get msgNoConversations;
+
+  /// No description provided for @msgHintManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to a landowner you work for, or to a worker on your parcels.'**
+  String get msgHintManager;
+
+  /// No description provided for @msgHintWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to the manager of your parcel.'**
+  String get msgHintWorker;
+
+  /// No description provided for @msgHintLandowner.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to a manager you have assigned to one of your parcels.'**
+  String get msgHintLandowner;
+
+  /// No description provided for @msgNoMessagesYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet'**
+  String get msgNoMessagesYet;
+
+  /// No description provided for @msgRoleLandowner.
+  ///
+  /// In en, this message translates to:
+  /// **'Landowner'**
+  String get msgRoleLandowner;
+
+  /// No description provided for @msgRoleManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager'**
+  String get msgRoleManager;
+
+  /// No description provided for @msgRoleWorker.
+  ///
+  /// In en, this message translates to:
+  /// **'Worker'**
+  String get msgRoleWorker;
+
+  /// No description provided for @msgPickPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'New message · pick a person'**
+  String get msgPickPerson;
+
+  /// No description provided for @msgNobodyYet.
+  ///
+  /// In en, this message translates to:
+  /// **'There is nobody to message yet. Conversations open once a manager is assigned to a parcel, or a worker with a Cropsify account is registered on it.'**
+  String get msgNobodyYet;
+
+  /// No description provided for @chatAllowMic.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow the microphone to send voice messages'**
+  String get chatAllowMic;
+
+  /// No description provided for @chatCouldNotRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start recording'**
+  String get chatCouldNotRecord;
+
+  /// No description provided for @chatTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold on a little longer — that was too short to send'**
+  String get chatTooShort;
+
+  /// No description provided for @chatEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet. Say hello — or hold a quick voice note.'**
+  String get chatEmpty;
+
+  /// No description provided for @chatWriteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a message…'**
+  String get chatWriteHint;
+
+  /// No description provided for @chatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get chatSend;
+
+  /// No description provided for @chatRecordVoice.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a voice message'**
+  String get chatRecordVoice;
+
+  /// No description provided for @chatDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get chatDiscard;
+
+  /// No description provided for @chatRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording'**
+  String get chatRecording;
+
+  /// No description provided for @chatBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get chatBack;
+
+  /// No description provided for @chatVoiceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'This voice message could not be played'**
+  String get chatVoiceFailed;
+
+  /// No description provided for @chatSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending…'**
+  String get chatSending;
+
+  /// No description provided for @notifTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get notifTitle;
+
+  /// No description provided for @notifNothingLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing left to read'**
+  String get notifNothingLeft;
+
+  /// No description provided for @notifReadAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Read all'**
+  String get notifReadAll;
+
+  /// No description provided for @notifEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing yet. Tasks, expenses, weather and crop alerts will appear here — and on your phone as they happen.'**
+  String get notifEmpty;
+
+  /// No description provided for @notifNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get notifNew;
+
+  /// No description provided for @notifEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get notifEarlier;
+
+  /// No description provided for @notifMarkedRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Marked 1 notification as read} other{Marked {count} notifications as read}}'**
+  String notifMarkedRead(int count);
+
+  /// No description provided for @attendanceDayPresent.
+  ///
+  /// In en, this message translates to:
+  /// **'Present'**
+  String get attendanceDayPresent;
+
+  /// No description provided for @attendanceDayLate.
+  ///
+  /// In en, this message translates to:
+  /// **'Late'**
+  String get attendanceDayLate;
+
+  /// No description provided for @attendanceDayLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get attendanceDayLeave;
+
+  /// No description provided for @attendanceThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get attendanceThisMonth;
+
+  /// No description provided for @walletReceived.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get walletReceived;
+
+  /// No description provided for @walletDeducted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deducted'**
+  String get walletDeducted;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

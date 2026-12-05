@@ -30,24 +30,24 @@ void main() {
     await _pump(tester, const OnboardingScreen());
     expect(find.text('01'), findsOneWidget);
     expect(find.text('Your estate, observed from anywhere'), findsOneWidget);
-    expect(find.text('CONTINUE'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
   });
 
   testWidgets('Onboarding advances to the last slide', (tester) async {
     await _pump(tester, const OnboardingScreen());
-    await tester.tap(find.text('CONTINUE'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('CONTINUE'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Counsel, not guesswork'), findsOneWidget);
-    expect(find.text('ENTER CROPSIFY'), findsOneWidget);
+    expect(find.text('Enter Cropsify'), findsOneWidget);
   });
 
   testWidgets('Login renders and validates empty fields', (tester) async {
     await _pump(tester, const LoginScreen());
     expect(find.text('Welcome back'), findsOneWidget);
-    expect(find.text('PHONE OR EMAIL'), findsOneWidget);
-    await tester.tap(find.text('SIGN IN'));
+    expect(find.text('Phone or email'), findsOneWidget);
+    await tester.tap(find.text('Sign in'));
     await tester.pump();
     expect(find.text('Enter both your phone or email and your password.'), findsOneWidget);
   });
@@ -55,7 +55,7 @@ void main() {
   testWidgets('Register validates step one then reaches step two', (tester) async {
     await _pump(tester, const RegisterScreen());
     expect(find.text('Your details'), findsOneWidget);
-    await tester.tap(find.text('CONTINUE'));
+    await tester.tap(find.text('Continue'));
     await tester.pump();
     expect(find.text('Full name is required.'), findsOneWidget);
 
@@ -63,7 +63,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'ahmed@email.com');
     await tester.enterText(find.byType(TextField).at(2), '0300-1234567');
     await tester.enterText(find.byType(TextField).at(3), '3520112345671');
-    await tester.tap(find.text('CONTINUE'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Role and security'), findsOneWidget);
     expect(find.text('Landowner'), findsOneWidget);
@@ -79,7 +79,7 @@ void main() {
       await tester.enterText(find.byType(TextField).at(i), '9');
       await tester.pump();
     }
-    await tester.tap(find.text('VERIFY AND CONTINUE'));
+    await tester.tap(find.text('Verify and continue'));
     await tester.pump();
     expect(find.text('Please enter all six digits.'), findsOneWidget);
   });
@@ -89,14 +89,14 @@ void main() {
   testWidgets('Forgot password validates the email field', (tester) async {
     await _pump(tester, const ForgotScreen());
     expect(find.text('Reset password'), findsOneWidget);
-    expect(find.text('SEND RESET LINK'), findsOneWidget);
+    expect(find.text('Send reset link'), findsOneWidget);
 
-    await tester.tap(find.text('SEND RESET LINK'));
+    await tester.tap(find.text('Send reset link'));
     await tester.pump();
     expect(find.text('Email is required.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'not-an-email');
-    await tester.tap(find.text('SEND RESET LINK'));
+    await tester.tap(find.text('Send reset link'));
     await tester.pump();
     expect(find.text('Enter a valid email address.'), findsOneWidget);
   });

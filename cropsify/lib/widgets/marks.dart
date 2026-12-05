@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../theme.dart';
 
 /// The Cropsify seedling mark, traced 1:1 from the auth mock's inline SVG
 /// (viewBox 0 0 120 120). Splash draws the full lockup (two rings, stem,
@@ -11,28 +10,51 @@ class CropsifyMark extends StatelessWidget {
   final bool showBud;
   final double ringWidth;
 
+  /// The rings and the left leaf. Green throughout the app now.
+  final Color ring;
+  final Color accent;
+
   const CropsifyMark({
     super.key,
     required this.size,
-    this.stem = AppColors.cream,
+    this.stem = Colors.white,
     this.showInnerRing = true,
     this.showBud = true,
     this.ringWidth = 1,
+    this.ring = _mint,
+    this.accent = _mint,
   });
 
-  /// 96px splash lockup.
+  /// 96px splash lockup, on the dark green splash: white stem, mint rings.
   const CropsifyMark.splash({super.key, this.size = 96})
-      : stem = AppColors.cream,
+      : stem = Colors.white,
         showInnerRing = true,
         showBud = true,
-        ringWidth = 1;
+        ringWidth = 1.4,
+        ring = _mint,
+        accent = _mint;
 
-  /// 46px login lockup — one ring, no bud, ink stem.
+  /// The full lockup for a green background (the auth screens' header).
+  const CropsifyMark.onDark({super.key, this.size = 40})
+      : stem = Colors.white,
+        showInnerRing = true,
+        showBud = true,
+        ringWidth = 2,
+        ring = _mint,
+        accent = _mint;
+
+  /// 46px lockup on a light background — one ring, no bud, dark green.
   const CropsifyMark.compact({super.key, this.size = 46})
-      : stem = AppColors.ink,
+      : stem = _forest,
         showInnerRing = false,
         showBud = false,
-        ringWidth = 1.4;
+        ringWidth = 1.4,
+        ring = _leaf,
+        accent = _leaf;
+
+  static const _mint = Color(0xFF9FE0B5);
+  static const _forest = Color(0xFF1E6B3F);
+  static const _leaf = Color(0xFF2E8B57);
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +67,8 @@ class CropsifyMark extends StatelessWidget {
           showInnerRing: showInnerRing,
           showBud: showBud,
           ringWidth: ringWidth,
+          ring: ring,
+          accent: accent,
         ),
       ),
     );
@@ -56,11 +80,15 @@ class _MarkPainter extends CustomPainter {
   final bool showInnerRing;
   final bool showBud;
   final double ringWidth;
+  final Color ring;
+  final Color accent;
   _MarkPainter({
     required this.stem,
     required this.showInnerRing,
     required this.showBud,
     required this.ringWidth,
+    required this.ring,
+    required this.accent,
   });
 
   @override
@@ -79,10 +107,10 @@ class _MarkPainter extends CustomPainter {
     canvas.drawCircle(
       const Offset(60, 60),
       52,
-      stroke(AppColors.brass, ringWidth, opacity: showInnerRing ? .55 : 1),
+      stroke(ring, ringWidth, opacity: showInnerRing ? .55 : 1),
     );
     if (showInnerRing) {
-      canvas.drawCircle(const Offset(60, 60), 44, stroke(AppColors.brass, 1.6));
+      canvas.drawCircle(const Offset(60, 60), 44, stroke(ring, 1.6));
     }
 
     // Stem: the compact mark's stem stops 2px lower than the splash one.
@@ -104,7 +132,7 @@ class _MarkPainter extends CustomPainter {
       ..relativeCubicTo(0, -9, -5, -15, -15, -16)
       ..relativeCubicTo(1, 10, 6, 15, 15, 16)
       ..close();
-    canvas.drawPath(left, stroke(AppColors.brass, 1.8));
+    canvas.drawPath(left, stroke(accent, 1.8));
 
     if (showBud) {
       final bud = Path()
@@ -120,7 +148,12 @@ class _MarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MarkPainter old) =>
-      old.stem != stem || old.showInnerRing != showInnerRing || old.showBud != showBud || old.ringWidth != ringWidth;
+      old.stem != stem ||
+      old.showInnerRing != showInnerRing ||
+      old.showBud != showBud ||
+      old.ringWidth != ringWidth ||
+      old.ring != ring ||
+      old.accent != accent;
 }
 
 /// The onboarding illustration — seedling over furrow lines inside two rings
@@ -150,37 +183,37 @@ class _OnboardingPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..color = c.withOpacity(opacity);
 
-    canvas.drawCircle(const Offset(100, 80), 66, stroke(const Color(0xFFDBD3C2), 1));
-    canvas.drawCircle(const Offset(100, 80), 46, stroke(AppColors.brass, 1, opacity: .8));
+    canvas.drawCircle(const Offset(100, 80), 66, stroke(const Color(0xFFCFE3D5), 1.4));
+    canvas.drawCircle(const Offset(100, 80), 46, stroke(const Color(0xFF2E8B57), 1.4, opacity: .8));
 
     // Furrows.
-    canvas.drawLine(const Offset(34, 116), const Offset(166, 116), stroke(const Color(0xFFC9C0AC), 1));
-    canvas.drawLine(const Offset(46, 128), const Offset(154, 128), stroke(const Color(0xFFDBD3C2), 1));
-    canvas.drawLine(const Offset(58, 140), const Offset(142, 140), stroke(const Color(0xFFDBD3C2), 1));
+    canvas.drawLine(const Offset(34, 116), const Offset(166, 116), stroke(const Color(0xFFA9CDB3), 1.2));
+    canvas.drawLine(const Offset(46, 128), const Offset(154, 128), stroke(const Color(0xFFCFE3D5), 1.2));
+    canvas.drawLine(const Offset(58, 140), const Offset(142, 140), stroke(const Color(0xFFCFE3D5), 1.2));
 
     // Stem.
-    canvas.drawLine(const Offset(100, 116), const Offset(100, 58), stroke(AppColors.ink, 1.6));
+    canvas.drawLine(const Offset(100, 116), const Offset(100, 58), stroke(const Color(0xFF1E6B3F), 1.6));
 
     final right = Path()
       ..moveTo(100, 84)
       ..relativeCubicTo(0, -11, 7, -19, 19, -20)
       ..relativeCubicTo(-1, 12, -8, 19, -19, 20)
       ..close();
-    canvas.drawPath(right, stroke(AppColors.ink, 1.5));
+    canvas.drawPath(right, stroke(const Color(0xFF1E6B3F), 1.5));
 
     final left = Path()
       ..moveTo(100, 98)
       ..relativeCubicTo(0, -10, -6, -17, -17, -18)
       ..relativeCubicTo(1, 11, 7, 17, 17, 18)
       ..close();
-    canvas.drawPath(left, stroke(AppColors.brass, 1.5));
+    canvas.drawPath(left, stroke(const Color(0xFF2E8B57), 1.5));
 
     final bud = Path()
       ..moveTo(100, 58)
       ..relativeCubicTo(5, -3, 5, -10, 0, -13)
       ..relativeCubicTo(-5, 3, -5, 10, 0, 13)
       ..close();
-    canvas.drawPath(bud, stroke(AppColors.ink, 1.5));
+    canvas.drawPath(bud, stroke(const Color(0xFF1E6B3F), 1.5));
 
     canvas.restore();
   }

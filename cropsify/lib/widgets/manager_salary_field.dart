@@ -5,8 +5,8 @@ import '../data/api/app_exception.dart';
 import '../data/models/manager_pay_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import 'common.dart';
 import 'form_fields.dart';
+import 'manager_ui.dart';
 
 /// The manager's monthly salary when handing over a parcel (assign or invite).
 ///
@@ -76,8 +76,7 @@ class ManagerSalaryFieldState extends State<ManagerSalaryField> {
             : '${s?.reason ?? 'No scale salary for this parcel.'} '
                 'Leave it blank to set it later from the parcel\'s manager screen.';
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const FieldLabel('Monthly salary'),
-      const SizedBox(height: 6),
+      const MFieldLabel('Monthly salary'),
       FieldHelp(help),
       const SizedBox(height: 8),
       PkrField(controller: widget.controller, hint: '45,000'),

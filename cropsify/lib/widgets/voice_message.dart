@@ -1,13 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
 import '../data/api/app_exception.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
+import 'common.dart' show styleFor;
 
 /// A voice message inside a chat bubble: play/pause, a progress bar that can be
 /// dragged, and the time. The audio is downloaded on first play and cached by
@@ -84,7 +86,7 @@ class _VoiceMessageState extends State<VoiceMessage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('This voice message could not be played')));
+            .showSnackBar(SnackBar(content: Text(AppLocalizations.of(context).chatVoiceFailed)));
       }
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -150,9 +152,11 @@ class _VoiceMessageState extends State<VoiceMessage> {
             b.outboxId != null
                 ? b.dur // queued offline: its length; the bubble says it is waiting
                 : b.sending
-                    ? 'Sending…'
+                    ? AppLocalizations.of(context).chatSending
                     : formatVoiceDuration(shown.inMilliseconds),
-            style: AppText.sans(size: 11, color: widget.text.withOpacity(.85), weight: FontWeight.w500),
+            // The app's font, and Nastaliq for "Sending…" in Urdu.
+            style: styleFor(AppLocalizations.of(context).chatSending,
+                MText.pill(color: widget.text.withOpacity(.85), weight: FontWeight.w500), minUrdu: 12, height: 1.5),
           ),
         ],
       ),

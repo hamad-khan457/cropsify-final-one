@@ -95,7 +95,7 @@ class _FakeFarm extends FarmRepository {
 }
 
 Future<void> _openDetails(WidgetTester tester, _FakeFarm farm,
-    {String tab = 'DETAILS', _FakeTasks? tasks, List<ManagerModel> managers = const []}) async {
+    {String tab = 'Details', _FakeTasks? tasks, List<ManagerModel> managers = const []}) async {
   // Wider than a phone: the test font draws every glyph a full em wide, which
   // overflows headings and button labels that fit on a device.
   tester.view.physicalSize = const Size(640, 2200);
@@ -122,7 +122,7 @@ Future<void> _openDetails(WidgetTester tester, _FakeFarm farm,
 void main() {
   testWidgets('the tabs are overview, manager, health and details', (tester) async {
     await _openDetails(tester, _FakeFarm(started: false));
-    final labels = ['OVERVIEW', 'MANAGER', 'HEALTH', 'DETAILS'];
+    final labels = ['Overview', 'Manager', 'Health', 'Details'];
     final xs = [for (final l in labels) tester.getTopLeft(find.text(l)).dx];
     expect(xs, orderedEquals([...xs]..sort()));
     expect(find.text('HISTORY'), findsNothing);
@@ -133,15 +133,15 @@ void main() {
     expect(find.text('Sandy'), findsOneWidget);
     expect(find.text('7.4'), findsOneWidget);
     expect(find.text('Tube-well'), findsOneWidget);
-    expect(find.text('DRAW BOUNDARY'), findsOneWidget);
-    expect(find.text('EDIT DETAILS'), findsOneWidget);
+    expect(find.text('Draw boundary'), findsOneWidget);
+    expect(find.text('Edit details'), findsOneWidget);
   });
 
   testWidgets('before sowing, the crop plan can be changed', (tester) async {
     final farm = _FakeFarm(started: false);
     await _openDetails(tester, farm);
 
-    await tester.tap(find.text('CHANGE CROP PLAN'));
+    await tester.tap(find.text('Change crop plan'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Change crop'));
     await tester.pump();
@@ -152,14 +152,14 @@ void main() {
 
   testWidgets('once sowing has started, it cannot', (tester) async {
     await _openDetails(tester, _FakeFarm(started: true));
-    expect(find.text('CHANGE CROP PLAN'), findsNothing);
+    expect(find.text('Change crop plan'), findsNothing);
     expect(find.textContaining('can no longer be changed'), findsOneWidget);
   });
 
   testWidgets("the manager tab is the manager's photo and name, then the field's report",
       (tester) async {
     final tasks = _FakeTasks();
-    await _openDetails(tester, _FakeFarm(started: false), tab: 'MANAGER', tasks: tasks,
+    await _openDetails(tester, _FakeFarm(started: false), tab: 'Manager', tasks: tasks,
         managers: const [ManagerModel(id: 'm1', fullName: 'Ghina Ijaz', assignmentId: 'a1')]);
 
     expect(tasks.asked, ['p1']);
@@ -175,11 +175,11 @@ void main() {
 
   testWidgets('the health tab shows the satellite view in place, not a link to it',
       (tester) async {
-    await _openDetails(tester, _FakeFarm(started: false), tab: 'HEALTH');
+    await _openDetails(tester, _FakeFarm(started: false), tab: 'Health');
 
     expect(find.text('OPEN HEALTH MAP'), findsNothing);
     // The fake has no pass, so the embedded map says why instead of drawing one.
-    expect(find.text('COULD NOT LOAD SATELLITE DATA'), findsOneWidget);
+    expect(find.textContaining('Could not load the satellite data'), findsOneWidget);
     expect(find.text('Pull down to try again.'), findsNothing);
     expect(find.text('Crop-health map'), findsNothing);
   });

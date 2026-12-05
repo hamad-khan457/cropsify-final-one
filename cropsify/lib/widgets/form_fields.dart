@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../manager_theme.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import 'manager_ui.dart';
 
 /// Pick one of the landowner's parcels. Built on [ParcelChoice], never on
 /// `SampleData` — a sample parcel id is not a UUID the server would accept.
@@ -24,34 +25,18 @@ class ParcelChips extends StatelessWidget {
       runSpacing: 8,
       children: [
         for (final c in choices)
-          InkWell(
+          MChoiceChip(
+            label: c.name,
+            icon: Icons.layers_outlined,
+            selected: c.id == selectedId,
             onTap: () => onSelected(c.id),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: c.id == selectedId
-                    ? AppColors.brassWash
-                    : Colors.transparent,
-                border: Border.all(
-                    color:
-                        c.id == selectedId ? AppColors.brass : AppColors.line),
-                borderRadius: context.corners.br,
-              ),
-              child: Text(c.name,
-                  style: AppText.sans(
-                      size: 12,
-                      color: c.id == selectedId
-                          ? AppColors.brassDeep
-                          : AppColors.muted,
-                      weight: FontWeight.w600)),
-            ),
           ),
       ],
     );
   }
 }
 
-/// A rupee amount, boxed, with the `PKR` prefix.
+/// A rupee amount in a rounded box, with the `PKR` prefix.
 class PkrField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
@@ -72,55 +57,36 @@ class PkrField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    OutlineInputBorder border(Color c, [double w = 1]) =>
+        OutlineInputBorder(borderRadius: MShape.r(MShape.field), borderSide: BorderSide(color: c, width: w));
     return TextField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      style: AppText.sans(size: 14, weight: FontWeight.w400),
-      cursorColor: AppColors.brass,
+      style: MText.body(weight: FontWeight.w600),
+      cursorColor: MColors.forest,
       decoration: InputDecoration(
         prefixText: 'PKR ',
-        prefixStyle: AppText.sans(
-            size: 14, color: AppColors.muted, weight: FontWeight.w400),
+        prefixStyle: MText.body(color: MColors.forest, weight: FontWeight.w600),
         hintText: hint,
-        hintStyle: AppText.sans(
-            size: 14, color: AppColors.faint, weight: FontWeight.w400),
+        hintStyle: MText.body(color: MColors.muted),
         filled: true,
-        fillColor: AppColors.card,
-        contentPadding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        border: const OutlineInputBorder(
-            borderSide: BorderSide(color: AppColors.hair)),
-        enabledBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: AppColors.hair)),
-        focusedBorder: const OutlineInputBorder(
-            borderSide: BorderSide(color: AppColors.brass)),
+        fillColor: MColors.field,
+        contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+        border: border(MColors.fieldBorder),
+        enabledBorder: border(MColors.fieldBorder),
+        focusedBorder: border(MColors.forest, 1.6),
       ),
     );
   }
 }
 
-/// The boxed clay message a form shows when the server (or a check) refused it.
+/// The clay message a form shows when the server (or a check) refused it.
 class ErrorNotice extends StatelessWidget {
   final String text;
   const ErrorNotice(this.text, {super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.clayWash,
-        border: Border.all(color: AppColors.clay.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
-      child: Text(text,
-          style: AppText.sans(
-              size: 12,
-              color: AppColors.clay,
-              weight: FontWeight.w500,
-              height: 1.55)),
-    );
-  }
+  Widget build(BuildContext context) => MBanner(text, kind: MBannerKind.error);
 }
 
 /// Muted helper text under a field label.
@@ -129,10 +95,5 @@ class FieldHelp extends StatelessWidget {
   const FieldHelp(this.text, {super.key});
 
   @override
-  Widget build(BuildContext context) => Text(text,
-      style: AppText.sans(
-          size: 11.5,
-          color: AppColors.muted,
-          weight: FontWeight.w400,
-          height: 1.5));
+  Widget build(BuildContext context) => Text(text, style: MText.secondary());
 }

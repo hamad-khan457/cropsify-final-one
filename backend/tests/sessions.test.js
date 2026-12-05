@@ -57,6 +57,50 @@ beforeEach(async () => {
   await pool.query('DELETE FROM device_tokens WHERE user_id = ANY($1)', [[user.id, other.id]]);
 });
 
+describe('a failed sign-in says why', () => {
+  it('an email with no account is ACCOUNT_NOT_FOUND, so the app can offer "Create account"', async () => {
+    const res = await request(app).post('/api/v1/auth/login')
+      .send({ identifier: `nobody-${Date.now()}@example.test`, password: PASSWORD });
+    expect(res.status).toBe(404);
+    expect(res.body.success).toBe(false);
+    expect(res.body.code).toBe('ACCOUNT_NOT_FOUND');
+  });
+
+  it('a phone with no account is ACCOUNT_NOT_FOUND too', async () => {
+    const res = await request(app).post('/api/v1/auth/login')
+      .send({ identifier: '03009999999', password: PASSWORD });
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('ACCOUNT_NOT_FOUND');
+  });
+
+  it('a wrong password for a real account stays INVALID_CREDENTIALS, with attempts left', async () => {
+    const res = await request(app).post('/api/v1/auth/login')
+      .send({ identifier: other.email, password: 'Wr0ng!Passw0rd' });
+    expect(res.status).toBe(401);
+    expect(res.body.code).toBe('INVALID_CREDENTIALS');
+    expect(res.body.attemptsRemaining).toBeGreaterThan(0);
+    await pool.query('UPDATE users SET failed_attempts = 0 WHERE id = $1', [other.id]);
+  });
+});
+
+describe('forgot password checks the email first', () => {
+  for (const path of ['/api/v1/auth/forgot-password', '/api/v1/auth/forgot-password-otp']) {
+    it(`${path}: an email with no account is ACCOUNT_NOT_FOUND, and nothing is sent`, async () => {
+      const res = await request(app).post(path).send({ email: `nobody-${Date.now()}@example.test` });
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe('ACCOUNT_NOT_FOUND');
+    });
+  }
+
+  it('a registered email gets its link, and is told where it went', async () => {
+    const res = await request(app).post('/api/v1/auth/forgot-password').send({ email: other.email });
+    expect(res.status).toBe(200);
+    expect(res.body.message).toContain(other.email);
+    const { rows } = await pool.query('SELECT COUNT(*)::int AS n FROM password_resets WHERE user_id = $1', [other.id]);
+    expect(rows[0].n).toBeGreaterThan(0);
+  });
+});
+
 describe('the list of signed-in devices', () => {
   it('shows each phone with its name and login time, this one first and marked', async () => {
     const pixel = await signIn(user, 'Google Pixel 7 · Android 14');

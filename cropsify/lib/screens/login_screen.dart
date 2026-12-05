@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
-import '../widgets/marks.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
+import '../widgets/auth_ui.dart';
 import 'register_screen.dart';
 import 'forgot_screen.dart';
 import 'otp_screen.dart';
@@ -28,6 +28,18 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _locked = false;
   int? _lockMinutes;
 
+  /// Set when the backend answers ACCOUNT_NOT_FOUND: nobody has signed up with
+  /// this email or phone, so the fix is "Create account", not another password.
+  String? _noAccount;
+
+  void _clearErrors() => setState(() {
+        _err = null;
+        _noAccount = null;
+      });
+
+  void _openRegister() =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen()));
+
   Future<void> _doLogin() async {
     if (_phone.text.trim().isEmpty || _pass.text.trim().isEmpty) {
       setState(() => _err = 'Enter both your phone or email and your password.');
@@ -35,6 +47,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() {
       _err = null;
+      _noAccount = null;
       _loading = true;
     });
 
@@ -66,7 +79,8 @@ class _LoginScreenState extends State<LoginScreen> {
       setState(() {
         _locked = e.isLocked;
         _lockMinutes = e.lockedMinutes;
-        _err = e.isLocked ? null : e.message;
+        _noAccount = e.isAccountNotFound ? e.message : null;
+        _err = (e.isLocked || e.isAccountNotFound) ? null : e.message;
       });
     } catch (e) {
       // Anything not already normalised by the API layer -- surfacing it beats
@@ -87,121 +101,132 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(34, 24, 34, 0),
+      backgroundColor: MColors.page,
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          const AuthHero(
+            icon: Icons.lock_open_rounded,
+            title: 'Welcome back',
+            subtitle: 'Sign in to oversee your estate remotely.',
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 30, 20, 24 + MediaQuery.paddingOf(context).bottom),
+            child: AutofillGroup(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const CropsifyMark.compact(),
-                  const SizedBox(height: 30),
-                  Text('Welcome back', style: AppText.serif(size: 38, height: 1.1)),
-                  const SizedBox(height: 10),
-                  Text('Sign in to oversee your estate remotely.',
-                      style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(34),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_locked) ...[
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(
-                        color: AppColors.clayWash,
-                        border: Border.all(color: const Color(0xFFE4CFC8)),
-                        borderRadius: context.corners.br,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('ACCOUNT LOCKED', style: AppText.kicker(color: AppColors.clay, size: 9.5, letterSpacing: .2)),
-                          const SizedBox(height: 6),
-                          Text(
-                              'Too many failed attempts. Try again in ${_lockMinutes ?? 15} minutes or reset your password.',
-                              style: AppText.sans(size: 12.5, color: const Color(0xFF7A4A40), weight: FontWeight.w400, height: 1.5)),
-                        ],
-                      ),
+                    MBanner(
+                      'Account locked. Too many failed attempts — try again in ${_lockMinutes ?? 15} minutes '
+                      'or reset your password.',
+                      kind: MBannerKind.error,
+                      icon: Icons.lock_clock_outlined,
                     ),
+                    const SizedBox(height: 16),
                   ],
-                  UnderlineField(label: 'Phone or email', hint: '03xx-xxxxxxx', controller: _phone, onChanged: (_) => setState(() => _err = null)),
-                  const SizedBox(height: 26),
-                  UnderlineField(label: 'Password', hint: '••••••••', controller: _pass, obscure: true, onChanged: (_) => setState(() => _err = null)),
+                  if (_noAccount != null) ...[
+                    MBanner(
+                      _noAccount!,
+                      kind: MBannerKind.warning,
+                      icon: Icons.person_search_outlined,
+                      actionLabel: 'Create account',
+                      onAction: _openRegister,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  AuthField(
+                    controller: _phone,
+                    label: 'Phone or email',
+                    hint: '03xx-xxxxxxx or you@email.com',
+                    icon: Icons.alternate_email_rounded,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autofillHints: const [AutofillHints.email, AutofillHints.telephoneNumber],
+                    onChanged: (_) => _clearErrors(),
+                  ),
+                  const SizedBox(height: 14),
+                  AuthField(
+                    controller: _pass,
+                    label: 'Password',
+                    icon: Icons.lock_outline_rounded,
+                    password: true,
+                    textInputAction: TextInputAction.done,
+                    autofillHints: const [AutofillHints.password],
+                    onChanged: (_) => _clearErrors(),
+                    onSubmitted: (_) => _loading ? null : _doLogin(),
+                  ),
                   if (_err != null) ...[
                     const SizedBox(height: 12),
-                    Text(_err!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
+                    MBanner(_err!, kind: MBannerKind.error),
                   ],
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 8),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Flexible(
+                      Expanded(
                         child: InkWell(
+                          borderRadius: MShape.r(10),
                           onTap: () => setState(() => _remember = !_remember),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 16,
-                                height: 16,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(context.corners.small / 2),
-                                  border: Border.all(color: _remember ? AppColors.forest : AppColors.hair),
-                                  color: _remember ? AppColors.forest : Colors.transparent,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(
+                              children: [
+                                AnimatedContainer(
+                                  duration: const Duration(milliseconds: 150),
+                                  width: 22,
+                                  height: 22,
+                                  decoration: BoxDecoration(
+                                    borderRadius: MShape.r(6),
+                                    border: Border.all(color: _remember ? MColors.forest : MColors.line, width: 1.6),
+                                    color: _remember ? MColors.forest : MColors.card,
+                                  ),
+                                  child: _remember ? const Icon(Icons.check_rounded, size: 16, color: Colors.white) : null,
                                 ),
-                                child: _remember ? const Icon(Icons.check, size: 10, color: AppColors.cream) : null,
-                              ),
-                              const SizedBox(width: 10),
-                              Flexible(
-                                child: Text('Keep me signed in',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400)),
-                              ),
-                            ],
+                                const SizedBox(width: 10),
+                                Flexible(
+                                  child: Text('Keep me signed in',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: MText.secondary(color: MColors.body, weight: FontWeight.w500)),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForgotScreen())),
-                        style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
-                        child: Text('Forgot password', style: AppText.sans(size: 12.5, color: AppColors.brass, weight: FontWeight.w600)),
+                      Flexible(
+                        child: TextButton(
+                          onPressed: () =>
+                              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ForgotScreen())),
+                          child: Text('Forgot password?',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MText.secondary(color: MColors.forest, weight: FontWeight.w700)),
+                        ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 30),
-                  PrimaryButton(label: _loading ? 'Signing in' : 'Sign in', onTap: _loading ? null : _doLogin, loading: _loading),
-                  const SizedBox(height: 30),
-                  Row(
-                    children: [
-                      const Expanded(child: ThinDivider(color: AppColors.line2)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: Text('New here', style: AppText.kicker(size: 9.5, letterSpacing: .2)),
-                      ),
-                      const Expanded(child: ThinDivider(color: AppColors.line2)),
                     ],
                   ),
                   const SizedBox(height: 18),
-                  OutlineActionButton(
+                  MPrimaryButton(
+                    label: _loading ? 'Signing in' : 'Sign in',
+                    icon: Icons.login_rounded,
+                    loading: _loading,
+                    onTap: _loading ? null : _doLogin,
+                  ),
+                  const SizedBox(height: 26),
+                  const AuthDivider('New to Cropsify?'),
+                  const SizedBox(height: 16),
+                  MSecondaryButton(
                     label: 'Create account',
-                    height: 54,
-                    borderColor: AppColors.hair,
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen())),
+                    icon: Icons.person_add_alt_1_rounded,
+                    color: MColors.forest,
+                    onTap: _openRegister,
                   ),
                 ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../l10n/l10n.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
+import '../theme.dart' show AppText;
 import '../validators.dart';
-import '../widgets/common.dart';
+import '../widgets/common.dart' show showToast, styleFor;
+import '../widgets/manager_ui.dart';
 
 /// Move a signed-in account to a new email, in two steps: the new address and
 /// the password, then the code mailed to that address. The account keeps its
@@ -114,124 +116,132 @@ class _UpdateEmailScreenState extends State<UpdateEmailScreen> {
     void clear(String _) => setState(() => _errors = const {});
     final ur = context.watch<AppState>().workerUrdu;
     final body = ur
-        ? AppText.urdu(size: 14, color: AppColors.body, height: 2)
-        : AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6);
+        ? AppText.urdu(size: 14, color: MColors.body, height: 2)
+        : MText.body(color: MColors.body).copyWith(fontSize: 14);
     // An email address stays left-to-right inside an Urdu sentence (LRI … PDI).
     TextSpan address(String a) => TextSpan(
-        text: ur ? '\u2066$a\u2069' : a,
-        style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600));
+        text: ur ? '$_lri$a$_pdi' : a, style: const TextStyle(color: MColors.forest, fontWeight: FontWeight.w600));
+    TextStyle link(String text, Color color) =>
+        styleFor(text, MText.secondary(color: color, weight: FontWeight.w600), minUrdu: 13, height: 1.5);
 
-    return Scaffold(
-    backgroundColor: AppColors.paper,
-    body: SafeArea(
-      child: Column(
-        children: [
-          SubScreenHeader(
-            title: l.emailChangeEmail,
-            onBack: () => sentTo == null ? Navigator.of(context).maybePop() : setState(() => _sentTo = null),
-          ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
-              children: sentTo == null
-                  ? [
-                      Text.rich(
-                        TextSpan(
-                          style: body,
-                          children: ur
-                              ? [
-                                  const TextSpan(text: 'آپ '),
-                                  address(current),
-                                  const TextSpan(
-                                      text: ' سے سائن ان کرتے ہیں۔ نئی ای میل پر کوڈ بھیجا جائے گا تاکہ پتا چلے کہ وہ آپ کی ہے۔'),
-                                ]
-                              : [
-                                  const TextSpan(text: 'You sign in with '),
-                                  address(current),
-                                  const TextSpan(text: '. We will send a code to the new address to check it is yours.'),
-                                ],
-                        ),
+    return MPage(
+      title: l.emailChangeEmail,
+      onBack: () => sentTo == null ? Navigator.of(context).maybePop() : setState(() => _sentTo = null),
+      bottom: MPrimaryButton(
+        label: _busy
+            ? (sentTo == null ? l.emailSending : l.emailChecking)
+            : (sentTo == null ? l.emailSendCode : l.emailConfirmNewEmail),
+        icon: sentTo == null ? Icons.send_rounded : Icons.check_rounded,
+        loading: _busy,
+        onTap: _busy ? null : (sentTo == null ? _sendCode : _confirm),
+      ),
+      children: sentTo == null
+          ? [
+              MCard(
+                color: MColors.leafWash,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const MIconBadge(Icons.alternate_email_rounded, tone: MTone(MColors.card, MColors.forest)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        style: body,
+                        children: ur
+                            ? [
+                                const TextSpan(text: 'آپ '),
+                                address(current),
+                                const TextSpan(
+                                    text: ' سے سائن ان کرتے ہیں۔ نئی ای میل پر کوڈ بھیجا جائے گا تاکہ پتا چلے کہ وہ آپ کی ہے۔'),
+                              ]
+                            : [
+                                const TextSpan(text: 'You sign in with '),
+                                address(current),
+                                const TextSpan(text: '. We will send a code to the new address to check it is yours.'),
+                              ],
                       ),
-                      const SizedBox(height: 28),
-                      UnderlineField(
-                        label: l.emailNewEmail,
-                        hint: 'you@email.com',
-                        controller: _email,
-                        error: _errors['newEmail'],
-                        keyboardType: TextInputType.emailAddress,
-                        onChanged: clear,
+                    ),
+                  ),
+                ]),
+              ),
+              MCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  MTextField(
+                    label: l.emailNewEmail,
+                    hint: 'you@email.com',
+                    controller: _email,
+                    error: _errors['newEmail'],
+                    keyboardType: TextInputType.emailAddress,
+                    onChanged: clear,
+                  ),
+                  const SizedBox(height: 14),
+                  MTextField(
+                    label: l.profilePassword,
+                    hint: l.emailYourCurrentPassword,
+                    controller: _password,
+                    obscure: true,
+                    error: _errors['password'],
+                    onChanged: clear,
+                  ),
+                ]),
+              ),
+            ]
+          : [
+              MCard(
+                color: MColors.leafWash,
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const MIconBadge(Icons.mark_email_unread_outlined, tone: MTone(MColors.card, MColors.forest)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        style: body,
+                        children: ur
+                            ? [
+                                address(sentTo),
+                                const TextSpan(text: ' پر بھیجا گیا 6 ہندسوں کا کوڈ لکھیں۔ یہ چند منٹ میں ختم ہو جاتا ہے۔'),
+                              ]
+                            : [
+                                const TextSpan(text: 'Enter the 6-digit code we sent to '),
+                                address(sentTo),
+                                const TextSpan(text: '. It expires in a few minutes.'),
+                              ],
                       ),
-                      const SizedBox(height: 24),
-                      UnderlineField(
-                        label: l.profilePassword,
-                        hint: l.emailYourCurrentPassword,
-                        controller: _password,
-                        obscure: true,
-                        error: _errors['password'],
-                        onChanged: clear,
+                    ),
+                  ),
+                ]),
+              ),
+              MCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  MTextField(
+                    label: l.emailCode,
+                    hint: '000000',
+                    controller: _code,
+                    error: _errors['otp'] ?? _errors['newEmail'],
+                    keyboardType: TextInputType.number,
+                    onChanged: clear,
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: _busy ? null : _sendCode,
+                        child: Text(l.emailSendNewCode, style: link(l.emailSendNewCode, MColors.forest)),
                       ),
-                    ]
-                  : [
-                      Text.rich(
-                        TextSpan(
-                          style: body,
-                          children: ur
-                              ? [
-                                  address(sentTo),
-                                  const TextSpan(text: ' پر بھیجا گیا 6 ہندسوں کا کوڈ لکھیں۔ یہ چند منٹ میں ختم ہو جاتا ہے۔'),
-                                ]
-                              : [
-                                  const TextSpan(text: 'Enter the 6-digit code we sent to '),
-                                  address(sentTo),
-                                  const TextSpan(text: '. It expires in a few minutes.'),
-                                ],
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      UnderlineField(
-                        label: l.emailCode,
-                        hint: '000000',
-                        controller: _code,
-                        error: _errors['otp'] ?? _errors['newEmail'],
-                        keyboardType: TextInputType.number,
-                        onChanged: clear,
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          TextButton(
-                            onPressed: _busy ? null : _sendCode,
-                            child: Text(l.emailSendNewCode,
-                                style: ur
-                                    ? AppText.urdu(size: 13, color: AppColors.forest, height: 1.5)
-                                    : AppText.sans(size: 12, color: AppColors.forest, weight: FontWeight.w600)),
-                          ),
-                          const Spacer(),
-                          TextButton(
-                            onPressed: _busy ? null : () => setState(() => _sentTo = null),
-                            child: Text(l.emailUseDifferentEmail,
-                                style: ur
-                                    ? AppText.urdu(size: 13, color: AppColors.muted, height: 1.5)
-                                    : AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w500)),
-                          ),
-                        ],
+                      TextButton(
+                        onPressed: _busy ? null : () => setState(() => _sentTo = null),
+                        child: Text(l.emailUseDifferentEmail, style: link(l.emailUseDifferentEmail, MColors.muted)),
                       ),
                     ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
-            child: PrimaryButton(
-              label: _busy
-                  ? (sentTo == null ? l.emailSending : l.emailChecking)
-                  : (sentTo == null ? l.emailSendCode : l.emailConfirmNewEmail),
-              loading: _busy,
-              onTap: _busy ? null : (sentTo == null ? _sendCode : _confirm),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+                  ),
+                ]),
+              ),
+            ],
+    );
   }
 }
+
+/// Left-to-right isolate (U+2066) and its closing mark (U+2069), built from
+/// their codes so the invisible characters never sit raw in the source.
+final _lri = String.fromCharCode(0x2066);
+final _pdi = String.fromCharCode(0x2069);

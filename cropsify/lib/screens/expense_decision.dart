@@ -4,8 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// Approving and rejecting a claim, shared by the expense screen and the
 /// Ledger's inline Approve / Reject buttons. Each returns true once the server
@@ -69,21 +70,24 @@ Future<bool?> _confirmOverBudget(BuildContext context, AppException e) {
   return showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      backgroundColor: AppColors.paper,
-      title: Text('Over budget', style: AppText.serif(size: 20)),
+      backgroundColor: MColors.card,
+      shape: RoundedRectangleBorder(borderRadius: MShape.r(MShape.card)),
+      icon: const MIconBadge(Icons.warning_amber_rounded, tone: MTone.clay),
+      title: Text('Over budget', style: MText.pageTitle()),
       content: Text(
         'Approving this takes $season to $after% of its budget, past the '
         '$threshold% alert you set.\n\nApprove anyway?',
-        style: AppText.sans(size: 13, height: 1.45, weight: FontWeight.w400),
+        style: MText.body(color: MColors.body).copyWith(fontSize: 14),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: Text('Cancel', style: AppText.kicker(size: 10, color: AppColors.moss, letterSpacing: .16)),
+          child: Text('Cancel', style: MText.secondary(color: MColors.muted, weight: FontWeight.w600)),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: Text('APPROVE ANYWAY', style: AppText.kicker(size: 10, color: AppColors.clay, letterSpacing: .16)),
+          style: FilledButton.styleFrom(backgroundColor: MColors.clay, shape: const StadiumBorder()),
+          child: Text('Approve anyway', style: MText.button(size: 14)),
         ),
       ],
     ),
@@ -95,29 +99,31 @@ Future<String?> _askReason(BuildContext context) {
   return showDialog<String>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      backgroundColor: AppColors.paper,
-      title: Text('Why is this rejected?', style: AppText.serif(size: 20)),
+      backgroundColor: MColors.card,
+      shape: RoundedRectangleBorder(borderRadius: MShape.r(MShape.card)),
+      icon: const MIconBadge(Icons.cancel_outlined, tone: MTone.clay),
+      title: Text('Why is this rejected?', style: MText.pageTitle()),
       content: TextField(
         controller: controller,
         autofocus: true,
         maxLines: 3,
-        style: AppText.sans(size: 13, weight: FontWeight.w400),
-        decoration: const InputDecoration(
-          hintText: 'The manager sees this and can resubmit.',
-        ),
+        style: MText.body(),
+        cursorColor: MColors.forest,
+        decoration: const InputDecoration(hintText: 'The manager sees this and can resubmit.'),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: Text('Cancel', style: AppText.kicker(size: 10, color: AppColors.moss, letterSpacing: .16)),
+          child: Text('Cancel', style: MText.secondary(color: MColors.muted, weight: FontWeight.w600)),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () {
             final text = controller.text.trim();
             if (text.isEmpty) return;
             Navigator.of(dialogContext).pop(text);
           },
-          child: Text('REJECT', style: AppText.kicker(size: 10, color: AppColors.clay, letterSpacing: .16)),
+          style: FilledButton.styleFrom(backgroundColor: MColors.clay, shape: const StadiumBorder()),
+          child: Text('Reject', style: MText.button(size: 14)),
         ),
       ],
     ),

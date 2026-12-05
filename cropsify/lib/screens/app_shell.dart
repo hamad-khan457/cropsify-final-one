@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import '../manager_theme.dart';
 import 'package:provider/provider.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
 import 'landowner_shell.dart';
 import 'login_screen.dart';
 import 'manager_shell.dart';
@@ -72,7 +72,7 @@ class AppShell extends StatelessWidget {
     }
 
     return Material(
-      color: AppColors.amberWash,
+      color: MColors.warnBannerBg,
       child: InkWell(
         onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const SettingsDetailScreen(title: 'Offline & sync'))),
@@ -82,20 +82,22 @@ class AppShell extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
             child: Row(
               children: [
-                Icon(icon, size: 16, color: AppColors.amber),
+                Icon(icon, size: 18, color: MColors.warnBannerInk),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(text,
-                      style: AppText.sans(size: 11.5, color: AppColors.ink, weight: FontWeight.w500)),
+                      style: MText.secondary(color: MColors.warnBannerInk, weight: FontWeight.w500)),
                 ),
                 if (app.syncing)
                   const Padding(
                     padding: EdgeInsets.all(12),
                     child: SizedBox(
-                        width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.6)),
+                        width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
                   )
                 else
-                  TextButton(onPressed: app.syncNow, child: const Text('Sync')),
+                  TextButton(
+                      onPressed: app.syncNow,
+                      child: Text('Sync', style: MText.secondary(color: MColors.forest, weight: FontWeight.w700))),
               ],
             ),
           ),

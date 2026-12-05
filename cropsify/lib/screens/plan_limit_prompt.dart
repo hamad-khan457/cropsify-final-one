@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/api/app_exception.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
+import '../widgets/manager_ui.dart';
 import 'settings_detail_screen.dart';
 
 /// The server refused because the Free plan is full (402 PLAN_LIMIT): say so
@@ -10,13 +11,21 @@ Future<void> showPlanLimit(BuildContext context, AppException e) async {
   final upgrade = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.paper,
-      title: Text('Upgrade to Pro', style: AppText.serif(size: 20)),
-      content: Text(e.message,
-          style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
+      backgroundColor: MColors.card,
+      shape: RoundedRectangleBorder(borderRadius: MShape.r(MShape.card)),
+      icon: const MIconBadge(Icons.workspace_premium_rounded),
+      title: Text('Upgrade to Pro', style: MText.pageTitle()),
+      content: Text(e.message, style: MText.body(color: MColors.body).copyWith(fontSize: 14)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('See plans')),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, false),
+          child: Text('Not now', style: MText.secondary(color: MColors.muted, weight: FontWeight.w600)),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, true),
+          style: FilledButton.styleFrom(backgroundColor: MColors.forest, shape: const StadiumBorder()),
+          child: Text('See plans', style: MText.button(size: 14)),
+        ),
       ],
     ),
   );

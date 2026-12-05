@@ -9,7 +9,8 @@ import '../data/ml/disease_detection_service.dart';
 import '../data/models/scan_result_model.dart';
 import '../l10n/app_localizations.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
+import '../theme.dart' show AppText;
 
 /// A plant photo attached to a chat question (SRS M9 FE-1).
 ///
@@ -41,7 +42,7 @@ class ChatPhoto {
 Future<ChatPhoto?> pickChatPhoto(BuildContext context) => showModalBottomSheet<ChatPhoto>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
       builder: (_) => const _ChatPhotoSheet(),
     );
 
@@ -54,7 +55,7 @@ class ChatPhotoButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
         tooltip: AppLocalizations.of(context).chatPhotoAttach,
         onPressed: onTap,
-        icon: const Icon(Icons.add_a_photo_outlined, size: 20, color: AppColors.forest),
+        icon: const Icon(Icons.add_a_photo_outlined, size: 20, color: MColors.forest),
       );
 }
 
@@ -71,14 +72,14 @@ class ChatPhotoPreview extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line),
-        borderRadius: context.corners.br,
+        color: MColors.card,
+        border: Border.all(color: MColors.line),
+        borderRadius: MShape.r(MShape.field),
       ),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: context.corners.brSmall,
+            borderRadius: MShape.r(10),
             child: Image.file(File(photo.path), width: 48, height: 48, fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => const SizedBox(width: 48, height: 48)),
           ),
@@ -91,18 +92,17 @@ class ChatPhotoPreview extends StatelessWidget {
                 Text(photo.label(l),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: AppText.sans(size: 12, weight: FontWeight.w500,
-                        color: photo.scan.isLowConfidence ? AppColors.clay : AppColors.ink)),
+                    style: MText.body(color: photo.scan.isLowConfidence ? MColors.clay : MColors.ink, weight: FontWeight.w500).copyWith(fontSize: 13.0)),
                 if (photo.cropWarning(l) != null)
                   Text(photo.cropWarning(l)!,
-                      style: AppText.sans(size: 10.5, color: AppColors.clay, weight: FontWeight.w400)),
+                      style: MText.body(color: MColors.clay, weight: FontWeight.w400).copyWith(fontSize: 11.5)),
               ],
             ),
           ),
           IconButton(
             tooltip: l.chatPhotoRemove,
             onPressed: onRemove,
-            icon: const Icon(Icons.close, size: 18, color: AppColors.muted),
+            icon: const Icon(Icons.close, size: 18, color: MColors.muted),
           ),
         ],
       ),
@@ -184,14 +184,13 @@ class _ChatPhotoSheetState extends State<_ChatPhotoSheet> {
     String title(String c) => c.isEmpty ? c : '${c[0].toUpperCase()}${c.substring(1)}';
 
     Widget chip(String label, bool on, VoidCallback tap) => ChoiceChip(
-          label: Text(label, style: AppText.sans(size: 11.5, weight: FontWeight.w500,
-              color: on ? AppColors.cream : AppColors.ink)),
+          label: Text(label, style: MText.body(color: on ? Colors.white : MColors.ink, weight: FontWeight.w500).copyWith(fontSize: 12.5)),
           selected: on,
           onSelected: _busy ? null : (_) => tap(),
-          selectedColor: AppColors.forest,
-          backgroundColor: AppColors.card,
+          selectedColor: MColors.forest,
+          backgroundColor: MColors.card,
           showCheckmark: false,
-          side: const BorderSide(color: AppColors.line2),
+          side: const BorderSide(color: MColors.line),
         );
 
     return Padding(
@@ -201,15 +200,15 @@ class _ChatPhotoSheetState extends State<_ChatPhotoSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(l.chatPhotoTitle, style: rtl ? AppText.urdu(size: 20) : AppText.serif(size: 22)),
+              Text(l.chatPhotoTitle, style: rtl ? AppText.urdu(size: 20) : MText.cardTitle()),
               const SizedBox(height: 6),
               Text(l.chatPhotoHint,
                   style: rtl
-                      ? AppText.urdu(size: 13, color: AppColors.muted)
-                      : AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
+                      ? AppText.urdu(size: 13, color: MColors.muted)
+                      : MText.body(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 12.5)),
               if (crops.isNotEmpty) ...[
                 const SizedBox(height: 18),
-                Text(l.chatPhotoCrop, style: AppText.sans(size: 11, weight: FontWeight.w600, color: AppColors.moss)),
+                Text(l.chatPhotoCrop, style: MText.body(color: MColors.forest, weight: FontWeight.w600).copyWith(fontSize: 12.0)),
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 8,
@@ -226,7 +225,7 @@ class _ChatPhotoSheetState extends State<_ChatPhotoSheet> {
                   children: [
                     const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                     const SizedBox(width: 12),
-                    Text(l.chatPhotoChecking, style: AppText.sans(size: 12.5, weight: FontWeight.w500)),
+                    Text(l.chatPhotoChecking, style: MText.body(weight: FontWeight.w500).copyWith(fontSize: 13.5)),
                   ],
                 )
               else
@@ -236,20 +235,20 @@ class _ChatPhotoSheetState extends State<_ChatPhotoSheet> {
                   children: [
                     FilledButton.icon(
                       onPressed: _modelReady ? () => _take(ImageSource.camera) : null,
-                      style: FilledButton.styleFrom(backgroundColor: AppColors.forest),
+                      style: FilledButton.styleFrom(backgroundColor: MColors.forest),
                       icon: const Icon(Icons.photo_camera_outlined, size: 18),
                       label: Text(l.chatPhotoCamera),
                     ),
                     OutlinedButton.icon(
                       onPressed: _modelReady ? () => _take(ImageSource.gallery) : null,
-                      icon: const Icon(Icons.photo_library_outlined, size: 18, color: AppColors.forest),
-                      label: Text(l.chatPhotoGallery, style: const TextStyle(color: AppColors.forest)),
+                      icon: const Icon(Icons.photo_library_outlined, size: 18, color: MColors.forest),
+                      label: Text(l.chatPhotoGallery, style: const TextStyle(color: MColors.forest)),
                     ),
                   ],
                 ),
               if (_error != null) ...[
                 const SizedBox(height: 14),
-                Text(_error!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
+                Text(_error!, style: MText.body(color: MColors.clay, weight: FontWeight.w500).copyWith(fontSize: 13.0)),
               ],
             ],
           ),

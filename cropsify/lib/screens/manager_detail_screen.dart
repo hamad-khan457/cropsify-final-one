@@ -8,9 +8,9 @@ import '../data/models/manager_model.dart';
 import '../data/models/manager_pay_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
-import '../widgets/form_fields.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/user_avatar.dart';
 import 'parcel_manager_screen.dart' show ManagerParcel, SalarySheet;
@@ -171,7 +171,8 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
     final done = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card))),
       builder: (_) => SalarySheet(pay: p, firstName: _first),
     );
     if (done != true || !mounted) return;
@@ -204,31 +205,21 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
       }
       final go = await showModalBottomSheet<bool>(
         context: context,
-        backgroundColor: AppColors.paper,
-        builder: (c) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Pay ${money(p.totalOwedPkr.round())} to $_first and remove', style: AppText.serif(size: 24)),
-              const SizedBox(height: 8),
-              Text(
-                [
-                  'Salary owed: ${money(p.owedPkr.round())}',
-                  if (p.reimbursements.owedPkr > 0) 'Expenses they paid: ${money(p.reimbursements.owedPkr.round())}',
-                ].join('\n'),
-                style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w500, height: 1.6),
-              ),
-              const SizedBox(height: 8),
-              Text('${p.managerName} loses access to ${p.parcelName} as soon as the payment is confirmed. '
-                  'Their past tasks, payments and reviews stay on record.',
-                  style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
-              const SizedBox(height: 18),
-              AppButton.primary('Pay & remove via Safepay',
-                  icon: Icons.lock_outline, expand: true, onTap: () => Navigator.pop(c, true)),
-              const SizedBox(height: 8),
-              AppButton.outline('Cancel', expand: true, onTap: () => Navigator.pop(c, false)),
-            ]),
-          ),
+        backgroundColor: Colors.transparent,
+        builder: (c) => _ConfirmSheet(
+          icon: Icons.lock_outline_rounded,
+          title: 'Pay ${money(p.totalOwedPkr.round())} to $_first and remove',
+          lines: [
+            'Salary owed: ${money(p.owedPkr.round())}',
+            if (p.reimbursements.owedPkr > 0) 'Expenses they paid: ${money(p.reimbursements.owedPkr.round())}',
+          ],
+          note: '${p.managerName} loses access to ${p.parcelName} as soon as the payment is confirmed. '
+              'Their past tasks, payments and reviews stay on record.',
+          actions: [
+            MPrimaryButton(
+                label: 'Pay & remove via Safepay', icon: Icons.lock_outline_rounded, onTap: () => Navigator.pop(c, true)),
+            MSecondaryButton(label: 'Cancel', onTap: () => Navigator.pop(c, false)),
+          ],
         ),
       );
       if (go == true && mounted) await _payInApp(p, settle: true);
@@ -236,23 +227,18 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
     }
     final ok = await showModalBottomSheet<bool>(
       context: context,
-      backgroundColor: AppColors.paper,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Remove $_first?', style: AppText.serif(size: 24)),
-            const SizedBox(height: 8),
-            Text('Nothing is owed. They lose access to ${p.parcelName}; their past tasks, payments and reviews '
-                'stay on record.',
-                style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
-            const SizedBox(height: 18),
-            AppButton.outline('Remove from ${p.parcelName}',
-                color: AppColors.clay, expand: true, onTap: () => Navigator.pop(c, true)),
-            const SizedBox(height: 8),
-            AppButton.primary('Keep them', expand: true, onTap: () => Navigator.pop(c, false)),
-          ]),
-        ),
+      backgroundColor: Colors.transparent,
+      builder: (c) => _ConfirmSheet(
+        icon: Icons.person_remove_outlined,
+        tone: MTone.clay,
+        title: 'Remove $_first?',
+        note: 'Nothing is owed. They lose access to ${p.parcelName}; their past tasks, payments and reviews '
+            'stay on record.',
+        actions: [
+          MSecondaryButton(
+              label: 'Remove from ${p.parcelName}', color: MColors.clay, onTap: () => Navigator.pop(c, true)),
+          MPrimaryButton(label: 'Keep them', onTap: () => Navigator.pop(c, false)),
+        ],
       ),
     );
     if (ok != true || !mounted) return;
@@ -380,34 +366,35 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
     final m = widget.manager;
     final score = _live ? _score : (m.avgRating ?? 4.6);
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
       body: SafeArea(
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
+            padding: const EdgeInsets.fromLTRB(MShape.gutter, 8, MShape.gutter, 8),
             child: Row(children: [
-              BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-              const SizedBox(width: 14),
+              MIconButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: 'Back',
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('HIRED MANAGER', style: AppText.kicker(size: 9, letterSpacing: .22)),
-                  const SizedBox(height: 2),
-                  Text(m.fullName,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: AppText.serif(size: 22, height: 1.2)),
+                  Text('Hired manager', style: MText.secondary(color: MColors.brassDeep, weight: FontWeight.w600)),
+                  Text(m.fullName, maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.pageTitle()),
                 ]),
               ),
               if (loading && _live)
                 const SizedBox(
-                    width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest)),
+                    width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest)),
             ]),
           ),
-          const Divider(height: 1, color: AppColors.line),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
-              color: AppColors.forest,
+              color: MColors.forest,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+                padding: mPagePadding,
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   _profileCard(m),
@@ -415,14 +402,15 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
                     const SizedBox(height: 12),
                     _parcelSwitcher(),
                   ],
-                  const SizedBox(height: 18),
-                  UnderlineTabs(
-                    labels: ['Payments', score == null ? 'Rating' : 'Rating · ${score.toStringAsFixed(1)}'],
-                    selected: _tab,
+                  mGap,
+                  MSegmented<int>(
+                    options: const [0, 1],
+                    value: _tab,
+                    label: (i) => i == 0 ? 'Payments' : (score == null ? 'Rating' : 'Rating · ${score.toStringAsFixed(1)}'),
                     onChanged: (i) => setState(() => _tab = i),
                   ),
-                  const SizedBox(height: 18),
-                  if (error != null) ...[ErrorNotice(error!), const SizedBox(height: 14)],
+                  mGap,
+                  if (error != null) ...[MBanner(error!, kind: MBannerKind.error), mGap],
                   ...(_tab == 0 ? _paymentsTab() : _ratingTab(score)),
                 ],
               ),
@@ -436,39 +424,40 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
   // ── Profile ────────────────────────────────────────────────────────────────
 
   Widget _profileCard(ManagerModel m) {
-    final parcels = widget.parcels.map((p) => p.parcelName).join(' · ');
     final since = pay?.assignedAt;
     final phone = pay?.managerPhone ?? m.phone;
-    return AppCard(
-      padding: const EdgeInsets.all(18),
+    return MCard(
       child: Column(children: [
         Row(children: [
-          UserAvatar(photoId: m.photoId, initials: m.initials, size: 64, initialsSize: 21),
-          const SizedBox(width: 16),
+          UserAvatar(photoId: m.photoId, initials: m.initials, size: 60, initialsSize: 20),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(m.fullName, style: AppText.serif(size: 22, height: 1.15)),
-              const SizedBox(height: 4),
-              Text('Manages $parcels',
-                  style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.4)),
+              Text(m.fullName, style: MText.cardTitle()),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final p in widget.parcels) MPill(p.parcelName, tone: MTone.leaf, icon: Icons.layers_outlined),
+              ]),
               if (since != null || !_live) ...[
-                const SizedBox(height: 4),
-                Text('Hired since ${since == null ? 'Mar 2026' : _monthYear(since)}',
-                    style: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w500)),
+                const SizedBox(height: 6),
+                MMeta(Icons.event_available_outlined, 'Hired since ${since == null ? 'Mar 2026' : _monthYear(since)}'),
               ],
             ]),
           ),
         ]),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         Row(children: [
           Expanded(
-            child: AppButton.outline('Call', icon: Icons.call_outlined, expand: true, onTap: phone == null ? null : _call),
+            child: MSecondaryButton(
+                label: 'Call', icon: Icons.call_outlined, color: MColors.forest, compact: true,
+                onTap: phone == null ? null : _call),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: AppButton.outline('Message',
-                icon: Icons.chat_bubble_outline,
-                expand: true,
+            child: MPrimaryButton(
+                label: 'Message',
+                icon: Icons.chat_bubble_outline_rounded,
+                compact: true,
                 loading: _messaging,
                 onTap: _live ? _message : null),
           ),
@@ -479,19 +468,11 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
 
   Widget _parcelSwitcher() => Wrap(spacing: 8, runSpacing: 8, children: [
         for (final p in widget.parcels)
-          ChoiceChip(
-            label: Text(p.parcelName),
+          MChoiceChip(
+            label: p.parcelName,
+            icon: Icons.layers_outlined,
             selected: p == _parcel,
-            onSelected: (_) => _switchParcel(p),
-            showCheckmark: false,
-            labelStyle: AppText.sans(
-                size: 12,
-                weight: FontWeight.w600,
-                color: p == _parcel ? AppColors.brassDeep : AppColors.muted),
-            selectedColor: AppColors.brassWash,
-            backgroundColor: Colors.transparent,
-            side: BorderSide(color: p == _parcel ? AppColors.brass : AppColors.line),
-            shape: RoundedRectangleBorder(borderRadius: context.corners.br),
+            onTap: () => _switchParcel(p),
           ),
       ]);
 
@@ -506,41 +487,42 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
     final month = _monthNames[now.month - 1];
 
     if (_live && p == null) {
-      return [if (error == null) _note('Loading…')];
+      return [if (error == null) _note('Loading…', Icons.hourglass_empty)];
     }
 
     final salary = _live ? p!.salary?.monthlyPkr : 45000.0;
     final paid = _live ? p!.paidPkr : 415000.0;
 
     return [
-      Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
+      MCard(
+        color: MColors.hero,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('MONTHLY SALARY', style: AppText.kicker(color: AppColors.brass, size: 9, letterSpacing: .2)),
-          const SizedBox(height: 8),
-          Text(salary == null ? 'No salary set' : money(salary.round()),
-              style: AppText.serif(size: 32, color: AppColors.cream, height: 1.1)),
-          const SizedBox(height: 16),
+          const MPill('Monthly salary', tone: MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.payments_outlined),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(salary == null ? 'No salary set' : money(salary.round()),
+                style: MText.figure(size: 32, color: Colors.white)),
+          ),
+          const SizedBox(height: 14),
           Row(children: [
             Expanded(child: _darkFigure('Next due', _dayMonth(nextDue))),
             Expanded(child: _darkFigure('Paid so far', money(paid.round()), end: true)),
           ]),
           if (_live && p!.reimbursements.owedPkr > 0) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             Text('Plus ${money(p.reimbursements.owedPkr.round())} of expenses they paid themselves',
-                style: AppText.sans(size: 11.5, color: AppColors.cream.withOpacity(.75), weight: FontWeight.w400)),
+                style: MText.secondary(color: MColors.heroText)),
           ],
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           if (!_live || p!.isActive) _payButton(p, month),
           if (_live && p!.isActive) ...[
             const SizedBox(height: 10),
-            Text(_payNote(p),
-                style: AppText.sans(size: 11, color: AppColors.cream.withOpacity(.7), weight: FontWeight.w400, height: 1.45)),
+            Text(_payNote(p), style: MText.pill(color: MColors.heroText, weight: FontWeight.w400)),
           ],
           if (_live && !p!.isActive)
-            Text('No longer manages ${p.parcelName}.',
-                style: AppText.sans(size: 12, color: AppColors.cream.withOpacity(.8), weight: FontWeight.w400)),
+            Text('No longer manages ${p.parcelName}.', style: MText.secondary(color: MColors.heroText)),
         ]),
       ),
       if (_live && p!.isActive) ...[
@@ -551,20 +533,27 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
         const SizedBox(height: 12),
         Row(children: [
           Expanded(
-            child: AppButton.outline('Change salary',
-                icon: Icons.edit_outlined, expand: true, onTap: _paying ? null : () => _changeSalary(p)),
+            child: MSecondaryButton(
+                label: 'Change salary',
+                icon: Icons.edit_outlined,
+                color: MColors.forest,
+                compact: true,
+                onTap: _paying ? null : () => _changeSalary(p)),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: AppButton.outline(p.isOwed ? 'Pay & remove' : 'Remove',
+            child: MSecondaryButton(
+                label: p.isOwed ? 'Pay & remove' : 'Remove',
                 icon: Icons.person_remove_outlined,
-                color: AppColors.clay,
-                expand: true,
+                color: MColors.clay,
+                compact: true,
                 onTap: _paying ? null : () => _remove(p)),
           ),
         ]),
       ],
-      const SectionHeader('Payment history'),
+      mGap,
+      const MSectionLabel('Payment history', strong: true),
+      const SizedBox(height: 8),
       ..._history(p, nextDue, month),
     ];
   }
@@ -587,13 +576,13 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
         rows.add(_payRow(title, '$when · ${pm.methodLabel}', pm.amountPkr.round(), upcoming: false));
       }
     }
-    if (rows.isEmpty) return [_note('No payments yet.')];
+    if (rows.isEmpty) return [_note('No payments yet.', Icons.receipt_long_outlined)];
     return [
-      AppCard(
-        padding: EdgeInsets.zero,
+      MCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(children: [
           for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: AppColors.line),
+            if (i > 0) const Divider(height: 1, color: MColors.skeleton),
             rows[i],
           ],
         ]),
@@ -602,45 +591,65 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
   }
 
   Widget _payRow(String title, String detail, int amount, {required bool upcoming}) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
-          IconTile(upcoming ? Icons.schedule : Icons.check_circle_outline, size: 36),
+          MIconBadge(upcoming ? Icons.schedule_rounded : Icons.check_circle_outline_rounded,
+              size: 36, tone: upcoming ? MTone.amber : MTone.leaf),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: AppText.sans(size: 13, weight: FontWeight.w600)),
-              const SizedBox(height: 3),
-              Text(detail, style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
+              Text(title, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
+              Text(detail, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
             ]),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(money(amount), style: AppText.serif(size: 16)),
-            const SizedBox(height: 3),
-            Text(upcoming ? 'UPCOMING' : 'PAID',
-                style: AppText.kicker(
-                    color: upcoming ? AppColors.amber : AppColors.moss, size: 8.5, letterSpacing: .16)),
+            Text(money(amount), style: MText.body(weight: FontWeight.w700).copyWith(fontSize: 14)),
+            const SizedBox(height: 4),
+            MPill(upcoming ? 'Upcoming' : 'Paid', tone: upcoming ? MTone.amber : MTone.leaf),
           ]),
         ]),
       );
 
-  /// The gold button: pay what is owed, check an open Safepay payment, or
-  /// nothing to pay yet.
+  /// The white button on the salary card: pay what is owed, check an open
+  /// Safepay payment, or nothing to pay yet.
   Widget _payButton(ManagerPay? p, String month) {
-    if (!_live) return AppButton.gold('Pay $month salary', icon: Icons.payments_outlined, expand: true, onTap: null);
+    Widget button(String label, IconData icon, VoidCallback? onTap, {bool busy = false}) => FilledButton(
+          onPressed: busy ? null : onTap,
+          style: FilledButton.styleFrom(
+            backgroundColor: Colors.white,
+            foregroundColor: MColors.hero,
+            disabledBackgroundColor: const Color(0x33FFFFFF),
+            disabledForegroundColor: const Color(0xCCFFFFFF),
+            minimumSize: const Size(double.infinity, 50),
+            shape: const StadiumBorder(),
+          ),
+          child: busy
+              ? const SizedBox(
+                  width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: MColors.hero))
+              : Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icon, size: 18),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MText.button(color: onTap == null ? const Color(0xCCFFFFFF) : MColors.hero, size: 14)),
+                  ),
+                ]),
+        );
+
+    if (!_live) return button('Pay $month salary', Icons.payments_outlined, null);
     final checkout = p!.openCheckout;
     if (checkout != null) {
-      return AppButton.gold('Check payment of ${money(checkout.amountPkr.round())}',
-          icon: Icons.refresh, expand: true, loading: _paying, onTap: _paying ? null : () => _checkTransfer(checkout.id));
+      return button('Check payment of ${money(checkout.amountPkr.round())}', Icons.refresh_rounded,
+          _paying ? null : () => _checkTransfer(checkout.id),
+          busy: _paying);
     }
-    if (!p.isOwed) {
-      return const AppButton.gold('Nothing owed yet', icon: Icons.check, expand: true, onTap: null);
-    }
-    return AppButton.gold('Pay $month salary · ${money(p.totalOwedPkr.round())}',
-        icon: Icons.lock_outline,
-        expand: true,
-        loading: _paying,
-        onTap: p.inAppPayments && !_paying ? () => _payInApp(p) : null);
+    if (!p.isOwed) return button('Nothing owed yet', Icons.check_rounded, null);
+    return button('Pay $month salary · ${money(p.totalOwedPkr.round())}', Icons.lock_outline_rounded,
+        p.inAppPayments && !_paying ? () => _payInApp(p) : null,
+        busy: _paying);
   }
 
   String _payNote(ManagerPay p) {
@@ -657,24 +666,20 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
   /// A salary offer the manager has not answered yet.
   Widget _pendingOffer(ManagerPay p) {
     final o = p.salaryProposal!;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-      decoration: BoxDecoration(
-        color: AppColors.brassWash,
-        border: Border.all(color: AppColors.brass.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
+    return MCard(
+      color: MColors.brassWash,
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
       child: Row(children: [
-        const Icon(Icons.hourglass_top, size: 16, color: AppColors.brassDeep),
+        const Icon(Icons.hourglass_top_rounded, size: 18, color: MColors.brassDeep),
         const SizedBox(width: 10),
         Expanded(
           child: Text('New salary of ${money(o.monthlyPkr.round())} waiting for $_first to accept',
-              style: AppText.sans(size: 12, color: AppColors.brassDeep, weight: FontWeight.w600, height: 1.4)),
+              style: MText.secondary(color: MColors.brassDeep, weight: FontWeight.w600)),
         ),
         TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
+          style: TextButton.styleFrom(minimumSize: const Size(44, 44), foregroundColor: MColors.clay),
           onPressed: _withdrawing ? null : () => _withdrawProposal(p),
-          child: Text('WITHDRAW', style: AppText.kicker(color: AppColors.clay, size: 9, letterSpacing: .14)),
+          child: Text('Withdraw', style: MText.secondary(color: MColors.clay, weight: FontWeight.w700)),
         ),
       ]),
     );
@@ -683,10 +688,9 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
   Widget _darkFigure(String label, String value, {bool end = false}) => Column(
         crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(),
-              style: AppText.kicker(color: AppColors.cream.withOpacity(.6), size: 8.5, letterSpacing: .16)),
-          const SizedBox(height: 4),
-          Text(value, style: AppText.serif(size: 18, color: AppColors.cream)),
+          Text(label, style: MText.pill(color: MColors.heroText, weight: FontWeight.w400)),
+          const SizedBox(height: 2),
+          Text(value, style: MText.body(color: Colors.white, weight: FontWeight.w600)),
         ],
       );
 
@@ -702,32 +706,37 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
     final reviewCount = _live ? (perf?.ratingCount ?? stars.length) : 12;
 
     return [
-      AppCard(
-        padding: const EdgeInsets.all(18),
+      MCard(
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Column(children: [
-            Text(score == null ? '—' : score.toStringAsFixed(1), style: AppText.serif(size: 48, height: 1)),
-            const SizedBox(height: 6),
+            Text(score == null ? '—' : score.toStringAsFixed(1), style: MText.figure(size: 44, color: MColors.forest)),
+            const SizedBox(height: 4),
             StarRating(value: score ?? 0, size: 14),
-            const SizedBox(height: 6),
-            Text('$reviewCount review${reviewCount == 1 ? '' : 's'}',
-                style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400)),
+            const SizedBox(height: 4),
+            Text('$reviewCount review${reviewCount == 1 ? '' : 's'}', style: MText.pill(color: MColors.muted)),
           ]),
-          const SizedBox(width: 22),
+          const SizedBox(width: 20),
           Expanded(
             child: Column(children: [
               for (var i = 0; i < 5; i++)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(children: [
-                    SizedBox(
-                        width: 24,
-                        child: Text('${5 - i}★', style: AppText.sans(size: 11, color: AppColors.muted))),
-                    Expanded(child: BarMeter(pct: most == 0 ? 0 : counts[i] / most, color: AppColors.brass, height: 5)),
+                    SizedBox(width: 26, child: Text('${5 - i}★', style: MText.pill(color: MColors.muted))),
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: MShape.r(999),
+                        child: LinearProgressIndicator(
+                          value: most == 0 ? 0 : counts[i] / most,
+                          minHeight: 6,
+                          backgroundColor: MColors.track,
+                          color: MColors.brass,
+                        ),
+                      ),
+                    ),
                     SizedBox(
                       width: 22,
-                      child: Text('${counts[i]}',
-                          textAlign: TextAlign.right, style: AppText.sans(size: 11, color: AppColors.muted)),
+                      child: Text('${counts[i]}', textAlign: TextAlign.right, style: MText.pill(color: MColors.muted)),
                     ),
                   ]),
                 ),
@@ -735,50 +744,46 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
           ),
         ]),
       ),
-      const SectionHeader('How they are doing'),
-      AppCard(
-        padding: EdgeInsets.zero,
+      mGap,
+      const MSectionLabel('How they are doing', strong: true),
+      const SizedBox(height: 8),
+      MCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         child: Column(children: [
           for (final (i, name) in mockCategoryScores.keys.indexed) ...[
-            if (i > 0) const Divider(height: 1, color: AppColors.line),
+            if (i > 0) const Divider(height: 1, color: MColors.skeleton),
             _categoryRow(name, _categoryScore(name)),
           ],
         ]),
       ),
-      const SectionHeader('Rate this month'),
-      AppCard(
-        padding: const EdgeInsets.all(16),
+      mGap,
+      const MSectionLabel('Rate this month', strong: true),
+      const SizedBox(height: 8),
+      MCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('How did ${widget.manager.fullName.split(' ').first} do in ${_monthNames[DateTime.now().month - 1]}?',
-              style: AppText.sans(size: 13, weight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          StarRating(value: _myStars.toDouble(), size: 28, onChanged: (n) => setState(() => _myStars = n)),
-          const SizedBox(height: 8),
+              style: MText.body(weight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          StarRating(value: _myStars.toDouble(), size: 30, onChanged: (n) => setState(() => _myStars = n)),
+          const SizedBox(height: 10),
           TextField(
             controller: _comment,
             maxLines: 3,
-            style: AppText.sans(size: 14, color: AppColors.ink, weight: FontWeight.w400, height: 1.5),
-            cursorColor: AppColors.brass,
-            decoration: InputDecoration(
-              hintText: 'What went well, what to improve (optional)',
-              hintStyle: AppText.sans(size: 13, color: AppColors.faint, weight: FontWeight.w400),
-              filled: true,
-              fillColor: AppColors.paper,
-              contentPadding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-              border: OutlineInputBorder(
-                  borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.hair)),
-              enabledBorder: OutlineInputBorder(
-                  borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.hair)),
-              focusedBorder: OutlineInputBorder(
-                  borderRadius: context.corners.br, borderSide: const BorderSide(color: AppColors.brass)),
-            ),
+            style: MText.body(),
+            cursorColor: MColors.forest,
+            decoration: const InputDecoration(hintText: 'What went well, what to improve (optional)'),
           ),
           const SizedBox(height: 12),
-          AppButton.primary('Submit rating',
-              expand: true, loading: _rating, onTap: _live && !_rating ? _submitRating : null),
+          MPrimaryButton(
+              label: 'Submit rating',
+              icon: Icons.star_rounded,
+              loading: _rating,
+              onTap: _live && !_rating ? _submitRating : null),
         ]),
       ),
-      const SectionHeader('Recent reviews'),
+      mGap,
+      const MSectionLabel('Recent reviews', strong: true),
+      const SizedBox(height: 8),
       ..._reviews(),
     ];
   }
@@ -794,17 +799,18 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
   }
 
   Widget _categoryRow(String name, double? score) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(children: [
-          Expanded(child: Text(name, style: AppText.sans(size: 13, weight: FontWeight.w500))),
+          Expanded(child: Text(name, style: MText.body(weight: FontWeight.w500).copyWith(fontSize: 14))),
           if (score == null)
-            Text('Not measured yet', style: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w400))
+            Text('Not measured yet', style: MText.pill(color: MColors.muted, weight: FontWeight.w400))
           else ...[
             StarRating(value: score, size: 13),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             SizedBox(
               width: 28,
-              child: Text(score.toStringAsFixed(1), textAlign: TextAlign.right, style: AppText.serif(size: 15)),
+              child: Text(score.toStringAsFixed(1),
+                  textAlign: TextAlign.right, style: MText.body(weight: FontWeight.w700).copyWith(fontSize: 14)),
             ),
           ],
         ]),
@@ -821,30 +827,101 @@ class _ManagerDetailScreenState extends State<ManagerDetailScreen> with WidgetsB
               ),
           ]
         : mockReviews;
-    if (_live && reviews == null && !loading) return [_note('Could not load their reviews.')];
-    if (items.isEmpty) return [_note('Not rated yet. Rate them once a month — it feeds their score.')];
+    if (_live && reviews == null && !loading) return [_note('Could not load their reviews.', Icons.cloud_off_rounded)];
+    if (items.isEmpty) {
+      return [_note('Not rated yet. Rate them once a month — it feeds their score.', Icons.star_outline_rounded)];
+    }
     return [
-      for (final r in items)
-        AppCard(
-          margin: const EdgeInsets.only(bottom: 10),
+      for (final r in items) ...[
+        MCard(
+          radius: MShape.tile,
+          padding: const EdgeInsets.all(14),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              StarRating(value: r.stars.toDouble(), size: 13),
+              StarRating(value: r.stars.toDouble(), size: 14),
               const Spacer(),
-              Text(r.month.toUpperCase(), style: AppText.kicker(size: 8.5, letterSpacing: .16)),
+              MPill(r.month, tone: MTone.neutral),
             ]),
             if (r.note != null && r.note!.trim().isNotEmpty) ...[
               const SizedBox(height: 10),
               Text('“${r.note!.trim()}”',
-                  style: AppText.serif(size: 17, height: 1.4, style: FontStyle.italic, color: AppColors.ink)),
+                  style: MText.body(color: MColors.body).copyWith(fontStyle: FontStyle.italic, fontSize: 14)),
             ],
           ]),
         ),
+        const SizedBox(height: 10),
+      ],
     ];
   }
 
-  Widget _note(String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        child: Text(text, style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
-      );
+  Widget _note(String text, IconData icon) => MEmptyState(icon: icon, compact: true, message: text);
+}
+
+/// A short confirmation on a rounded mint sheet: an icon, the question, the
+/// figures behind it, what happens next, and the choices stacked below.
+class _ConfirmSheet extends StatelessWidget {
+  final IconData icon;
+  final MTone tone;
+  final String title;
+  final List<String> lines;
+  final String note;
+  final List<Widget> actions;
+
+  const _ConfirmSheet({
+    required this.icon,
+    required this.title,
+    required this.note,
+    required this.actions,
+    this.tone = MTone.leaf,
+    this.lines = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: MColors.page,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(MShape.card)),
+      ),
+      padding: const EdgeInsets.fromLTRB(MShape.gutter, 12, MShape.gutter, 20),
+      child: SafeArea(
+        top: false,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: MColors.line, borderRadius: MShape.r(2)),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            MIconBadge(icon, size: 40, tone: tone),
+            const SizedBox(width: 12),
+            Expanded(child: Text(title, style: MText.pageTitle())),
+          ]),
+          if (lines.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            MCard(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final l in lines)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Text(l, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
+                  ),
+              ]),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Text(note, style: MText.secondary()),
+          const SizedBox(height: 16),
+          for (var i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            actions[i],
+          ],
+        ]),
+      ),
+    );
+  }
 }

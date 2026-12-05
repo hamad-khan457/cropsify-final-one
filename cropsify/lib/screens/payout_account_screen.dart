@@ -4,9 +4,9 @@ import 'package:provider/provider.dart';
 import '../data/api/app_exception.dart';
 import '../data/models/payout_model.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
-import '../widgets/form_fields.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// The manager's payout details: where Cropsify sends the money a landowner
 /// pays them (`GET/PUT /payouts/account`).
@@ -121,120 +121,112 @@ class _PayoutAccountScreenState extends State<PayoutAccountScreen> {
   @override
   Widget build(BuildContext context) {
     final hint = _methods.firstWhere((m) => m.$1 == method).$3;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(children: [
-          SubScreenHeader(title: 'Payout details', onBack: () => Navigator.of(context).maybePop()),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-              children: [
-                Text(
-                  'When a landowner pays you through Cropsify, the money is sent here — '
-                  'salary, and expenses you paid from your own pocket.',
-                  style: AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5),
+    return MPage(
+      title: 'Payout details',
+      bottom: !loading && editing
+          ? Row(children: [
+              if (current != null) ...[
+                Expanded(
+                  child: MSecondaryButton(
+                      label: 'Cancel', onTap: saving ? null : () => setState(() => editing = false)),
                 ),
-                const SizedBox(height: 20),
-                if (loading) const Center(child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.forest),
-                )),
-                if (!loading && current != null) _currentCard(current!),
-                if (!loading && editing) ..._form(hint),
-                if (error != null) ...[const SizedBox(height: 14), ErrorNotice(error!)],
+                const SizedBox(width: 10),
               ],
+              Expanded(
+                flex: 2,
+                child: MPrimaryButton(label: 'Save payout details', loading: saving, onTap: saving ? null : _save),
+              ),
+            ])
+          : null,
+      children: [
+        if (loading)
+          const Center(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: CircularProgressIndicator(strokeWidth: 2, color: MColors.forest),
             ),
           ),
-        ]),
-      ),
+        if (!loading && current != null) _currentCard(current!),
+        if (!loading && current == null)
+          Text(
+            'When a landowner pays you through Cropsify, the money is sent here â€” salary, and expenses '
+            'you paid from your own pocket.',
+            style: MText.secondary(color: MColors.body),
+          ),
+        if (!loading && editing) _form(hint),
+        if (error != null) MBanner(error!, kind: MBannerKind.error),
+      ],
     );
   }
 
-  Widget _currentCard(PayoutAccount a) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(color: AppColors.forest, borderRadius: context.corners.br),
+  IconData _methodIcon(String m) => m == 'bank' ? Icons.account_balance_outlined : Icons.smartphone;
+
+  Widget _currentCard(PayoutAccount a) => MCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('MONEY IS SENT TO', style: AppText.kicker(color: AppColors.brass, size: 8.5)),
-          const SizedBox(height: 8),
-          Text(a.summary, style: AppText.serif(size: 24, color: AppColors.cream)),
-          const SizedBox(height: 4),
-          Text(
-            [a.accountTitle, if (a.bankName != null) a.bankName!].join(' · '),
-            style: AppText.sans(size: 12, color: const Color(0xFFC7CFC3), weight: FontWeight.w400),
-          ),
-          if (a.onHold && a.usableFrom != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Safety hold until ${_when(a.usableFrom!)} — new details are not used straight away, '
-              'so nobody can quietly redirect your money.',
-              style: AppText.sans(size: 11, color: AppColors.brass, weight: FontWeight.w500, height: 1.4),
+          Text('Money is sent to', style: MText.secondary()),
+          const SizedBox(height: 10),
+          Row(children: [
+            MIconBadge(_methodIcon(a.method), tone: MTone.brass),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(a.summary, style: MText.body(weight: FontWeight.w600)),
+                Text([a.accountTitle, if (a.bankName != null) a.bankName!].join(' Â· '), style: MText.secondary()),
+              ]),
             ),
-          ],
-          if (!editing) ...[
-            const SizedBox(height: 14),
-            InkWell(
-              onTap: () => setState(() => editing = true),
-              child: const Kicker('CHANGE →', size: 9, color: AppColors.brass),
+            if (!editing) MSecondaryButton(label: 'Change', compact: true, onTap: () => setState(() => editing = true)),
+          ]),
+          if (a.onHold && a.usableFrom != null) ...[
+            const SizedBox(height: 12),
+            MBanner(
+              'Safety hold until ${_when(a.usableFrom!)} â€” new details are not used straight away, so nobody '
+              'can quietly redirect your money.',
+              kind: MBannerKind.warning,
+              icon: Icons.shield_outlined,
             ),
           ],
         ]),
       );
 
-  List<Widget> _form(String hint) => [
-        if (current != null) const SizedBox(height: 22),
-        const FieldLabel('Where should we send it?'),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (code, label, _) in _methods)
-            ChoiceChip(
-              label: Text(label),
-              selected: method == code,
-              onSelected: (_) => setState(() => method = code),
-            ),
-        ]),
-        const SizedBox(height: 20),
-        UnderlineField(
-          label: 'Account title',
-          hint: 'The name the account is registered in',
-          controller: _title,
-          error: fieldErrors['accountTitle'],
-        ),
-        const SizedBox(height: 18),
-        UnderlineField(
-          label: method == 'bank' ? 'IBAN' : 'Account number',
-          hint: hint,
-          controller: _number,
-          keyboardType: method == 'bank' ? TextInputType.text : TextInputType.phone,
-          error: fieldErrors['accountNumber'],
-        ),
-        if (current != null) ...[
-          const SizedBox(height: 18),
-          UnderlineField(
-            label: 'Your password',
-            hint: 'Needed to change where money goes',
-            controller: _password,
-            obscure: true,
-            error: fieldErrors['password'],
+  Widget _form(String hint) => MFormSection(
+        title: 'Where should we send it?',
+        children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (code, label, _) in _methods)
+              MChoiceChip(
+                label: label,
+                selected: method == code,
+                icon: _methodIcon(code),
+                onTap: () => setState(() => method = code),
+              ),
+          ]),
+          _field(_title, 'Account title', 'Name on the account', fieldErrors['accountTitle']),
+          _field(_number, method == 'bank' ? 'IBAN' : 'Account number', hint, fieldErrors['accountNumber'],
+              keyboard: method == 'bank' ? TextInputType.text : TextInputType.phone),
+          if (current != null)
+            _field(_password, 'Your password, to confirm', 'Password', fieldErrors['password'], obscure: true),
+          MBanner(
+            current == null
+                ? 'Check the number carefully â€” a payout sent to a wrong account cannot be pulled back.'
+                : 'Only you can change where your pay goes. Your landowners are told, and the new account is '
+                    'used after a safety hold.',
+            icon: Icons.shield_outlined,
           ),
         ],
-        const SizedBox(height: 10),
-        FieldHelp(current == null
-            ? 'Check the number carefully — a payout sent to a wrong account cannot be pulled back.'
-            : 'Your landowners are told when you change this, and the new account is used after a safety hold.'),
-        const SizedBox(height: 18),
-        PrimaryButton(label: 'Save payout details', height: 54, loading: saving, onTap: saving ? null : _save),
-        if (current != null) ...[
-          const SizedBox(height: 8),
-          OutlineActionButton(
-            label: 'Cancel',
-            height: 46,
-            color: AppColors.forest,
-            borderColor: const Color(0xFFCFC7B6),
-            onTap: saving ? null : () => setState(() => editing = false),
-          ),
-        ],
-      ];
+      );
+
+  Widget _field(TextEditingController c, String label, String hint, String? error,
+          {TextInputType? keyboard, bool obscure = false}) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        MFieldLabel(label),
+        TextField(
+          controller: c,
+          keyboardType: keyboard,
+          obscureText: obscure,
+          style: MText.body(),
+          decoration: InputDecoration(hintText: hint, errorText: error, errorMaxLines: 3),
+        ),
+      ]);
 
   static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   String _when(DateTime d) =>

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../manager_theme.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
-import '../../theme.dart';
-import '../../widgets/ui_kit.dart';
+import '../../widgets/manager_ui.dart';
 import '../new_task_screen.dart';
 import '../task_report_screen.dart';
 import '../task_review_screen.dart';
@@ -30,6 +30,9 @@ class _TasksTabState extends State<TasksTab> {
 
   Future<void> _refresh() => context.read<AppState>().loadTasks();
 
+  void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+  void _newTask() => _open(const NewTaskScreen());
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -37,56 +40,84 @@ class _TasksTabState extends State<TasksTab> {
     final tasks = all.where((t) => _group(app, t) == filter || filter == 'all').toList();
     final assigned = all.where((t) => _withManager(app, t)).length;
     final waiting = all.where((t) => t.status == TaskStatus.pendingReview).toList();
-    const filters = ['all', 'assigned', 'review', 'done'];
+    final closed = all.length - assigned - waiting.length;
+    final filters = [
+      ('all', 'All', all.length),
+      ('assigned', 'With manager', assigned),
+      ('review', 'To review', app.reviewCount),
+      ('done', 'Closed', closed),
+    ];
 
-    return RefreshIndicator(
-      onRefresh: _refresh,
-      color: AppColors.forest,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          PageTitle(
-            kicker: 'Operations',
-            title: 'Tasks',
-            actions: [
-              AppButton.outline('Report',
-                  onTap: () =>
-                      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TaskReportScreen()))),
-              AppButton.primary('New',
-                  icon: Icons.add,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NewTaskScreen()))),
+    return Stack(
+      children: [
+        RefreshIndicator(
+          onRefresh: _refresh,
+          color: MColors.forest,
+          child: ListView(
+            // Room under the last card for the floating "New task" button.
+            padding: mTabPadding(context).copyWith(bottom: 96),
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              MScreenHeading(
+                kicker: waiting.isEmpty
+                    ? '$assigned with your manager'
+                    : '$assigned with your manager · ${waiting.length} to review',
+                title: 'Tasks',
+                trailing: MSecondaryButton(
+                  label: 'Report',
+                  icon: Icons.insights_rounded,
+                  color: MColors.forest,
+                  compact: true,
+                  onTap: () => _open(const TaskReportScreen()),
+                ),
+              ),
+              if (waiting.isNotEmpty) ...[
+                mGap,
+                _ReviewBanner(tasks: waiting),
+              ],
+              mGap,
+              // Filter chips scroll sideways.
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                clipBehavior: Clip.none,
+                child: Row(
+                  children: [
+                    for (final f in filters) ...[
+                      MChoiceChip(
+                        label: '${f.$2} · ${f.$3}',
+                        selected: filter == f.$1,
+                        onTap: () => setState(() => filter = f.$1),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ),
+              mGap,
+              if (all.isEmpty)
+                MEmptyState(
+                  icon: Icons.check_circle_outline,
+                  message: 'No tasks yet. Give your manager their first task.',
+                  actions: [MPrimaryButton(label: 'New task', icon: Icons.add, compact: true, onTap: _newTask)],
+                )
+              else if (tasks.isEmpty)
+                const MEmptyState(
+                  icon: Icons.filter_list,
+                  tone: MTone.neutral,
+                  compact: true,
+                  message: 'Tasks at this stage will appear here.',
+                )
+              else
+                for (final t in tasks) ...[
+                  _TaskCard(task: t, closed: _group(app, t) == 'done'),
+                  const SizedBox(height: 12),
+                ],
             ],
           ),
-          if (waiting.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            _ReviewBanner(tasks: waiting),
-          ],
-          const SizedBox(height: 18),
-          UnderlineTabs(
-            labels: ['All · ${all.length}', 'Assigned · $assigned', 'Review · ${app.reviewCount}', 'Closed'],
-            selected: filters.indexOf(filter),
-            onChanged: (i) => setState(() => filter = filters[i]),
-          ),
-          const SizedBox(height: 14),
-          if (tasks.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 56, horizontal: 20),
-              child: Column(
-                children: [
-                  const Icon(Icons.checklist_outlined, size: 30, color: Color(0xFFC3CBC4)),
-                  const SizedBox(height: 16),
-                  Text(filter == 'all' ? 'No tasks yet' : 'Nothing here',
-                      style: AppText.serif(size: 21, color: AppColors.muted)),
-                  const SizedBox(height: 6),
-                  Text(filter == 'all' ? 'Tap NEW to give your manager a task.' : 'Tasks at this stage will appear here.',
-                      style: AppText.sans(size: 12, color: const Color(0xFFA7ADA2), weight: FontWeight.w400)),
-                ],
-              ),
-            ),
-          for (final t in tasks) _TaskCard(task: t, closed: _group(app, t) == 'done'),
-        ],
-      ),
+        ),
+        if (all.isNotEmpty)
+          Positioned(right: 20, bottom: 16, child: MFab(label: 'New task', onTap: _newTask)),
+      ],
     );
   }
 
@@ -117,33 +148,36 @@ class _ReviewBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = tasks.first;
     final n = tasks.length;
-    return Material(
-      color: AppColors.brassWash,
-      shape: RoundedRectangleBorder(
-          borderRadius: context.corners.br, side: BorderSide(color: AppColors.brass.withOpacity(.35))),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskReviewScreen(task: first))),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
-          child: Row(children: [
-            const IconTile(Icons.image_search_outlined, background: AppColors.card),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(n == 1 ? '1 task is waiting for your review' : '$n tasks are waiting for your review',
-                    style: AppText.sans(size: 13, weight: FontWeight.w700, color: AppColors.ink)),
-                const SizedBox(height: 3),
-                Text('${first.title} · ${first.proof} proof photo${first.proof == 1 ? '' : 's'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.sans(size: 11.5, color: AppColors.brassDeep, weight: FontWeight.w500)),
-              ]),
-            ),
-            const Icon(Icons.chevron_right, color: AppColors.brassDeep),
+    return MCard(
+      color: MColors.hero,
+      padding: const EdgeInsets.all(16),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskReviewScreen(task: first))),
+      child: Row(children: [
+        Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: const Color(0x24FFFFFF), borderRadius: MShape.r(MShape.field)),
+          child: const Icon(Icons.image_search_rounded, color: Colors.white, size: 24),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(n == 1 ? '1 task to review' : '$n tasks to review',
+                style: MText.cardTitle(color: Colors.white)),
+            const SizedBox(height: 2),
+            Text('${first.title} · ${first.proof} photo${first.proof == 1 ? '' : 's'}',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.secondary(color: MColors.heroText)),
           ]),
         ),
-      ),
+        const SizedBox(width: 8),
+        Container(
+          width: 36,
+          height: 36,
+          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+          child: const Icon(Icons.arrow_forward_rounded, size: 20, color: MColors.hero),
+        ),
+      ]),
     );
   }
 }
@@ -161,58 +195,70 @@ class _TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => TaskReviewScreen(task: task)));
     final review = task.status == TaskStatus.pendingReview;
+    final approved = closed && task.status == TaskStatus.approved;
+    final done = task.subtasks.where((s) => s.done).length;
+    final total = task.subtasks.length;
 
-    return AppCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+    return MCard(
       onTap: open,
+      // Finished work steps back; work waiting on the landowner steps forward.
+      color: closed ? MColors.quiet : MColors.card,
+      outlined: closed,
+      highlight: review ? MColors.brass.withOpacity(.55) : null,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          StatusChip(label: task.status.label, color: task.status.color),
-          const Spacer(),
-          Text('${task.priority.label.toUpperCase()} PRIORITY',
-              style: AppText.kicker(color: task.priority.color, size: 8.5, letterSpacing: .16)),
+          Expanded(
+            child: Wrap(spacing: 6, runSpacing: 6, children: [
+              MPill(task.status.label, tone: task.status.tone, icon: approved ? Icons.check : null),
+              MPill(task.priority.label, tone: task.priority.tone),
+            ]),
+          ),
+          if (closed) const Icon(Icons.lock_outline, size: 16, color: MColors.muted, semanticLabel: 'Locked'),
         ]),
         const SizedBox(height: 12),
-        Text(task.title, style: AppText.serif(size: 21, height: 1.24)),
+        Text(task.title, style: MText.cardTitle(color: closed ? MColors.body : MColors.ink)),
         const SizedBox(height: 10),
-        MetaLine(Icons.place_outlined, task.parcel),
-        const SizedBox(height: 6),
-        MetaLine(Icons.person_outline, task.mgr),
+        Wrap(spacing: 14, runSpacing: 4, children: [
+          MMeta(Icons.place_outlined, task.parcel),
+          MMeta(Icons.person_outline, task.mgr),
+          if (task.due.isNotEmpty) MMeta(Icons.event_outlined, closed ? task.due : 'Due ${task.due}'),
+        ]),
+        if (total > 0 && !closed) ...[
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: Text('Jobs', style: MText.secondary())),
+            Text('$done of $total', style: MText.secondary(color: MColors.ink, weight: FontWeight.w600)),
+          ]),
+          const SizedBox(height: 6),
+          MProgressBar(done / total),
+        ],
         const SizedBox(height: 14),
         if (review)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+          Row(children: [
+            Expanded(
+              flex: 3,
+              child: MPrimaryButton(
+                  label: 'Review · ${task.proof} photo${task.proof == 1 ? '' : 's'}',
+                  icon: Icons.image_search_rounded,
+                  compact: true,
+                  onTap: open),
+            ),
+            const SizedBox(width: 8),
+            Expanded(flex: 2, child: MSecondaryButton(label: 'Details', compact: true, onTap: open)),
+          ])
+        else
+          Container(
+            padding: const EdgeInsets.only(top: 10),
+            decoration: const BoxDecoration(border: Border(top: BorderSide(color: MColors.skeleton))),
             child: Row(children: [
               Expanded(
-                flex: 3,
-                child: AppButton.primary('Review proof · ${task.proof}',
-                    icon: Icons.image_search_outlined, expand: true, onTap: open),
+                child: Text(approved ? 'Approved — locked' : closed ? 'Closed' : 'View details',
+                    style: MText.secondary(
+                        color: closed ? MColors.muted : MColors.forest, weight: FontWeight.w600)),
               ),
-              const SizedBox(width: 10),
-              Expanded(flex: 2, child: AppButton.outline('Details', expand: true, onTap: open)),
+              Icon(closed ? Icons.lock_outline : Icons.chevron_right_rounded,
+                  size: closed ? 16 : 22, color: closed ? MColors.muted : MColors.forest),
             ]),
-          )
-        else if (closed && task.status == TaskStatus.approved)
-          Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
-            child: Row(children: [
-              const Icon(Icons.lock_outline, size: 13, color: AppColors.faint),
-              const SizedBox(width: 8),
-              Text('APPROVED — LOCKED', style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16)),
-            ]),
-          )
-        else
-          InkWell(
-            onTap: open,
-            child: Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
-              child: Row(children: [
-                Text('VIEW DETAILS ›', style: AppText.kicker(color: AppColors.brassDeep, size: 9, letterSpacing: .16)),
-              ]),
-            ),
           ),
       ]),
     );

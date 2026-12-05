@@ -6,8 +6,9 @@ import '../data/repositories/recommendation_repository.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import 'invite_manager_screen.dart';
 import 'managers_screen.dart';
 import 'seasonal_calendar_screen.dart';
@@ -153,17 +154,20 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
     final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.paper,
-        title: Text('Assign a manager', style: AppText.serif(size: 22)),
+        backgroundColor: MColors.card,
+        shape: RoundedRectangleBorder(borderRadius: MShape.r(MShape.card)),
+        icon: const MIconBadge(Icons.person_add_alt_1_rounded),
+        title: Text('Assign a manager', style: MText.pageTitle()),
         content: Text(
             'Your $crop season on ${_parcel.name} is planned. Assign a manager to this parcel '
             'and the plan starts automatically — they get the first two weeks of tasks the '
             'moment they join.',
-            style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
+            style: MText.body(color: MColors.body).copyWith(fontSize: 14)),
+        actionsOverflowDirection: VerticalDirection.up,
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop('later'), child: const Text('Later')),
           TextButton(onPressed: () => Navigator.of(ctx).pop('invite'), child: const Text('Invite someone')),
-          TextButton(onPressed: () => Navigator.of(ctx).pop('choose'), child: const Text('Choose a manager')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop('choose'), child: const Text('Choose a manager')),
         ],
       ),
     );
@@ -188,121 +192,96 @@ class _CropPlanScreenState extends State<CropPlanScreen> {
     final selected = options.where((o) => o.key == selectedCrop).firstOrNull;
     final ready = !_loading && _error == null && (_landowner || !_live);
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 12),
-              child: Row(
-                children: [
-                  BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('AI crop plan', style: AppText.serif(size: 22)),
-                        const SizedBox(height: 3),
-                        Kicker('${p.name} — ${p.acres} ac — ${p.soil}', size: 9, track: .16),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+    return MPage(
+      title: 'AI crop plan',
+      bottom: ready && options.isNotEmpty
+          ? MPrimaryButton(
+              label: selected == null ? 'Pick a crop above' : 'Accept ${selected.crop} — build calendar',
+              icon: Icons.check_rounded,
+              loading: _accepting,
+              onTap: () {
+                if (selected == null) {
+                  showToast(context, 'Choose one of the crop plans above first');
+                  return;
+                }
+                _accept(selected);
+              })
+          : null,
+      children: [
+        MCard(
+          color: MColors.hero,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Wraps to two lines on a narrow phone with large text.
+            Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                const MPill('AI recommendation',
+                    tone: MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.auto_awesome),
+                Text('${p.acres} ac · ${p.soil}',
+                    style: MText.pill(color: MColors.heroText, weight: FontWeight.w500)),
+              ],
             ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 8, 22, 26),
-                children: [
-                  Text(
-                      plan == null
-                          ? 'Three recommendations, ranked by suitability, this season\'s market prices and projected profit.'
-                          : 'Ranked for ${plan.place.isEmpty ? 'this parcel' : plan.place}'
-                              '${plan.season == null ? '' : ' (${plan.season})'} by zone suitability, '
-                              'expected yield, current market prices and projected profit.',
-                      style: AppText.sans(size: 13, color: AppColors.body, weight: FontWeight.w400, height: 1.6)),
-                  if (plan != null && plan.isSeasonEndSuggestion)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: Text(
-                          'Suggested when the last season on ${p.name} ended, without being asked: '
-                          'ranked with the rotation rules for what grew here before and the market prices '
-                          'on ${_day(plan.createdAt)}. Nothing changes until you accept a crop.',
-                          style: AppText.sans(size: 11.5, color: AppColors.moss, weight: FontWeight.w500, height: 1.5)),
-                    ),
-                  for (final notice in plan?.notices ?? const <String>[])
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text(notice,
-                          style: AppText.sans(size: 11, color: AppColors.amber, weight: FontWeight.w400, height: 1.5)),
-                    ),
-                  const SizedBox(height: 8),
-                  if (_live && !_landowner)
-                    const _Notice(message: 'Crop recommendations are available to landowners only.')
-                  // Said before the cards are read as advice about real land.
-                  else if (!_live && options.isNotEmpty)
-                    const _Notice(
-                        message: 'Example plan. These crops, yields and margins are '
-                            'illustrative — register a parcel and run the '
-                            'recommendation on it for figures that apply to your land.')
-                  else if (_loading)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 56),
-                      child: Center(child: CircularProgressIndicator(color: AppColors.forest, strokeWidth: 2)),
-                    )
-                  else if (_error != null)
-                    _Notice(message: _error!, onRetry: _reload)
-                  else if (options.isEmpty)
-                    _Notice(
-                        message: 'No crop fits this parcel for the coming season. '
-                            'Check its location, soil and pH, or try again next season.',
-                        onRetry: _reload)
-                  else
-                    ...shown.map((option) => _PlanCard(
-                          p: option,
-                          selected: selectedCrop == option.key,
-                          onTap: () => setState(() => selectedCrop = option.key),
-                        )),
-                  if (ready && options.length > _topCount) ...[
-                    const SizedBox(height: 8),
-                    OutlineActionButton(
-                        label: _showAll
-                            ? 'Show top $_topCount only'
-                            : 'Show all ${options.length} crops',
-                        height: 52,
-                        color: AppColors.forest,
-                        onTap: () => setState(() {
-                              _showAll = !_showAll;
-                              // A crop picked from the hidden part is no longer on screen.
-                              if (!_showAll && !shown.take(_topCount).any((o) => o.key == selectedCrop)) {
-                                selectedCrop = null;
-                              }
-                            })),
-                  ],
-                  if (ready && options.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    PrimaryButton(
-                        label: selected == null
-                            ? 'Accept plan — build calendar'
-                            : 'Accept ${selected.crop} — build calendar',
-                        height: 54,
-                        loading: _accepting,
-                        onTap: () {
-                          if (selected == null) {
-                            showToast(context, 'Choose one of the crop plans above first');
-                            return;
-                          }
-                          _accept(selected);
-                        }),
-                  ],
-                ],
-              ),
-            ),
-          ],
+            const SizedBox(height: 10),
+            Text(p.name, style: MText.cardTitle(color: Colors.white)),
+            const SizedBox(height: 4),
+            Text(
+                plan == null
+                    ? "Three recommendations, ranked by suitability, this season's market prices and projected profit."
+                    : 'Ranked for ${plan.place.isEmpty ? 'this parcel' : plan.place}'
+                        '${plan.season == null ? '' : ' (${plan.season})'} by zone suitability, '
+                        'expected yield, current market prices and projected profit.',
+                style: MText.secondary(color: MColors.heroText)),
+          ]),
         ),
-      ),
+        if (plan != null && plan.isSeasonEndSuggestion)
+          MBanner(
+              'Suggested when the last season on ${p.name} ended: ranked with the rotation rules for what '
+              'grew here and the market prices on ${_day(plan.createdAt)}. Nothing changes until you accept a crop.',
+              kind: MBannerKind.success,
+              icon: Icons.autorenew_rounded),
+        for (final notice in plan?.notices ?? const <String>[]) MBanner(notice, kind: MBannerKind.warning),
+        if (_live && !_landowner)
+          const _Notice(message: 'Crop recommendations are available to landowners only.')
+        // Said before the cards are read as advice about real land.
+        else if (!_live && options.isNotEmpty)
+          const MBanner(
+              'Example plan. These crops, yields and margins are illustrative — register a parcel and run the '
+              'recommendation on it for figures that apply to your land.',
+              icon: Icons.info_outline)
+        else if (_loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator(color: MColors.forest, strokeWidth: 2.2)),
+          )
+        else if (_error != null)
+          _Notice(message: _error!, onRetry: _reload)
+        else if (options.isEmpty)
+          _Notice(
+              message: 'No crop fits this parcel for the coming season. '
+                  'Check its location, soil and pH, or try again next season.',
+              onRetry: _reload),
+        if (ready || (!_live && options.isNotEmpty))
+          for (final option in shown)
+            _PlanCard(
+              p: option,
+              selected: selectedCrop == option.key,
+              onTap: () => setState(() => selectedCrop = option.key),
+            ),
+        if (ready && options.length > _topCount)
+          MSecondaryButton(
+              label: _showAll ? 'Show top $_topCount only' : 'Show all ${options.length} crops',
+              icon: _showAll ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              color: MColors.forest,
+              onTap: () => setState(() {
+                    _showAll = !_showAll;
+                    // A crop picked from the hidden part is no longer on screen.
+                    if (!_showAll && !shown.take(_topCount).any((o) => o.key == selectedCrop)) {
+                      selectedCrop = null;
+                    }
+                  })),
+      ],
     );
   }
 }
@@ -394,19 +373,13 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Column(
-        children: [
-          Text(message,
-              textAlign: TextAlign.center,
-              style: AppText.sans(size: 13, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
-          if (onRetry != null) ...[
-            const SizedBox(height: 16),
-            OutlineActionButton(label: 'Try again', height: 46, color: AppColors.forest, onTap: onRetry),
-          ],
-        ],
-      ),
+    return MEmptyState(
+      icon: Icons.eco_outlined,
+      message: message,
+      actions: [
+        if (onRetry != null)
+          MPrimaryButton(label: 'Try again', icon: Icons.refresh_rounded, compact: true, onTap: onRetry),
+      ],
     );
   }
 }
@@ -418,106 +391,76 @@ class _PlanCard extends StatelessWidget {
   const _PlanCard({required this.p, required this.selected, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return MCard(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        // `border-top:2px solid` — brass once the plan is picked.
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: selected ? AppColors.brass : AppColors.line, width: 2),
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(p.numeral,
-                          style: AppText.serif(size: 15, color: selected ? AppColors.brass : AppColors.faint)),
-                      const SizedBox(width: 12),
-                      Flexible(
-                          child: Text(p.crop,
-                              style: AppText.serif(size: 26), maxLines: 2, overflow: TextOverflow.ellipsis)),
-                    ],
-                  ),
+      color: selected ? MColors.leafWash : MColors.card,
+      highlight: selected ? MColors.forest : null,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? MColors.forest : MColors.leafWash,
+                  borderRadius: MShape.r(12),
                 ),
-                Row(
-                  children: [
-                    Text('${p.match}% MATCH',
-                        style: AppText.kicker(color: AppColors.brassDeep, size: 8.5, letterSpacing: .16)),
-                    const SizedBox(width: 10),
-                    // A 15px brass ring with a 7px dot that fills once picked.
-                    Container(
-                      width: 15,
-                      height: 15,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.brass),
-                      ),
-                      child: Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: selected ? AppColors.brass : Colors.transparent,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(p.price.toUpperCase(), style: AppText.kicker(size: 11, letterSpacing: .1)),
-            Container(
-              margin: const EdgeInsets.only(top: 16),
-              decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line), bottom: BorderSide(color: AppColors.line))),
-              child: Row(
-                children: [
-                  Expanded(child: _stat('Yield', p.yld, AppColors.ink, right: true)),
-                  Expanded(child: _stat('Profit', p.profit, AppColors.moss, indent: true)),
-                ],
+                child: Text(p.numeral,
+                    style: MText.body(color: selected ? Colors.white : MColors.forest, weight: FontWeight.w700)),
               ),
-            ),
-            if (p.yieldNote != null) ...[
-              const SizedBox(height: 10),
-              Text(p.yieldNote!,
-                  style: AppText.sans(size: 11, color: AppColors.muted, weight: FontWeight.w400, height: 1.5)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p.crop, maxLines: 2, overflow: TextOverflow.ellipsis, style: MText.pageTitle()),
+                  Text(p.price, style: MText.secondary()),
+                ]),
+              ),
+              const SizedBox(width: 8),
+              Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_unchecked_rounded,
+                  color: selected ? MColors.forest : MColors.line, size: 24),
             ],
-            if (p.note != null) ...[
-              const SizedBox(height: 10),
-              Text(p.note!,
-                  style: AppText.sans(size: 11.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5)),
-            ],
+          ),
+          const SizedBox(height: 10),
+          MPill('${p.match}% match', tone: MTone.leaf, icon: Icons.verified_outlined),
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _stat(Icons.grain_rounded, 'Yield', p.yld, MColors.ink)),
+            const SizedBox(width: 10),
+            Expanded(child: _stat(Icons.payments_outlined, 'Revenue', p.profit, MColors.forest)),
+          ]),
+          if (p.yieldNote != null) ...[
+            const SizedBox(height: 10),
+            Text(p.yieldNote!, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
           ],
-        ),
+          if (p.note != null) ...[
+            const SizedBox(height: 8),
+            Text(p.note!, style: MText.secondary(color: MColors.body)),
+          ],
+        ],
       ),
     );
   }
 
-  Widget _stat(String label, String value, Color color, {bool right = false, bool indent = false}) {
-    // `padding:13px 0` on the first cell, `13px 0 13px 14px` on the rest.
+  Widget _stat(IconData icon, String label, String value, Color color) {
     return Container(
-      padding: EdgeInsets.fromLTRB(indent ? 14 : 0, 13, 0, 13),
-      decoration: right ? const BoxDecoration(border: Border(right: BorderSide(color: AppColors.line))) : null,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: MColors.field, borderRadius: MShape.r(MShape.field)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Kicker(label, size: 8, track: .14),
+          Row(children: [
+            Icon(icon, size: 16, color: MColors.forest),
+            const SizedBox(width: 6),
+            Text(label, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+          ]),
           const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, style: AppText.serif(size: 17, color: color)),
+            child: Text(value, style: MText.body(color: color, weight: FontWeight.w700).copyWith(fontSize: 16)),
           ),
         ],
       ),

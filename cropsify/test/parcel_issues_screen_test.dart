@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Brown rust'), findsOneWidget);
     expect(find.text('Scanned ${scanWhen(_rust.scanTime)}'), findsOneWidget);
     expect(find.text('87%'), findsOneWidget);
-    expect(find.text('confidence'), findsOneWidget);
+    expect(find.byType(ScanIssueCard), findsOneWidget); // the score is the pill above
   });
 
   testWidgets('tapping it shows the score and what Cropsify suggests', (tester) async {
@@ -53,21 +53,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ScanIssueScreen), findsOneWidget);
-    expect(find.text('CONFIDENCE SCORE'), findsOneWidget);
+    expect(find.text('Confidence score'), findsOneWidget);
     expect(find.text('87%'), findsOneWidget);
     expect(find.text('Cropsify suggests'), findsOneWidget);
-    expect(find.text('TREATMENT — STEP BY STEP'), findsOneWidget);
+    expect(find.text('Treatment — step by step'), findsOneWidget);
     expect(find.text('Wheat rusts (yellow/stripe, brown/leaf)'), findsOneWidget);
   });
 
   testWidgets('an uncertain scan says so and suggests no treatment', (tester) async {
     await _cards(tester, [_guess]);
-    expect(find.text('not sure'), findsOneWidget);
+    expect(find.textContaining('not sure'), findsOneWidget);
     await tester.tap(find.text('Leaf spot'));
     await tester.pumpAndSettle();
 
-    expect(find.text('NOT SURE'), findsOneWidget);
+    expect(find.text('Not sure'), findsOneWidget);
     expect(find.textContaining('not sure enough to suggest a treatment'), findsOneWidget);
-    expect(find.text('TREATMENT — STEP BY STEP'), findsNothing);
+    expect(find.text('Treatment — step by step'), findsNothing);
   });
 }

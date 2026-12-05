@@ -61,7 +61,7 @@ void main() {
     expect(find.text('PKR 35,000 a month'), findsOneWidget);
     expect(find.text('“Also runs the tubewell”'), findsOneWidget);
 
-    await tester.tap(find.text('ACCEPT'));
+    await tester.tap(find.text('Accept'));
     await tester.pumpAndSettle();
     expect(managers.answers, [true]);
     expect(find.text('PKR 35,000 a month'), findsNothing);
@@ -71,7 +71,7 @@ void main() {
     final managers = _FakeManagers();
     await _pump(tester, managers);
 
-    await tester.tap(find.text('DECLINE'));
+    await tester.tap(find.text('Decline'));
     await tester.pumpAndSettle();
     expect(find.text('Decline the new salary?'), findsOneWidget);
     await tester.tap(find.widgetWithText(TextButton, 'Decline'));

@@ -14,12 +14,12 @@ import '../data/models/scan_treatment_model.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 import '../widgets/satellite_field_map.dart';
 import '../widgets/user_avatar.dart';
 import 'add_parcel_screen.dart';
-import 'agent_inbox_screen.dart';
 import 'crop_plan_screen.dart';
 import 'health_map_screen.dart';
 import 'satellite_fullscreen_screen.dart';
@@ -72,7 +72,6 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   SeasonalPlan? get _livePlan => _plans?.where((p) => p.isLive).firstOrNull;
 
   bool _replanning = false;
-  bool _agentAsking = false;
 
   /// The next-crop suggestion made when the last season ended (FR2.14), if the
   /// landowner has not answered it yet.
@@ -155,59 +154,66 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   void _openHealth() => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => HealthMapScreen(parcelId: widget.parcel.id)));
 
+  static const _tabs = [
+    ('overview', 'Overview', Icons.dashboard_outlined),
+    ('managers', 'Manager', Icons.badge_outlined),
+    ('health', 'Health', Icons.satellite_alt_outlined),
+    ('details', 'Details', Icons.tune_rounded),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final p = _parcel;
     return Scaffold(
-      backgroundColor: AppColors.paper,
+      backgroundColor: MColors.page,
       body: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 4, 22, 14),
+              padding: const EdgeInsets.fromLTRB(MShape.gutter, 8, MShape.gutter, 8),
               child: Row(
                 children: [
-                  BackSquareButton(onTap: () => Navigator.of(context).maybePop()),
-                  const SizedBox(width: 14),
+                  MIconButton(
+                    icon: Icons.arrow_back_rounded,
+                    tooltip: 'Back',
+                    onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(p.name, style: AppText.serif(size: 23, height: 1.1)),
-                        const SizedBox(height: 4),
-                        Kicker('${p.loc} — ${p.acres} acres', track: .16),
+                        Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.pageTitle()),
+                        MMeta(Icons.place_outlined, '${p.loc} · ${p.acres} acres'),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  const MIconBadge(Icons.layers_rounded, size: 40),
                 ],
               ),
             ),
-            // The active tab's 1.5px rule sits *over* the strip's hairline
-            // (`margin-bottom:-1px`), so the hairline is painted behind it. The
-            // strip scrolls sideways, as `overflow-x:auto` in the mock.
-            Stack(
-              children: [
-                const Positioned(bottom: 0, left: 0, right: 0, child: ThinDivider()),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: Row(
-                    children: [
-                      _tab('overview', 'Overview'),
-                      const SizedBox(width: 24),
-                      _tab('managers', 'Manager'),
-                      const SizedBox(width: 24),
-                      _tab('health', 'Health'),
-                      const SizedBox(width: 24),
-                      _tab('details', 'Details'),
-                    ],
-                  ),
-                ),
-              ],
+            // The four sections as chips; the strip scrolls on a narrow phone.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(MShape.gutter, 4, MShape.gutter, 8),
+              child: Row(
+                children: [
+                  for (final t in _tabs) ...[
+                    MChoiceChip(
+                      label: t.$2,
+                      icon: t.$3,
+                      selected: tab == t.$1,
+                      onTap: () => setState(() => tab = t.$1),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(22),
+                padding: mPagePadding,
                 children: [
                   if (tab == 'overview') ..._overview(p),
                   if (tab == 'managers') ..._managers(),
@@ -232,7 +238,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     final String label;
     if (scene != null) {
       final age = h!.ageDays;
-      label = 'Satellite NDVI — ${scene.acquiredOn}'
+      label = 'Satellite NDVI · ${scene.acquiredOn}'
           '${age == null ? '' : age == 0 ? ' · today' : age == 1 ? ' · 1 day ago' : ' · $age days ago'}';
     } else {
       label = _satelliteTried ? 'Satellite — no map yet' : 'Satellite';
@@ -240,7 +246,11 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     return Container(
       height: 190,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: satelliteBackdrop, borderRadius: context.corners.br),
+      decoration: BoxDecoration(
+        color: satelliteBackdrop,
+        borderRadius: MShape.r(MShape.card),
+        boxShadow: MShape.navShadow,
+      ),
       child: Stack(
         children: [
           Positioned.fill(
@@ -257,20 +267,26 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
                     child: const CustomPaint(painter: _SatelliteTexture()),
                   ),
           ),
-          IgnorePointer(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
+          Positioned(
+            left: 10,
+            bottom: 10,
+            right: 60,
+            child: IgnorePointer(
               child: Align(
                 alignment: Alignment.bottomLeft,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    borderRadius: context.corners.brSmall,
-                    color: hasMap ? AppColors.forest.withOpacity(.78) : null,
-                    border: Border.all(color: _band.withOpacity(.4)),
-                  ),
-                  child: Text(label.toUpperCase(),
-                      style: AppText.kicker(color: _band, size: 8.5, letterSpacing: .16)),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: const Color(0xB314241A), borderRadius: MShape.r(999)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.satellite_alt_rounded, size: 14, color: Colors.white),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: MText.pill(color: Colors.white, weight: FontWeight.w500)),
+                    ),
+                  ]),
                 ),
               ),
             ),
@@ -281,9 +297,10 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
               right: 10,
               child: IgnorePointer(
                 child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: AppColors.forest.withOpacity(.78), borderRadius: context.corners.brSmall),
-                  child: const Icon(Icons.open_in_full, size: 14, color: _band),
+                  width: 34,
+                  height: 34,
+                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                  child: const Icon(Icons.open_in_full_rounded, size: 16, color: MColors.forest),
                 ),
               ),
             ),
@@ -292,104 +309,41 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     );
   }
 
-  Widget _tab(String id, String label) {
-    final on = tab == id;
-    return InkWell(
-      onTap: () => setState(() => tab = id),
-      child: Container(
-        padding: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-            border: Border(
-                bottom: BorderSide(color: on ? AppColors.ink : Colors.transparent, width: 1.5))),
-        child: Text(label.toUpperCase(),
-            style: AppText.kicker(
-                color: on ? AppColors.ink : AppColors.faint, size: 9.5, letterSpacing: .16)),
-      ),
-    );
-  }
-
   List<Widget> _overview(Parcel p) {
     return [
       _satelliteBanner(),
-      const SizedBox(height: 18),
-      Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: AppColors.line, borderRadius: context.corners.br),
-        padding: const EdgeInsets.all(1),
-        child: Column(
-          children: [
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: _statBox('Crop', p.crop)),
-                const SizedBox(width: 1),
-                Expanded(child: _statBox('Soil', p.soil)),
-              ]),
-            ),
-            const SizedBox(height: 1),
-            IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Expanded(child: _statBox('NDVI', p.ndvi.toStringAsFixed(2), color: p.ndviColor)),
-                const SizedBox(width: 1),
-                Expanded(child: _statBox('Irrigation', ParcelModel.irrigationLabel(detail?.irrigation))),
-              ]),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 18),
-      PrimaryButton(
-          label: 'Open crop-health map', height: 52, fontSize: 10, track: .22, onTap: _openHealth),
-      const SizedBox(height: 10),
-      // This parcel's weather, not whichever one the weather screen showed last.
-      OutlineActionButton(
-        label: 'Weather & spray windows',
-        icon: Icons.wb_sunny_outlined,
-        height: 48,
-        fontSize: 10,
-        color: AppColors.forest,
-        borderColor: AppColors.hair,
-        onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => WeatherScreen(parcelId: widget.parcel.id))),
-      ),
-      // The AI farm agent: ask it to look at this parcel now, and see what it did.
-      if (context.read<AppState>().isAuthenticated) ...[
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _statBox(Icons.eco_rounded, 'Crop', p.crop),
+        const SizedBox(width: 10),
+        _statBox(Icons.grass_rounded, 'Soil', p.soil),
+      ]),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _statBox(Icons.monitor_heart_outlined, 'NDVI', p.ndvi.toStringAsFixed(2)),
+        const SizedBox(width: 10),
+        _statBox(Icons.water_drop_outlined, 'Irrigation', ParcelModel.irrigationLabel(detail?.irrigation)),
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        MPrimaryButton(label: 'Open crop-health map', icon: Icons.satellite_alt_rounded, onTap: _openHealth),
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: OutlineActionButton(
-              label: _agentAsking ? 'Asking...' : 'Run agent now',
-              icon: Icons.smart_toy_outlined,
-              height: 48,
-              fontSize: 10,
-              color: AppColors.forest,
-              borderColor: AppColors.hair,
-              onTap: _agentAsking ? null : _runAgentNow,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: OutlineActionButton(
-              label: 'Agent inbox',
-              icon: Icons.inbox_outlined,
-              height: 48,
-              fontSize: 10,
-              color: AppColors.forest,
-              borderColor: AppColors.hair,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => AgentInboxScreen(parcelId: widget.parcel.id, parcelName: p.name))),
-            ),
-          ),
-        ]),
-      ],
+        // This parcel's weather, not whichever one the weather screen showed last.
+        MSecondaryButton(
+          label: 'Weather & spray windows',
+          icon: Icons.wb_sunny_outlined,
+          color: MColors.forest,
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => WeatherScreen(parcelId: widget.parcel.id))),
+        ),
+      ]),
       // Signed in, "active" means an accepted plan on the server — not that the
       // crop's name happens to match one of the sample schedules.
-      if (_plans != null ? _livePlan != null
+      if (_plans != null
+          ? _livePlan != null
           : !context.read<AppState>().isAuthenticated && SampleData.cropSchedules.containsKey(p.crop))
         _CropPlanActiveRow(
           crop: _livePlan?.cropName ?? p.crop,
           waiting: _livePlan?.status == 'awaiting_manager',
-          onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: p.crop, parcel: p))),
+          onTap: () => Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => SeasonalCalendarScreen(crop: p.crop, parcel: p))),
         )
       else
         _NoCropPlanCard(
@@ -409,17 +363,24 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       .push(MaterialPageRoute(builder: (_) => CropPlanScreen(parcel: _parcel)))
       .then((_) => _load());
 
-  Widget _statBox(String label, String value, {Color color = AppColors.ink}) {
-    return Container(
-      color: AppColors.card,
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Kicker(label, size: 8.5, track: .16),
-          const SizedBox(height: 6),
-          Text(value, style: AppText.serif(size: 22, color: color)),
-        ],
+  Widget _statBox(IconData icon, String label, String value) {
+    return Expanded(
+      child: MCard(
+        radius: MShape.tile,
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          MIconBadge(icon, size: 38),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+              Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MText.body(weight: FontWeight.w700).copyWith(fontSize: 16)),
+            ]),
+          ),
+        ]),
       ),
     );
   }
@@ -428,7 +389,7 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   /// view as the crop-health map screen, without its page around it.
   List<Widget> _health() {
     if (!context.read<AppState>().isAuthenticated) {
-      return [_note("Sign in to see this parcel's satellite NDVI and NDMI.")];
+      return [_note("Sign in to see this parcel's satellite NDVI and NDMI.", Icons.lock_outline)];
     }
     return [HealthMapScreen(parcelId: widget.parcel.id, embedded: true)];
   }
@@ -441,13 +402,15 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
       // Before sign-in there is nothing to fetch; the sample rows are the only
       // thing to show and they are labelled as such.
       return [
-        _note("Sample history - sign in to see and correct this parcel's own record."),
-        ...SampleData.parcelHistory.map((h) => _historyRow(h.t, h.d)),
+        _note("Sample history - sign in to see and correct this parcel's own record.", Icons.info_outline),
+        _card(Icons.history_rounded, 'Cultivation history', [
+          ...SampleData.parcelHistory.map((h) => _historyRow(h.t, h.d)),
+        ]),
       ];
     }
-    if (_loadError != null) return [_note(_loadError!)];
+    if (_loadError != null) return [MBanner(_loadError!, kind: MBannerKind.error)];
     final d = detail;
-    if (d == null) return [_note("Loading this parcel's details...")];
+    if (d == null) return [_note("Loading this parcel's details...", Icons.hourglass_empty)];
 
     String orDash(String? v) => v == null || v.trim().isEmpty ? '—' : v.trim();
     String fmt(double? v) => v == null ? '—' : (v == v.roundToDouble() ? v.toStringAsFixed(0) : '$v');
@@ -457,63 +420,68 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     final acres = d.areaAcres;
 
     return [
-      const SectionHeaderRow(title: 'Boundary', titleSize: 20),
-      const SizedBox(height: 14),
-      if (d.coordinates.length >= 3) ...[
-        _BoundaryPreview(boundary: d.coordinates, onTap: () => _edit(ParcelEditSection.boundary)),
-        const SizedBox(height: 6),
-      ],
-      _detailRow('Measured area',
-          acres == null ? 'Not drawn' : '${acres.toStringAsFixed(acres < 10 ? 2 : 1)} acres'),
-      _detailRow('Boundary', d.coordinates.isEmpty ? 'Not drawn' : '${d.coordinates.length} GPS points'),
-      const SizedBox(height: 14),
-      OutlineActionButton(
-        label: d.coordinates.isEmpty ? 'Draw boundary' : 'Edit boundary',
-        icon: Icons.edit_location_alt_outlined,
-        height: 46,
-        fontSize: 10,
-        color: AppColors.forest,
-        onTap: () => _edit(ParcelEditSection.boundary),
-      ),
-      if (_livePlan != null) ...[
-        const SizedBox(height: 8),
-        _hint('The area is measured again from the new boundary. The current crop plan '
-            'keeps the acreage it was made for.'),
-      ],
-      const SizedBox(height: 30),
-      const SectionHeaderRow(title: 'Land & soil', titleSize: 20),
-      _detailRow('Name', d.name),
-      _detailRow('Location', orDash(d.location)),
-      _detailRow('Soil', ParcelModel.soilLabel(d.soilType)),
-      _detailRow('Soil pH', fmt(d.phLevel)),
-      _detailRow('NPK kg/ac', npk),
-      _detailRow('Irrigation', ParcelModel.irrigationLabel(d.irrigation)),
-      const SizedBox(height: 14),
-      OutlineActionButton(
-        label: 'Edit details',
-        icon: Icons.edit_outlined,
-        height: 46,
-        fontSize: 10,
-        color: AppColors.forest,
-        onTap: () => _edit(ParcelEditSection.details),
-      ),
-      const SizedBox(height: 30),
-      const SectionHeaderRow(title: 'Crop plan', titleSize: 20),
-      const SizedBox(height: 4),
-      ..._cropPlanSection(),
-      const SizedBox(height: 30),
-      const SectionHeaderRow(title: 'Cultivation history', titleSize: 20),
-      ..._history(d),
-      const SizedBox(height: 30),
-      _DiseaseRecordSection(parcelId: widget.parcel.id, parcelName: widget.parcel.name),
+      _card(Icons.polyline_rounded, 'Boundary', [
+        if (d.coordinates.length >= 3) ...[
+          ClipRRect(
+            borderRadius: MShape.r(MShape.field),
+            child: _BoundaryPreview(boundary: d.coordinates, onTap: () => _edit(ParcelEditSection.boundary)),
+          ),
+          const SizedBox(height: 6),
+        ],
+        _detailRow('Measured area', acres == null ? 'Not drawn' : '${acres.toStringAsFixed(acres < 10 ? 2 : 1)} acres'),
+        _detailRow('Boundary', d.coordinates.isEmpty ? 'Not drawn' : '${d.coordinates.length} GPS points', last: true),
+        const SizedBox(height: 12),
+        MSecondaryButton(
+          label: d.coordinates.isEmpty ? 'Draw boundary' : 'Edit boundary',
+          icon: Icons.edit_location_alt_outlined,
+          color: MColors.forest,
+          onTap: () => _edit(ParcelEditSection.boundary),
+        ),
+        if (_livePlan != null) ...[
+          const SizedBox(height: 8),
+          _hint('The area is measured again from the new boundary. The current crop plan '
+              'keeps the acreage it was made for.'),
+        ],
+      ]),
+      _card(Icons.grass_rounded, 'Land & soil', [
+        _detailRow('Name', d.name),
+        _detailRow('Location', orDash(d.location)),
+        _detailRow('Soil', ParcelModel.soilLabel(d.soilType)),
+        _detailRow('Soil pH', fmt(d.phLevel)),
+        _detailRow('NPK kg/ac', npk),
+        _detailRow('Irrigation', ParcelModel.irrigationLabel(d.irrigation), last: true),
+        const SizedBox(height: 12),
+        MSecondaryButton(
+          label: 'Edit details',
+          icon: Icons.edit_outlined,
+          color: MColors.forest,
+          onTap: () => _edit(ParcelEditSection.details),
+        ),
+      ]),
+      _card(Icons.eco_rounded, 'Crop plan', _cropPlanSection()),
+      _card(Icons.history_rounded, 'Cultivation history', _history(d)),
+      MCard(child: _DiseaseRecordSection(parcelId: widget.parcel.id, parcelName: widget.parcel.name)),
     ];
   }
+
+  /// A titled white card: an icon badge and the section name above its rows.
+  Widget _card(IconData icon, String title, List<Widget> children) => MCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            MIconBadge(icon, size: 36),
+            const SizedBox(width: 10),
+            Expanded(child: Text(title, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16))),
+          ]),
+          const SizedBox(height: 8),
+          ...children,
+        ]),
+      );
 
   Future<void> _edit(ParcelEditSection section) async {
     final d = detail;
     if (d == null) return;
-    final saved = await Navigator.of(context).push<ParcelModel>(MaterialPageRoute(
-        builder: (_) => AddParcelScreen(editing: d, section: section)));
+    final saved = await Navigator.of(context)
+        .push<ParcelModel>(MaterialPageRoute(builder: (_) => AddParcelScreen(editing: d, section: section)));
     // The PATCH answer carries no crop history, so fetch the parcel in full.
     if (saved != null) await _load();
   }
@@ -522,32 +490,30 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   /// only while nothing has been sown or irrigated.
   List<Widget> _cropPlanSection() {
     final plans = _plans;
-    if (plans == null) return [_note('Loading...')];
+    if (plans == null) return [_hint('Loading...')];
     final plan = _livePlan;
     if (plan == null) {
       return [
-        _note('No crop plan on this parcel. Get an AI recommendation made from its '
+        _hint('No crop plan on this parcel. Get an AI recommendation made from its '
             'current soil, location and this season\'s prices.'),
-        PrimaryButton(
-            label: 'Get AI crop plan', height: 48, fontSize: 10, track: .22, onTap: _openCropPlan),
+        const SizedBox(height: 12),
+        MPrimaryButton(label: 'Get AI crop plan', icon: Icons.auto_awesome, onTap: _openCropPlan),
       ];
     }
     return [
       _detailRow('Crop', plan.cropName),
       _detailRow('Status', plan.status == 'awaiting_manager' ? 'Waiting for a manager' : 'Active'),
       _detailRow('Sowing', plan.sowingDate),
-      _detailRow('Harvest', plan.harvestDate),
-      const SizedBox(height: 14),
+      _detailRow('Harvest', plan.harvestDate, last: true),
+      const SizedBox(height: 12),
       if (plan.seasonStarted)
         _hint('Sowing or irrigation has started, so the crop can no longer be changed. '
             'Close the season from its calendar when it is finished or given up.')
       else ...[
-        OutlineActionButton(
+        MSecondaryButton(
           label: _replanning ? 'Withdrawing...' : 'Change crop plan',
-          icon: Icons.autorenew,
-          height: 46,
-          fontSize: 10,
-          color: AppColors.clay,
+          icon: Icons.autorenew_rounded,
+          color: MColors.clay,
           onTap: _replanning ? null : () => _changeCrop(plan),
         ),
         const SizedBox(height: 8),
@@ -555,24 +521,6 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
             'crop. A new AI plan is made from the parcel as it is now.'),
       ],
     ];
-  }
-
-  /// Queue a check of this parcel by the AI farm agent; its findings arrive in the inbox.
-  Future<void> _runAgentNow() async {
-    setState(() => _agentAsking = true);
-    try {
-      final started = await context.read<AppState>().runAgentNow(widget.parcel.id);
-      if (!mounted) return;
-      showToast(
-          context,
-          started.live
-              ? 'The agent is checking this parcel. Its findings will appear in the Agent inbox.'
-              : 'The agent is checking this parcel in shadow mode: it records what it would do, and changes nothing.');
-    } on AppException catch (e) {
-      if (mounted) showToast(context, e.errorFor('parcelId') ?? e.message);
-    } finally {
-      if (mounted) setState(() => _agentAsking = false);
-    }
   }
 
   Future<void> _changeCrop(SeasonalPlan plan) async {
@@ -610,77 +558,68 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
     }
   }
 
-  Widget _detailRow(String label, String value) {
+  Widget _detailRow(String label, String value, {bool last = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 13),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      decoration: BoxDecoration(
+        border: last ? null : const Border(bottom: BorderSide(color: MColors.skeleton)),
+      ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Kicker(label, size: 9.5, track: .16),
+          Text(label, style: MText.secondary()),
           const SizedBox(width: 16),
-          Flexible(
+          Expanded(
             child: Text(value,
                 textAlign: TextAlign.right,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.serif(size: 16)),
+                style: MText.body(weight: FontWeight.w600)),
           ),
         ],
       ),
     );
   }
 
-  Widget _hint(String text) => Text(text,
-      style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55));
+  Widget _hint(String text) => Text(text, style: MText.secondary());
 
   List<Widget> _history(ParcelModel d) {
-
     final seasons = d.cropHistory;
     if (seasons.isEmpty) {
       return [
-        _note('No past seasons recorded for this parcel yet. Cultivation history '
+        _hint('No past seasons recorded for this parcel yet. Cultivation history '
             'is what the crop recommendation reads for rotation, so it is worth '
             'adding.'),
       ];
     }
-    return seasons
-        .map((h) => _historyRow(
-              '${h.cropName} - ${h.yieldLabel}',
-              [h.label, if (h.notes != null && h.notes!.isNotEmpty) h.notes!].join(' - '),
-            ))
-        .toList();
+    return [
+      for (final h in seasons)
+        _historyRow(
+          '${h.cropName} - ${h.yieldLabel}',
+          [h.label, if (h.notes != null && h.notes!.isNotEmpty) h.notes!].join(' - '),
+        ),
+    ];
   }
 
-  Widget _note(String text) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 22),
-        child: Text(text,
-            style: AppText.sans(
-                size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6)),
-      );
+  Widget _note(String text, IconData icon) => MEmptyState(icon: icon, compact: true, message: text);
 
   Widget _historyRow(String title, String detailLine) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 2),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Container(
-                width: 7,
-                height: 7,
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.brass)),
+                width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: MColors.forest)),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppText.sans(size: 13, weight: FontWeight.w600)),
-                const SizedBox(height: 3),
-                Kicker(detailLine, size: 10.5, track: .1),
+                Text(title, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 14)),
+                Text(detailLine, style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
               ],
             ),
           ),
@@ -694,39 +633,35 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
   /// their pay and hiring live on the Managers tab.
   List<Widget> _managers() {
     if (!context.read<AppState>().isAuthenticated) {
-      return [_note("Sign in to see this field's report.")];
+      return [_note("Sign in to see this field's report.", Icons.lock_outline)];
     }
     final list = managers;
     return [
       // Who runs the field first: photo and name, then the report below.
       if (list == null && _loadError == null)
-        _note('Loading...')
+        _note('Loading...', Icons.hourglass_empty)
       else if (list == null || list.isEmpty)
-        _note('No manager is assigned to this parcel yet.')
+        _note('No manager is assigned to this parcel yet.', Icons.person_off_outlined)
       else
         for (final mgr in list)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+          MCard(
             child: Row(
               children: [
-                UserAvatar(photoId: mgr.photoId, initials: mgr.initials, size: 56, initialsSize: 17),
+                UserAvatar(photoId: mgr.photoId, initials: mgr.initials, size: 54, initialsSize: 17),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Kicker('Manager', size: 8.5, track: .18),
-                      const SizedBox(height: 4),
-                      Text(mgr.fullName, style: AppText.serif(size: 21, height: 1.1)),
+                      const MPill('Manager', tone: MTone.leaf, icon: Icons.badge_outlined),
+                      const SizedBox(height: 6),
+                      Text(mgr.fullName, style: MText.cardTitle()),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-      const SizedBox(height: 10),
-      const ThinDivider(),
-      const SizedBox(height: 18),
       TaskReportScreen(parcelId: widget.parcel.id, embedded: true),
     ];
   }
@@ -743,32 +678,27 @@ class _CropPlanActiveRow extends StatelessWidget {
   const _CropPlanActiveRow({required this.crop, required this.onTap, this.waiting = false});
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-          decoration: BoxDecoration(
-              border: Border.all(color: AppColors.hair), borderRadius: context.corners.br),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Kicker(waiting ? 'Crop plan waiting for a manager' : 'Crop plan active',
-                        color: waiting ? AppColors.amber : AppColors.brass, size: 8.5, track: .18),
-                    const SizedBox(height: 3),
-                    Text('View $crop calendar', style: AppText.serif(size: 18)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Icon(Icons.chevron_right, size: 15, color: Color(0xFFC3CBC4)),
-            ],
+    return MCard(
+      color: waiting ? MColors.amberWash : MColors.leafWash,
+      onTap: onTap,
+      child: Row(
+        children: [
+          MIconBadge(Icons.calendar_month_rounded,
+              tone: MTone(MColors.card, waiting ? MColors.amber : MColors.forest)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(waiting ? 'Crop plan waiting for a manager' : 'Crop plan active',
+                    style: MText.secondary(color: waiting ? MColors.amber : MColors.forest, weight: FontWeight.w600)),
+                Text('View $crop calendar', style: MText.cardTitle()),
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 8),
+          const Icon(Icons.chevron_right_rounded, color: MColors.forest),
+        ],
       ),
     );
   }
@@ -787,70 +717,47 @@ class _NoCropPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final crops = suggestedCrops ?? const <String>[];
-    if (onReviewSuggestion != null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: DashedBox(
-          background: AppColors.card,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Kicker('Next crop suggested', color: AppColors.moss, size: 8.5, track: .18),
-              const SizedBox(height: 6),
-              Text(
-                crops.isEmpty
+    final suggested = onReviewSuggestion != null;
+    return MCard(
+      color: MColors.hero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: MPill(suggested ? 'Next crop suggested' : 'No crop plan yet',
+                tone: const MTone(Color(0x24FFFFFF), Colors.white), icon: Icons.auto_awesome),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            !suggested
+                ? "This parcel has no seasonal plan. Get an AI recommendation matched to its soil and this season's prices."
+                : crops.isEmpty
                     ? 'The last season ended and Cropsify looked for the next crop, but none fits this '
                         "parcel's next sowing window. Open it to see why."
                     : 'The last season ended. Suggested next: ${crops.join(', ')} — ranked with the '
                         'rotation rules for what grew here and the day’s market prices. Nothing changes '
                         'until you accept one.',
-                style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
-              ),
-              const SizedBox(height: 12),
-              PrimaryButton(
-                label: 'Review suggestion',
-                height: 48,
-                fontSize: 10,
-                track: .22,
-                onTap: onReviewSuggestion,
-              ),
-              const SizedBox(height: 6),
-              Center(
-                child: TextButton(
-                  onPressed: onTap,
-                  child: Text('Get a fresh recommendation instead',
-                      style: AppText.sans(size: 11.5, color: AppColors.forest, weight: FontWeight.w500)),
-                ),
-              ),
-            ],
+            style: MText.secondary(color: MColors.heroText),
           ),
-        ),
-      );
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: DashedBox(
-        background: AppColors.card,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Kicker('No crop plan yet', color: AppColors.amber, size: 8.5, track: .18),
-            const SizedBox(height: 6),
-            Text(
-              "This parcel has no seasonal plan. Get an AI recommendation matched to its soil and this season's prices.",
-              style: AppText.sans(
-                  size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.55),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: suggested ? onReviewSuggestion : onTap,
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: MColors.hero,
+              minimumSize: const Size(0, 48),
+              shape: const StadiumBorder(),
             ),
-            const SizedBox(height: 12),
-            PrimaryButton(
-              label: 'Get AI crop plan',
-              height: 48,
-              fontSize: 10,
-              track: .22,
-              onTap: onTap,
+            child: Text(suggested ? 'Review suggestion' : 'Get AI crop plan', style: MText.button(color: MColors.hero)),
+          ),
+          if (suggested)
+            TextButton(
+              onPressed: onTap,
+              child: Text('Get a fresh recommendation instead',
+                  style: MText.secondary(color: Colors.white, weight: FontWeight.w500)),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -872,8 +779,8 @@ class _BoundaryPreview extends StatelessWidget {
           Positioned.fill(
             child: FlutterMap(
               options: MapOptions(
-                initialCameraFit: CameraFit.coordinates(
-                    coordinates: boundary, padding: const EdgeInsets.all(24), maxZoom: 18),
+                initialCameraFit:
+                    CameraFit.coordinates(coordinates: boundary, padding: const EdgeInsets.all(24), maxZoom: 18),
                 backgroundColor: satelliteBackdrop,
                 interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
                 onTap: (_, __) => onTap(),
@@ -888,9 +795,9 @@ class _BoundaryPreview extends StatelessWidget {
                 PolygonLayer(polygons: [
                   Polygon(
                     points: boundary,
-                    color: AppColors.brass.withOpacity(.28),
-                    borderColor: AppColors.cream,
-                    borderStrokeWidth: 1.8,
+                    color: const Color(0xFF7DDC9C).withOpacity(.30),
+                    borderColor: Colors.white,
+                    borderStrokeWidth: 2,
                   ),
                 ]),
               ],
@@ -901,7 +808,7 @@ class _BoundaryPreview extends StatelessWidget {
             right: 8,
             child: IgnorePointer(
               child: Text('Imagery © Esri',
-                  style: AppText.sans(size: 8, color: const Color(0xCCEDE7D6), weight: FontWeight.w500)),
+                  style: MText.pill(color: const Color(0xCCFFFFFF), weight: FontWeight.w400).copyWith(fontSize: 9)),
             ),
           ),
         ],
@@ -910,20 +817,15 @@ class _BoundaryPreview extends StatelessWidget {
   }
 }
 
-/// `#EDE7D6` — the band colour used for the satellite banner's label and rule.
-const _band = Color(0xFFEDE7D6);
-
-/// The banner's two crossed hatches:
-/// `repeating-linear-gradient(50deg, rgba(233,225,205,.14) 0 1px, transparent 1px 22px)`
-/// and `(-40deg, rgba(0,0,0,.14) 0 1px, transparent 1px 30px)`, the pair at
-/// `opacity:.4`.
+/// The placeholder's two crossed hatches over the dark backdrop, when there is
+/// no satellite map yet.
 class _SatelliteTexture extends CustomPainter {
   const _SatelliteTexture();
 
   @override
   void paint(Canvas canvas, Size size) {
-    _hatch(canvas, size, 50, 22, const Color(0xFFE9E1CD).withOpacity(.14 * .4));
-    _hatch(canvas, size, -40, 30, Colors.black.withOpacity(.14 * .4));
+    _hatch(canvas, size, 50, 22, Colors.white.withOpacity(.06));
+    _hatch(canvas, size, -40, 30, Colors.black.withOpacity(.06));
   }
 
   void _hatch(Canvas canvas, Size size, double degrees, double step, Color colour) {
@@ -1006,32 +908,36 @@ class _DiseaseRecordSectionState extends State<_DiseaseRecordSection> {
   @override
   Widget build(BuildContext context) {
     final recurring = _insights.where((i) => i.recurring).toList();
-    final muted = AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.6);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeaderRow(title: 'Disease record', titleSize: 20),
+        Row(children: [
+          const MIconBadge(Icons.coronavirus_outlined, size: 36, tone: MTone.clay),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Disease record', style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16))),
+          if (_scans.isNotEmpty) MPill('${_scans.length}', tone: MTone.clay),
+        ]),
         const SizedBox(height: 10),
-        if (!_loaded) Text('Loading...', style: muted),
-        if (_error != null) Text(_error!, style: muted.copyWith(color: AppColors.clay)),
+        if (!_loaded) Text('Loading...', style: MText.secondary()),
+        if (_error != null) MBanner(_error!, kind: MBannerKind.error),
         if (_loaded && _error == null && _scans.isEmpty)
-          Text('No disease scanned on this parcel yet.', style: muted),
+          Row(children: [
+            const Icon(Icons.check_circle_outline_rounded, size: 18, color: MColors.forest),
+            const SizedBox(width: 8),
+            Expanded(child: Text('No disease scanned on this parcel yet.', style: MText.secondary())),
+          ]),
         for (final s in _showAll ? _scans : _scans.take(_firstCards)) ScanIssueCard(scan: s),
         if (!_showAll && _scans.length > _firstCards)
-          InkWell(
-            onTap: () => setState(() => _showAll = true),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text('Show all ${_scans.length} scans',
-                  style: AppText.sans(size: 12, color: AppColors.brassDeep, weight: FontWeight.w600)),
-            ),
+          TextButton.icon(
+            onPressed: () => setState(() => _showAll = true),
+            icon: const Icon(Icons.expand_more_rounded, color: MColors.forest),
+            label: Text('Show all ${_scans.length} scans',
+                style: MText.secondary(color: MColors.forest, weight: FontWeight.w600)),
           ),
-        if (recurring.isNotEmpty) const SizedBox(height: 8),
         for (final i in recurring)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(i.summary,
-                style: AppText.sans(size: 12.5, color: AppColors.amber, weight: FontWeight.w600, height: 1.5)),
+            padding: const EdgeInsets.only(top: 8),
+            child: MBanner(i.summary, kind: MBannerKind.warning, icon: Icons.repeat_rounded),
           ),
         if (!_advice.isEmpty) ...[
           const SizedBox(height: 8),

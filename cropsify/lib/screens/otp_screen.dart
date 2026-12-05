@@ -6,8 +6,10 @@ import '../data/api/app_exception.dart';
 import '../data/models/registration_draft.dart';
 import '../state/app_state.dart';
 import 'change_email_screen.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/auth_ui.dart';
+import '../widgets/manager_ui.dart';
 import 'app_shell.dart';
 
 class OtpScreen extends StatefulWidget {
@@ -37,8 +39,8 @@ class _OtpScreenState extends State<OtpScreen> {
   static const _window = 180;
 
   /// Total codes a user may receive per window: the automatic one at sign-up
-  /// plus OTP_MAX_RESEND_ATTEMPTS on the server.
-  static const _maxSends = 3;
+  /// plus OTP_MAX_RESEND_ATTEMPTS (3) on the server.
+  static const _maxSends = 4;
 
   int timer = _window;
   String? err;
@@ -229,189 +231,171 @@ class _OtpScreenState extends State<OtpScreen> {
   Widget build(BuildContext context) {
     final complete = codes.join().length == 6;
     return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
-              child: Row(children: [BackSquareButton(onTap: () => Navigator.of(context).maybePop())]),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(34, 34, 34, 0),
-                children: [
-                  Kicker('Verification', color: AppColors.brass, size: 9.5),
-                  const SizedBox(height: 10),
-                  Text('Confirm your email', style: AppText.serif(size: 34, height: 1.12)),
-                  const SizedBox(height: 12),
-                  Text.rich(
-                    TextSpan(
-                      style: AppText.sans(size: 13.5, color: AppColors.body, weight: FontWeight.w400, height: 1.6),
-                      children: [
-                        const TextSpan(text: 'A six-digit code was sent to '),
-                        TextSpan(
-                          text: target.isEmpty ? 'you@email.com' : target,
-                          style: const TextStyle(color: AppColors.ink, fontWeight: FontWeight.w600),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 34),
-                  Row(
-                    // Gaps sit between the boxes, so all six are the same size.
+      backgroundColor: MColors.page,
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                AuthHero(
+                  onBack: () => Navigator.of(context).maybePop(),
+                  icon: Icons.mark_email_read_outlined,
+                  kicker: 'Verification',
+                  title: 'Confirm your email',
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 30, 20, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final (i, box) in List.generate(6, (i) {
-                        final filled = codes[i].isNotEmpty;
-                        return Expanded(
-                          child: AspectRatio(
-                            aspectRatio: .82,
-                            // A soft tile per digit; the border lives on the tile
-                            // (brass once focused or filled), not on the field.
-                            child: ListenableBuilder(
-                              listenable: nodes[i],
-                              builder: (context, field) => Container(
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: filled ? AppColors.brassWash : Colors.transparent,
-                                  border: Border.all(
-                                      color: filled || nodes[i].hasFocus ? AppColors.brass : const Color(0xFFCFC7B6),
-                                      width: 1.5),
-                                  borderRadius: context.corners.br,
+                      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const MIconBadge(Icons.mark_email_unread_outlined),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text.rich(
+                            TextSpan(
+                              style: MText.body(color: MColors.body).copyWith(fontSize: 14),
+                              children: [
+                                const TextSpan(text: 'A six-digit code was sent to '),
+                                TextSpan(
+                                  text: target.isEmpty ? 'you@email.com' : target,
+                                  style: const TextStyle(color: MColors.forest, fontWeight: FontWeight.w700),
                                 ),
-                                child: field,
-                              ),
-                              child: TextField(
-                                controller: controllers[i],
-                                focusNode: nodes[i],
-                                textAlign: TextAlign.center,
-                                keyboardType: TextInputType.number,
-                                maxLength: 1,
-                                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                                style: AppText.serif(size: 26),
-                                onChanged: (v) => _onChanged(i, v),
-                                decoration: const InputDecoration(
-                                  counterText: '',
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.zero,
-                                  border: InputBorder.none,
-                                ),
-                              ),
+                              ],
                             ),
                           ),
-                        );
-                      }).indexed) ...[if (i > 0) const SizedBox(width: 10), box],
-                    ],
-                  ),
-                  if (err != null) ...[
-                    const SizedBox(height: 16),
-                    Text(err!, style: AppText.sans(size: 12, color: AppColors.clay, weight: FontWeight.w500)),
-                  ],
-                  const SizedBox(height: 28),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text.rich(
-                          TextSpan(
-                            style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400),
-                            children: exhausted
-                                ? [
-                                    TextSpan(
-                                        text: 'Code cancelled',
-                                        style: AppText.sans(
-                                            size: 12.5,
-                                            color: AppColors.clay,
-                                            weight: FontWeight.w600)),
-                                  ]
-                                : [
-                                    const TextSpan(text: 'Expires in '),
-                                    TextSpan(
-                                        text: _mmss(timer),
-                                        style: AppText.serif(
-                                            size: 16,
-                                            color: timer < 30 ? AppColors.clay : AppColors.ink)),
-                                  ],
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
+                      ]),
+                      const SizedBox(height: 24),
+                      Row(
+                        // Gaps sit between the boxes, so all six are the same size.
+                        children: [
+                          for (final (i, box) in List.generate(6, (i) {
+                            final filled = codes[i].isNotEmpty;
+                            return Expanded(
+                              child: AspectRatio(
+                                aspectRatio: .82,
+                                // A light-green tile per digit; the border lives on
+                                // the tile (green once focused or filled).
+                                child: ListenableBuilder(
+                                  listenable: nodes[i],
+                                  builder: (context, field) => AnimatedContainer(
+                                    duration: const Duration(milliseconds: 150),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: filled ? MColors.leafWash : authFieldFill,
+                                      border: Border.all(
+                                          // Always outlined, like the other input
+                                          // boxes; the box being typed in is bolder.
+                                          color: MColors.forest,
+                                          width: nodes[i].hasFocus ? 2.4 : 1.5),
+                                      borderRadius: MShape.r(MShape.field),
+                                    ),
+                                    child: field,
+                                  ),
+                                  child: TextField(
+                                    controller: controllers[i],
+                                    focusNode: nodes[i],
+                                    textAlign: TextAlign.center,
+                                    keyboardType: TextInputType.number,
+                                    maxLength: 1,
+                                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                                    style: MText.figure(size: 24, color: MColors.forest),
+                                    cursorColor: MColors.forest,
+                                    onChanged: (v) => _onChanged(i, v),
+                                    decoration: const InputDecoration(
+                                      counterText: '',
+                                      isDense: true,
+                                      filled: false,
+                                      contentPadding: EdgeInsets.zero,
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).indexed) ...[if (i > 0) const SizedBox(width: 8), box],
+                        ],
                       ),
-                      TextButton(
-                        onPressed: (timer > 0 && !exhausted) || loading || sends >= _maxSends
-                            ? null
-                            : _resend,
-                        child: Text(
-                          sends >= _maxSends
-                              ? 'No codes left'
-                              : (timer > 0 && !exhausted ? 'Resend code' : 'Resend now'),
-                          style: AppText.kicker(
-                              color: (timer > 0 && !exhausted) || sends >= _maxSends
-                                  ? const Color(0xFFB6BBB0)
-                                  : AppColors.brass,
-                              size: 9.5),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (note.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(note, style: AppText.sans(size: 11.5, color: AppColors.amber, weight: FontWeight.w400)),
-                  ],
-                  if (draft != null) ...[
-                    const SizedBox(height: 20),
-                    const ThinDivider(color: AppColors.line2),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Wrong address? The code goes to your email, so it '
-                            'has to be right.',
-                            style: AppText.sans(
-                                size: 12,
-                                color: AppColors.muted,
-                                weight: FontWeight.w400,
-                                height: 1.5),
+                      if (err != null) ...[
+                        const SizedBox(height: 14),
+                        MBanner(err!, kind: MBannerKind.error),
+                      ],
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: exhausted
+                                ? const MPill('Code cancelled', tone: MTone.clay, icon: Icons.block_rounded)
+                                : MPill('Expires in ${_mmss(timer)}',
+                                    tone: timer < 30 ? MTone.clay : MTone.leaf, icon: Icons.timer_outlined),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        TextButton(
-                          onPressed: loading ? null : _changeEmail,
-                          style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero, minimumSize: const Size(0, 32)),
-                          child: Text('Change email',
-                              style: AppText.sans(
-                                  size: 12.5,
-                                  color: AppColors.brass,
-                                  weight: FontWeight.w600)),
+                          TextButton.icon(
+                            onPressed: (timer > 0 && !exhausted) || loading || sends >= _maxSends ? null : _resend,
+                            icon: Icon(Icons.refresh_rounded,
+                                size: 18,
+                                color: (timer > 0 && !exhausted) || sends >= _maxSends
+                                    ? MColors.disabledInk
+                                    : MColors.forest),
+                            label: Text(
+                              sends >= _maxSends
+                                  ? 'No codes left'
+                                  : (timer > 0 && !exhausted ? 'Resend code' : 'Resend now'),
+                              style: MText.secondary(
+                                  color: (timer > 0 && !exhausted) || sends >= _maxSends
+                                      ? MColors.disabledInk
+                                      : MColors.forest,
+                                  weight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (note.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        MBanner(note, kind: MBannerKind.warning),
+                      ],
+                      if (draft != null) ...[
+                        const SizedBox(height: 18),
+                        MCard(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text('Wrong address? The code goes to your email, so it has to be right.',
+                                    style: MText.secondary()),
+                              ),
+                              const SizedBox(width: 8),
+                              TextButton(
+                                onPressed: loading ? null : _changeEmail,
+                                child: Text('Change email',
+                                    style: MText.secondary(color: MColors.forest, weight: FontWeight.w700)),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(34, 24, 34, 46),
-              child: Column(
-                children: [
-                  PrimaryButton(
-                    label: loading
-                        ? 'Verifying'
-                        : (exhausted ? 'Request a new code' : 'Verify and continue'),
-                    loading: loading,
-                    // A burned code can never succeed, so stop offering to try.
-                    onTap: loading || exhausted ? null : _verify,
-                    background: complete && !exhausted
-                        ? AppColors.forest
-                        : const Color(0xFF8C9A8F),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + MediaQuery.paddingOf(context).bottom),
+            child: MPrimaryButton(
+              label: loading ? 'Verifying' : (exhausted ? 'Request a new code' : 'Verify and continue'),
+              icon: Icons.verified_outlined,
+              loading: loading,
+              // A burned code can never succeed, so stop offering to try.
+              onTap: loading || exhausted ? null : _verify,
+              color: complete && !exhausted ? MColors.forest : const Color(0xFF7FA58C),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../models.dart';
-import '../theme.dart';
+import '../manager_theme.dart';
+import '../theme.dart' show AppText;
 
 /// One chat bubble, the user's or the assistant's.
 ///
@@ -26,7 +27,7 @@ class AssistantBubble extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final text = m.failed && m.text.isEmpty ? l.assistantOffline : m.text;
     final urdu = ChatMessage(me: m.me, text: text).isUrduScript;
-    final fg = m.me ? AppColors.cream : (m.failed ? AppColors.clay : AppColors.ink);
+    final fg = m.me ? Colors.white : (m.failed ? MColors.clay : MColors.ink);
 
     return Align(
       alignment: m.me ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
@@ -38,9 +39,9 @@ class AssistantBubble extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: m.me ? AppColors.forest : AppColors.card,
-                border: Border.all(color: m.me ? AppColors.forest : (m.failed ? AppColors.clay : AppColors.line)),
-                borderRadius: context.corners.br,
+                color: m.me ? MColors.forest : MColors.card,
+                border: Border.all(color: m.me ? MColors.forest : (m.failed ? MColors.clay : MColors.line)),
+                borderRadius: MShape.r(MShape.field),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,7 +51,7 @@ class AssistantBubble extends StatelessWidget {
                   // what the on-device model read from it.
                   if (m.imagePath != null) ...[
                     ClipRRect(
-                      borderRadius: context.corners.brSmall,
+                      borderRadius: MShape.r(10),
                       child: Image.file(File(m.imagePath!), height: 150, fit: BoxFit.cover,
                           errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                     ),
@@ -64,7 +65,7 @@ class AssistantBubble extends StatelessWidget {
                         const SizedBox(width: 6),
                         Flexible(
                           child: Text(m.scanLabel!,
-                              style: AppText.sans(size: 11, color: fg, weight: FontWeight.w600)),
+                              style: MText.body(color: fg, weight: FontWeight.w600).copyWith(fontSize: 12.0)),
                         ),
                       ],
                     ),
@@ -75,7 +76,7 @@ class AssistantBubble extends StatelessWidget {
                     textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
                     style: urdu
                         ? AppText.urdu(size: 15, color: fg)
-                        : AppText.sans(size: 13.5, color: fg, weight: FontWeight.w400, height: 1.55),
+                        : MText.body(color: fg, weight: FontWeight.w400).copyWith(fontSize: 13.5),
                   ),
                 ],
               ),
@@ -86,15 +87,15 @@ class AssistantBubble extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.info_outline, size: 13, color: AppColors.brass),
+                    const Icon(Icons.info_outline, size: 13, color: MColors.forest),
                     const SizedBox(width: 6),
-                    Expanded(child: Text(w, style: AppText.sans(size: 10.5, color: AppColors.faint, weight: FontWeight.w400))),
+                    Expanded(child: Text(w, style: MText.body(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 11.5))),
                   ],
                 ),
               ),
             if (m.sources.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Text(l.assistantSources.toUpperCase(), style: AppText.kicker(size: 8.5)),
+              Text(l.assistantSources, style: MText.pill(color: MColors.muted)),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 6,
@@ -112,13 +113,13 @@ class AssistantBubble extends StatelessWidget {
                     OutlinedButton(
                       onPressed: () => onOption!('${i + 1}'),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.line2),
-                        shape: context.corners.border,
+                        side: const BorderSide(color: MColors.line),
+                        shape: const StadiumBorder(),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                       ),
                       child: Text('${i + 1}. $o',
                           textDirection: ChatMessage(me: false, text: o).isUrduScript ? TextDirection.rtl : TextDirection.ltr,
-                          style: AppText.sans(size: 11, color: AppColors.moss, weight: FontWeight.w500)),
+                          style: MText.body(color: MColors.forest, weight: FontWeight.w500).copyWith(fontSize: 12.0)),
                     ),
                 ],
               ),
@@ -140,22 +141,22 @@ class _SourceChip extends StatelessWidget {
     return InkWell(
       onTap: () => showModalBottomSheet<void>(
         context: context,
-        backgroundColor: AppColors.paper,
+        backgroundColor: MColors.page,
         builder: (_) => Padding(
           padding: const EdgeInsets.fromLTRB(22, 20, 22, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('[${s.n}]  ${s.country}', style: AppText.kicker(size: 9)),
+              Text('[${s.n}]  ${s.country}', style: MText.pill(color: MColors.muted)),
               const SizedBox(height: 8),
-              Text(s.title, style: AppText.serif(size: 18)),
+              Text(s.title, style: MText.cardTitle()),
               const SizedBox(height: 6),
               Text([s.publisher, if (s.edition != null) s.edition!, if (s.pages.isNotEmpty) s.pages].join(' · '),
-                  style: AppText.sans(size: 12, color: AppColors.moss, weight: FontWeight.w400)),
+                  style: MText.body(color: MColors.forest, weight: FontWeight.w400).copyWith(fontSize: 13.0)),
               if (s.section != null) ...[
                 const SizedBox(height: 4),
-                Text(s.section!, style: AppText.sans(size: 12, color: AppColors.faint, weight: FontWeight.w400)),
+                Text(s.section!, style: MText.body(color: MColors.muted, weight: FontWeight.w400).copyWith(fontSize: 13.0)),
               ],
             ],
           ),
@@ -163,11 +164,11 @@ class _SourceChip extends StatelessWidget {
       ),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(border: Border.all(color: AppColors.line2), borderRadius: context.corners.br),
+        decoration: BoxDecoration(border: Border.all(color: MColors.line), borderRadius: MShape.r(MShape.field)),
         child: Text('[${s.n}] ${s.title}${s.pages.isEmpty ? '' : ', ${s.pages}'}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppText.sans(size: 10, color: AppColors.moss, weight: FontWeight.w500)),
+            style: MText.body(color: MColors.forest, weight: FontWeight.w500).copyWith(fontSize: 11.0)),
       ),
     );
   }

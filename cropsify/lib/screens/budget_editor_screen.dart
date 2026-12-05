@@ -5,8 +5,9 @@ import '../data/api/app_exception.dart';
 import '../data/models/finance_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../manager_theme.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 /// Allocate a season's budget to a parcel, or change one (FR7.3).
 ///
@@ -133,135 +134,110 @@ class _BudgetEditorScreenState extends State<BudgetEditorScreen> {
     final choices = app.parcelChoices;
     final b = widget.budget;
 
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(
-              title: _editing ? 'Edit budget' : 'New budget',
-              subtitle: _editing ? '${b!.parcelName ?? ''} — ${b.season}' : null,
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(22, 14, 22, 20),
-                children: [
-                  if (!_editing) ...[
-                    const FieldLabel('Parcel'),
-                    const SizedBox(height: 10),
-                    if (choices.isEmpty)
-                      Text('Add a parcel first — a budget belongs to one.',
-                          style: AppText.sans(
-                              size: 12, color: AppColors.faint, weight: FontWeight.w400))
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: choices
-                            .map((c) => _chip(c.name, parcelId == c.id,
-                                () => setState(() => parcelId = c.id)))
-                            .toList(),
-                      ),
-                    if (_fieldErrors['parcelId'] != null) ...[
-                      const SizedBox(height: 7),
-                      Text(_fieldErrors['parcelId']!,
-                          style: AppText.sans(
-                              size: 11.5, color: AppColors.clay, weight: FontWeight.w500)),
-                    ],
-                    const SizedBox(height: 22),
-                    UnderlineField(
-                      label: 'Season',
-                      hint: 'Rabi 2026-27',
-                      controller: season,
-                      error: _fieldErrors['season'],
-                    ),
-                    const SizedBox(height: 22),
-                  ],
-                  UnderlineField(
-                    label: 'Budget (PKR)',
-                    hint: '250000',
-                    controller: amount,
-                    keyboardType: TextInputType.number,
-                    error: _fieldErrors['amountPkr'],
-                  ),
-                  const SizedBox(height: 22),
-                  UnderlineField(
-                    label: 'Alert at (% used)',
-                    hint: '80',
-                    controller: threshold,
-                    keyboardType: TextInputType.number,
-                    error: _fieldErrors['alertThresholdPct'],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                      'You are warned, and asked to confirm, on the approval that '
-                      'takes spending past this share of the budget.',
-                      style: AppText.sans(
-                          size: 11, color: AppColors.faint, weight: FontWeight.w400, height: 1.5)),
-                  if (_error != null) ...[
-                    const SizedBox(height: 20),
-                    _notice(_error!, AppColors.clay, AppColors.clayWash),
-                    if (_clashingBudgetId != null &&
-                        app.budgetById(_clashingBudgetId!) != null) ...[
-                      const SizedBox(height: 10),
-                      OutlineActionButton(
-                        label: 'Edit that budget',
-                        height: 46,
-                        fontSize: 9.5,
-                        color: AppColors.forest,
-                        onTap: _editClashing,
-                      ),
-                    ],
-                  ],
-                  if (_saved != null) ...[
-                    const SizedBox(height: 24),
-                    _Figures(budget: _saved!),
-                  ],
-                  const SizedBox(height: 28),
-                  PrimaryButton(
-                    label: _editing ? 'Save changes' : 'Allocate budget',
-                    height: 56,
-                    loading: _saving,
-                    onTap: _saving ? null : _save,
-                  ),
-                ],
+    return MPage(
+      title: _editing ? 'Edit budget' : 'New budget',
+      bottom: MPrimaryButton(
+        label: _editing ? 'Save changes' : 'Allocate budget',
+        icon: Icons.check_rounded,
+        loading: _saving,
+        onTap: _saving ? null : _save,
+      ),
+      children: [
+        if (_editing)
+          MCard(
+            color: MColors.leafWash,
+            child: Row(children: [
+              const MIconBadge(Icons.layers_rounded, tone: MTone(MColors.card, MColors.forest)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(b!.parcelName ?? 'Parcel', style: MText.cardTitle()),
+                  Text(b.season, style: MText.secondary(color: MColors.forest, weight: FontWeight.w500)),
+                ]),
               ),
+            ]),
+          ),
+        if (!_editing)
+          MFormSection(
+            number: 1,
+            title: 'Parcel and season',
+            children: [
+              if (choices.isEmpty)
+                const MBanner('Add a parcel first — a budget belongs to one.', icon: Icons.layers_outlined)
+              else
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const MFieldLabel('Parcel', required: true),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final c in choices)
+                        MChoiceChip(
+                          label: c.name,
+                          icon: Icons.layers_outlined,
+                          selected: parcelId == c.id,
+                          onTap: () => setState(() => parcelId = c.id),
+                        ),
+                    ],
+                  ),
+                  if (_fieldErrors['parcelId'] != null) ...[
+                    const SizedBox(height: 6),
+                    Text(_fieldErrors['parcelId']!, style: MText.secondary(color: MColors.clay)),
+                  ],
+                ]),
+              MTextField(
+                label: 'Season',
+                hint: 'Rabi 2026-27',
+                controller: season,
+                error: _fieldErrors['season'],
+              ),
+            ],
+          ),
+        MFormSection(
+          number: _editing ? null : 2,
+          title: 'Amount and alert',
+          children: [
+            MTextField(
+              label: 'Budget (PKR)',
+              hint: '250000',
+              controller: amount,
+              keyboardType: TextInputType.number,
+              error: _fieldErrors['amountPkr'],
             ),
+            MTextField(
+              label: 'Alert at (% used)',
+              hint: '80',
+              controller: threshold,
+              keyboardType: TextInputType.number,
+              error: _fieldErrors['alertThresholdPct'],
+            ),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Icon(Icons.notifications_active_outlined, size: 18, color: MColors.brassDeep),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    'You are warned, and asked to confirm, on the approval that takes '
+                    'spending past this share of the budget.',
+                    style: MText.secondary()),
+              ),
+            ]),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _notice(String text, Color ink, Color wash) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: wash,
-        border: Border.all(color: ink.withOpacity(.35)),
-        borderRadius: context.corners.br,
-      ),
-      child: Text(text,
-          style: AppText.sans(size: 12, color: ink, weight: FontWeight.w500, height: 1.55)),
-    );
-  }
-
-  Widget _chip(String label, bool on, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: on ? AppColors.brassWash : Colors.transparent,
-          border: Border.all(color: on ? AppColors.brass : AppColors.line2),
-          borderRadius: context.corners.br,
-        ),
-        child: Text(label,
-            style: AppText.sans(
-                size: 12,
-                color: on ? AppColors.brassDeep : AppColors.muted,
-                weight: FontWeight.w600)),
-      ),
+        if (_error != null)
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            MBanner(_error!, kind: MBannerKind.error),
+            if (_clashingBudgetId != null && app.budgetById(_clashingBudgetId!) != null) ...[
+              const SizedBox(height: 10),
+              MSecondaryButton(
+                label: 'Edit that budget',
+                icon: Icons.edit_rounded,
+                color: MColors.forest,
+                onTap: _editClashing,
+              ),
+            ],
+          ]),
+        if (_saved != null) _Figures(budget: _saved!),
+      ],
     );
   }
 }
@@ -273,56 +249,41 @@ class _Figures extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = budget.toBudgetLine();
-    Widget row(String label, String value) => Padding(
+    Widget row(IconData icon, String label, String value) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(label,
-                  style: AppText.sans(size: 12, color: AppColors.muted, weight: FontWeight.w400)),
-              Text(value, style: AppText.serif(size: 16)),
+              Icon(icon, size: 18, color: MColors.forest),
+              const SizedBox(width: 10),
+              Expanded(child: Text(label, style: MText.secondary())),
+              Text(value, style: MText.body(weight: FontWeight.w700)),
             ],
           ),
         );
 
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 18),
-      decoration: const BoxDecoration(
-        border: Border(
-          top: BorderSide(color: AppColors.ink),
-          bottom: BorderSide(color: AppColors.line),
-        ),
-      ),
+    return MCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Kicker('Saved — ${budget.season}', size: 8.5, track: .18),
-          const SizedBox(height: 12),
-          row('Allocated', money(budget.amountPkr.round())),
-          row('Spent (approved)', money(budget.spentPkr.round())),
-          row('Awaiting approval', money(budget.pendingPkr.round())),
-          row('Remaining', money(budget.remainingPkr.round())),
+          MPill('Saved · ${budget.season}', tone: MTone.leaf, icon: Icons.check_rounded),
+          const SizedBox(height: 10),
+          row(Icons.account_balance_wallet_outlined, 'Allocated', money(budget.amountPkr.round())),
+          row(Icons.payments_outlined, 'Spent (approved)', money(budget.spentPkr.round())),
+          row(Icons.schedule_rounded, 'Awaiting approval', money(budget.pendingPkr.round())),
+          row(Icons.savings_outlined, 'Remaining', money(budget.remainingPkr.round())),
           const SizedBox(height: 10),
           Row(
             children: [
-              Expanded(
-                child: ProgressLine(
-                    pct: budget.utilisationPct / 100,
-                    color: line.color,
-                    track: const Color(0xFFE7E1D3),
-                    thickness: 2),
-              ),
-              const SizedBox(width: 14),
-              Text('${budget.utilisationPct}%',
-                  style: AppText.serif(size: 16, color: line.color)),
+              Expanded(child: MProgressBar(budget.utilisationPct / 100, budget: true)),
+              const SizedBox(width: 12),
+              Text('${budget.utilisationPct}%', style: MText.body(color: MColors.forest, weight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 8),
           Text(
               'Alert at ${budget.alertThresholdPct}%'
               '${budget.projectedPct > budget.utilisationPct ? ' — ${budget.projectedPct}% if everything pending is approved' : ''}',
-              style: AppText.sans(size: 11, color: AppColors.faint, weight: FontWeight.w400)),
+              style: MText.secondary()),
         ],
       ),
     );

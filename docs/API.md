@@ -76,14 +76,14 @@ everything under `/api/v1` 200 req/15 min.
 | POST | `/auth/register` | — | Creates a `pending_registrations` row and sends an OTP; no `users` row yet |
 | POST | `/auth/verify-otp` | — | Promotes the pending row to a user and returns a token pair |
 | POST | `/auth/resend-otp` | — | Capped by `OTP_MAX_RESEND_ATTEMPTS` + cooldown |
-| POST | `/auth/login` | — | Locks the account for 15 min after 5 failures (NFR-S2). Optional `deviceName` ("Samsung Galaxy A51 · Android 13") starts a named session; optional `deviceId` (the app's random install id, 16–64 of `[A-Za-z0-9_-]`) makes it replace this account's earlier sessions on the same phone — same id, or same specific model name — so a phone is listed once. `verify-otp` takes both |
+| POST | `/auth/login` | — | Locks the account for 15 min after 5 failures (NFR-S2). An email or phone with no account (and no pending sign-up) is 404 `code: ACCOUNT_NOT_FOUND`, so the app can offer "Create account"; a wrong password stays 401 `INVALID_CREDENTIALS` with `attemptsRemaining`. Optional `deviceName` ("Samsung Galaxy A51 · Android 13") starts a named session; optional `deviceId` (the app's random install id, 16–64 of `[A-Za-z0-9_-]`) makes it replace this account's earlier sessions on the same phone — same id, or same specific model name — so a phone is listed once. `verify-otp` takes both |
 | POST | `/auth/refresh` | refresh token | Rotates; the old hash is revoked |
 | POST | `/auth/logout` | access | Ends this phone's session (its `refreshToken`) — or every session with `logoutAll`; the phones logged out lose their push registrations |
 | GET | `/auth/sessions` | access | Security & devices: `[{ id, deviceName, location, startedAt, lastActiveAt, current }]`, live sessions only, this phone first |
 | POST | `/auth/sessions/logout-others` | access | Log out every phone except this one → `{ count }` |
 | DELETE | `/auth/sessions/:id` | access | Log out one phone (404 if not the caller's) |
 | PUT | `/auth/sessions/current/location` | access | `{ location }` — the phone's GPS-named city; replaces the IP-based guess (ip-api.com, public IPs only, background) |
-| POST | `/auth/forgot-password` · `/auth/reset-password` | — | Emailed link |
+| POST | `/auth/forgot-password` · `/auth/reset-password` | — | Emailed link. An email with no account is 404 `code: ACCOUNT_NOT_FOUND` (a deactivated one 403 `ACCOUNT_DEACTIVATED`) and nothing is sent; the same check applies to `/auth/forgot-password-otp` |
 | POST | `/auth/forgot-password/me` | access | The same emailed link, sent to the signed-in account's own address ("Forgot password?" on Change password). Returns `email`. When that link is used, this session stays signed in and every other device is signed out; a link from `/auth/forgot-password` still signs out all of them |
 | POST | `/auth/forgot-password-otp` · `/auth/reset-password-otp` | — | OTP variant for the mobile app |
 
@@ -105,7 +105,7 @@ everything under `/api/v1` 200 req/15 min.
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/parcels` | Active parcels for the caller |
-| POST | `/parcels` | Create |
+| POST | `/parcels` | Create. A parcel with a boundary gets its first satellite scan (NDVI / NDMI) started by the server right after the response; from then on the weekly `poll_satellite` schedule takes over |
 | GET | `/parcels/:id` | Includes `crop_history` |
 | PATCH | `/parcels/:id` | Partial, owner only. `location`, `phLevel`, `soilEcDsM` and N/P/K accept `null` to clear a value entered by mistake. New `coordinates` re-measure the area |
 | DELETE | `/parcels/:id` | Soft delete |
@@ -567,7 +567,9 @@ berseem and soybean are not quoted by AMIS and stay admin-managed (`amis_coverag
 
 Parcel access as everywhere else (owner or assigned manager; a stranger gets **404**). **Nothing here
 fetches imagery** — the `poll_satellite` job does, every six hours, visiting each parcel weekly (CON-8: the
-agent exposes no controls; a "refresh" button would let one user spend the whole imagery budget).
+agent exposes no controls; a "refresh" button would let one user spend the whole imagery budget). The one
+exception is server-driven: registering a parcel with a boundary runs that same job for it once, at once
+(`scanNewParcel`), so the first map does not wait for the next wake-up. It obeys `satellite_job_enabled`.
 The job's analysis runs in the internal satellite microservice, which no client can reach; its API
 (`/health`, `POST /api/v1/analyse`) is in [ml/satellite-service/README.md](../ml/satellite-service/README.md).
 

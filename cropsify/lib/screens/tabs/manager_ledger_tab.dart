@@ -1,18 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../data/api/app_exception.dart';
+import '../../manager_theme.dart';
 import '../../models.dart';
 import '../../state/app_state.dart';
-import '../../theme.dart';
-import '../../widgets/common.dart';
+import '../../widgets/common.dart' show showToast;
+import '../../widgets/manager_ui.dart';
 import '../add_expense_screen.dart';
 import '../my_pay_screen.dart';
 
-class ManagerLedgerTab extends StatelessWidget {
+/// An icon and tint per expense category, so a list of claims scans by kind.
+(IconData, MTone) _categoryLook(String cat) {
+  final c = cat.toLowerCase();
+  if (c.contains('fuel') || c.contains('diesel')) return (Icons.local_gas_station_outlined, MTone.brass);
+  if (c.contains('fert') || c.contains('seed')) return (Icons.eco_outlined, MTone.leaf);
+  if (c.contains('pest') || c.contains('spray')) return (Icons.science_outlined, MTone.clay);
+  if (c.contains('labour') || c.contains('labor') || c.contains('wage')) return (Icons.groups_outlined, MTone.slate);
+  if (c.contains('repair') || c.contains('equip') || c.contains('machin')) return (Icons.build_outlined, MTone.neutral);
+  if (c.contains('water') || c.contains('irrig')) return (Icons.water_drop_outlined, MTone.slate);
+  return (Icons.receipt_long_outlined, MTone.brass);
+}
+
+MTone _statusTone(String status) => switch (status) {
+      'Approved' => MTone.leaf,
+      'Pending' => MTone.amber,
+      'Rejected' => MTone.clay,
+      _ => MTone.neutral,
+    };
+
+class ManagerLedgerTab extends StatefulWidget {
   const ManagerLedgerTab({super.key});
 
+  @override
+  State<ManagerLedgerTab> createState() => _ManagerLedgerTabState();
+}
+
+class _ManagerLedgerTabState extends State<ManagerLedgerTab> {
   // The sample envelope, shown only before sign-in.
   static const _sampleSpent = 783000;
   static const _sampleCap = 1260000;
+
+  /// What the server says is owed to this manager, for the My pay card. Null
+  /// until loaded, or when it could not be: the card then just links through.
+  int? _owed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadOwed());
+  }
+
+  Future<void> _loadOwed() async {
+    final app = context.read<AppState>();
+    if (!app.isAuthenticated) return;
+    try {
+      final pay = await app.myPay();
+      if (mounted) setState(() => _owed = pay.totalOwedPkr.round());
+    } on AppException {
+      // The figure is a convenience; My pay itself shows the error.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -27,76 +74,97 @@ class ManagerLedgerTab extends StatelessWidget {
         ? (app.isAuthenticated ? 0 : _sampleSpent)
         : (summary.allocatedPkr - summary.remainingPkr).round();
     final pct = cap <= 0 ? 0 : spent * 100 ~/ cap;
+    final ratio = cap <= 0 ? 0.0 : spent / cap;
+    final budgetTone = ratio > 1
+        ? MTone.clay
+        : ratio >= .8
+            ? MTone.amber
+            : MTone.leaf;
+
+    void record() =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddExpenseScreen()));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 26),
+      padding: mTabPadding(context),
       children: [
-        const Kicker('Field expenses', track: .24),
-        const SizedBox(height: 9),
-        Text('Ledger', style: AppText.serif(size: 31, height: 1.16)),
-        const SizedBox(height: 18),
+        const MScreenHeading(kicker: 'Field expenses', title: 'Ledger'),
+        mGap,
         // The manager's own salary sits above the parcel's money: it is theirs.
         if (app.isAuthenticated) ...[
-          InkWell(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyPayScreen())),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-              color: AppColors.forest,
-              child: Row(children: [
-                const Icon(Icons.account_balance_wallet_outlined, color: AppColors.brass, size: 20),
-                const SizedBox(width: 12),
+          MCard(
+            color: MColors.hero,
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MyPayScreen()));
+              _loadOwed();
+            },
+            child: Row(
+              children: [
+                const MIconBadge(Icons.account_balance_wallet_outlined,
+                    tone: MTone(Color(0x24FFFFFF), Colors.white)),
+                const SizedBox(width: 14),
                 Expanded(
-                  child: Text('MY PAY — SALARY, PAYMENTS, WHAT IS OWED',
-                      style: AppText.kicker(color: AppColors.cream, size: 8.5, letterSpacing: .14)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_owed == null ? 'My pay' : 'My pay · owed to you',
+                          style: MText.secondary(color: MColors.heroText)),
+                      if (_owed != null)
+                        Text(money(_owed!), style: MText.figure(size: 22, color: Colors.white)),
+                      Text('Salary, payments, what is owed',
+                          style: MText.pill(color: MColors.heroText, weight: FontWeight.w400)),
+                    ],
+                  ),
                 ),
-                const Icon(Icons.chevron_right, color: AppColors.brass),
-              ]),
+                const Icon(Icons.chevron_right, color: Colors.white),
+              ],
             ),
           ),
-          const SizedBox(height: 18),
+          mGap,
         ],
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 22),
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.ink), bottom: BorderSide(color: AppColors.line)),
+        if (cap <= 0)
+          MEmptyState(
+            icon: Icons.account_balance_wallet_outlined,
+            tone: MTone.brass,
+            message: 'No budget set for your parcels. You can still record expenses.',
+            actions: [MPrimaryButton(label: 'Record expense', compact: true, onTap: record)],
+          )
+        else ...[
+          MCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text('Season budget', style: MText.body(weight: FontWeight.w600))),
+                    MPill('$pct% used', tone: budgetTone),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text('Spent', style: MText.secondary()),
+                Text(money(spent), style: MText.figure(size: 28).copyWith(height: 1.2)),
+                Text('of ${money(cap)}', style: MText.secondary()),
+                const SizedBox(height: 12),
+                MProgressBar(ratio, budget: true),
+                const SizedBox(height: 10),
+                Text(
+                  spent > cap ? '${money(spent - cap)} over budget' : '${money(cap - spent)} left',
+                  style: MText.secondary(color: spent > cap ? MColors.clay : MColors.muted),
+                ),
+              ],
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                  cap <= 0
-                      ? 'NO BUDGET SET FOR YOUR PARCELS'
-                      : 'SPENT — ${money(spent)} OF ${money(cap)}'.toUpperCase(),
-                  style: AppText.kicker(size: 8.5, letterSpacing: .18)),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: ProgressLine(
-                      pct: (pct / 100).clamp(0.0, 1.0),
-                      color: AppColors.brass,
-                      track: const Color(0xFFE7E1D3),
-                      thickness: 2,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Text('$pct%', style: AppText.serif(size: 17, color: AppColors.brass)),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        PrimaryButton(
-          label: 'Record expense',
-          height: 52,
-          track: .22,
-          icon: Icons.add,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddExpenseScreen())),
-        ),
-        const SizedBox(height: 24),
-        const SectionHeaderRow(title: 'Submitted'),
-        ...expenses.map((x) => _ExpenseRow(expense: x)),
+          mGap,
+          MPrimaryButton(label: 'Record expense', icon: Icons.add, onTap: record),
+        ],
+        if (expenses.isNotEmpty) ...[
+          mGap,
+          const MSectionLabel('Submitted'),
+          const SizedBox(height: 8),
+          for (final x in expenses) ...[
+            _ExpenseRow(expense: x),
+            const SizedBox(height: 10),
+          ],
+        ],
       ],
     );
   }
@@ -109,87 +177,83 @@ class _ExpenseRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locked = expense.status == 'Approved';
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 2),
-      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: AppColors.line))),
+    final (icon, tone) = _categoryLook(expense.cat);
+    final app = context.read<AppState>();
+
+    return MCard(
+      radius: MShape.tile,
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              MIconBadge(icon, tone: tone, size: 40),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(expense.cat.toUpperCase(),
-                        style: AppText.kicker(color: AppColors.brass, size: 8.5, letterSpacing: .18)),
-                    const SizedBox(height: 5),
-                    Text(expense.title, style: AppText.serif(size: 19, height: 1.25)),
-                    const SizedBox(height: 6),
-                    Text('${expense.status} — ${expense.date}'.toUpperCase(),
-                        style: AppText.kicker(
-                            color: locked
-                                ? AppColors.moss
-                                : (expense.status == 'Pending' ? AppColors.amber : AppColors.faint),
-                            size: 8.5,
-                            letterSpacing: .14)),
+                    Text(expense.title,
+                        maxLines: 2, overflow: TextOverflow.ellipsis, style: MText.body(weight: FontWeight.w500)),
+                    Text('${expense.cat} · ${expense.date}',
+                        style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Text(expense.amountStr, style: AppText.serif(size: 18)),
+              const SizedBox(width: 10),
+              // A big amount at large text scales down instead of overflowing a small phone.
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 130),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(expense.amountStr, style: MText.body(weight: FontWeight.w600).copyWith(fontSize: 16)),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          if (locked)
-            Row(
-              mainAxisSize: MainAxisSize.min,
+          const SizedBox(height: 10),
+          const Divider(height: 1, color: MColors.skeleton),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
               children: [
-                const Icon(Icons.lock_outline, size: 12, color: AppColors.faint),
-                const SizedBox(width: 7),
-                Text('Locked — approved',
-                    style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16)),
-              ],
-            )
-          // A real claim is evidence: the server has no edit or delete for it.
-          // A wrong one is rejected by the landowner with a reason and filed
-          // again, which keeps the trail — so these are for sample claims only.
-          else if (context.read<AppState>().mgrExpensesLive)
-            Text(
-                expense.status == 'Pending'
-                    ? 'Awaiting the landowner’s decision'
-                    : expense.status,
-                style: AppText.kicker(color: AppColors.faint, size: 9, letterSpacing: .16))
-          else
-            Row(
-              children: [
-                _action(context, Icons.edit_outlined, 'Edit', AppColors.brassDeep, () {
-                  Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => AddExpenseScreen(expense: expense)));
-                }),
-                const SizedBox(width: 20),
-                _action(context, Icons.delete_outline, 'Delete', AppColors.clay, () {
-                  context.read<AppState>().deleteMgrExpense(expense);
-                  showToast(context, 'Expense deleted');
-                }),
+                // The long wording only where no edit/delete buttons share the row.
+                // Flexible, so a long status shortens instead of pushing the
+                // buttons off the card on a large-text phone.
+                Flexible(
+                  child: MPill(
+                      expense.status == 'Pending' && app.mgrExpensesLive
+                          ? 'Pending · awaiting the landowner'
+                          : expense.status,
+                      tone: _statusTone(expense.status)),
+                ),
+                const Spacer(),
+                if (locked)
+                  const Flexible(flex: 2, child: MMeta(Icons.lock_outline, 'Locked — approved'))
+                // A real claim is evidence: the server has no edit or delete for
+                // it. A wrong one is rejected by the landowner with a reason and
+                // filed again, which keeps the trail — so these are for sample
+                // claims only.
+                else if (!app.mgrExpensesLive) ...[
+                  IconButton(
+                    tooltip: 'Edit',
+                    icon: const Icon(Icons.edit_outlined, size: 20, color: MColors.brassDeep),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => AddExpenseScreen(expense: expense))),
+                  ),
+                  IconButton(
+                    tooltip: 'Delete',
+                    icon: const Icon(Icons.delete_outline, size: 20, color: MColors.clay),
+                    onPressed: () {
+                      app.deleteMgrExpense(expense);
+                      showToast(context, 'Expense deleted');
+                    },
+                  ),
+                ],
               ],
             ),
-        ],
-      ),
-    );
-  }
-
-  Widget _action(BuildContext context, IconData icon, String label, Color color, VoidCallback onTap) {
-    return InkWell(
-      onTap: onTap,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: color),
-          const SizedBox(width: 7),
-          Text(label.toUpperCase(),
-              style: AppText.kicker(color: color, size: 9, letterSpacing: .16)),
+          ),
         ],
       ),
     );
