@@ -219,15 +219,157 @@ async function create(managerId, body) {
  */
 async function assertNoUnpaidWages(worker) {
   if (!(Number(worker.daily_wage_pkr) > 0)) return;
-  const since = new Date(Date.parse(`${todayPkt()}T00:00:00Z`) - MAX_AGE_DAYS * 86400000)
-    .toISOString().slice(0, 10);
-  const u = await repo.unrequestedDays(worker.id, since);
+  const u = await repo.unpaidDays(worker.id, oldestPayableDay());
   if (!u || !u.days) return;
   const days = `${u.days} worked day${u.days === 1 ? '' : 's'}`;
   throw httpError(409,
     `${worker.full_name} has ${days} not yet paid (${u.first_day} to ${u.last_day}). `
-      + 'Request their wages first, then remove them.',
+      + 'Pay them first — use Pay & remove.',
     { details: { code: 'UNPAID_WAGES', days: u.days, firstDay: u.first_day, lastDay: u.last_day } });
+}
+
+/** The first day wages can still be paid for here. */
+function oldestPayableDay() {
+  return new Date(Date.parse(`${todayPkt()}T00:00:00Z`) - MAX_AGE_DAYS * 86400000).toISOString().slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------
+// The manager paying one worker directly — as a landowner pays a manager
+// ---------------------------------------------------------------------------
+
+/**
+ * What [worker] is owed now: every day worked since they were last paid (the
+ * last day a live request of theirs covers), at their daily wage — a late day
+ * less the late deduction, the same scale as the month view. The span runs to
+ * today, so "Pay & remove" settles everything up to the moment they leave.
+ */
+async function owedNow(worker) {
+  const u = await repo.unpaidDays(worker.id, oldestPayableDay());
+  const today = todayPkt();
+  const from = u && u.days ? u.first_day : null;
+  const wage = from ? await workers.periodWage(worker, from, today) : null;
+  const account = worker.user_id ? await accounts.accountOf(worker.user_id) : null;
+  const flags = account ? await accounts.accountFlags(account) : [];
+  const open = await repo.openRequestFor(worker.id);
+  return {
+    worker, from, to: today, wage, account, flags, open,
+    owedPkr: wage ? wage.earnedPkr : 0,
+    lastPaidThrough: u?.last_paid || null,
+  };
+}
+
+function presentOwed(o) {
+  const w = o.worker;
+  return {
+    workerId: w.id,
+    name: w.full_name,
+    parcelId: w.parcel_id,
+    linked: Boolean(w.user_id),
+    periodStart: o.from,
+    periodEnd: o.from ? o.to : null,
+    lastPaidThrough: o.lastPaidThrough,
+    days: o.wage
+      ? { present: o.wage.present, late: o.wage.late, absent: o.wage.absent, leave: o.wage.leave }
+      : { present: 0, late: 0, absent: 0, leave: 0 },
+    dailyWagePkr: Number(w.daily_wage_pkr),
+    lateDeductionPct: Number(w.late_deduction_pct) || 0,
+    owedPkr: o.owedPkr,
+    account: accounts.present(o.account),
+    flags: accounts.presentFlags(o.flags),
+    canCropsify: Boolean(w.user_id && o.account),
+    inAppPayments: payouts.inAppEnabled(),
+    // A payment already under way for this worker: finish or cancel it first.
+    openRequest: o.open
+      ? { id: o.open.id, ref: o.open.ref, paidBy: o.open.paid_by, awaitingPayment: o.open.collect_status === 'pending' }
+      : null,
+  };
+}
+
+/** GET /wages/workers/:workerId/owed — the manager's "Pay" card for one worker. */
+async function owed(managerId, workerId) {
+  const worker = await workers.workerToPay(managerId, workerId);
+  return presentOwed(await owedNow(worker));
+}
+
+/**
+ * The manager pays one worker what is owed now: through Cropsify (a Safepay
+ * checkout the manager pays; Cropsify sends it to the worker's own account) or
+ * in cash, already handed over. [settle] is "Pay & remove": the worker leaves
+ * the parcel once the payment is confirmed — at once when nothing is owed.
+ * Only the choice is taken from the client; the amount is worked out here.
+ */
+async function payWorker(managerId, workerId, { method, settle = false }) {
+  const worker = await workers.workerToPay(managerId, workerId);
+  const o = await owedNow(worker);
+
+  if (o.open) {
+    // Their own direct payment, waiting for Safepay or failed: pay that one again.
+    if (o.open.paid_by === 'manager' && o.open.manager_id === managerId && method !== 'cash') {
+      return payouts.approveAndPay(managerId, o.open.id);
+    }
+    throw httpError(409, `${worker.full_name} is in wage request ${o.open.ref}, still open — `
+      + 'finish or withdraw it first', { details: { code: 'WAGE_REQUEST_OPEN', requestId: o.open.id } });
+  }
+
+  if (!(o.owedPkr > 0)) {
+    if (!settle) throw httpError(409, `Nothing is owed to ${worker.full_name} right now`, { details: { code: 'NOTHING_OWED' } });
+    await workers.endAfterSettlement(worker.id);
+    return { removed: true, request: null, checkoutUrl: null };
+  }
+
+  const payMethod = method === 'cash' ? 'cash' : 'cropsify';
+  const account = payMethod === 'cropsify' ? o.account : null;
+  if (payMethod === 'cropsify' && !account) {
+    throw invalid('method', worker.user_id
+      ? `${worker.full_name} has not added payout details yet — pay cash, or ask them to add them in their app`
+      : `${worker.full_name} has no Cropsify login, so can only be paid in cash`);
+  }
+  if (payMethod === 'cropsify' && !payouts.inAppEnabled()) {
+    throw Object.assign(httpError(503, 'Paying through Cropsify is not set up on this server yet'), { expose: true });
+  }
+  const parcel = await repo.parcelInfo(worker.parcel_id);
+  if (!parcel) throw notFound('Parcel');
+  const amount = round2(o.owedPkr);
+
+  const request = await transaction(async (client) => {
+    await repo.lockParcel(client, parcel.id);
+    const overlaps = await repo.overlappingLines([worker.id], o.from, o.to, client);
+    if (overlaps.length) throw httpError(409, `${worker.full_name} is already in wage request ${overlaps[0].ref} for some of these days`);
+    const r = await repo.insertRequest(client, {
+      ref: payouts.newRef(), parcelId: parcel.id, ownerId: parcel.owner_id, managerId,
+      from: o.from, to: o.to, note: settle ? 'Final pay — the worker leaves the parcel' : null,
+      cropsifyPkr: payMethod === 'cropsify' ? amount : 0, cashPkr: payMethod === 'cash' ? amount : 0,
+      paidBy: 'manager', settlesWorker: Boolean(settle),
+    });
+    const line = await repo.insertLine(client, {
+      requestId: r.id, seq: 1, workerId: worker.id, workerUserId: worker.user_id, workerName: worker.full_name,
+      present: o.wage.present, late: o.wage.late, absent: o.wage.absent, leave: o.wage.leave,
+      dailyWagePkr: o.wage.dailyWagePkr, lateDeductionPct: o.wage.lateDeductionPct,
+      earnedPkr: o.wage.earnedPkr, adjustmentPkr: 0, adjustmentReason: null,
+      payMethod, flags: o.flags,
+    });
+    await repo.addEvent(client, r.id, null, {
+      actor: 'manager', actorId: managerId, event: 'requested',
+      message: `The manager is paying ${worker.full_name} ${pkr(amount)}${payMethod === 'cash' ? ' in cash' : ''}`
+        + (settle ? ' and removing them' : ''),
+    });
+    if (payMethod === 'cash') {
+      // Handed over already: approved and paid in one step, as "I paid in cash".
+      await repo.updateRequest(client, r.id, { status: 'approved', decidedAt: { now: true } });
+      await repo.releaseLines(client, r.id);
+      await repo.updateLine(client, line.id, { payoutStatus: 'cash_paid', cashPaidAt: { now: true } });
+      await repo.addEvent(client, r.id, line.id, { actor: 'manager', actorId: managerId, event: 'cash_paid',
+        message: `The manager paid ${worker.full_name} ${pkr(amount)} in cash` });
+    }
+    return r;
+  });
+
+  if (payMethod === 'cash') {
+    await payouts.afterApproved(request.id);
+    return { removed: Boolean(settle), request: await payouts.view(request.id, 'manager'), checkoutUrl: null };
+  }
+  const paid = await payouts.approveAndPay(managerId, request.id);
+  return { removed: false, ...paid };
 }
 
 // ---------------------------------------------------------------------------
@@ -399,5 +541,5 @@ async function reportNotReceived(userId, lineId, { note } = {}) {
 
 module.exports = {
   cleanPeriod, preview, create, list, getOne, reject, withdraw, markCashPaid,
-  mine, confirmReceived, reportNotReceived, assertNoUnpaidWages,
+  mine, confirmReceived, reportNotReceived, assertNoUnpaidWages, owed, payWorker,
 };

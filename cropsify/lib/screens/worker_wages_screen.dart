@@ -408,7 +408,10 @@ class _WageRequestsScreenState extends State<WageRequestsScreen> {
 
 class WageRequestScreen extends StatefulWidget {
   final String requestId;
-  const WageRequestScreen({super.key, required this.requestId});
+
+  /// Opened straight after sending the payer to Safepay: coming back asks again.
+  final bool checkoutOpened;
+  const WageRequestScreen({super.key, required this.requestId, this.checkoutOpened = false});
   @override
   State<WageRequestScreen> createState() => _WageRequestScreenState();
 }
@@ -419,7 +422,7 @@ class _WageRequestScreenState extends State<WageRequestScreen> with WidgetsBindi
   bool _busy = false;
 
   /// Set once Safepay's page was opened: coming back asks the server again.
-  bool _checkoutOpened = false;
+  late bool _checkoutOpened = widget.checkoutOpened;
 
   @override
   void initState() {
@@ -464,10 +467,22 @@ class _WageRequestScreenState extends State<WageRequestScreen> with WidgetsBindi
   }
 
   Future<void> _approve() => _act(() async {
-        final c = await context.read<AppState>().approveWageRequest(widget.requestId);
-        if (!mounted) return;
-        setState(() => _r = c.request);
-        final url = c.checkoutUrl;
+        final app = context.read<AppState>();
+        final current = _r;
+        String? url;
+        if (current != null && current.paidByManager && current.lines.isNotEmpty) {
+          // The manager's own payment to a worker: paying again reuses it.
+          final p = await app.payWorker(current.lines.first.workerId, settle: current.settlesWorker);
+          if (!mounted) return;
+          if (p.request != null) setState(() => _r = p.request);
+          url = p.checkoutUrl;
+          if (url == null) return;
+        } else {
+          final c = await app.approveWageRequest(widget.requestId);
+          if (!mounted) return;
+          setState(() => _r = c.request);
+          url = c.checkoutUrl;
+        }
         if (url == null) {
           showToast(context, 'Approved — your manager pays these workers in cash');
           return;
@@ -592,11 +607,14 @@ class _WageRequestScreenState extends State<WageRequestScreen> with WidgetsBindi
         MPrimaryButton(label: 'Check payment', icon: Icons.refresh, onTap: () => _check()),
       if (r.canApprove)
         MPrimaryButton(
-          label: r.cropsifyPkr > 0 ? 'Approve & pay ${_rs(r.cropsifyPkr)}' : 'Approve (cash only)',
+          label: r.paidByManager
+              ? 'Pay again ${_rs(r.cropsifyPkr)}'
+              : r.cropsifyPkr > 0 ? 'Approve & pay ${_rs(r.cropsifyPkr)}' : 'Approve (cash only)',
           icon: Icons.lock_outline,
           onTap: _approve,
         ),
-      if (r.isAwaitingPayment && !manager)
+      // Only the one paying can back out of their checkout.
+      if (r.isAwaitingPayment && r.paidByManager == manager)
         MSecondaryButton(label: 'Cancel payment', onTap: _cancelCheckout),
       if (r.canReject) MSecondaryButton(label: 'Reject', color: MColors.clay, onTap: _reject),
       if (r.canWithdraw) MSecondaryButton(label: 'Withdraw request', color: MColors.clay, onTap: _withdraw),

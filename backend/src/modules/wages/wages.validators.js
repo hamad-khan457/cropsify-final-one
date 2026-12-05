@@ -25,6 +25,15 @@ const createValidator = [
   body('lines.*.adjustmentReason').optional({ nullable: true }).isString().isLength({ max: 300 }),
 ];
 
+const workerIdValidator = [idParam('workerId', 'worker')];
+
+// "Pay" / "Pay & remove" one worker: only the choice, never an amount.
+const payWorkerValidator = [
+  idParam('workerId', 'worker'),
+  body('method').optional().isIn(['cropsify', 'cash']).withMessage('Pay through Cropsify or in cash'),
+  body('settle').optional().isBoolean().withMessage('settle is true or false'),
+];
+
 const listValidator = [
   query('parcelId').optional().isUUID(),
   query('status').optional().isIn(['submitted', 'approved', 'rejected', 'withdrawn']),
@@ -71,7 +80,7 @@ const adminResolveValidator = [
 ];
 
 module.exports = {
-  previewValidator, createValidator, listValidator, requestIdValidator, rejectValidator,
+  previewValidator, createValidator, workerIdValidator, payWorkerValidator, listValidator, requestIdValidator, rejectValidator,
   lineIdValidator, notReceivedValidator,
   adminListValidator, adminNoteValidator, adminManualValidator, adminResolveValidator,
 };

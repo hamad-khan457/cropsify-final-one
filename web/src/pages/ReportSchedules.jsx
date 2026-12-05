@@ -49,7 +49,7 @@ export default function ReportSchedules() {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
           {Object.entries(DATASETS).map(([k, label]) => (
             <div key={k} className="card p-6 flex flex-col">
-              <h2 className="font-serif text-[1.75rem] leading-tight">{label}</h2>
+              <h2 className="font-serif text-[1.2rem] leading-tight">{label}</h2>
               <p className="mt-2 flex-1 text-[0.8125rem] leading-relaxed text-muted">{DATASET_HINTS[k]}</p>
               <div className="mt-5">
                 <ExportButton dataset={k} label="Download" />

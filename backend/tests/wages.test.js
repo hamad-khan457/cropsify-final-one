@@ -397,3 +397,85 @@ describe('removing a worker', () => {
     expect(del.status).toBe(200);
   });
 });
+
+describe('the manager paying a worker directly', () => {
+  // A fresh worker per test: Pay & remove takes them off the parcel.
+  async function hire() {
+    const w = await makeUser('worker', { phone: randomPhone() });
+    const reg = await as(manager).post('/api/v1/workers', { parcelId, userId: w.id, dailyWagePkr: 1000, lateDeductionPct: 20 });
+    expect(reg.status).toBe(201);
+    records[w.id] = reg.body.data.worker.id;
+    return w;
+  }
+  const hired = [];
+  const owedOf = async (w) => (await as(manager).get(`/api/v1/wages/workers/${records[w.id]}/owed`)).body.data.owed;
+  const pay = (w, body) => as(manager).post(`/api/v1/wages/workers/${records[w.id]}/pay`, body);
+  const stillHired = async (w) => (await pool.query('SELECT is_active FROM workers WHERE id = $1', [records[w.id]])).rows[0].is_active;
+
+  afterAll(async () => {
+    for (const w of hired) await pool.query('DELETE FROM users WHERE id = $1', [w.id]).catch(() => {});
+  });
+
+  it('owes days worked × the daily wage, a late day less the deduction', async () => {
+    const w = await hire(); hired.push(w);
+    await attendance(w.id, ['present', 'late', 'absent', 'present', 'leave', 'present']);
+    const owed = await owedOf(w);
+    expect(owed).toMatchObject({ owedPkr: 3800, days: { present: 3, late: 1 }, periodStart: FROM, openRequest: null });
+    // Only the manager pays this way.
+    expect((await as(owner).get(`/api/v1/wages/workers/${records[w.id]}/owed`)).status).toBe(403);
+  });
+
+  it('Pay & remove through Cropsify: removed only once Safepay confirms the manager paid', async () => {
+    const w = await hire(); hired.push(w);
+    await confirmedWallet(w);
+    await attendance(w.id, ['present', 'present', 'present', 'absent', 'absent', 'absent']);
+
+    const start = await pay(w, { method: 'cropsify', settle: true });
+    expect(start.status).toBe(201);
+    expect(start.body.data.checkoutUrl).toContain('sandbox.api.getsafepay.com');
+    const req = start.body.data.request;
+    expect(req).toMatchObject({ paidBy: 'manager', settlesWorker: true, totalPkr: 3000, canCheckPayment: true, status: 'awaiting_payment' });
+
+    // Not paid yet: still hired, and a plain remove is still refused.
+    expect(await stillHired(w)).toBe(true);
+    const del = await request(app).delete(`/api/v1/workers/${records[w.id]}`).set('Authorization', `Bearer ${manager.token}`);
+    expect(del.status).toBe(409);
+    // The landowner sees it but has nothing to approve or reject.
+    const seen = (await as(owner).get(`/api/v1/wages/requests/${req.id}`)).body.data.request;
+    expect(seen).toMatchObject({ canApprove: false, canReject: false });
+    expect((await as(owner).post(`/api/v1/wages/requests/${req.id}/approve`)).status).toBe(404);
+
+    safepaySays('paid');
+    const done = (await as(manager).post(`/api/v1/wages/requests/${req.id}/refresh`)).body.data.request;
+    expect(done.status).not.toBe('awaiting_payment');
+    expect(await stillHired(w)).toBe(false);
+    await runJob();
+    expect(await lineRow(done.lines[0].id)).toMatchObject({ payout_status: 'sent' });
+  });
+
+  it('Pay in cash settles the days; Pay & remove with nothing owed just removes', async () => {
+    const w = await hire(); hired.push(w);
+    await attendance(w.id, ['present', 'present', 'absent', 'absent', 'absent', 'absent']);
+
+    const paid = await pay(w, { method: 'cash' });
+    expect(paid.status).toBe(201);
+    expect(paid.body.data).toMatchObject({ removed: false, checkoutUrl: null });
+    expect(paid.body.data.request.lines[0]).toMatchObject({ status: 'cash_paid', amountPkr: 2000 });
+    expect((await owedOf(w)).owedPkr).toBe(0);
+    expect((await pay(w, { method: 'cash' })).body.code).toBe('NOTHING_OWED');
+
+    const out = await pay(w, { settle: true });
+    expect(out.status).toBe(201);
+    expect(out.body.data.removed).toBe(true);
+    expect(await stillHired(w)).toBe(false);
+  });
+
+  it('a worker with no payout details can only be paid in cash', async () => {
+    const w = await hire(); hired.push(w);
+    await attendance(w.id, ['present', 'absent', 'absent', 'absent', 'absent', 'absent']);
+    const res = await pay(w, { method: 'cropsify', settle: true });
+    expect(res.status).toBe(422);
+    expect(res.body.errors[0].field).toBe('method');
+    expect(await stillHired(w)).toBe(true);
+  });
+});

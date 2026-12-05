@@ -42,7 +42,7 @@ export default function SystemHealth() {
       <div className="flex flex-wrap items-end justify-between gap-3 px-6 pt-6 pb-[18px] border-b border-line">
         <div>
           <p className="kicker">Scheduled jobs</p>
-          <h2 className="mt-1.5 font-serif text-[1.75rem] leading-tight">System health</h2>
+          <h2 className="mt-1.5 font-serif text-[1.2rem] leading-tight">System health</h2>
           <p className="mt-1.5 text-[0.7813rem] text-muted">Last recorded run of each scheduled job</p>
         </div>
         {jobs && <p className="text-xs text-muted">{summarise(jobs)}</p>}

@@ -246,3 +246,53 @@ Cropsify is under active development.
 - The disease detection model and its Flutter integration are in [ml/](ml/) but not yet wired into the app's scan screen.
 - Yield observations and market prices are placeholder figures, to be replaced with verified data through the admin panel.
 - Planned next: live market prices from AMIS Punjab and other sources, harvest-time price estimates and risk-aware ranking.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+I've made the GPU changes. The reranker now runs on your friend's GPU, with the settings we chose (0.8 cut-off, 10 candidates). On your laptop it stays on CPU and off, exactly as before.
+
+I couldn't test on a real GPU, since this PC doesn't have one. On CPU, all 561 assistant-service tests pass (1 skipped), including new tests for the device and fp16 choices. Because neither Docker image has bge-reranker-v2-m3 in it yet, I ran the timing script end to end with a small stand-in model instead. The "1–3 s per search" figure is still an estimate until the timing script runs on her card.
+
+**What changed:**
+- **[kb_rerank.py](ml/assistant-service/app/services/kb_rerank.py):** a new setting, `KB_RERANK_DEVICE` (`cpu` by default, or `cuda` / `auto`).
+  - If `cuda` is set but no GPU is visible, it falls back to CPU and logs a warning saying why it's slow.
+  - On a GPU it uses half precision (fp16), about 1.2 GB of GPU memory, but only on GTX 16xx / RTX and newer cards. A GTX 10xx is slower in fp16, so those cards use full precision (about 2.3 GB, which still fits in 4 GB). `KB_RERANK_FP16` can force either.
+  - A warm-up call runs at startup, so the first farmer's question isn't slow.
+  - `/health` now shows which device the reranker is on.
+- **[Dockerfile](ml/assistant-service/Dockerfile):** a `TORCH_INDEX` build option, so the image can get the GPU build of torch instead of the CPU-only one.
+- **[docker-compose.gpu.yml](docker-compose.gpu.yml)** (new): used on top of the normal compose file on her PC. It:
+  - builds the CUDA 12.6 torch (I checked that PyTorch's index has torch 2.14.1 for it)
+  - puts the reranker model into the image
+  - gives the container the GPU
+  - switches the reranker on with 0.8 and 10
+
+  These values are written into the file, so copying your `.env` across can't turn the reranker off. GPU access isn't in the main compose file, because Docker would refuse to start the service on your laptop.
+- **[time_rerank.py](ml/assistant-service/scripts/time_rerank.py)** (new): one command shows the real seconds per search and for a full guide, plus GPU memory used. It needs no database and no API keys.
+- **[docs/GPU-SETUP.md](docs/GPU-SETUP.md)** (new): step-by-step setup for her PC, the venv route without Docker, and fixes for common errors. `.env.example`, the README and the main compose defaults now say 0.8 / 10.
+
+**On your friend's PC (Windows, Docker Desktop with WSL2):**
+1. Run `nvidia-smi`. It must show "CUDA Version: 12.6" or higher; if not, update the NVIDIA driver.
+2. Run `docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi` to check that Docker can see the GPU.
+3. Start everything. The first build downloads about 5 GB (torch plus the model):
+   `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build`
+   Always use both `-f` files there; with only the first, the assistant runs without the reranker, on CPU.
+4. Measure the real speed:
+   `docker compose -f docker-compose.yml -f docker-compose.gpu.yml exec assistant-service python scripts/time_rerank.py`
+
+Your assistant container stopped two hours ago with exit code 137, which usually means it ran out of memory. On her PC, if the same happens while the model loads, give WSL2 more memory (`memory=8GB` in `.wslconfig`); the guide covers this.
+
+I haven't committed anything. `.env` is unchanged, and the uncommitted Roman Urdu reranker fix in `kb_search.py` is still there.

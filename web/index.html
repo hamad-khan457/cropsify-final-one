@@ -1,18 +1,17 @@
 <!doctype html>
-<!-- Font set: data-font="schibsted" = Schibsted Grotesk titles and numbers. Delete the attribute to go back to Manrope + Instrument Serif. -->
-<html lang="en" data-font="schibsted">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1E6B3F" />
     <title>Cropsify Admin</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- The Cropsify app's typefaces: Manrope for text, Instrument Serif for
-         headings and figures. The whole admin panel uses them. -->
-    <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700&family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
+    <!-- The Cropsify app's typeface: Lexend at every size (MText in
+         cropsify/lib/manager_theme.dart). The whole admin panel uses it. -->
+    <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   </head>
-  <!-- soft-corners: rounded cards, buttons and inputs (src/index.css). Remove the class for square corners. -->
-  <body class="soft-corners">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

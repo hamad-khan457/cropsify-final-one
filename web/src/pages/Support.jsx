@@ -469,7 +469,7 @@ function Field({ label, error, children }) {
 function Panel({ title, children }) {
   return (
     <div className="soft-box rounded border border-gray-200 p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">{title}</p>
+      <p className="text-[0.8125rem] font-medium text-muted mb-2">{title}</p>
       {children}
     </div>
   );

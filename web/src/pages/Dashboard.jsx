@@ -56,7 +56,7 @@ export default function Dashboard() {
         <div className="flex flex-col gap-8">
           <section className="card p-6">
             <p className="kicker">Accounts</p>
-            <h2 className="mt-1.5 font-serif text-[1.75rem] leading-tight">Users by role</h2>
+            <h2 className="mt-1.5 font-serif text-[1.2rem] leading-tight">Users by role</h2>
 
             {hasRoles ? (
               <div
@@ -72,13 +72,13 @@ export default function Dashboard() {
               <p className="mt-[22px] text-sm text-muted">No data yet</p>
             )}
 
-            <div className="mt-5 border-t border-ink">
+            <div className="mt-5 border-t border-line-soft">
               {roles.map((r) => (
                 <RoleRow key={r.label} label={r.label} value={r.value} pct={share(r.value)}
-                  swatch={<span className={`w-2.5 h-2.5 ${r.tone.swatch}`} />} />
+                  swatch={<span className={`w-2.5 h-2.5 rounded-full ${r.tone.swatch}`} />} />
               ))}
               <RoleRow label="Unverified" value={Number(stats.unverified)} pct={share(stats.unverified)} muted last
-                swatch={<span className="w-[9px] h-[9px] border border-gray-400" />} />
+                swatch={<span className="w-[9px] h-[9px] rounded-full border border-gray-400" />} />
             </div>
           </section>
 
@@ -93,7 +93,7 @@ function RoleRow({ label, value, pct, swatch, muted = false, last = false }) {
     <div className={`grid grid-cols-[14px_1fr_auto_56px] items-center gap-3 py-3 text-sm ${last ? '' : 'border-b border-line-soft'}`}>
       {swatch}
       <span className={muted ? 'text-muted' : ''}>{label}</span>
-      <span className="font-figure tabular-nums text-xl">{value.toLocaleString()}</span>
+      <span className="font-figure tabular-nums text-[1.05rem]">{value.toLocaleString()}</span>
       <span className="text-right text-xs text-muted">{pct}%</span>
     </div>
   );

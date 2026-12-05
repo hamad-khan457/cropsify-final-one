@@ -143,7 +143,7 @@ export default function Payouts() {
                       <p>{t.ownerName}</p>
                       <p className="text-xs text-muted">{t.parcelName}{t.kind === 'settlement' ? ' · final settlement' : ''}</p>
                     </td>
-                    <td className="px-3 py-3 text-right font-figure tabular-nums text-lg">{pkr(t.amountPkr)}</td>
+                    <td className="px-3 py-3 text-right font-figure tabular-nums text-base">{pkr(t.amountPkr)}</td>
                     <td className="px-3 py-3"><StatusBadge status={t.status} /></td>
                     <td className="px-3 py-3">
                       {t.issue ? (

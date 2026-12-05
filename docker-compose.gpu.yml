@@ -1,0 +1,33 @@
+# The assistant's reranker on an NVIDIA GPU. Layered over docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#
+# Needs an NVIDIA driver and Docker GPU support (Windows: Docker Desktop on WSL2; Linux:
+# nvidia-container-toolkit). Check first:
+#   docker run --rm --gpus all nvidia/cuda:12.6.3-base-ubuntu24.04 nvidia-smi
+# Steps and troubleshooting: docs/GPU-SETUP.md. Without a GPU, use docker-compose.yml alone:
+# this file asks Docker for one, and the service will not start where there is none.
+services:
+  assistant-service:
+    build:
+      args:
+        # The CUDA 12.6 build of torch (about 2.5 GB more image than the CPU build). cu126 still
+        # supports GTX 10xx cards; nvidia-smi must show "CUDA Version: 12.6" or higher, else update
+        # the driver. For an RTX 50xx card use https://download.pytorch.org/whl/cu130.
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cu126}
+        # The reranking model is baked in at build time; there is no point in a GPU without it.
+        KB_RERANK_MODEL: ${KB_RERANK_MODEL:-BAAI/bge-reranker-v2-m3}
+    # Fixed here, not read from .env, so a copied .env with the CPU settings cannot switch the
+    # reranker off on the GPU machine. 0.8 and 10 were chosen from the 20-question rerank sweep.
+    environment:
+      KB_RERANK_DEVICE:     cuda
+      ASSISTANT_USE_RERANK: "1"
+      RERANK_POOL:          "10"
+      RERANK_MIN_SCORE:     "0.8"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

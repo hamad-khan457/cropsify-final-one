@@ -32,6 +32,14 @@ KB_EMBED_WARMUP = os.getenv("KB_EMBED_WARMUP", "1") == "1"
 # ── Knowledge base: the cross-encoder that reranks fused candidates (ASSISTANT_USE_RERANK) ──
 # Baked into the Docker image only when the build argument KB_RERANK_MODEL is set.
 KB_RERANK_MODEL = os.getenv("KB_RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
+# Where it runs: cpu (default; about 30 s a search with 10 candidates), cuda (an NVIDIA GPU,
+# falling back to cpu with a warning when torch sees none) or auto (cuda when present).
+# A GPU needs the CUDA build of torch: docker-compose.gpu.yml, or docs/GPU-SETUP.md for a venv.
+KB_RERANK_DEVICE = os.getenv("KB_RERANK_DEVICE", "cpu").strip().lower()
+# Half precision on the GPU: auto = only on cards with fast fp16 (compute capability 7.0+,
+# GTX 16xx / RTX and newer; a GTX 10xx runs fp16 slower than fp32), 1 = always, 0 = never.
+# Ignored on cpu. bge-reranker-v2-m3 needs about 1.2 GB of GPU memory in fp16, 2.3 GB in fp32.
+KB_RERANK_FP16 = os.getenv("KB_RERANK_FP16", "auto").strip().lower()
 
 # ── The language model ──────────────────────────────────────────────────────────
 #   openrouter  a cloud model through OpenRouter (default)

@@ -34,32 +34,35 @@ export default function Sidebar({ open, onClose }) {
       {/* Mobile overlay */}
       {open && (
         <div
-          className="fixed inset-0 z-20 bg-ink/50 lg:hidden"
+          className="fixed inset-0 z-20 bg-ink/40 lg:hidden"
           onClick={onClose}
         />
       )}
 
+      {/* The app's floating white nav (MBottomNav), stood on its side: forest
+          icons, the current page in a solid green pill. */}
       <aside
         className={`
-          fixed inset-y-0 left-0 z-30 flex flex-col w-[17rem] bg-forest text-cream
+          fixed inset-y-0 left-0 z-30 flex flex-col w-[16.5rem] bg-paper text-ink
+          border-r border-line-soft shadow-[8px_0_28px_-20px_rgba(20,36,26,0.25)]
           transform transition-transform duration-200 ease-in-out
           lg:relative lg:translate-x-0 lg:z-auto
           ${open ? 'translate-x-0' : '-translate-x-full'}
         `}
       >
         {/* Logo */}
-        <div className="flex items-center gap-3 px-6 pt-6 pb-[22px] border-b border-cream/[0.12]">
-          <LogoMark size={42} />
+        <div className="flex items-center gap-3 px-5 pt-6 pb-5">
+          <LogoMark size={40} />
           <div>
-            <p className="font-serif text-2xl leading-none">Cropsify</p>
-            <p className="mt-[5px] text-[0.5625rem] font-semibold uppercase tracking-[0.24em] text-brass">Admin panel</p>
+            <p className="font-serif text-[1.3rem] leading-none text-ink">Cropsify</p>
+            <p className="mt-1 text-[0.75rem] font-medium text-muted">Admin panel</p>
           </div>
         </div>
 
         {/* Nav */}
-        <nav aria-label="Main" className="flex-1 flex flex-col gap-0.5 px-3 pt-3.5 pb-[18px] overflow-y-auto overscroll-contain scrollbar-dark">
+        <nav aria-label="Main" className="flex-1 flex flex-col gap-1 px-3 pt-1 pb-4 overflow-y-auto overscroll-contain scrollbar-light">
           {NAV.map(({ to, icon: Icon, label, section }) => section ? (
-            <p key={section} className="px-3 pt-[18px] pb-1.5 text-[0.5625rem] font-semibold uppercase tracking-[0.24em] text-brass">
+            <p key={section} className="px-3 pt-4 pb-1 text-[0.75rem] font-medium text-muted">
               {section}
             </p>
           ) : (
@@ -69,18 +72,17 @@ export default function Sidebar({ open, onClose }) {
               end={to === '/'}
               onClick={onClose}
               className={({ isActive }) =>
-                `flex items-center gap-3 min-h-[42px] px-3 rounded text-[0.8438rem] transition-colors ${
+                `flex items-center gap-3 min-h-[42px] px-3 rounded-[14px] text-[0.84rem] transition-colors ${
                   isActive
-                    ? 'bg-cream/[0.09] text-cream font-semibold'
-                    : 'text-cream/[0.72] font-medium hover:bg-cream/[0.06] hover:text-cream'
+                    ? 'bg-forest text-white font-semibold shadow-green'
+                    : 'text-body font-medium hover:bg-sage-soft hover:text-forest'
                 }`
               }
             >
               {({ isActive }) => (
                 <>
-                  <Icon className={`w-[18px] h-[18px] shrink-0 ${isActive ? 'text-brass' : ''}`} />
+                  <Icon className={`w-[19px] h-[19px] shrink-0 ${isActive ? 'text-white' : 'text-forest'}`} />
                   <span className="flex-1">{label}</span>
-                  {isActive && <span aria-hidden="true" className="w-[5px] h-[5px] rounded-full bg-brass" />}
                 </>
               )}
             </NavLink>
@@ -88,21 +90,21 @@ export default function Sidebar({ open, onClose }) {
         </nav>
 
         {/* User footer */}
-        <div className="px-5 pt-[18px] pb-[22px] border-t border-cream/[0.12]">
+        <div className="m-3 mt-0 p-3.5 rounded-tile bg-mint-quiet border border-line-soft">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 shrink-0 rounded-full bg-brass text-forest flex items-center justify-center font-bold text-[0.8125rem]">
+            <div className="w-10 h-10 shrink-0 rounded-full bg-sage-soft text-forest ring-[1.5px] ring-brass flex items-center justify-center font-semibold text-[0.875rem]">
               {user?.full_name?.[0]?.toUpperCase() ?? 'A'}
             </div>
             <div className="min-w-0">
-              <p className="font-serif text-lg leading-tight truncate">{user?.full_name ?? 'Admin'}</p>
-              <p className="mt-0.5 text-[0.7188rem] text-cream/[0.72] truncate">{user?.email}</p>
+              <p className="text-[0.9rem] font-semibold leading-tight truncate">{user?.full_name ?? 'Admin'}</p>
+              <p className="mt-0.5 text-[0.72rem] text-muted truncate">{user?.email}</p>
             </div>
           </div>
           <button
             onClick={logout}
-            className="inline-flex items-center gap-[9px] mt-4 pb-1 border-b border-brass/50 text-[0.625rem] font-semibold uppercase tracking-[0.2em] text-brass hover:text-cream hover:border-cream/50 transition-colors"
+            className="mt-3 w-full inline-flex items-center justify-center gap-2 h-9 rounded-xl bg-paper border border-line text-[0.78rem] font-semibold text-clay hover:bg-clay-soft hover:border-clay-soft transition-colors"
           >
-            <LogoutIcon className="w-3.5 h-3.5" />
+            <LogoutIcon className="w-4 h-4" />
             Sign out
           </button>
         </div>

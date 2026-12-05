@@ -66,12 +66,16 @@ and off; turn on only what the measurements support.
 | `ASSISTANT_PROMPT_V2` | The prompt says how to write: direct answer, then steps with exact quantities, then the conditions (irrigated/rainfed, soil, previous crop); synthesise across passages; edition named once; about 220 words (500 broad); an answer shape per language with no numbers in it; search notes followed, not recited (the app shows them). Every grounding rule is unchanged. | `prompts.knowledge_prompt(v2=True)` |
 | `ASSISTANT_ROMAN_FROM_URDU` | A Roman Urdu reply reads a Urdu passage in Urdu, with its English twin beside it for reference. | `prompts.passage_text` |
 | `ASSISTANT_USE_EXPAND` | A result from a Pakistani plan or crop guide is joined with the passages just after and before it in the same section (seq ± 1), within 1,800 characters per result and 9,000 in all. Its id and citation stay; its pages widen; `expanded_ids` lists what was joined. | `kb_search.expand_neighbours` |
-| `ASSISTANT_USE_RERANK` | Twin-grouped search fuses `RERANK_POOL` (20) candidates, `BAAI/bge-reranker-v2-m3` scores each against the English query (0-1, our own sigmoid), and those below `RERANK_MIN_SCORE` are cut (never fewer than `RERANK_MIN_KEEP`, 3). A broad question's sub-searches rerank only their own 6. No model, no rerank: the fused order stands. | `kb_rerank`, `kb_search._grouped` |
+| `ASSISTANT_USE_RERANK` | Twin-grouped search fuses `RERANK_POOL` (10) candidates, `BAAI/bge-reranker-v2-m3` scores each against the English query (0-1, our own sigmoid), and those below `RERANK_MIN_SCORE` are cut (never fewer than `RERANK_MIN_KEEP`, 3). A broad question's sub-searches rerank only their own 6. No model, no rerank: the fused order stands. | `kb_rerank`, `kb_search._grouped` |
 | (always) | A broad question's fertilizer, irrigation and pest topics take two passages; at most 10 results. | `kb_search.merge_topic_results` |
 
 The reranking model is baked into the image only with the build argument `KB_RERANK_MODEL`
 (`KB_RERANK_MODEL=BAAI/bge-reranker-v2-m3 docker compose build assistant-service`; about 2 GB of image
-and memory). Changing a chunk's text (for example to repeat a table's header row) is deliberately not
+and memory). It runs where `KB_RERANK_DEVICE` says: `cpu` by default (about 30 s a search: too slow
+to switch on), `cuda`/`auto` on an NVIDIA GPU, in fp16 where the card is fast at it (`KB_RERANK_FP16`).
+A GPU machine starts the stack with `docker-compose.gpu.yml` (CUDA torch, the model baked in, rerank on at
+0.8 / 10): [docs/GPU-SETUP.md](../../docs/GPU-SETUP.md). `scripts/time_rerank.py` reports the seconds
+per search on the machine it runs on, without a database. Changing a chunk's text (for example to repeat a table's header row) is deliberately not
 done here: it changes `content_hash`, and every changed Urdu passage would need a new English twin.
 
 **Measuring.** `scripts/eval_retrieval.py --as-served` searches with the service's own limit and adds

@@ -2249,9 +2249,34 @@ class AppState extends ChangeNotifier {
 
   Future<WageRequest> withdrawWageRequest(String id) => _wages.withdraw(id);
 
-  Future<WageRequest> refreshWageRequest(String id) => _wages.refresh(id);
+  Future<WageRequest> refreshWageRequest(String id) async {
+    final r = await _wages.refresh(id);
+    // A Pay & remove that went through took the worker off the parcel.
+    if (r.settlesWorker && !r.isOpen && role == 'manager') {
+      try {
+        await loadWorkers();
+      } on AppException {
+        // The payment is settled either way; the roster catches up on refresh.
+      }
+    }
+    return r;
+  }
 
   Future<WageRequest> cancelWageCheckout(String id) => _wages.cancelCheckout(id);
+
+  // ---- The manager paying one worker directly (as a landowner pays a manager) ----
+
+  /// What [workerId] is owed now: days worked since last paid × daily wage.
+  Future<WorkerOwed> workerOwed(String workerId) => _wages.owed(workerId);
+
+  /// Pay [workerId] what is owed. `cropsify` returns a Safepay link to open;
+  /// `cash` is recorded as handed over. [settle]: Pay & remove — the worker
+  /// leaves once the payment is confirmed (at once when nothing is owed).
+  Future<WorkerPayResult> payWorker(String workerId, {String method = 'cropsify', bool settle = false}) async {
+    final r = await _wages.payWorker(workerId, method: method, settle: settle);
+    if (r.removed) await loadWorkers();
+    return r;
+  }
 
   /// The manager paid this worker's line in cash, by hand.
   Future<void> markWageCashPaid(String lineId) => _wages.markCashPaid(lineId);

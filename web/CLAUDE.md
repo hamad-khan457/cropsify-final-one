@@ -35,11 +35,15 @@ Routes are declared in `App.jsx`; everything except `/login` and `/reset-passwor
   "overwrite silently" affordance.
 - **Numbers from the API arrive as strings** (`pg` DECIMAL). `Number(...)` before arithmetic or charting.
 - Tailwind utilities inline; reach for `src/components/ui/` before writing a new primitive.
-- **Look:** the phone app's — forest/cream/brass tokens, Manrope + Instrument Serif, 3px corners
-  (`tailwind.config.js`, `.btn-*`/`.card`/`.input`/`.label`/`.eyebrow`/`.kicker`/`.th` in `index.css`).
-  Use the named tokens (`forest`, `ink`, `muted`, `line`, `brass`, `sage`, `clay`, `ochre`, `steel`) in
-  new markup. `gray` and `primary` are remapped to the same palette so older pages follow it.
-  Design reference: the "Cropsify Admin Panel · App look" design canvas.
+- **Look:** the phone app's green theme (`cropsify/lib/manager_theme.dart`, used by every role) —
+  Lexend throughout, mint page, white cards with 24px corners and a soft shadow, forest `#1E6B3F` as
+  the one action colour, pill-shaped status labels, sentence-case labels (no tracked capitals).
+  Tokens in `tailwind.config.js`; `.btn-*`/`.card`/`.input`/`.label`/`.eyebrow`/`.kicker`/`.th`/`.chip`
+  in `index.css`. Use the named tokens (`forest`, `ink`, `body`, `muted`, `line`, `mint`, `sage`, `clay`,
+  `ochre`, `steel`, `neutral`) and radii (`rounded-card`/`tile`/`btn`/`field`) in new markup. The older
+  names `brass`, `cream`, `paper`, `sand` and the `gray`/`primary` scales are remapped to the same
+  greens so older pages follow it. Tabs are the segmented `ui/Tabs` (or its `tabClass`).
+  Chart colours: fixed per entity in TaskInsights/FinancialOversight, checked with a palette validator.
 - Page titles: a page that draws its own `<h1>` (via `ui/PageHeader`) must be listed in `OWN_HEADING`
   in `AdminLayout.jsx`; any page not listed there gets its title from `TITLES` in `Header.jsx`.
 - Match the existing page structure when adding one — header, filters, table/cards, pagination.

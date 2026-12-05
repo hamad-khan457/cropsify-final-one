@@ -149,16 +149,16 @@ export default function Users() {
 
       {/* Bulk actions (M10 FE-1) */}
       {checked.size > 0 && (
-        <div className="flex flex-wrap items-center gap-3 px-4 py-3 soft-box rounded bg-forest text-cream">
-          <p className="font-serif text-xl">{checked.size} selected</p>
+        <div className="flex flex-wrap items-center gap-3 px-5 py-3 rounded-tile bg-gradient-to-br from-forest to-forest-deep text-white shadow-green">
+          <p className="font-serif text-lg">{checked.size} selected</p>
           <div className="ml-auto flex flex-wrap gap-2">
             <button className="btn-danger h-10" onClick={() => setBulk({ isActive: false })}>
               Deactivate selected
             </button>
-            <button className="btn h-10 bg-cream text-forest hover:bg-paper" onClick={() => setBulk({ isActive: true })}>
+            <button className="btn h-10 bg-white text-forest hover:bg-sage-soft" onClick={() => setBulk({ isActive: true })}>
               Activate selected
             </button>
-            <button className="btn h-10 border border-cream/30 text-cream hover:bg-cream/10" onClick={() => setChecked(new Set())}>
+            <button className="btn h-10 border border-white/30 text-white hover:bg-white/10" onClick={() => setChecked(new Set())}>
               Clear
             </button>
           </div>
@@ -170,7 +170,7 @@ export default function Users() {
         <div className="overflow-x-auto">
           <table className="w-full text-[0.8438rem]">
             <thead>
-              <tr className="border-b border-ink">
+              <tr className="border-b border-line">
                 <th className="w-11 pl-5 pt-4 pb-3.5 text-left">
                   <input type="checkbox" className="w-4 h-4 m-0" aria-label="Select all on this page" checked={allOnPage} onChange={toggleAll} />
                 </th>
@@ -212,8 +212,8 @@ export default function Users() {
                     <td className="px-3 py-3.5 hidden md:table-cell">
                       <span className="capitalize">{user.role}</span>
                       {user.plan && (
-                        <span className={`ml-1.5 px-[7px] py-0.5 rounded border text-[0.5625rem] font-semibold uppercase tracking-[0.16em] ${
-                          user.plan === 'pro' ? 'border-brass text-brass-dark' : 'border-line-strong text-muted'
+                        <span className={`ml-1.5 px-2 py-0.5 rounded-full text-[0.7rem] font-semibold ${
+                          user.plan === 'pro' ? 'bg-forest text-white' : 'bg-neutral-soft text-neutral'
                         }`}>
                           {user.plan === 'pro' ? 'Pro' : 'Free'}
                         </span>
@@ -232,7 +232,7 @@ export default function Users() {
                     </td>
                     <td className="pl-3 pr-5 py-3.5 text-right">
                       <button
-                        className="text-[0.6563rem] font-semibold uppercase tracking-[0.18em] text-brass-dark hover:text-forest"
+                        className="px-3 py-1.5 rounded-lg text-[0.8125rem] font-semibold text-forest hover:bg-sage-soft"
                         onClick={() => openDetail(user.id)}
                       >
                         View
@@ -245,7 +245,7 @@ export default function Users() {
           </table>
         </div>
         {data.pagination && data.pagination.pages > 1 && (
-          <div className="px-5 border-t border-ink">
+          <div className="px-5 border-t border-line-soft">
             <Pagination
               pagination={data.pagination}
               onPageChange={(p) => setFilters((f) => ({ ...f, page: p }))}
@@ -324,7 +324,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
       {/* Notification prefs */}
       {(user.push_alerts != null || user.email_digest != null) && (
         <div>
-          <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Notification Preferences</p>
+          <p className="text-[0.8125rem] font-medium text-muted mb-2">Notification Preferences</p>
           <div className="flex gap-2 flex-wrap">
             <PrefChip label="Push"  on={user.push_alerts} />
             <PrefChip label="Email" on={user.email_digest} />
@@ -336,7 +336,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
       {/* Billing & plan — landowners only */}
       {user.plan && (
         <div>
-          <p className="text-xs font-semibold text-gray-500 uppercase mb-2">Plan</p>
+          <p className="text-[0.8125rem] font-medium text-muted mb-2">Plan</p>
           <div className="flex items-center justify-between gap-3 bg-gray-50 rounded px-3 py-2">
             <p className="text-sm text-gray-800">
               {user.plan === 'pro' ? 'Cropsify Pro' : 'Cropsify Free'}
@@ -359,7 +359,7 @@ function UserDetailPanel({ user, onToggleStatus, onTogglePro, loading }) {
       {/* Why the account is in its current state */}
       {user.status_reason && (
         <div className={`rounded px-3 py-2 border ${user.is_active ? 'bg-gray-50 border-gray-200' : 'bg-clay-soft border-clay/30'}`}>
-          <p className="text-xs font-semibold text-gray-500 uppercase">
+          <p className="text-[0.8125rem] font-medium text-muted">
             {user.is_active ? 'Last reactivated' : 'Deactivated'}
             {user.status_changed_at && ` · ${format(new Date(user.status_changed_at), 'dd MMM yyyy HH:mm')}`}
           </p>
@@ -407,7 +407,7 @@ function RecoveryAction({ user }) {
   };
   return (
     <div className="pt-3 border-t border-gray-200 space-y-2">
-      <label className="text-xs font-semibold text-gray-500 uppercase" htmlFor="recovery-reason">
+      <label className="text-[0.8125rem] font-medium text-muted" htmlFor="recovery-reason">
         Why (kept in the audit log)
       </label>
       <textarea id="recovery-reason" className="input min-h-16" maxLength={500} autoFocus
@@ -461,7 +461,7 @@ function BulkStatusModal({ bulk, userIds, onClose, onDone }) {
         </div>
       ) : (
         <div className="space-y-2">
-          <label className="text-xs font-semibold text-gray-500 uppercase" htmlFor="bulk-reason">Reason (required)</label>
+          <label className="text-[0.8125rem] font-medium text-muted" htmlFor="bulk-reason">Reason (required)</label>
           <textarea id="bulk-reason" className="input min-h-20" maxLength={500} autoFocus
             value={reason} onChange={(e) => setReason(e.target.value)} />
           <p className="text-xs text-gray-400">
@@ -512,7 +512,7 @@ function StatusAction({ user, onToggleStatus, loading }) {
 
   return (
     <div className="pt-3 border-t border-gray-200 space-y-2">
-      <label className="text-xs font-semibold text-gray-500 uppercase" htmlFor="status-reason">
+      <label className="text-[0.8125rem] font-medium text-muted" htmlFor="status-reason">
         Reason (required)
       </label>
       <textarea

@@ -19,12 +19,14 @@ import Panel from '../components/ui/Panel';
 
 /** Where each task came from. Agent sources are coloured apart from human ones. */
 const SOURCE_COLORS = {
-  landowner: '#16281E',
-  manager:   '#3C5764',
-  calendar:  '#A98C4B',
-  satellite: '#5A7A5C',
-  weather:   '#7A9AA6',
-  disease:   '#8A3F31',
+  // Checked with the dataviz palette validator on white (adjacent pairs in
+  // this order); every bar is also named on the axis and in the list below.
+  landowner: '#1E7A45',
+  manager:   '#2A68B0',
+  calendar:  '#C27C0E',
+  satellite: '#8A62B8',
+  weather:   '#00909A',
+  disease:   '#C0442C',
 };
 
 const AGENT_SOURCES = ['calendar', 'satellite', 'weather', 'disease'];
@@ -102,17 +104,17 @@ export default function TaskInsights() {
                     type="category"
                     dataKey="source"
                     width={90}
-                    tick={{ fontSize: 13, fill: '#5E6A61', style: { textTransform: 'capitalize' } }}
+                    tick={{ fontSize: 13, fill: '#5B6B60', style: { textTransform: 'capitalize' } }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: 'rgba(22,36,28,0.04)' }}
+                    cursor={{ fill: 'rgba(30,107,63,0.06)' }}
                     formatter={(v, _n, p) => [`${v} tasks (${p.payload.share}%)`, 'Raised']}
                   />
-                  <Bar dataKey="total" barSize={22} radius={[0, 3, 3, 0]}>
+                  <Bar dataKey="total" barSize={22} radius={[0, 6, 6, 0]}>
                     {data.bySource.map((s) => (
-                      <Cell key={s.source} fill={SOURCE_COLORS[s.source] ?? '#8C877C'} />
+                      <Cell key={s.source} fill={SOURCE_COLORS[s.source] ?? '#8A918B'} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -121,9 +123,9 @@ export default function TaskInsights() {
               <div className="mt-4 border-t border-line-soft">
                 {data.bySource.map((s) => (
                   <div key={s.source} className="flex items-center gap-3 py-2.5 border-b border-line-soft text-sm">
-                    <span className="w-2.5 h-2.5" style={{ background: SOURCE_COLORS[s.source] ?? '#8C877C' }} />
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ background: SOURCE_COLORS[s.source] ?? '#8A918B' }} />
                     <span className="flex-1 capitalize">{s.source}</span>
-                    <span className="font-figure tabular-nums text-lg">{s.total}</span>
+                    <span className="font-figure tabular-nums text-base">{s.total}</span>
                     <span className="w-12 text-right text-xs text-muted">{s.share}%</span>
                   </div>
                 ))}

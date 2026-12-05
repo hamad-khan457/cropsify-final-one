@@ -1,62 +1,77 @@
 /** @type {import('tailwindcss').Config} */
 
-// The panel wears the phone app's look: forest ground, cream text, brass for
-// the active thing, warm paper neutrals. `gray` and `primary` are remapped to
-// that palette on purpose so pages written against the old Tailwind greys and
-// greens follow the look without touching their markup.
+// The panel wears the phone app's look: the green theme from
+// cropsify/lib/manager_theme.dart (MColors / MShape), which every role in the
+// app now uses. A mint page, white rounded cards on a soft shadow, forest
+// green as the one action colour, Lexend throughout.
+//
+// The token names are the older ones (brass, sage, cream, paper, sand…) so the
+// existing markup keeps working; they now hold the app's greens, exactly as
+// MColors.brass does. `gray` and `primary` are remapped too, so pages written
+// against the stock Tailwind greys and greens follow the look unchanged.
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       colors: {
         // Named tokens — use these in new markup.
-        forest: '#16281E',
-        ink:    '#16241C',
-        cream:  '#F6F2E7',
-        paper:  '#FBF9F5',
-        sand:   '#F2EFE8',
-        muted:  '#5E6A61',
-        line:   { DEFAULT: '#E2DBCC', soft: '#ECE6DA', strong: '#CFC7B6' },
-        brass:  { DEFAULT: '#A98C4B', dark: '#7A6230', soft: '#F3EEDF' },
-        sage:   { DEFAULT: '#3E5A46', soft: '#E5EBE3' },
-        clay:   { DEFAULT: '#8A3F31', soft: '#F6E9E4' },
-        ochre:  { DEFAULT: '#7A5618', soft: '#F3E9D6' },
-        steel:  { DEFAULT: '#3C5764', soft: '#E6ECEE' },
+        forest: { DEFAULT: '#1E6B3F', deep: '#14502E' }, // MColors.forest / forestDeep
+        ink:    '#14241A',                                // MColors.ink
+        body:   '#33443A',                                // MColors.body
+        muted:  '#5B6B60',                                // MColors.muted
+        cream:  '#FFFFFF',                                // text on green
+        paper:  '#FFFFFF',                                // MColors.card
+        sand:   '#EEF3EC',                                // MColors.page (mint)
+        mint: {
+          DEFAULT: '#EEF3EC',  // page
+          field:   '#F4F8F3',  // MColors.field
+          quiet:   '#F7FAF6',  // MColors.quiet: empty states, table heads
+          track:   '#E6EEE6',  // MColors.track: bars, segmented tracks
+          hero:    '#CFE3D5',  // MColors.heroText: soft text on green
+          glow:    '#9FE0B5',  // the logo's mint, kickers on green
+        },
+        line:   { DEFAULT: '#D5E2D6', soft: '#E3ECE3', strong: '#C6D6C8', field: '#DFE9DF' },
+        brass:  { DEFAULT: '#2E8B57', dark: '#14502E', soft: '#E4F1E7' }, // MColors.brass*: the app's accent, now green
+        sage:   { DEFAULT: '#1E6B3F', soft: '#E1EEE3' },                  // MTone.leaf
+        clay:   { DEFAULT: '#9E3A28', soft: '#F8E6E1', deep: '#86301F' }, // MTone.clay
+        ochre:  { DEFAULT: '#7A5719', soft: '#F6ECD8' },                  // MTone.amber
+        steel:  { DEFAULT: '#355260', soft: '#E4ECEF' },                  // MTone.slate
+        neutral:{ DEFAULT: '#5E655F', soft: '#EEEDE8' },                  // MTone.neutral
 
         // Remapped Tailwind scales (see the note above).
         gray: {
-          50:  '#F7F4EE',
-          100: '#ECE6DA',
-          200: '#E2DBCC',
-          300: '#CFC7B6',
-          400: '#8C877C',
-          500: '#5E6A61',
-          600: '#4A564D',
-          700: '#34403A',
-          800: '#22302A',
-          900: '#16241C',
-          950: '#0E1812',
+          50:  '#F4F8F3',
+          100: '#E6EEE6',
+          200: '#D5E2D6',
+          300: '#C6D6C8',
+          400: '#8A918B',
+          500: '#5B6B60',
+          600: '#4A5A4F',
+          700: '#33443A',
+          800: '#22332A',
+          900: '#14241A',
+          950: '#0C1610',
         },
         primary: {
-          50:  '#EEF2EC',
-          100: '#E5EBE3',
-          200: '#CBD6C8',
-          300: '#A9BBA5',
-          400: '#7F9A7C',
-          500: '#5A7A5C',
-          600: '#3E5A46',
-          700: '#2A4433',
-          800: '#1E3527',
-          900: '#16281E',
+          50:  '#F1F8F2',
+          100: '#E1EEE3',
+          200: '#C4DFCB',
+          300: '#9FCBAB',
+          400: '#5FA77A',
+          500: '#2E8B57',
+          600: '#1E6B3F',
+          700: '#14502E',
+          800: '#103F25',
+          900: '#0B2E1B',
         },
         accent: {
-          400: '#C2A66A',
-          500: '#A98C4B',
-          600: '#7A6230',
+          400: '#5FA77A',
+          500: '#2E8B57',
+          600: '#14502E',
         },
       },
-      // Each family is a CSS variable so the whole panel can switch font sets
-      // from one attribute on <html> (see "Font sets" in src/index.css).
+      // Each family is a CSS variable (see "Fonts" in src/index.css). All of
+      // them are Lexend, as in the app; the names say what the text is for.
       fontFamily: {
         sans:   ['var(--font-sans)'],    // interface text
         serif:  ['var(--font-serif)'],   // page, panel and modal titles
@@ -64,8 +79,20 @@ export default {
         data:   ['var(--font-data)'],    // prices, dates and figures in tables
         mono:   ['var(--font-mono)'],    // setting keys and other code
       },
+      // MShape: 24 card · 20 tile · 16 button · 14 field.
       borderRadius: {
-        DEFAULT: '3px',
+        DEFAULT: '12px',
+        field:   '14px',
+        btn:     '16px',
+        tile:    '20px',
+        card:    '24px',
+      },
+      // MShape.shadow and friends.
+      boxShadow: {
+        card:  '0 1px 2px rgba(20,36,26,0.04), 0 8px 24px rgba(20,36,26,0.05)',
+        lift:  '0 2px 8px rgba(20,36,26,0.06)',
+        modal: '0 24px 60px -16px rgba(20,36,26,0.28)',
+        green: '0 8px 20px -8px rgba(30,107,63,0.55)',
       },
     },
   },

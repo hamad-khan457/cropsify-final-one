@@ -30,6 +30,18 @@ const cashPaid = wrap(async (req, res) => {
   return success(res, { line }, 'Marked as paid in cash');
 });
 
+/** What one worker is owed now — the manager's Pay card. */
+const owed = wrap(async (req, res) => success(res, { owed: await wages.owed(req.user.sub, req.params.workerId) }, 'Wages owed worked out'));
+
+/** Pay one worker directly; with `settle`, also remove them once paid. */
+const payWorker = wrap(async (req, res) => {
+  const data = await wages.payWorker(req.user.sub, req.params.workerId,
+    { method: req.body.method, settle: req.body.settle === true || req.body.settle === 'true' });
+  const message = data.checkoutUrl ? 'Pay on the Safepay page'
+    : data.removed ? 'Paid and removed' : 'Paid';
+  return success(res, data, message, 201);
+});
+
 // ── Landowner and manager ────────────────────────────────────────────────────
 
 const list = wrap(async (req, res) => success(res, await wages.list(req.user, req.query), 'Wage requests fetched'));
@@ -85,7 +97,7 @@ const adminResolveRequest = wrap(async (req, res) => {
 });
 
 module.exports = {
-  preview, create, withdraw, cashPaid, list, getOne, refresh, approve, reject, cancelCheckout,
+  preview, create, withdraw, cashPaid, owed, payWorker, list, getOne, refresh, approve, reject, cancelCheckout,
   mine, received, notReceived,
   adminList, adminDetail, adminRetry, adminManual, adminResolve, adminResolveRequest,
 };

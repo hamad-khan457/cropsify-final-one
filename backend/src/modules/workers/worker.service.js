@@ -221,6 +221,18 @@ async function updateWorker(userId, workerId, body) {
   return updated;
 }
 
+/** A worker the caller may pay or remove (write access to their parcel). */
+const workerToPay = (userId, workerId) => loadWorker(userId, workerId, 'write');
+
+/**
+ * Take a worker off their parcel once their "Pay & remove" is paid. The
+ * caller's access was checked when the payment was made; Safepay's answer can
+ * come later, from the job or a webhook, with no caller at all.
+ */
+async function endAfterSettlement(workerId) {
+  await repo.deactivateWorker(workerId);
+}
+
 /** Remove a worker — refused with 409 UNPAID_WAGES while they have days unpaid. */
 async function removeWorker(userId, workerId) {
   const worker = await loadWorker(userId, workerId, 'write');
@@ -510,7 +522,7 @@ async function linkWorkerAccount(user) {
 const isWorkerOnParcel = (userId, parcelId) => repo.isWorkerOnParcel(userId, parcelId);
 
 module.exports = {
-  linkWorkerAccount, isWorkerOnParcel,
+  linkWorkerAccount, isWorkerOnParcel, workerToPay, endAfterSettlement,
   registerWorker, listWorkers, updateWorker, removeWorker,
   directory, getMyProfile, updateMyProfile, regionTerms,
   checkIn, checkOut, overrideAttendance, recordAttendance,

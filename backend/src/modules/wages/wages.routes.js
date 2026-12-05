@@ -25,6 +25,11 @@ router.post('/requests', authorize('manager'), v.createValidator, validate, cont
 router.post('/requests/:id/withdraw', authorize('manager'), v.requestIdValidator, validate, controller.withdraw);
 router.post('/lines/:id/cash-paid', authorize('manager'), v.lineIdValidator, validate, controller.cashPaid);
 
+// The manager pays one worker directly, as a landowner pays a manager: what is
+// owed now, then Pay (Safepay or cash) or Pay & remove (`settle: true`).
+router.get('/workers/:workerId/owed', authorize('manager'), v.workerIdValidator, validate, controller.owed);
+router.post('/workers/:workerId/pay', authorize('manager'), v.payWorkerValidator, validate, controller.payWorker);
+
 router.get('/requests', authorize('landowner', 'manager'), v.listValidator, validate, controller.list);
 router.get('/requests/:id', authorize('landowner', 'manager'), v.requestIdValidator, validate, controller.getOne);
 router.post('/requests/:id/refresh', authorize('landowner', 'manager'), v.requestIdValidator, validate, controller.refresh);
@@ -32,7 +37,7 @@ router.post('/requests/:id/refresh', authorize('landowner', 'manager'), v.reques
 // The landowner decides.
 router.post('/requests/:id/approve', authorize('landowner'), v.requestIdValidator, validate, controller.approve);
 router.post('/requests/:id/reject', authorize('landowner'), v.rejectValidator, validate, controller.reject);
-router.post('/requests/:id/cancel-checkout', authorize('landowner'), v.requestIdValidator, validate,
+router.post('/requests/:id/cancel-checkout', authorize('landowner', 'manager'), v.requestIdValidator, validate,
   controller.cancelCheckout);
 
 module.exports = router;

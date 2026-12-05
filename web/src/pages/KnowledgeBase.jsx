@@ -101,7 +101,7 @@ function CropsTab() {
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
+            <tr className="border-b border-line text-left text-[0.78rem] font-semibold text-muted whitespace-nowrap bg-mint-quiet">
               <th className="px-4 py-3">Crop</th>
               <th className="px-4 py-3">Season</th>
               <th className="px-4 py-3 text-right">Cycle</th>
@@ -256,7 +256,7 @@ function CalendarTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
+                <tr className="border-b border-line text-left text-[0.78rem] font-semibold text-muted whitespace-nowrap bg-mint-quiet">
                   <th className="px-4 py-3">Crop</th>
                   <th className="px-4 py-3">Province</th>
                   <th className="px-4 py-3">Sowing</th>
@@ -349,7 +349,7 @@ function CalendarForm({ row, cropName, onSaved, onCancel }) {
       <p className="text-gray-600"><b>{cropName}</b> · {row.province} · {row.season}{row.variant ? ` · ${row.variant}` : ''}</p>
       {[['Sowing', 'sowing'], ['Harvest', 'harvest']].map(([title, phase]) => (
         <fieldset key={phase} className="soft-box border border-gray-200 rounded p-3">
-          <legend className="px-1 text-xs font-semibold text-gray-500 uppercase">{title} window</legend>
+          <legend className="px-1 text-[0.8125rem] font-medium text-muted">{title} window</legend>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             <Field label="Starts">{monthSelect(`${phase}_start_month`)}</Field>
             <Field label={' '}>{halfSelect(`${phase}_start_fortnight`)}</Field>
@@ -435,7 +435,7 @@ function AuditTab() {
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
+                  <tr className="border-b border-line text-left text-[0.78rem] font-semibold text-muted whitespace-nowrap bg-mint-quiet">
                     <th className="px-4 py-3">When</th>
                     <th className="px-4 py-3">Action</th>
                     <th className="px-4 py-3">Record</th>
@@ -468,7 +468,7 @@ function AuditTab() {
           <div className="grid md:grid-cols-2 gap-3">
             {['before', 'after'].map((side) => (
               <div key={side}>
-                <p className="text-xs font-semibold text-gray-500 uppercase mb-1">{side}</p>
+                <p className="text-[0.8125rem] font-medium text-muted mb-1">{side}</p>
                 <pre className="text-xs bg-gray-50 border border-gray-200 rounded p-3 overflow-auto max-h-[60vh]">
                   {open[side] ? JSON.stringify(open[side], null, 2) : '—'}
                 </pre>
@@ -553,7 +553,7 @@ function RotationTab() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
+                <tr className="border-b border-line text-left text-[0.78rem] font-semibold text-muted whitespace-nowrap bg-mint-quiet">
                   <th className="px-4 py-3">After</th>
                   <th className="px-4 py-3">Growing</th>
                   <th className="px-4 py-3">Verdict</th>
@@ -679,7 +679,7 @@ function CoverageTab() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-[0.5938rem] font-semibold text-muted uppercase tracking-[0.2em] whitespace-nowrap">
+              <tr className="border-b border-line text-left text-[0.78rem] font-semibold text-muted whitespace-nowrap bg-mint-quiet">
                 <th className="px-4 py-3">Zone</th>
                 <th className="px-4 py-3 text-right">Listed</th>
                 <th className="px-4 py-3">Not listed</th>

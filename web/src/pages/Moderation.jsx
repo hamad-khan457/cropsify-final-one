@@ -8,6 +8,7 @@ import Pagination from '../components/ui/Pagination';
 import PageHeader from '../components/ui/PageHeader';
 import StatStrip from '../components/ui/StatStrip';
 import { PageLoader } from '../components/ui/Spinner';
+import { tabClass } from '../components/ui/Tabs';
 
 /**
  * Content moderation (SRS M10 FE-2).
@@ -104,16 +105,14 @@ export default function Moderation() {
         />
       )}
 
-      <div role="tablist" aria-label="Report queue" className="flex flex-wrap gap-7 border-b border-line">
+      <div role="tablist" aria-label="Report queue" className="w-fit max-w-full flex flex-wrap gap-1 p-1 rounded-btn bg-mint-track">
         {TABS.map((t) => (
           <button
             key={t.key}
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => { setTab(t.key); setPage(1); }}
-            className={`h-11 -mb-px border-b-2 text-[0.6875rem] uppercase tracking-[0.18em] transition-colors ${
-              tab === t.key ? 'border-forest text-ink font-bold' : 'border-transparent text-muted font-semibold hover:text-ink'
-            }`}
+            className={tabClass(tab === t.key)}
           >
             {t.label}{tabCount[t.key] != null && ` · ${tabCount[t.key]}`}
           </button>
@@ -161,7 +160,7 @@ function ReportCard({ report: r, onAct }) {
             <span className="text-muted">Author</span>&nbsp;{' '}
             <strong className="font-semibold">{r.owner_name ?? 'Removed account'}</strong>
             {r.owner_role && (
-              <span className={`ml-1.5 text-[0.5625rem] font-semibold uppercase tracking-[0.16em] ${ROLE_TONE[r.owner_role]?.text ?? 'text-muted'}`}>
+              <span className={`ml-1.5 text-[0.75rem] font-medium capitalize ${ROLE_TONE[r.owner_role]?.text ?? 'text-muted'}`}>
                 {r.owner_role}
               </span>
             )}
@@ -213,7 +212,7 @@ function ReportCard({ report: r, onAct }) {
 function Content({ content }) {
   const [src, setSrc] = useState(null);
   const [failed, setFailed] = useState(false);
-  if (!content) return <p className="font-serif italic text-lg text-muted">The content no longer exists.</p>;
+  if (!content) return <p className="text-base text-muted">The content no longer exists.</p>;
 
   const reveal = () => adminApi.attachmentUrl(content.attachmentId).then(setSrc).catch(() => setFailed(true));
   const isMedia = content.kind === 'photo' || (content.kind === 'voice' && content.attachmentId);
@@ -233,7 +232,7 @@ function Content({ content }) {
           : (
             <div className="flex flex-wrap items-center gap-[18px]">
               {content.kind === 'photo' && (
-                <div className="w-24 h-24 flex items-center justify-center rounded border border-dashed border-line-strong text-muted bg-[repeating-linear-gradient(135deg,#F2EFE8_0_8px,#ECE6DA_8px_16px)]">
+                <div className="w-24 h-24 flex items-center justify-center rounded border border-dashed border-line-strong text-muted bg-[repeating-linear-gradient(135deg,#F4F8F3_0_8px,#E6EEE6_8px_16px)]">
                   <EyeOffIcon className="w-[22px] h-[22px]" />
                 </div>
               )}
@@ -244,8 +243,8 @@ function Content({ content }) {
             </div>
           )
       ) : (
-        <blockquote className={`m-0 px-5 py-[18px] rounded border font-serif italic text-xl leading-[1.45] whitespace-pre-wrap ${
-          content.hidden ? 'border-clay/30 bg-clay-soft/60' : 'border-line bg-sand'
+        <blockquote className={`m-0 px-5 py-4 rounded-tile border-l-4 text-[1.05rem] leading-relaxed text-body whitespace-pre-wrap ${
+          content.hidden ? 'border-clay bg-clay-soft/60' : 'border-brass bg-mint-quiet'
         }`}>
           {content.text || <span className="text-muted">(empty)</span>}
         </blockquote>

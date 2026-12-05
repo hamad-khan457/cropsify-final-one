@@ -729,7 +729,7 @@ def _grouped(conn: Connection, queries: list[str], where: str, params: dict, nam
         originals, twins = _group_rows(conn, [g for g, _ in order])
         order = [(g, s) for g, s in order if g in originals]
         try:
-            order, scores = _reranked(english[0] if english else queries[0], order, originals, twins,
+            order, scores = _reranked(rerank_query(queries), order, originals, twins,
                                       threshold=threshold, min_keep=min_keep)
         except kb_rerank.RerankUnavailable:
             scores = None
@@ -744,6 +744,15 @@ def _grouped(conn: Connection, queries: list[str], where: str, params: dict, nam
 
     return (used, hits, ranks(textual), ranks(vector), ranks(by_crop),
             _best_similarity([group_scored(r, group_of) for r in vector]), scores)
+
+
+def rerank_query(queries: Sequence[str]) -> str:
+    """The phrasing the cross-encoder scores passages against: the first English rewrite.
+    `queries` starts with the farmer's own words, which may be Roman Urdu ("gandum ki kasht
+    kab karein") or a follow-up that only the rewrite resolves; the reranker gave answerable
+    Roman Urdu questions 0.0001 when it read those. Without a rewrite, the question itself."""
+    english = [q for q in queries[1:] if not is_urdu_script(q)]
+    return english[0] if english else queries[0]
 
 
 def rerank_text(original: Mapping, twin: Mapping | None) -> str:

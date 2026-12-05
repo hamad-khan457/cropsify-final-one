@@ -45,10 +45,10 @@ export default function Header({ onMenuClick }) {
   const { title, section } = usePageMeta();
 
   return (
-    <header className="sticky top-0 z-10 bg-paper border-b border-line px-4 sm:px-10 py-4 flex flex-wrap items-center gap-4">
+    <header className="sticky top-0 z-10 bg-sand/85 backdrop-blur border-b border-line-soft px-4 sm:px-10 py-3.5 flex flex-wrap items-center gap-4">
       <button
         onClick={onMenuClick}
-        className="lg:hidden p-2 -ml-2 rounded text-muted hover:bg-ink/5 transition"
+        className="lg:hidden w-10 h-10 -ml-1 inline-flex items-center justify-center rounded-full bg-paper shadow-lift text-forest hover:bg-sage-soft transition"
         aria-label="Open menu"
       >
         <MenuIcon className="w-5 h-5" />
@@ -57,14 +57,14 @@ export default function Header({ onMenuClick }) {
       <nav aria-label="Breadcrumb">
         <p className="eyebrow">
           Admin
-          {section && <><span aria-hidden="true" className="text-brass"> / </span>{section}</>}
-          <span aria-hidden="true" className="text-brass"> / </span>
-          <span className="text-ink" aria-current="page">{title}</span>
+          {section && <><span aria-hidden="true" className="mx-1.5 text-line-strong">/</span>{section}</>}
+          <span aria-hidden="true" className="mx-1.5 text-line-strong">/</span>
+          <span className="text-ink font-semibold" aria-current="page">{title}</span>
         </p>
       </nav>
 
-      <span className="ml-auto hidden sm:inline-flex items-center gap-2 px-3 py-1.5 border border-line rounded text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-sage">
-        <span className="w-1.5 h-1.5 rounded-full bg-sage" />
+      <span className="ml-auto hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sage-soft text-[0.75rem] font-semibold text-forest">
+        <span className="w-1.5 h-1.5 rounded-full bg-brass" />
         Admin
       </span>
     </header>

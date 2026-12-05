@@ -14,19 +14,19 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-ink/55" onClick={onClose} />
+      <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
-        className={`soft-box relative bg-paper border border-line rounded shadow-[0_24px_60px_-20px_rgba(22,36,28,0.45)] w-full ${widths[size]} max-h-[90vh] flex flex-col`}
+        className={`relative bg-paper rounded-card shadow-modal w-full ${widths[size]} max-h-[90vh] flex flex-col overflow-hidden`}
       >
         {title && (
-          <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 border-b border-line">
-            <h2 className="font-serif text-[1.625rem] leading-tight text-ink">{title}</h2>
+          <div className="flex items-center justify-between gap-4 px-6 pt-5 pb-4 border-b border-line-soft">
+            <h2 className="font-serif text-[1.25rem] leading-tight text-ink">{title}</h2>
             <button
               onClick={onClose}
               aria-label="Close"
-              className="p-1.5 rounded text-muted hover:bg-ink/5 hover:text-ink transition"
+              className="w-9 h-9 inline-flex items-center justify-center rounded-full bg-mint-field text-muted hover:bg-sage-soft hover:text-forest transition"
             >
               <CloseIcon className="w-5 h-5" />
             </button>

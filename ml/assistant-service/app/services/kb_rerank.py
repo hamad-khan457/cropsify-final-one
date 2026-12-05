@@ -42,6 +42,7 @@ class RerankUnavailable(RuntimeError):
 class Reranker:
     name: str
     score: Callable[[str, Sequence[str]], list[float]]   # query, passages -> 0..1, one each
+    device: str = "cpu"                                   # "cpu", "cuda" or "cuda fp16"
 
 
 _lock = threading.Lock()
@@ -54,11 +55,45 @@ def sigmoid(x: float) -> float:
     return 1.0 / (1.0 + math.exp(-x)) if x >= 0 else math.exp(x) / (1.0 + math.exp(x))
 
 
+def pick_device(requested: str, cuda_available: bool) -> str:
+    """KB_RERANK_DEVICE -> "cpu" or "cuda". cuda without a visible GPU falls back to cpu:
+    reranking slowly still beats not reranking, and the warning says why it is slow."""
+    if requested in ("cuda", "gpu", "auto"):
+        if cuda_available:
+            return "cuda"
+        if requested != "auto":
+            log.warning("KB_RERANK_DEVICE=%s but torch sees no CUDA GPU (CPU-only torch, or no "
+                        "driver): reranking on the CPU", requested)
+        return "cpu"
+    if requested not in ("cpu", ""):
+        log.warning("KB_RERANK_DEVICE=%r is not cpu, cuda or auto: reranking on the CPU", requested)
+    return "cpu"
+
+
+def use_fp16(setting: str, capability: tuple[int, int]) -> bool:
+    """KB_RERANK_FP16 on a GPU of the given compute capability. auto: only from 7.0 (tensor
+    cores); consumer Pascal cards (6.x, GTX 10xx) run fp16 far slower than fp32."""
+    if setting in ("1", "true", "yes", "on"):
+        return True
+    if setting in ("0", "false", "no", "off"):
+        return False
+    return capability >= (7, 0)
+
+
 def _load_model(name: str) -> Reranker:
     import torch  # heavy: imported on first use
     from sentence_transformers import CrossEncoder
 
-    model = CrossEncoder(name, device="cpu", max_length=MAX_LENGTH)
+    device = pick_device(config.KB_RERANK_DEVICE, torch.cuda.is_available())
+    model = CrossEncoder(name, device=device, max_length=MAX_LENGTH)
+    label = device
+    if device == "cuda":
+        capability = torch.cuda.get_device_capability(0)
+        if use_fp16(config.KB_RERANK_FP16, capability):
+            model.model.half()                 # same weights, half the memory, ~2x faster
+            label = "cuda fp16"
+        log.info("reranking on %s (compute capability %d.%d, %s)", torch.cuda.get_device_name(0),
+                 *capability, label)
     identity = torch.nn.Identity()
 
     def logits(pairs: list[list[str]]):
@@ -74,7 +109,9 @@ def _load_model(name: str) -> Reranker:
             return []
         return [sigmoid(float(x)) for x in logits([[query, p] for p in passages])]
 
-    return Reranker(name=name, score=score)
+    if device == "cuda":
+        score("warm-up", ["warm-up"])          # CUDA's first call sets up kernels: not on a farmer's question
+    return Reranker(name=name, score=score, device=label)
 
 
 def reranker() -> Reranker:
@@ -92,7 +129,8 @@ def reranker() -> Reranker:
                 raise RuntimeError("KB_RERANK_MODEL is empty: no reranking model in this image")
             started = time.monotonic()
             _reranker = _load_model(config.KB_RERANK_MODEL)
-            log.info("reranking model %s loaded in %.1fs", config.KB_RERANK_MODEL, time.monotonic() - started)
+            log.info("reranking model %s loaded on %s in %.1fs", config.KB_RERANK_MODEL,
+                     _reranker.device, time.monotonic() - started)
         except Exception as exc:  # ImportError, missing files, no network: all mean "keep the fused order"
             _failed_at, _failure = time.monotonic(), f"{config.KB_RERANK_MODEL}: {exc}"
             log.warning("reranking model unavailable, search keeps the fused order: %s", _failure)
@@ -110,10 +148,10 @@ def use_reranker(r: Reranker | None) -> None:
 def status() -> dict:
     """For /health: whether reranking is ready, without loading the model."""
     if _reranker is not None:
-        return {"model": _reranker.name, "state": "loaded"}
+        return {"model": _reranker.name, "state": "loaded", "device": _reranker.device}
     if _failed_at is not None:
-        return {"model": config.KB_RERANK_MODEL, "state": "unavailable"}
-    return {"model": config.KB_RERANK_MODEL, "state": "not loaded"}
+        return {"model": config.KB_RERANK_MODEL, "state": "unavailable", "device": config.KB_RERANK_DEVICE}
+    return {"model": config.KB_RERANK_MODEL, "state": "not loaded", "device": config.KB_RERANK_DEVICE}
 
 
 def select(scored: Sequence[tuple[str, float]], *, threshold: float | None, min_keep: int,

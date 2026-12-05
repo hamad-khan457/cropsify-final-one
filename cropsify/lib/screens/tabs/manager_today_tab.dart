@@ -8,8 +8,8 @@ import '../../state/app_state.dart';
 import '../../widgets/announcement_banner.dart';
 import '../../widgets/manager_ui.dart';
 import '../add_expense_screen.dart';
+import '../agent_screen.dart';
 import '../crop_scan_screen.dart';
-import '../irrigation_screen.dart';
 import '../manager_task_detail_screen.dart';
 import '../weather_screen.dart';
 
@@ -157,7 +157,8 @@ class ManagerTodayTab extends StatelessWidget {
             const SizedBox(width: 10),
             _tool('Log expense', Icons.receipt_long_outlined, MTone.brass, () => open(const AddExpenseScreen())),
             const SizedBox(width: 10),
-            _tool('Irrigation', Icons.water_drop_outlined, MTone.slate, () => open(const IrrigationScreen())),
+            // Irrigation planning stays on the Field tab ("Plan irrigation").
+            _tool('AI agent', Icons.auto_awesome, MTone.slate, () => open(const AgentScreen())),
           ],
         ),
       ],

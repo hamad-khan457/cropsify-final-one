@@ -416,3 +416,15 @@ def test_without_overrides_the_search_flags_decide(monkeypatch):
                                                                     {"results": [], "mode": "hybrid"})[1])
     ev.run(None, [{"id": "a", "lang": "en", "question": "qa", "expected": ["d"]}], "hybrid")
     assert "expand" not in seen[0] and "rerank" not in seen[0] and seen[0]["limit"] == ev.K_MRR
+
+
+def test_the_reranker_reads_the_english_rewrite_not_the_farmers_roman_urdu():
+    # The farmer's words come first; the cross-encoder cannot read Roman Urdu (it scored
+    # answerable Roman Urdu questions 0.0001 when given them).
+    assert kb_search.rerank_query(["gandum ki kasht kab karein", "wheat sowing time Punjab",
+                                   "گندم کی کاشت کا وقت"]) == "wheat sowing time Punjab"
+    # An Urdu question: its English rewrite, wherever it stands among the rewrites.
+    assert kb_search.rerank_query(["گندم کی کاشت کب کریں", "گندم کاشت", "when to sow wheat"]) == "when to sow wheat"
+    # No English rewrite: the question itself.
+    assert kb_search.rerank_query(["گندم کی کاشت کب کریں", "گندم کاشت"]) == "گندم کی کاشت کب کریں"
+    assert kb_search.rerank_query(["when to sow wheat"]) == "when to sow wheat"

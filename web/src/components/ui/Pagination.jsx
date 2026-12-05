@@ -33,11 +33,11 @@ function PagBtn({ children, onClick, disabled, active }) {
       onClick={onClick}
       disabled={disabled}
       aria-current={active ? 'page' : undefined}
-      className={`h-10 min-w-10 px-3.5 rounded border text-[0.6563rem] font-semibold uppercase tracking-[0.16em] transition
-        disabled:border-line disabled:text-gray-400 disabled:cursor-not-allowed ${
+      className={`h-10 min-w-10 px-3.5 rounded-xl border text-[0.8rem] font-semibold transition
+        disabled:border-line-soft disabled:bg-transparent disabled:text-gray-400 disabled:cursor-not-allowed ${
         active
-          ? 'bg-forest border-forest text-cream'
-          : 'bg-transparent border-line-strong text-ink hover:bg-ink/5'
+          ? 'bg-forest border-forest text-white shadow-green'
+          : 'bg-paper border-line text-ink hover:bg-sage-soft hover:border-sage-soft hover:text-forest'
       }`}
     >
       {children}

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api/app_exception.dart';
+import '../data/models/wage_model.dart' show WorkerOwed;
 import '../data/models/worker_performance_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -49,6 +51,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
   Future<void> _load() async {
     final app = context.read<AppState>();
     setState(() { _loading = true; _loadError = null; });
+    _loadOwed();
     try {
       final results = await Future.wait([
         app.workerPerformance(widget.worker.id),
@@ -95,76 +98,239 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     }
   }
 
-  bool _removing = false;
+  // ── Pay, and Pay & remove — as the landowner pays a manager ─────────────────
+  //
+  // What is owed is the server's: days worked since the worker was last paid ×
+  // their daily wage, a late day less the late deduction. Through Cropsify the
+  // manager pays on Safepay's page and Cropsify sends it to the worker's own
+  // account; in cash it is recorded as handed over. "Pay & remove" takes the
+  // worker off the parcel once the payment is confirmed, and is a plain
+  // "Remove" when nothing is owed.
 
-  /// Take them off the parcel. The server refuses while they have worked days
-  /// no wage request covers — they would drop out of the crew a request is
-  /// built from — so that refusal leads to Request wages, as a manager owed
-  /// salary leads to Pay & remove.
-  Future<void> _remove() async {
+  WorkerOwed? _owed;
+  String? _owedError;
+  bool _paying = false;
+
+  /// Only the manager pays, and only a worker the server knows (not sample rows).
+  bool get _canPay {
+    final app = context.read<AppState>();
+    return app.role == 'manager' && app.workerRecord(widget.worker.id) != null;
+  }
+
+  Future<void> _loadOwed() async {
+    if (!_canPay) return;
+    try {
+      final o = await context.read<AppState>().workerOwed(widget.worker.id);
+      if (mounted) setState(() { _owed = o; _owedError = null; });
+    } on AppException catch (e) {
+      if (mounted) setState(() => _owedError = e.isNetwork ? 'No connection — pull to refresh' : e.message);
+    }
+  }
+
+  String _short(String? iso) {
+    final d = iso == null ? null : DateTime.tryParse(iso);
+    if (d == null) return '';
+    const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return '${d.day} ${m[d.month - 1]}';
+  }
+
+  /// Choose how, then pay. [settle]: Pay & remove.
+  Future<void> _pay({required bool settle}) async {
+    final o = _owed;
+    if (o == null) return;
     final w = widget.worker;
+
+    // Nothing owed: Remove is all there is to do.
+    if (!o.owesAnything) {
+      if (!settle) return;
+      final ok = await _confirm('Remove ${w.name}?',
+          'Nothing is owed to them. They are taken off this parcel and can no longer check in or get jobs. '
+          'Their attendance, pay and ratings stay on record.', 'Remove');
+      if (ok) await _send(method: 'cash', settle: true);
+      return;
+    }
+
+    final method = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(settle ? 'Pay ${money(o.owedPkr.round())} & remove' : 'Pay ${money(o.owedPkr.round())}',
+                style: MText.cardTitle().copyWith(fontSize: 20)),
+            const SizedBox(height: 4),
+            Text(
+              settle
+                  ? '${w.name} is removed as soon as the payment is confirmed.'
+                  : '${o.days.worked} days worked since they were last paid.',
+              style: MText.secondary(),
+            ),
+            const SizedBox(height: 16),
+            MPrimaryButton(
+              label: o.canCropsify && o.inAppPayments
+                  ? 'Pay to ${o.account?.methodLabel ?? 'their account'} via Safepay'
+                  : 'Pay through Cropsify',
+              icon: Icons.lock_outline,
+              onTap: o.canCropsify && o.inAppPayments ? () => Navigator.pop(c, 'cropsify') : null,
+            ),
+            if (!o.canCropsify)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  o.linked
+                      ? '${w.name} has not added payout details yet — ask them to add them in their app, or pay cash.'
+                      : '${w.name} has no Cropsify login, so can only be paid in cash.',
+                  style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+                ),
+              ),
+            const SizedBox(height: 10),
+            MSecondaryButton(
+              label: 'I paid ${money(o.owedPkr.round())} in cash',
+              icon: Icons.payments_outlined,
+              onTap: () => Navigator.pop(c, 'cash'),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (method == null || !mounted) return;
+    await _send(method: method, settle: settle);
+  }
+
+  Future<bool> _confirm(String title, String body, String action) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Remove ${w.name}?'),
-        content: const Text('They are taken off this parcel and can no longer check in or get jobs. '
-            'Their attendance, pay and ratings stay on record.'),
+        title: Text(title),
+        content: Text(body),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
           TextButton(
             style: TextButton.styleFrom(foregroundColor: MColors.clay),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Remove'),
+            child: Text(action),
           ),
         ],
       ),
     );
-    if (ok != true || !mounted) return;
+    return ok == true;
+  }
+
+  Future<void> _send({required String method, required bool settle}) async {
+    final w = widget.worker;
     final app = context.read<AppState>();
-    setState(() => _removing = true);
+    setState(() => _paying = true);
     try {
-      await app.removeWorker(w.id);
+      final r = await app.payWorker(w.id, method: method, settle: settle);
       if (!mounted) return;
-      showToast(context, '${w.name} has been removed');
-      Navigator.of(context).pop(true);
+      final url = r.checkoutUrl;
+      if (url != null && r.request != null) {
+        bool opened;
+        try {
+          opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        } catch (_) {
+          opened = false;
+        }
+        if (!mounted) return;
+        if (!opened) showToast(context, 'Could not open the Safepay page — no browser found');
+        // The payment's own screen asks the server again on coming back.
+        await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => WageRequestScreen(requestId: r.request!.id, checkoutOpened: opened),
+        ));
+        if (!mounted) return;
+        if (app.workerRecord(w.id) == null) {
+          Navigator.of(context).pop(true); // Pay & remove went through.
+          return;
+        }
+        await _loadOwed();
+        return;
+      }
+      if (r.removed) {
+        showToast(context, r.request == null ? '${w.name} has been removed' : 'Paid in cash — ${w.name} has been removed');
+        Navigator.of(context).pop(true);
+        return;
+      }
+      showToast(context, 'Paid ${w.name} in cash');
+      await _loadOwed();
     } on AppException catch (e) {
       if (!mounted) return;
-      if (e.code == 'UNPAID_WAGES') {
-        await _offerWages(e);
+      if (e.code == 'WAGE_REQUEST_OPEN' && e.details['requestId'] != null) {
+        showToast(context, e.message);
+        await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => WageRequestScreen(requestId: '${e.details['requestId']}'),
+        ));
+        if (mounted) await _loadOwed();
       } else {
-        showToast(context, e.isNetwork ? 'No connection — try again when you are online' : e.message);
+        showToast(context, e.errorFor('method') ?? (e.isNetwork ? 'No connection — try again when you are online' : e.message));
       }
     } finally {
-      if (mounted) setState(() => _removing = false);
+      if (mounted) setState(() => _paying = false);
     }
   }
 
-  Future<void> _offerWages(AppException e) async {
-    final w = widget.worker;
-    final record = context.read<AppState>().workerRecord(w.id);
-    final first = DateTime.tryParse('${e.details['firstDay'] ?? ''}');
-    final last = DateTime.tryParse('${e.details['lastDay'] ?? ''}');
-    final ask = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text('Pay ${w.name} first'),
-        content: Text('${e.message}\n\nOnce the wage request is sent you can remove them; '
-            'the landowner\'s payment still reaches them.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Request wages')),
+  Widget _payCard() {
+    final o = _owed;
+    if (_owedError != null) return MBanner(_owedError!, kind: MBannerKind.error, actionLabel: 'Retry', onAction: _loadOwed);
+    if (o == null) return const SizedBox.shrink();
+    final open = o.openRequestId;
+    return MCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text('Pay', style: _head)),
+          if (o.lastPaidThrough != null)
+            Text('Paid up to ${_short(o.lastPaidThrough)}', style: MText.secondary()),
+        ]),
+        const SizedBox(height: 8),
+        Text(money(o.owedPkr.round()), style: MText.figure(size: 26)),
+        Text(
+          o.owesAnything
+              ? '${o.days.present} full day${o.days.present == 1 ? '' : 's'}'
+                  '${o.days.late > 0 ? ' + ${o.days.late} late (−${o.lateDeductionPct.round()}%)' : ''}'
+                  ' × ${money(o.dailyWagePkr.round())} · ${_short(o.periodStart)} – ${_short(o.periodEnd)}'
+              : 'Nothing owed — every day worked has been paid.',
+          style: MText.secondary(),
+        ),
+        for (final f in o.flags)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: MPill(f.label, tone: f.holds ? MTone.clay : MTone.amber, icon: Icons.flag_outlined),
+          ),
+        if (open != null) ...[
+          const SizedBox(height: 10),
+          MBanner(
+            o.openAwaitingPayment
+                ? 'A payment (${o.openRequestRef}) is waiting for Safepay.'
+                : 'Wage request ${o.openRequestRef} for ${widget.worker.name} is still open.',
+            kind: MBannerKind.warning,
+            actionLabel: 'Open',
+            onAction: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WageRequestScreen(requestId: open)));
+              if (mounted) await _loadOwed();
+            },
+          ),
         ],
-      ),
+        const SizedBox(height: 14),
+        if (_paying)
+          const MPrimaryButton(label: 'Please wait…', loading: true)
+        else ...[
+          if (o.owesAnything) ...[
+            MPrimaryButton(
+              label: 'Pay ${money(o.owedPkr.round())}',
+              icon: Icons.payments_outlined,
+              onTap: open == null ? () => _pay(settle: false) : null,
+            ),
+            const SizedBox(height: 8),
+          ],
+          MSecondaryButton(
+            label: o.owesAnything ? 'Pay & remove' : 'Remove from parcel',
+            icon: Icons.person_remove_outlined,
+            color: MColors.clay,
+            onTap: open == null ? () => _pay(settle: true) : null,
+          ),
+        ],
+      ]),
     );
-    if (ask != true || !mounted) return;
-    // A request covers at most 31 days: start there, the rest in a second one.
-    final to = last;
-    final from = first == null || to == null
-        ? first
-        : (to.difference(first).inDays > 30 ? DateTime(to.year, to.month, to.day - 30) : first);
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => RequestWagesScreen(parcelId: record?.parcelId, from: from, to: to),
-    ));
   }
 
   @override
@@ -218,6 +384,8 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
             ],
           ),
         ),
+
+        if (_canPay) _payCard(),
 
         if (_loading && perf == null)
           const Center(
@@ -360,14 +528,6 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
             ),
           ),
 
-        // Only a worker from the server has a record to remove; sample rows do not.
-        if (context.watch<AppState>().workerRecord(w.id) != null)
-          MSecondaryButton(
-            label: _removing ? 'Removing…' : 'Remove from parcel',
-            icon: Icons.person_remove_outlined,
-            color: MColors.clay,
-            onTap: _removing ? null : _remove,
-          ),
       ],
     );
   }
