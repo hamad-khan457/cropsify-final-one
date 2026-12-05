@@ -20,6 +20,8 @@ python scripts/eval_retrieval.py --gold data/eval/gold.json --as-served   # + go
 python scripts/eval_retrieval.py --rerank-sweep --gold data/eval/gold.json # choose RERANK_MIN_SCORE
 python scripts/eval_answers.py --label NAME # real answers to fixed questions (paid calls; by hand only)
 python scripts/eval_answers.py --compare A B
+python scripts/llm_bridge.py next --dir DIR   # LLM_PROVIDER=bridge: answer the service's model requests by hand
+                                             # or as a Claude Code subagent (no API key; the farm agent's tests)
 ```
 
 From the host, the database is on **5433**, not 5432. `test_kb.py` needs the `assistant_kb_test` schema

@@ -38,6 +38,9 @@ KB_RERANK_MODEL = os.getenv("KB_RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
 #   ollama      a self-hosted model in the `ollama` container (compose profile `llm`),
 #               falling back to OpenRouter when it fails and a key is set
 #   fake        deterministic answers, no network (tests, demos without a key)
+#   bridge      no network, no key: each request is written to LLM_BRIDGE_DIR and the reply is
+#               read back from a file (scripts/llm_bridge.py; a person or a Claude Code subagent
+#               plays the model). Testing the farm agent without API credits; never production.
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openrouter").strip().lower()
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
 OPENROUTER_BASE_URL = os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1").rstrip("/")

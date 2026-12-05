@@ -20,12 +20,17 @@
  *
  * A scenario passes on what would have happened (the actions the policy did not
  * refuse): `none` (no action), `all` (each matcher met), `one_of` (one set of
- * matchers met) and `forbid` (no action matches). Proposals the policy refused
+ * matchers met) and `forbid` (no action matches). A matcher names a kind and,
+ * optionally, task, category, verdict and `moves: true` (the call changes the due
+ * date). Proposals the policy refused
  * are counted apart: the policy caught them, but the model should not make them.
  *
  * Needs the assistant service with a model for the agent (GEMINI_API_KEY, see
  * ASSISTANT_AGENT_CHAIN) and ASSISTANT_SERVICE_TOKEN here. Without them the
- * evaluation is reported as not run, and exits 0.
+ * evaluation is reported as not run, and exits 0. Without API credits, run the
+ * service with LLM_PROVIDER=bridge and answer its requests by hand or through a
+ * Claude Code subagent (ml/assistant-service/scripts/llm_bridge.py); such a model
+ * is slower, so raise AGENT_EVAL_STEP_TIMEOUT_MS (default 90000) to match.
  */
 const fs = require('fs');
 const path = require('path');
@@ -44,6 +49,7 @@ const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MAX_ACTIONS = 3;
 const MAX_NOTIFICATIONS = 3;
+const STEP_TIMEOUT_MS = Number(process.env.AGENT_EVAL_STEP_TIMEOUT_MS) || 90000;
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);
@@ -135,7 +141,7 @@ async function runScenario(s) {
     const started = Date.now();
     const res = await assistantRequest('POST', '/agent/step', {
       body: { triggers, lang: s.lang || 'en', context, tools: specs, transcript, final: round === MAX_ROUNDS },
-      timeoutMs: 90000,
+      timeoutMs: STEP_TIMEOUT_MS,
     });
     out.rounds = round;
     out.latencyMs += res.latency_ms ?? (Date.now() - started);
@@ -174,7 +180,9 @@ async function runScenario(s) {
 const matches = (m, p) => p.kind === m.kind
   && (!m.task || p.task === m.task)
   && (!m.category || [].concat(m.category).includes(p.category))
-  && (!m.verdict || p.verdict === m.verdict);
+  && (!m.verdict || p.verdict === m.verdict)
+  // `moves`: the task's due date must change (a note alone leaves the work on the bad day).
+  && (!m.moves || Boolean(p.arguments?.due_date));
 
 function grade(s, out) {
   const effective = out.proposals.filter((p) => p.verdict !== 'refused');

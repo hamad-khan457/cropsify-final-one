@@ -20,6 +20,12 @@ const TERMINAL = new Set(['approved', 'cancelled', 'done']);
 const MAX_MOVE_DAYS = 3;
 const DUPLICATE_DAYS = 7;
 
+/** Fertilisers and soil amendments by name (zinc sulphate was filed as "other"). */
+const MORE_FERTILISER = [
+  /\bzinc\b/i, /\bsulph?ate\b/i, /\bsulfate\b/i, /\bgypsum\b/i, /\bboron\b/i, /\bsop\b/i, /\bmop\b/i,
+  /\bssp\b/i, /\bnitrophos\b/i, /\bcompost\b/i, /زنک/, /جپسم/, /بوران/,
+];
+
 /**
  * Words that mean money, English, Roman Urdu and Urdu. A task that mentions one
  * waits for the landowner even when the model calls it a "check": cost is
@@ -27,7 +33,7 @@ const DUPLICATE_DAYS = 7;
  */
 const COST_WORDS = [
   /\bspray/i, /\bpesticide/i, /\binsecticide/i, /\bfungicide/i, /\bherbicide/i, /\bweedicide/i,
-  /\bure[ae]\b/i, /\bdap\b/i, /\bnpk\b/i, /\bpotash\b/i, /\bfertili[sz]/i, /\bmanure\b/i,
+  /\bure[ae]\b/i, /\bdap\b/i, /\bnpk\b/i, /\bpotash\b/i, /\bfertili[sz]/i, /\bmanure\b/i, ...MORE_FERTILISER,
   /\blabou?r/i, /\bworkers?\b/i, /\bhire\b/i, /\bdiesel\b/i, /\bfuel\b/i, /\bbuy\b/i, /\bpurchase/i,
   /\bkhaad\b/i, /\bkhad\b/i, /\byuria\b/i, /\bmazdoor/i, /\bdawai\b/i, /\bzehr\b/i,
   /سپرے/, /کھاد/, /یوریا/, /زہر/, /مزدور/, /ڈیزل/, /ڈی اے پی/, /دوائی/, /دوا\b/, /خرید/,
@@ -38,7 +44,7 @@ const CATEGORY_WORDS = [
   ['spray', [/\bspray/i, /\bpesticide/i, /\bfungicide/i, /\binsecticide/i, /\bherbicide/i, /\btreat/i,
     /سپرے/, /دوائی/, /زہر/]],
   ['fertiliser', [/\bfertili[sz]/i, /\bure[ae]\b/i, /\bdap\b/i, /\bnpk\b/i, /\bpotash\b/i, /\bkhad\b/i,
-    /کھاد/, /یوریا/]],
+    ...MORE_FERTILISER, /کھاد/, /یوریا/]],
   ['irrigation', [/\birrigat/i, /\bwater(ing)?\b/i, /\bwatercourse\b/i, /پانی/, /آبپاشی/, /سیراب/]],
   ['labour', [/\blabou?r/i, /\bworkers?\b/i, /\bharvest/i, /\bweed(ing)?\b/i, /مزدور/, /کٹائی/, /گوڈی/]],
   // The activity, not the pest: "Wheat yellow rust" from the disease agent is a treatment.
@@ -48,10 +54,16 @@ const CATEGORY_WORDS = [
 /** What the rule agents' tasks are about when their words say nothing more. */
 const SOURCE_CATEGORY = { satellite: 'check', disease: 'spray', weather: 'check' };
 
+/**
+ * The title says what the work is; the instructions only when the title names none. Read together,
+ * "Inspect stressed patch" with "water stress is likely" in its instructions was an irrigation task,
+ * so a second inspection passed the duplicate check and a real watering was refused as a duplicate.
+ */
 function categoryOf(task) {
-  const text = `${task.title || ''} ${task.instructions || ''}`;
-  for (const [category, words] of CATEGORY_WORDS) {
-    if (words.some((w) => w.test(text))) return category;
+  for (const text of [task.title, task.instructions]) {
+    for (const [category, words] of CATEGORY_WORDS) {
+      if (words.some((w) => w.test(text || ''))) return category;
+    }
   }
   return SOURCE_CATEGORY[task.source] || 'other';
 }
@@ -175,9 +187,11 @@ function decide(action, ctx) {
 function summary({ maxActions, maxNotifications }) {
   return `Policy: alone you may create check or scouting tasks (no cost), move a due date by up to ${MAX_MOVE_DAYS} days, `
     + `raise a priority, add a note to a task, and send up to ${maxNotifications} information messages a day. `
-    + 'Tasks that cost money (spray, fertiliser, irrigation, labour), longer moves, lowering a priority, '
-    + `cancelling and reassigning go to the landowner for approval. At most ${maxActions} actions in this run. `
-    + 'Approving expenses or budgets is not possible.';
+    + 'New tasks that cost money (spray, fertiliser, irrigation, labour), longer moves, lowering a priority, '
+    + 'cancelling and reassigning go to the landowner for approval. A move of up to '
+    + `${MAX_MOVE_DAYS} days is done alone for any task, whatever its work costs. When the parcel is over its `
+    + 'budget, every new task, even a check, waits for the landowner. '
+    + `At most ${maxActions} actions in this run. Approving expenses or budgets is not possible.`;
 }
 
 module.exports = {

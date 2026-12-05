@@ -327,12 +327,14 @@ def test_negations_and_third_person_sentences_are_not_claims():
     made: set[str] = set()
     for text in ["I did not move the task: 18 mm is enough for now.",
                  "No change was needed. The satellite raised an alert last week.",
-                 "I made no change because the irrigation task already fits the rain."]:
+                 "I made no change because the irrigation task already fits the rain.",
+                 "That task already covers it, so I left it alone rather than add a note to it.",
+                 "I kept t3 as it is."]:
         assert agent.unbacked_claims(text, made) == (text, [])
 
 
 def test_the_prompt_asks_for_judgement_and_honest_summaries():
     text = prompts.agent_prompt(["Parcel p1"], lang="en")
-    assert prompts.AGENT_PROMPT_VERSION == "agent-v2"
+    assert prompts.AGENT_PROMPT_VERSION == "agent-v3"
     assert "reason to look, not an order to act" in text and "Never add an inspection beside an open disease" in text
     assert "if you made no write call, say that you made no change" in text

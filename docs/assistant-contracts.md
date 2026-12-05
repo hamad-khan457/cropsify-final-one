@@ -275,7 +275,13 @@ Checks, in order:
   (`unbacked`); negated sentences are not claims. An empty summary becomes a fixed sentence in `en` or `ur`
   ("made no change" when only false claims were cut). Prompt `agent-v2` adds the judgement rules (a trigger
   is a reason to look; move work off bad-weather days; treat a confirmed problem instead of inspecting it
-  again; the category is the work done; plan work due soon gets a task).
+  again; the category is the work done; plan work due soon gets a task). `agent-v3` (the bridge evaluation,
+  AGENT-IMPLEMENTATION.md §8.8): no note that tells the manager nothing new; the category is for new tasks;
+  harvest and sowing move off bad-weather days too; a check after hail, a storm, or heavy rain on a heading
+  or ripening crop unless the other changes avoid the damage. "Left it alone" sentences are not claims.
+- **Testing without a provider:** `LLM_PROVIDER=bridge` writes each request to `LLM_BRIDGE_DIR` as
+  `req-<id>.json` and waits (`LLM_BRIDGE_TIMEOUT_S`, default 900) for `res-<id>.json`: a string, or
+  `{"text", "tool_calls"}`, or `{"error"}`. `scripts/llm_bridge.py` answers them. Never in production.
 
 **503** `LLM_NOT_CONFIGURED` when the `agent` purpose has no chain; model failures as the other routes.
 Tests: `tests/test_agent.py` (fake model, no network).

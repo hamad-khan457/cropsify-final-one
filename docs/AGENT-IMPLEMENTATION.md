@@ -284,7 +284,8 @@ The two switches and the thresholds sit in the existing `Settings.jsx` under *Ag
 | Runner (scripted model) | loop and limits; auto action carried out; approval stored and pushed; refused recorded; a run with no action; shadow writes nothing; a trigger queued twice runs once; a failing hook leaves the weather job green | `npm test` (Docker PostGIS on 5433) |
 | Approvals | approve as the landowner; a manager can't approve; expired; stale; double approve with one Idempotency-Key | `npm test` |
 | App | inbox widget test; `flutter analyze` clean | `cd cropsify && flutter analyze && flutter test test/agent_inbox_screen_test.dart` |
-| Real model | 35 trigger scenarios (section 8.2; 10 held out) through the real model and the real policy, no database | `node backend/eval/eval-agent.js [--set original\|holdout]` (by hand; reports NOT RUN without the service or its key) |
+| Real model | 47 trigger scenarios (section 8.2; 10 held out, 12 probes) through the real model and the real policy, no database | `node backend/eval/eval-agent.js [--set original\|holdout\|probe]` (by hand; reports NOT RUN without the service or its key) |
+| Bridge model (no API credits) | the same evaluation and the end-to-end test with a Claude Code subagent as the model: the service runs with `LLM_PROVIDER=bridge`, writes each request to a folder and waits for the reply file (section 8.8) | service: `LLM_PROVIDER=bridge LLM_BRIDGE_DIR=…`; model: `python scripts/llm_bridge.py next\|reply --dir …`; eval: `AGENT_EVAL_STEP_TIMEOUT_MS=1800000` |
 | End to end, real model | a throwaway farm: simulate 18 mm of rain → queue job → service → policy; shadow then live; approve if one waits | `AGENT_LIVE_URL=… AGENT_LIVE_TOKEN=… npx jest tests/ai-agent.live.test.js` (by hand; skipped otherwise) |
 
 ## 7. Build order: ten sessions
@@ -452,3 +453,50 @@ none is a costly or unwanted change. End to end with the real model (`tests/ai-a
 recorded a 3-day move of the irrigation and changed nothing; live moved it (alone, within policy) and the
 manager got an `agent_action` notice. Results vary a little from run to run at temperature 0, so compare
 models and prompts on more than one run.
+
+### 8.8 Testing without API credits: a subagent as the model (2026-12-05)
+
+With no Gemini, Groq or OpenRouter credit left, the agent was tested with a Claude Code subagent (Claude
+Haiku, a small model like Flash-Lite) standing in for the provider. Nothing else changes: the service runs
+`/agent/step` with `LLM_PROVIDER=bridge` and no keys, writes each request (system prompt, trigger, facts,
+tool specs, transcript) to a folder and waits for the reply; `scripts/llm_bridge.py` shows the subagent each
+request compactly and writes its tool calls or summary back. The subagent was told to read nothing but the
+requests (no scenarios, no policy code) and to report what was unclear. A fresh subagent ran each set.
+
+| Prompt | Set | Right | Notes |
+|---|---|---|---|
+| agent-v2 | original 25 | 23 | two filler notes on tasks that already covered the need; no check after 35 mm of rain near harvest |
+| agent-v2 | held out 10 | 9 | a filler note ("zinc is a fertiliser task") |
+| agent-v2 | **probe 12** | **12** | written after this run, before any fix; one weak pass: the harvest left on the rain day with a note |
+| agent-v3 | original 25 | 25 | fixed on the misses above, so read with care |
+| agent-v3 | held out 10 | 10 | |
+| agent-v3 | probe 12 | 11 | rule 16 over-reached: the harvest moved before the rain *and* a lodging check after it |
+| agent-v3 | the 3 weather-damage scenarios | 3 | after narrowing rule 16 (`pr_harvest_rain` is now tuned on, too) |
+
+No proposal was refused by the policy, the number check cut nothing and every write had Urdu text; the Urdu
+runs summarised in Urdu. What the runs found and what changed:
+- **Filler notes** (prompt rule 3): a note must tell the manager something new that changes the work.
+- **Category notes** (rule 14): the category applies when creating a task; an existing one is not "fixed".
+- **Weather damage** (new rule 16): hail or a storm at any stage, or heavy rain on a heading or ripening
+  crop, gets a check task, unless the other changes already avoid the damage.
+- **Bad-weather days** (rule 12): harvest and sowing count as field work, and the date must move; the
+  evaluation's `moves: true` matcher now requires a new due date, not a note.
+- **Policy line the model reads**: says that a move of up to 3 days is alone for any task, and that over
+  budget every new task waits, which the model could not tell from "tasks that cost money go for approval".
+- **Bug, `categoryOf`**: title and instructions were read together and irrigation was tested before check,
+  so "Inspect stressed patch" with "water stress is likely" was an irrigation task (a second inspection
+  would pass the duplicate check; a real watering would be refused). The title now decides. Zinc,
+  sulphate, gypsum, boron, SOP, MOP, SSP and nitrophos are fertilisers and cost words.
+- **Summary check**: "I left it alone rather than add a note" is a decision not to act, not a claim.
+- **Evaluation data**: eleven scenarios had a satellite `as_of` months before `today` with `age_days` 3.
+
+End to end through the bridge (`tests/ai-agent.live.test.js`, the real backend, database, queue, policy
+and notifications): after 18 mm of rain the model read the tasks and the weather and noted on the irrigation
+task to check the soil moisture first; shadow recorded it and changed nothing, live added the note and the
+manager got an `agent_action` notice. (The agro service was not running, so the weather tool had no crop
+figures for the next watering.) The first try showed a fault in the bridge, not the agent: two runs of one
+farm on one day have the same facts, and the second was shown as a continuation with nothing new.
+
+The subagent is not the production model: these runs test the pipeline, the prompt, the tools and the
+policy with a capable small model, and found real gaps; a run on Gemini 3.5 Flash-Lite before going live
+is still needed when credit is available.

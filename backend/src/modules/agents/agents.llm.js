@@ -25,7 +25,8 @@ const MAX_ROUNDS = 4;
 const MAX_ATTEMPTS = 3;               // a run the model could not answer is tried again, later
 const RETRY_MINUTES = 10;             // after 10, then 20 minutes
 const MAX_RESULT_CHARS = 3900;       // the service takes 4,000 per tool result
-const STEP_TIMEOUT_MS = 60 * 1000;
+// A test model behind the service's bridge (LLM_PROVIDER=bridge) answers slower: AGENT_STEP_TIMEOUT_MS.
+const STEP_TIMEOUT_MS = Number(process.env.AGENT_STEP_TIMEOUT_MS) || 60 * 1000;
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const DAY_NAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 

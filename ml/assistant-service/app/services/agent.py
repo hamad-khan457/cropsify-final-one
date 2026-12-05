@@ -44,7 +44,10 @@ NO_CHANGE = {"en": "The agent checked the parcel and made no change.",
 # A claim whose tool was not called this run (or was refused) is taken out: the summary is a report
 # of the run, so it may only say what the recorded actions show.
 _FIRST_PERSON = re.compile(r"\bI\b|\bI've\b|\bI have\b|میں نے", re.IGNORECASE)
-_NEGATION = re.compile(r"\bnot\b|n't\b|\bno\b|\bnothing\b|\bwithout\b|\bnone\b|نہیں|کوئی تبدیلی", re.IGNORECASE)
+# "I left it alone rather than add a note" is a decision not to act (seen in the bridge evaluation).
+_NEGATION = re.compile(r"\bnot\b|n't\b|\bno\b|\bnothing\b|\bwithout\b|\bnone\b|نہیں|کوئی تبدیلی"
+                       r"|\b(?:left|leave|kept|keep)\s+(?:it|them|the task|t\d+)\s+"
+                       r"(?:alone|unchanged|as (?:it|they) (?:is|are|was|were))", re.IGNORECASE)
 _CLAIMS = {
     "cancel_task": [r"\bcancel", r"منسوخ"],
     # "created a scouting task", not "added a note to the DAP task" (a note is update_task)

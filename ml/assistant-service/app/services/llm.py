@@ -16,6 +16,11 @@ Every provider speaks the OpenAI chat-completions protocol, so one streaming cli
                              when it fails and a key is set
     LLM_PROVIDER=fake        deterministic answers built from what it was given (tests); wins
                              over any chain
+    LLM_PROVIDER=bridge      no external model and no key: every request is written as JSON to
+                             LLM_BRIDGE_DIR and the reply is read from a file written next to it
+                             (by a person, or a Claude Code subagent acting as the model:
+                             scripts/llm_bridge.py). For testing the farm agent without API
+                             credits; never for production. Wins over any chain.
 
 Tool calling (the farm agent, purpose "agent"): `tools` / `tool_choice` are sent as the
 OpenAI protocol defines them; the calls the model makes come back joined and parsed in
@@ -31,10 +36,13 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 import time
+import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import httpx
 
@@ -170,7 +178,8 @@ class _Attempt:
 
 
 def provider() -> str:
-    return config.LLM_PROVIDER if config.LLM_PROVIDER in {"openrouter", "ollama", "fake"} else "openrouter"
+    known = {"openrouter", "ollama", "fake", "bridge"}
+    return config.LLM_PROVIDER if config.LLM_PROVIDER in known else "openrouter"
 
 
 def _has_key() -> bool:
@@ -255,7 +264,7 @@ def _chain(purpose: str) -> list[_Attempt]:
 
 
 def configured(purpose: str = "answer") -> bool:
-    if provider() == "fake":
+    if provider() in ("fake", "bridge"):
         return True
     if _configured_chain(purpose) is not None:
         return bool(_chain(purpose))
@@ -267,8 +276,9 @@ def status() -> dict:
     """For /health: which model would answer, never a key. `chains` lists, for each purpose
     with a chain set, the links that have a key (in order) and those skipped for lack of one."""
     p = provider()
-    if p == "fake":
-        return {"provider": "fake", "configured": True, "model": "fake", "fallback": None}
+    if p in ("fake", "bridge"):
+        return {"provider": p, "configured": True, "model": _bridge_model() if p == "bridge" else "fake",
+                "fallback": None}
     chains = {}
     for purpose in PURPOSES:
         links = _configured_chain(purpose)
@@ -333,6 +343,64 @@ def _fake_stream(messages: list[dict], as_json: bool, out: Completion, *, tools=
     for piece in re.findall(r"\S+\s*", reply):
         out.text += piece
         yield piece
+
+
+# ---------------------------------------------------------------------------
+# The bridge: the model is whoever answers the request files (LLM_PROVIDER=bridge)
+# ---------------------------------------------------------------------------
+
+def _bridge_dir() -> Path:
+    return Path(os.getenv("LLM_BRIDGE_DIR", "/tmp/llm-bridge"))
+
+
+def _bridge_model() -> str:
+    return f"bridge:{os.getenv('LLM_BRIDGE_MODEL', 'subagent')}"
+
+
+def _bridge_reply(messages: list[dict], as_json: bool, *, tools, tool_choice, purpose: str,
+                  max_tokens: int) -> str | dict:
+    """Write the request as req-<id>.json and wait for res-<id>.json: a string, or
+    {"text", "tool_calls": [{"name", "arguments"}]} as the fake responder returns. A reply file
+    {"error": "..."} fails the call as a provider error would. Files are written whole (a
+    temporary name, then renamed), so neither side reads half a file."""
+    folder = _bridge_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    rid = f"{time.strftime('%Y%m%d-%H%M%S')}-{uuid.uuid4().hex[:6]}"
+    request = {"id": rid, "purpose": purpose, "as_json": as_json, "max_tokens": max_tokens,
+               "tool_choice": tool_choice, "tools": tools or [], "messages": messages}
+    tmp = folder / f".req-{rid}.tmp"
+    tmp.write_text(json.dumps(request, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(folder / f"req-{rid}.json")
+    answer = folder / f"res-{rid}.json"
+    deadline = time.monotonic() + float(os.getenv("LLM_BRIDGE_TIMEOUT_S", "900"))
+    log.info("bridge: %s request %s waiting for a reply", purpose, rid)
+    while not answer.exists():
+        if time.monotonic() > deadline:
+            raise LlmError("The bridge model did not answer in time.", status=502, retryable=False,
+                           link=_bridge_model())
+        time.sleep(0.25)
+    reply = json.loads(answer.read_text(encoding="utf-8"))
+    if isinstance(reply, dict) and reply.get("error"):
+        raise LlmError(f"The bridge model failed: {reply['error']}", status=502, link=_bridge_model())
+    return reply
+
+
+def _bridge_stream(messages: list[dict], as_json: bool, out: Completion, *, tools=None, tool_choice=None,
+                   purpose: str = "answer", max_tokens: int = 700) -> Iterator[str]:
+    started = time.monotonic()
+    reply = _bridge_reply(messages, as_json, tools=tools, tool_choice=tool_choice, purpose=purpose,
+                          max_tokens=max_tokens)
+    calls = []
+    if isinstance(reply, dict):
+        calls = reply.get("tool_calls") or []
+        reply = reply.get("text") or ""
+    out.model, out.usage = _bridge_model(), {"prompt": None, "completion": None}
+    out.tool_calls = [finish_tool_call(c, i) for i, c in enumerate(calls)] if tools else []
+    out.finish_reason = "tool_calls" if out.tool_calls else "stop"
+    for piece in re.findall(r"\S+\s*", reply):
+        out.text += piece
+        yield piece
+    out.latency_ms = round((time.monotonic() - started) * 1000)
 
 
 # ---------------------------------------------------------------------------
@@ -487,6 +555,10 @@ def stream(messages: list[dict], out: Completion, *, purpose: str = "answer", ma
     if provider() == "fake":
         yield from _fake_stream(messages, as_json, out, tools=tools, tool_choice=tool_choice, purpose=purpose)
         return
+    if provider() == "bridge":
+        yield from _bridge_stream(messages, as_json, out, tools=tools, tool_choice=tool_choice, purpose=purpose,
+                                  max_tokens=max_tokens)
+        return
     chain = _chain(purpose)
     if not chain:
         setting = f"ASSISTANT_{(purpose if purpose in PURPOSES else 'answer').upper()}_CHAIN"
@@ -527,5 +599,7 @@ def check() -> str:
     """For the admin Integrations check: a one-token call; the model's name, never the key."""
     if provider() == "fake":
         return "Fake language model (LLM_PROVIDER=fake)"
+    if provider() == "bridge":
+        return f"Bridge model (LLM_PROVIDER=bridge, {_bridge_model()})"
     out = chat([{"role": "user", "content": "Reply with OK."}], max_tokens=3)
     return f"Answered by {out.model}"

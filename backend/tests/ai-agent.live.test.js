@@ -15,6 +15,11 @@
  *            and is carried out once on approve.
  * The model decides what to do, so the checks are on the system, and the run is printed.
  * The admin settings are not touched: the two switches are mocked, as in ai-agent.test.js.
+ *
+ * Without API credits the service can run with LLM_PROVIDER=bridge, a Claude Code subagent
+ * answering its requests (ml/assistant-service/scripts/llm_bridge.py). That model is slower:
+ *   AGENT_LIVE_MODEL=bridge AGENT_STEP_TIMEOUT_MS=900000 AGENT_LIVE_TIMEOUT_MS=1800000 ...
+ * (AGENT_LIVE_MODEL is a pattern the run's model must match; default gemini.)
  */
 const crypto = require('crypto');
 const request = require('supertest');
@@ -28,7 +33,8 @@ const { processAgentRuns } = require('../src/jobs/agent.jobs');
 
 const LIVE = process.env.AGENT_LIVE_URL;
 const live = LIVE ? describe : describe.skip;
-jest.setTimeout(240000);
+const TIMEOUT_MS = Number(process.env.AGENT_LIVE_TIMEOUT_MS) || 240000;
+jest.setTimeout(TIMEOUT_MS);
 
 const BOUNDARIES = [
   { stage: 'initial', startDay: 0, endDay: 20 }, { stage: 'development', startDay: 20, endDay: 50 },
@@ -117,7 +123,7 @@ live('the agent with the real model', () => {
     const sim = await as(admin).post('/api/v1/admin/agents/simulate',
       { parcelId, trigger: 'heavy_rain', values: { rain_mm: 18, threshold_mm: 10 } });
     expect(sim.status).toBe(202);
-    await processAgentRuns({ parcelIds: [parcelId], budgetMs: 200000 });
+    await processAgentRuns({ parcelIds: [parcelId], budgetMs: TIMEOUT_MS - 40000 });
     const run = await as(admin).get(`/api/v1/admin/agents/runs/${sim.body.data.runId}`);
     expect(run.status).toBe(200);
     return run.body.data.run;
@@ -129,7 +135,7 @@ live('the agent with the real model', () => {
     const run = await simulateAndRun();
     print('SHADOW', run);
     expect(run).toMatchObject({ status: 'done', mode: 'shadow', simulated: true });
-    expect(run.model).toMatch(/gemini/);
+    expect(run.model).toMatch(new RegExp(process.env.AGENT_LIVE_MODEL || 'gemini'));
     expect(run.steps.filter((s) => s.kind === 'model').length).toBeGreaterThanOrEqual(1);
     expect(run.steps.some((s) => s.tool === 'get_tasks' || s.tool === 'get_weather')).toBe(true);
     for (const a of run.actions) expect(['shadow', 'refused']).toContain(a.status);

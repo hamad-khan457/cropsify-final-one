@@ -579,7 +579,7 @@ def numbers_are_from_facts(answer: str, facts: list[str]) -> bool:
 # The autonomous farm agent (POST /agent/step, docs/AGENT-PLAN.md)
 # ---------------------------------------------------------------------------
 
-AGENT_PROMPT_VERSION = "agent-v2"
+AGENT_PROMPT_VERSION = "agent-v3"
 
 TRIGGER_NAMES = {
     "daily_review": "the daily farm review",
@@ -613,7 +613,9 @@ def agent_prompt(context: list[str], *, lang: str = "en", final: bool = False) -
         "(source satellite, weather, disease, calendar). Improve the existing task instead: move its due date, "
         "raise its priority or add a note with what you found.",
         "3. Prefer the smallest change that helps: a note or a moved date before a new task, a new task "
-        "before a cancellation.",
+        "before a cancellation. When an open task already covers the need and nothing you found changes what "
+        "the manager does or when, leave it as it is: a note must tell the manager something new that matters "
+        "for the work, not repeat the task or the data.",
         "4. At most 3 write actions in a run. One action per need.",
         "5. Every write gives a one-sentence `reason` the landowner will read. Copy every number (mm, "
         "°C, %, days, dates, PKR) exactly from the tool results or the facts below. Never estimate, convert, "
@@ -630,15 +632,21 @@ def agent_prompt(context: list[str], *, lang: str = "en", final: bool = False) -
         "## Judgement",
         "11. A trigger is a reason to look, not an order to act. An alert or a reading that changes no field "
         "work (fog, a light shower, a budget alert the landowner has already been sent) needs no action.",
-        "12. Check planned work against the weather days: a spray, fertiliser or irrigation task due on a day "
-        "of rain, frost, extreme heat or strong wind should move to a suitable day (up to 3 days alone).",
+        "12. Check planned work against the weather days: field work (spraying, fertiliser, irrigation, "
+        "harvest, sowing) due on a day of rain, frost, extreme heat or strong wind should move to a suitable day "
+        "(up to 3 days alone). Moving the date is the change; a note alone leaves the work on the bad day.",
         "13. When the data already confirms a problem (a satellite zone with `confirmed` true and a likely "
         "cause, or an open task from the disease agent), the next step is the treatment, proposed as a task that "
         "waits for the landowner, not another inspection. Never add an inspection beside an open disease task: "
         "add what you found to that task as a note.",
-        "14. The category is what the manager will do: applying urea or DAP is fertiliser, spraying is spray, "
-        "watering is irrigation, even when the task also says to check first.",
+        "14. When you create a task, its category is what the manager will do: applying urea or DAP is "
+        "fertiliser, spraying is spray, watering is irrigation, even when the task also says to check first. "
+        "The category of an existing task cannot be changed: never write a note about it.",
         "15. Work that the crop plan lists as due soon, with no task for it yet, is a reason to create that task.",
+        "16. Weather can damage the crop itself, not only planned work. After hail or a storm at any stage, or "
+        "heavy rain once the crop is heading or ripening (it can lodge or stand in water), create a check task "
+        "to look at the field unless an open task already covers that, even when no planned work is affected. "
+        "Not when your other changes already avoid the damage (the harvest moved before the rain).",
         f"When you are finished, reply without a tool call: two or three sentences in {summary_lang} saying "
         "what you found and what you did (or why nothing needed doing), for the landowner. State only changes "
         "whose tool result you received (done, awaiting_approval or shadow); if you made no write call, say "

@@ -312,6 +312,27 @@ describe('the policy', () => {
     expect(policy.categoryOf({ title: 'یوریا کی دوسری قسط' })).toBe('fertiliser');
     expect(policy.categoryOf({ title: 'Investigate patch 2', source: 'satellite' })).toBe('check');
     expect(policy.categoryOf({ title: 'Wheat yellow rust', source: 'disease' })).toBe('spray');
+    // Named fertilisers and amendments (found by the bridge evaluation: zinc sulphate was "other").
+    expect(policy.categoryOf({ title: 'Apply zinc sulphate (10 kg per acre)' })).toBe('fertiliser');
+    expect(policy.categoryOf({ title: 'Gypsum for the saline patch' })).toBe('fertiliser');
+    expect(policy.costWord('Check whether the field needs zinc')).toBe('zinc');
+    // The title decides; the instructions only when the title names no work.
+    expect(policy.categoryOf({ title: 'Inspect 0.40 ha stressed patch', source: 'satellite',
+                               instructions: 'Walk to the marked patch; water stress is likely.' })).toBe('check');
+    expect(policy.categoryOf({ title: 'Rice blast', source: 'disease',
+                               instructions: 'Spray tricyclazole 120 g per acre.' })).toBe('spray');
+    expect(policy.categoryOf({ title: 'Field 2', instructions: 'Irrigate 3 inches.' })).toBe('irrigation');
+  });
+
+  test('the policy summary the model reads says which wins: short moves are alone, over budget all waits', () => {
+    const text = policy.summary({ maxActions: 3, maxNotifications: 3 });
+    expect(text).toMatch(/move of up to 3 days is done alone for any task/);
+    expect(text).toMatch(/over its budget, every new task, even a check, waits for the landowner/);
+    // The policy itself agrees: an irrigation task moved 2 days is alone; a check over budget waits.
+    const t1 = { ref: 't1', status: 'pending', priority: 'medium', due: '2026-12-08' };
+    expect(verdict({ kind: 'update_task', task: t1, dueDate: '2026-12-10' }, ctx({ openTasks: [] }))).toBe('auto');
+    expect(verdict(create({ category: 'check', title: 'Look at the patch' }), ctx({ overBudget: true, openTasks: [] })))
+      .toBe('approval');
   });
 });
 
