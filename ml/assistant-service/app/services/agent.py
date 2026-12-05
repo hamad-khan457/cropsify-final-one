@@ -37,6 +37,26 @@ MAX_TOKENS = 1200
 MAX_SUMMARY = 1200
 NO_SUMMARY = {"en": "The agent finished without writing a summary.",
               "ur": "ایجنٹ نے کام ختم کیا مگر خلاصہ نہیں لکھا۔"}
+NO_CHANGE = {"en": "The agent checked the parcel and made no change.",
+             "ur": "ایجنٹ نے پارسل کا جائزہ لیا اور کوئی تبدیلی نہیں کی۔"}
+
+# A summary sentence in the first person that claims a change: which write tool would have made it.
+# A claim whose tool was not called this run (or was refused) is taken out: the summary is a report
+# of the run, so it may only say what the recorded actions show.
+_FIRST_PERSON = re.compile(r"\bI\b|\bI've\b|\bI have\b|میں نے", re.IGNORECASE)
+_NEGATION = re.compile(r"\bnot\b|n't\b|\bno\b|\bnothing\b|\bwithout\b|\bnone\b|نہیں|کوئی تبدیلی", re.IGNORECASE)
+_CLAIMS = {
+    "cancel_task": [r"\bcancel", r"منسوخ"],
+    # "created a scouting task", not "added a note to the DAP task" (a note is update_task)
+    "create_task": [r"\b(?:created|made|added|scheduled|set up|opened)\s+(?:a|an|one)\s+(?:new\s+)?"
+                    r"(?:(?!note\b|to\b)[\w-]+\s+){0,3}task\b", r"ٹاسک بنا", r"کام بنا"],
+    "update_task": [r"\b(?:moved|rescheduled|postponed|brought forward|delayed|raised|lowered|reassigned|"
+                    r"updated|changed)\b", r"\badded (?:a |my )?note", r"منتقل", r"ترجیح"],
+    "notify": [r"\b(?:notified|informed|messaged|alerted|told)\b", r"\bsent (?:a |the )?(?:message|notice|note)",
+               r"اطلاع دی", r"پیغام بھیج"],
+    None: [r"\bpropos", r"تجویز"],   # any write
+}
+_SENTENCE_END = re.compile(r"(?<=[.!?۔])\s+")
 _ISO_DATE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _TYPES = {"string": str, "boolean": bool, "object": dict, "array": list}
 
@@ -203,6 +223,7 @@ class _Round:
         self.repaired = False
         self.removed: list[str] = []
         self.dropped: list[DroppedCall] = []
+        self.unbacked: list[str] = []
 
     def ask(self, correction: str | None = None) -> llm.Completion:
         out = llm.chat(messages(self.req, correction), purpose="agent", temperature=0, max_tokens=MAX_TOKENS,
@@ -216,7 +237,7 @@ class _Round:
         return AgentStepResponse(
             type=kind, summary=summary, model=self.model, usage=self.usage, latency_ms=self.latency,
             prompt_version=prompts.AGENT_PROMPT_VERSION, repaired=self.repaired, removed=self.removed,
-            dropped=self.dropped,
+            dropped=self.dropped, unbacked=self.unbacked,
             calls=[ToolCall(id=c["id"], name=c["name"], arguments=c["arguments"], extra_content=c.get("extra_content"))
                    for c in calls or []])
 
@@ -228,9 +249,30 @@ class _Round:
         if bad:
             self.removed.extend(u.sentence for u in bad)
             text = number_check.drop(text, bad)
+        made = self.made()
+        text, unbacked = unbacked_claims(text, made)
+        if unbacked:
+            log.warning("agent: %s claimed changes it did not make: %s", self.model, " | ".join(unbacked))
+            self.unbacked.extend(unbacked)
         if not number_check.has_words(text):
-            text = NO_SUMMARY.get(self.req.lang, NO_SUMMARY["en"])
+            text = (NO_CHANGE if not made and unbacked else NO_SUMMARY).get(self.req.lang, NO_SUMMARY["en"])
         return self.response("done", summary=text[:MAX_SUMMARY])
+
+    def made(self) -> set[str]:
+        """The write tools that acted this run: called, and not refused or invalid."""
+        writes = {name for name, spec in self.specs.items() if spec.write}
+        called = {c.id: c.name for e in self.req.transcript for c in e.tool_calls if c.name in writes}
+        made = set()
+        for e in self.req.transcript:
+            if e.role != "tool" or e.tool_call_id not in called:
+                continue
+            try:
+                status = (json.loads(e.content or "{}") or {}).get("status")
+            except (ValueError, AttributeError):
+                status = None
+            if status not in ("refused", "invalid", "error"):
+                made.add(called[e.tool_call_id])
+        return made
 
     def unique_ids(self, calls: list[dict]) -> None:
         """Call ids stay unique across the run: the tool results answer them by id."""
@@ -300,6 +342,20 @@ class _Round:
             else:
                 kept.append(call)
         return kept
+
+
+def unbacked_claims(text: str, made: set[str]) -> tuple[str, list[str]]:
+    """The summary without its first-person sentences that claim a change no write call made."""
+    if not text:
+        return text, []
+    kept, cut = [], []
+    for sentence in _SENTENCE_END.split(text):
+        claims = [] if not _FIRST_PERSON.search(sentence) or _NEGATION.search(sentence) else [
+            tool for tool, patterns in _CLAIMS.items()
+            if any(re.search(p, sentence, re.IGNORECASE) for p in patterns)]
+        backed = all((made if tool is None else tool in made) for tool in claims)
+        (kept if backed else cut).append(sentence)
+    return " ".join(kept).strip(), cut
 
 
 def step(req: AgentStepRequest) -> AgentStepResponse:

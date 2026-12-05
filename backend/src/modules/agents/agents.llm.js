@@ -22,6 +22,8 @@ const { managersOfParcel } = require('../parcels/parcel.access');
 const { assistantRequest } = require('../../utils/assistant.client');
 
 const MAX_ROUNDS = 4;
+const MAX_ATTEMPTS = 3;               // a run the model could not answer is tried again, later
+const RETRY_MINUTES = 10;             // after 10, then 20 minutes
 const MAX_RESULT_CHARS = 3900;       // the service takes 4,000 per tool result
 const STEP_TIMEOUT_MS = 60 * 1000;
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -86,7 +88,7 @@ const addTokens = (a, b) => (a == null && b == null ? null : (a || 0) + (b || 0)
  */
 async function runAgent(run, { step = serviceStep, now = new Date() } = {}) {
   const totals = { rounds: 0, model: null, promptVersion: null, promptTokens: null, completionTokens: null, latencyMs: 0 };
-  let seq = 0;
+  let seq = await repo.lastStepSeq(run.id);
   const record = (s) => repo.insertStep({ runId: run.id, seq: (seq += 1), ...s })
     .catch((err) => console.error('[ai-agent] could not record a step', err.message));
 
@@ -111,7 +113,7 @@ async function runAgent(run, { step = serviceStep, now = new Date() } = {}) {
     maxNotifications: await settings.get('ai_agent_max_notifications'),
     actionsSoFar: 0,
   };
-  ctx.propose = (action) => actions.propose(ctx, action);
+  ctx.propose = (action) => { ctx.proposed = true; return actions.propose(ctx, action); };
 
   const triggers = (run.triggers || []).map((t) => ({ type: t.type, reason: t.reason, at: t.at || null }));
   const specs = tools.specs();
@@ -135,6 +137,7 @@ async function runAgent(run, { step = serviceStep, now = new Date() } = {}) {
         kind: 'model', arguments: { round, final },
         result: { type: res.type, calls: (res.calls || []).map((c) => ({ name: c.name, arguments: c.arguments })),
                   summary: res.summary || null, removed: res.removed || [], dropped: res.dropped || [],
+                  unbacked: res.unbacked || [],
                   repaired: Boolean(res.repaired), model: res.model || null },
         ok: true, latencyMs: Date.now() - started,
       });
@@ -153,12 +156,26 @@ async function runAgent(run, { step = serviceStep, now = new Date() } = {}) {
     return { status: 'done', summary };
   } catch (err) {
     const message = err.details?.code ? `${err.details.code}: ${err.message}` : err.message;
+    // The model was unavailable (rate limit, provider or service down) before anything was
+    // proposed: try the whole run again later. Once something was proposed it is not retried,
+    // so a retry can never move a task twice.
+    const attempt = run.attempts || 1;
+    if (isTransient(err) && !ctx.proposed && attempt < MAX_ATTEMPTS) {
+      const delay = RETRY_MINUTES * attempt;
+      console.warn('[ai-agent] run', run.id, 'will be retried in', delay, 'min:', message);
+      await repo.requeueRun(run.id, delay,
+        `${String(message).slice(0, 300)} (attempt ${attempt} of ${MAX_ATTEMPTS}; tried again in ${delay} min)`);
+      return { status: 'retrying', error: message };
+    }
     console.error('[ai-agent] run failed', run.id, message);
     await repo.finishRun(run.id, { status: 'failed', mode: live ? 'live' : 'shadow', error: String(message).slice(0, 500),
                                    summary, ...totals });
     return { status: 'failed', error: message };
   }
 }
+
+/** The model or the service could not answer: worth another try later. A bad tool call is not. */
+const isTransient = (err) => err.code === 'LLM_FAILED' || err.statusCode === 503;
 
 async function callTool(ctx, call, record) {
   const tool = tools.BY_NAME.get(call.name);
@@ -186,4 +203,4 @@ async function callTool(ctx, call, record) {
   return result;
 }
 
-module.exports = { runAgent, serviceStep, fit, factsFor, MAX_ROUNDS };
+module.exports = { runAgent, serviceStep, fit, factsFor, isTransient, MAX_ROUNDS, MAX_ATTEMPTS, RETRY_MINUTES };

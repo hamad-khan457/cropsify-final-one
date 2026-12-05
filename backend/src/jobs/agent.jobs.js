@@ -22,7 +22,7 @@ const RUN_BUDGET_MS = 45 * 1000;
  */
 async function processAgentRuns({ step, parcelIds = null, budgetMs = RUN_BUDGET_MS } = {}) {
   const started = Date.now();
-  const result = { ran: 0, done: 0, failed: 0, skipped: 0 };
+  const result = { ran: 0, done: 0, failed: 0, skipped: 0, retrying: 0 };
   while (Date.now() - started < budgetMs) {
     const out = await processNext({ step, parcelIds });
     if (!out) break;

@@ -284,7 +284,8 @@ The two switches and the thresholds sit in the existing `Settings.jsx` under *Ag
 | Runner (scripted model) | loop and limits; auto action carried out; approval stored and pushed; refused recorded; a run with no action; shadow writes nothing; a trigger queued twice runs once; a failing hook leaves the weather job green | `npm test` (Docker PostGIS on 5433) |
 | Approvals | approve as the landowner; a manager can't approve; expired; stale; double approve with one Idempotency-Key | `npm test` |
 | App | inbox widget test; `flutter analyze` clean | `cd cropsify && flutter analyze && flutter test test/agent_inbox_screen_test.dart` |
-| Real model | 25 trigger scenarios (section 8.2) through the real model and the real policy, no database | `node backend/eval/eval-agent.js` (by hand; reports NOT RUN without the service or its key) |
+| Real model | 35 trigger scenarios (section 8.2; 10 held out) through the real model and the real policy, no database | `node backend/eval/eval-agent.js [--set original\|holdout]` (by hand; reports NOT RUN without the service or its key) |
+| End to end, real model | a throwaway farm: simulate 18 mm of rain → queue job → service → policy; shadow then live; approve if one waits | `AGENT_LIVE_URL=… AGENT_LIVE_TOKEN=… npx jest tests/ai-agent.live.test.js` (by hand; skipped otherwise) |
 
 ## 7. Build order: ten sessions
 
@@ -424,3 +425,30 @@ The first attempt ran on the wrong model: `.env` had no `ASSISTANT_AGENT_CHAIN`,
 the OpenRouter free model, which hit its daily limit (10 of 25 failed). `docker-compose.yml` now defaults the
 chain to Gemini, and the evaluation counts model errors apart from wrong answers. Do not tune the prompt
 against these 25: add each miss seen in shadow mode as a new scenario, then compare.
+
+**Fixes after the first results (same day):**
+- **False claims in the summary:** the service now cuts a first-person sentence claiming a change whose write
+  tool was not called (or was refused), and says "made no change" when nothing is left (`unbacked` in the
+  response and in the step record). Seen working on a real run: "I added a note to task t4…" with no call.
+- **Inspection beside the disease agent's task:** the policy refuses it (the problem is confirmed) and tells
+  the model to add a note to that task.
+- **Judgement:** prompt `agent-v2` adds five general rules (section 13 of assistant-contracts.md).
+- **A model outage no longer loses a run:** a run that fails on the model or the service before proposing
+  anything is queued again 10, then 20 minutes later (`agent_runs.attempts`, at most 3 starts). A run that
+  already proposed something is never retried, so nothing is done twice. The free Gemini key's limits were hit
+  during this work; the daily review's burst of parcels would hit them too.
+- **Admin run detail:** `adminApi.getAgentRun` read the wrong level of the response (`{ run }`), so the
+  detail window would have failed; found by the end-to-end test.
+
+| Prompt | Set | Right | Notes |
+|---|---|---|---|
+| agent-v1 | original 25 | 19 (76%) | the six misses above |
+| agent-v2 | original 25 | 21 (84%) | tuned on these misses, so read with care |
+| agent-v2 | **held out 10** | **8 (80%)** | written before v2 was run; misses: a needless notice before a dust storm, a check instead of the fertiliser for a confirmed deficiency |
+
+Overall 29 of 35 (83%), just under the 85% bar; every remaining miss is cautious or harmless (an extra
+notice, a 3-day move where a longer one was wanted, a check before treatment, nothing done after harvest),
+none is a costly or unwanted change. End to end with the real model (`tests/ai-agent.live.test.js`): shadow
+recorded a 3-day move of the irrigation and changed nothing; live moved it (alone, within policy) and the
+manager got an `agent_action` notice. Results vary a little from run to run at temperature 0, so compare
+models and prompts on more than one run.

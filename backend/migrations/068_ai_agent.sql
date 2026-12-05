@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS agent_runs (
 -- rain behind it; several stressed zones) merge into one run. Run now does not wait.
 ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS not_before TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
+-- Times the run was started. A run the model could not answer (rate limit, provider
+-- down) before it proposed anything goes back to the queue, a few times, later.
+ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS attempts INT NOT NULL DEFAULT 0;
+
 CREATE INDEX IF NOT EXISTS idx_agent_runs_queue  ON agent_runs (status, created_at);
 CREATE INDEX IF NOT EXISTS idx_agent_runs_parcel ON agent_runs (parcel_id, created_at DESC);
 

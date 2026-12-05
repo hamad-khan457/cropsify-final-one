@@ -1,8 +1,9 @@
 # Plan: the autonomous farm agent (SRS BO-7, BO-10)
 
 Status: **built 2026-12-05, off by default.** Switch it on in Settings → Agents (`ai_agent_enabled`;
-it runs in shadow until `ai_agent_live` is on too); approved plan: one week in shadow first. Evaluation:
-19 of 25 scenarios right (76%) on Gemini 3.5 Flash-Lite, below the 85% bar for live (AGENT-IMPLEMENTATION.md §8.7). The chat assistant (M9) is built and is not part of
+it runs in shadow until `ai_agent_live` is on too); approved plan: one week in shadow first. Evaluation (prompt agent-v2, Gemini 3.5 Flash-Lite): 21 of the first 25 scenarios and 8 of 10 held-out ones
+right (83% overall), every miss on the cautious side; checked end to end with the real model in shadow and
+live (AGENT-IMPLEMENTATION.md §8.7). The chat assistant (M9) is built and is not part of
 this plan. How it is built (stack, contracts, files, sessions):
 [AGENT-IMPLEMENTATION.md](AGENT-IMPLEMENTATION.md). Read with [GOAL.md](GOAL.md) and
 [SRS-COVERAGE.md](SRS-COVERAGE.md) (section *Farm agents*).

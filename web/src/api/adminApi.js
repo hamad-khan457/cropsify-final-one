@@ -47,7 +47,7 @@ export const adminApi = {
   },
   getAgentRun: async (id) => {
     const { data } = await api.get(`/admin/agents/runs/${id}`);
-    return data.data; // run + { steps, actions }
+    return data.data.run; // the run with its steps and actions
   },
   simulateAgentTrigger: async ({ parcelId, trigger, values, reason }) => {
     const { data } = await api.post('/admin/agents/simulate', { parcelId, trigger, values, reason });

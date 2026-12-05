@@ -252,6 +252,16 @@ describe('the policy', () => {
     expect(verdict(create({ category: 'spray', title: 'Spray' }), ctx({ openTasks: open }))).toBe('approval');
   });
 
+  test("no inspection beside the disease agent's open task: the problem is confirmed", () => {
+    const open = [{ ref: 't6', title: 'Wheat yellow rust', source: 'disease' }];
+    const d = policy.decide(create({ title: 'Scout for yellow rust' }), ctx({ openTasks: open }));
+    expect(d).toMatchObject({ verdict: 'refused', hint: expect.stringContaining('t6') });
+    expect(verdict(create({ category: 'check', title: 'Check the rust patch' }), ctx({ openTasks: open }))).toBe('refused');
+    // it does not block other work; with no disease task open, an inspection is made alone
+    expect(verdict(create({ category: 'irrigation', title: 'Irrigate' }), ctx({ openTasks: open }))).toBe('approval');
+    expect(verdict(create())).toBe('auto');
+  });
+
   test("the agent's own proposal in the last week counts as a duplicate, unless it was turned down", () => {
     const recent = [{ kind: 'create_task', category: 'scouting', status: 'awaiting_approval' }];
     expect(verdict(create(), ctx({ recentActions: recent }))).toBe('refused');
@@ -609,13 +619,70 @@ describe('a run', () => {
     expect(model.sent[0].context[1]).toBe('Manager: u1 (tasks go to u1).');
   });
 
-  test('when the service fails the run fails and nothing changes', async () => {
+  const runRow = async (parcelId) => (await pool.query(
+    `SELECT id, status, attempts, error, not_before > NOW() + INTERVAL '5 minutes' AS later
+     FROM agent_runs WHERE parcel_id = $1`, [parcelId])).rows[0];
+  const dueNow = (runId) => pool.query('UPDATE agent_runs SET not_before = NOW() WHERE id = $1', [runId]);
+
+  test('when the model is unavailable the run is tried again later, up to 3 times, and nothing changes', async () => {
     spy = agentSettings({ ai_agent_live: true });
     const { parcel } = await rainyParcel();
-    const failing = async () => { throw Object.assign(new Error('The assistant is not available'), { statusCode: 503 }); };
-    const out = await runFor(parcel.id, failing);
-    expect(out).toMatchObject({ status: 'failed', error: 'The assistant is not available' });
+    const down = async () => { throw Object.assign(new Error('The assistant is not available'), { statusCode: 503 }); };
+
+    expect(await runFor(parcel.id, down)).toMatchObject({ status: 'retrying' });
+    let run = await runRow(parcel.id);
+    expect(run).toMatchObject({ status: 'queued', attempts: 1, later: true });
+    expect(run.error).toMatch(/attempt 1 of 3/);
+    expect(await queue.processNext({ step: down, parcelIds: [parcel.id] })).toBeNull();   // not before its time
+
+    await dueNow(run.id);
+    expect(await queue.processNext({ step: down, parcelIds: [parcel.id] })).toMatchObject({ status: 'retrying' });
+    await dueNow(run.id);
+    expect(await queue.processNext({ step: down, parcelIds: [parcel.id] })).toMatchObject({ status: 'failed' });
+    run = await runRow(parcel.id);
+    expect(run).toMatchObject({ status: 'failed', attempts: 3 });
     expect(await actionsOf(parcel.id)).toEqual([]);
+  });
+
+  test("a retried run's steps follow the first attempt's", async () => {
+    spy = agentSettings();
+    const { parcel } = await rainyParcel();
+    let n = 0;
+    const flaky = async (body) => {
+      n += 1;
+      if (n === 1) return { model: 'scripted', prompt_version: 'agent-v2', ...calls({ name: 'get_tasks', arguments: {} }) };
+      if (n === 2) throw Object.assign(new Error("The assistant's language model failed."), { statusCode: 502, code: 'LLM_FAILED' });
+      return { model: 'scripted', prompt_version: 'agent-v2', type: 'done', summary: `Checked; ${body.transcript.length} entries.` };
+    };
+    expect(await runFor(parcel.id, flaky)).toMatchObject({ status: 'retrying' });
+    const run = await runRow(parcel.id);
+    await dueNow(run.id);
+    expect(await queue.processNext({ step: flaky, parcelIds: [parcel.id] })).toMatchObject({ status: 'done' });
+    const { rows } = await pool.query('SELECT seq FROM agent_steps WHERE run_id = $1 ORDER BY seq', [run.id]);
+    expect(rows.map((r) => r.seq)).toEqual([1, 2, 3]);   // model + get_tasks, then the retry's model round
+  });
+
+  test('once something was proposed a failure is final: a retry could do it twice', async () => {
+    spy = agentSettings({ ai_agent_live: true });
+    const { parcel, task } = await rainyParcel();
+    const failed = { type: 'fail' };
+    const model = scripted(calls({ name: 'get_tasks', arguments: {} }), moveIrrigation(2), failed);
+    const step = async (body) => {
+      const out = await model.step(body);
+      if (out.type === 'fail') throw Object.assign(new Error("The assistant's language model failed."), { code: 'LLM_FAILED' });
+      return out;
+    };
+    expect(await runFor(parcel.id, step)).toMatchObject({ status: 'failed' });
+    expect((await runRow(parcel.id)).status).toBe('failed');
+    expect(await actionsOf(parcel.id)).toHaveLength(1);
+    expect((await dueOf(task.id)).due).toBe(day(3));          // moved once, and only once
+  });
+
+  test('a bad tool call is not retried', async () => {
+    spy = agentSettings();
+    const { parcel } = await rainyParcel();
+    const bad = async () => { throw Object.assign(new Error('unusable tool calls'), { statusCode: 422, code: 'AGENT_BAD_TOOL_CALL' }); };
+    expect(await runFor(parcel.id, bad)).toMatchObject({ status: 'failed' });
   });
 
   test('switched off, nothing queues', async () => {

@@ -271,3 +271,68 @@ def test_usage_adds_up_over_the_repair(script):
     script({"tool_calls": [call("nope", {})]}, {"tool_calls": [call("get_tasks", {})]})
     out = agent.step(AgentStepRequest(**body()))
     assert out.usage == {"prompt": 0, "completion": 0} and out.repaired
+
+
+# ---------------------------------------------------------------------------
+# The summary may only claim changes the run made
+# ---------------------------------------------------------------------------
+
+def _after_writing(status: str, name: str = "update_task") -> dict:
+    """A run that read the tasks, then made one write call answered with `status`."""
+    args = {"task": "t1", "due_date": "2026-12-08", "reason": "18 mm of rain fell yesterday."}
+    return body(transcript=after_reading()["transcript"] + [
+        {"role": "assistant", "tool_calls": [{"id": "c2", "name": name, "arguments": args}]},
+        {"role": "tool", "tool_call_id": "c2", "name": name, "content": json.dumps({"status": status})}])
+
+
+def test_a_claimed_change_with_no_write_call_is_taken_out(bare_client, script):
+    script("I checked the tasks after 18 mm of rain. I proposed cancelling the irrigation task.")
+    data = bare_client.post(STEP, headers=AUTH, json=after_reading()).json()
+    assert data["summary"] == "I checked the tasks after 18 mm of rain."
+    assert data["unbacked"] == ["I proposed cancelling the irrigation task."]
+
+
+def test_a_summary_made_only_of_false_claims_says_no_change_was_made(bare_client, script):
+    script("میں نے آبپاشی کا کام منسوخ کرنے کی تجویز دی۔")
+    data = bare_client.post(STEP, headers=AUTH, json=after_reading(lang="ur")).json()
+    assert data["summary"] == agent.NO_CHANGE["ur"] and len(data["unbacked"]) == 1
+
+
+def test_claims_backed_by_a_write_call_stay_and_a_refused_call_backs_nothing(bare_client, script):
+    script("I moved the irrigation task to 2026-12-08 because 18 mm of rain fell.")
+    data = bare_client.post(STEP, headers=AUTH, json=_after_writing("shadow")).json()
+    assert data["unbacked"] == [] and data["summary"].startswith("I moved")
+
+    script("I moved the irrigation task to 2026-12-08 because 18 mm of rain fell.")
+    data = bare_client.post(STEP, headers=AUTH, json=_after_writing("refused")).json()
+    assert data["summary"] == agent.NO_CHANGE["en"]
+
+
+def test_a_claim_of_another_kind_of_change_is_taken_out(bare_client, script):
+    script("I moved the irrigation task to 2026-12-08. I also notified the manager.")
+    data = bare_client.post(STEP, headers=AUTH, json=_after_writing("done")).json()
+    assert data["summary"] == "I moved the irrigation task to 2026-12-08."
+    assert data["unbacked"] == ["I also notified the manager."]
+
+
+def test_each_claim_is_matched_to_the_tool_that_makes_it():
+    note = "I added a note to the DAP task t3 about the 25 mm of rain."
+    assert agent.unbacked_claims(note, {"update_task"}) == (note, [])
+    created = "I created a new scouting task for zone 1."
+    assert agent.unbacked_claims(created, {"create_task"}) == (created, [])
+    assert agent.unbacked_claims(created, {"update_task"}) == ("", [created])
+
+
+def test_negations_and_third_person_sentences_are_not_claims():
+    made: set[str] = set()
+    for text in ["I did not move the task: 18 mm is enough for now.",
+                 "No change was needed. The satellite raised an alert last week.",
+                 "I made no change because the irrigation task already fits the rain."]:
+        assert agent.unbacked_claims(text, made) == (text, [])
+
+
+def test_the_prompt_asks_for_judgement_and_honest_summaries():
+    text = prompts.agent_prompt(["Parcel p1"], lang="en")
+    assert prompts.AGENT_PROMPT_VERSION == "agent-v2"
+    assert "reason to look, not an order to act" in text and "Never add an inspection beside an open disease" in text
+    assert "if you made no write call, say that you made no change" in text

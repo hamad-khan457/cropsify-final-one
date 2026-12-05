@@ -81,6 +81,15 @@ function decideCreate(action, ctx) {
     return refused(`an open ${open.category || categoryOf(open)} task already exists (${open.ref})`,
       `enrich ${open.ref} instead: update_task with add_note, due_date or priority`);
   }
+  // The disease agent's task comes from a confirmed scan: its problem is known and being treated, so
+  // another walk to look for it adds nothing. What the agent found belongs on that task.
+  if (fam === 'inspect') {
+    const treating = (ctx.openTasks || []).find((t) => t.source === 'disease');
+    if (treating) {
+      return refused(`the disease agent's task ${treating.ref} is open: the problem is already confirmed`,
+        `add what you found to ${treating.ref} with update_task add_note instead of a new inspection`);
+    }
+  }
   const recent = (ctx.recentActions || []).find((a) => a.kind === 'create_task' && family(a.category) === fam
     && !['refused', 'rejected', 'expired', 'failed'].includes(a.status));
   if (recent) return refused(`the agent already proposed a ${recent.category} task for this parcel in the last ${DUPLICATE_DAYS} days`);

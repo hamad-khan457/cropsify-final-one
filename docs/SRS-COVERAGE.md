@@ -364,9 +364,10 @@ rule agents. Plan: [AGENT-PLAN.md](AGENT-PLAN.md); build: [AGENT-IMPLEMENTATION.
 Off by default (`ai_agent_enabled`), then shadow (`ai_agent_live` off) before live. Tests:
 `backend/tests/ai-agent.test.js` (41), `ml/assistant-service/tests/test_agent.py` (21) and the agent tests in
 `test_llm.py`, `cropsify/test/agent_inbox_screen_test.dart` (7). Real-model evaluation:
-`backend/eval/eval-agent.js` over 25 scenarios: 19 right (76%) on Gemini 3.5 Flash-Lite, 2026-12-05, below the 85% bar for live; no write
-got past the policy. Not yet done: the week in shadow on real farms, and the misses in
-[AGENT-IMPLEMENTATION.md §8.7](AGENT-IMPLEMENTATION.md).
+`backend/eval/eval-agent.js` over 35 scenarios (prompt agent-v2): 29 right (83%), 8 of the 10 held out; no write got past the policy.
+`backend/tests/ai-agent.live.test.js` (by hand) runs a throwaway farm end to end with the real model: shadow
+changes nothing, live moved the irrigation after 18 mm of rain and told the manager. Not yet done: the week
+in shadow on real farms ([AGENT-IMPLEMENTATION.md §8.7](AGENT-IMPLEMENTATION.md)).
 
 ## App wiring — corrected 2026-10-02
 

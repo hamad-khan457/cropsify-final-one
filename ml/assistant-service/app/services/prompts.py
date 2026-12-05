@@ -579,7 +579,7 @@ def numbers_are_from_facts(answer: str, facts: list[str]) -> bool:
 # The autonomous farm agent (POST /agent/step, docs/AGENT-PLAN.md)
 # ---------------------------------------------------------------------------
 
-AGENT_PROMPT_VERSION = "agent-v1"
+AGENT_PROMPT_VERSION = "agent-v2"
 
 TRIGGER_NAMES = {
     "daily_review": "the daily farm review",
@@ -627,8 +627,22 @@ def agent_prompt(context: list[str], *, lang: str = "en", final: bool = False) -
         "satellite data alone.",
         "10. Never ask for or write a person's name, phone number or ID: people are references such as u1, "
         "tasks t1, parcels p1.",
+        "## Judgement",
+        "11. A trigger is a reason to look, not an order to act. An alert or a reading that changes no field "
+        "work (fog, a light shower, a budget alert the landowner has already been sent) needs no action.",
+        "12. Check planned work against the weather days: a spray, fertiliser or irrigation task due on a day "
+        "of rain, frost, extreme heat or strong wind should move to a suitable day (up to 3 days alone).",
+        "13. When the data already confirms a problem (a satellite zone with `confirmed` true and a likely "
+        "cause, or an open task from the disease agent), the next step is the treatment, proposed as a task that "
+        "waits for the landowner, not another inspection. Never add an inspection beside an open disease task: "
+        "add what you found to that task as a note.",
+        "14. The category is what the manager will do: applying urea or DAP is fertiliser, spraying is spray, "
+        "watering is irrigation, even when the task also says to check first.",
+        "15. Work that the crop plan lists as due soon, with no task for it yet, is a reason to create that task.",
         f"When you are finished, reply without a tool call: two or three sentences in {summary_lang} saying "
-        "what you found and what you did (or why nothing needed doing), for the landowner.",
+        "what you found and what you did (or why nothing needed doing), for the landowner. State only changes "
+        "whose tool result you received (done, awaiting_approval or shadow); if you made no write call, say "
+        "that you made no change.",
     ]
     if final:
         rules.append("This is the last round: no tools are available now. Write the summary.")

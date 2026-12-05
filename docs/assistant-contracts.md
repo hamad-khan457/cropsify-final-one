@@ -260,7 +260,7 @@ weekdays, the policy in one line), `tools` 1-10 `[{name, description, parameters
 characters), `final`.
 
 Response: `{type: "tool_calls"|"done", calls [{id, name, arguments, extra_content?}], summary, model,
-usage {prompt, completion}, latency_ms, prompt_version, repaired, removed, dropped}`. At most 6 calls per
+usage {prompt, completion}, latency_ms, prompt_version, repaired, removed, dropped, unbacked}`. At most 6 calls per
 round; ids are made unique (`r{round}_{i}`).
 
 Checks, in order:
@@ -270,7 +270,12 @@ Checks, in order:
   `instructions`, `add_note`, `text_en`, `text_ur`) must appear in the context or a tool result; ISO dates in
   the source also count as "8 December 2026" and "December 8". One stricter retry, then the sentence with
   the number is removed (`removed`); a call whose required text is emptied is dropped (`dropped`).
-- **Summary:** unsupported numbers are cut; an empty summary becomes a fixed sentence in `en` or `ur`.
+- **Summary:** unsupported numbers are cut. A first-person sentence that claims a change (moved, cancelled,
+  created a task, notified, proposed...) whose write tool was not called this run, or was refused, is cut too
+  (`unbacked`); negated sentences are not claims. An empty summary becomes a fixed sentence in `en` or `ur`
+  ("made no change" when only false claims were cut). Prompt `agent-v2` adds the judgement rules (a trigger
+  is a reason to look; move work off bad-weather days; treat a confirmed problem instead of inspecting it
+  again; the category is the work done; plan work due soon gets a task).
 
 **503** `LLM_NOT_CONFIGURED` when the `agent` purpose has no chain; model failures as the other routes.
 Tests: `tests/test_agent.py` (fake model, no network).

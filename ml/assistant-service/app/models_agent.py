@@ -81,3 +81,5 @@ class AgentStepResponse(BaseModel):
                                description="Sentences taken out of write arguments: numbers not in the data.")
     dropped: list[DroppedCall] = Field(default_factory=list,
                                        description="Calls left out: still invalid after the repair, or emptied.")
+    unbacked: list[str] = Field(default_factory=list,
+                                description="Summary sentences taken out: they claimed a change no write call made.")

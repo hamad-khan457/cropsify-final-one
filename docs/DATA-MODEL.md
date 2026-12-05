@@ -347,7 +347,8 @@ sending, so overlapping runs cannot mail twice), `last_sent_at`, `last_error`. S
   triggers for a parcel whose run is still queued within the hour are merged into it), `mode`
   (`shadow|live`, set when it starts), `simulated`, `requested_by`, `status`
   (`queued|running|done|failed|skipped`), `not_before` (event runs wait 5 min so one job tick's
-  triggers merge), `summary`, `error`, `rounds`, `model`, `prompt_version`, token counts, `latency_ms`,
+  triggers merge), `attempts` (a run the model could not answer before it proposed anything is queued
+  again, 10 then 20 minutes later, up to 3 starts), `summary`, `error`, `rounds`, `model`, `prompt_version`, token counts, `latency_ms`,
   timestamps. Claimed with `FOR UPDATE SKIP LOCKED`, one at a time, with an advisory lock per parcel.
 - **`agent_run_keys`** — `run_key` (PK) → `run_id`: a trigger queues once per parcel, type (and key, e.g.
   the task) and Pakistan day; "Run now" once per 10 minutes. Keys of a merged trigger point at the run it joined.

@@ -628,7 +628,7 @@ nothing carried out).
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/agents/run` | landowner, manager with write access | `{ parcelId }` → 201 `{ runId, live }`: queues a `manual` run. **409** `AGENT_OFF`; **429** `AGENT_RECENTLY_RUN` (`errors[parcelId]`) once per parcel per 10 min |
+| POST | `/agents/run` | landowner, manager with write access | `{ parcelId }` → **202** `{ runId, live }`: queues a `manual` run. **409** `AGENT_OFF`; **429** `AGENT_RECENTLY_RUN` (`errors[parcelId]`) once per parcel per 10 min |
 | GET | `/agents/inbox` | landowner, manager | `?parcelId=` (else every parcel the caller can read) → `{ pending, recent }`. Each action: `id, parcelId, parcelName, kind` (`create_task\|update_task\|cancel_task\|notify`), `category, summary, reason, message` (the text for the manager, in the reader's language), `taskId, taskTitle, dueDate, verdict` (`auto\|approval`), `why` (the policy's reason), `status` (`done\|shadow\|awaiting_approval\|approved\|rejected\|expired\|failed`), `mode, simulated, triggers, createdAt, expiresAt, canDecide` (true only for the landowner). Refused proposals are not listed |
 | POST | `/agents/actions/:id/approve` | landowner (owner of the parcel) | **`Idempotency-Key` required.** Carries the action out as the landowner → `{ action }`. **409** `ACTION_DECIDED`, `ACTION_EXPIRED` (24 h, or the end of the task's date), `ACTION_STALE` (the task changed since the proposal); 404 for another landowner's action |
 | POST | `/agents/actions/:id/reject` | landowner | `{ note? }` (≤ 500) → `{ action }` |
@@ -819,9 +819,9 @@ Agent settings (group *Agents*): `ai_agent_enabled`, `ai_agent_live` (flags, bot
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/admin/agents/runs` | `?parcelId=&status=&limit=&offset=` → `{ runs, enabled, live }`. A run: `id, parcelId, parcelName, triggers [{type, reason, values, at}], mode, simulated, status` (`queued\|running\|done\|failed\|skipped`), `summary, error, rounds, model, promptVersion, promptTokens, completionTokens, latencyMs, createdAt, startedAt, finishedAt, actions {auto, approval, refused}` |
-| GET | `/admin/agents/runs/:id` | the run plus `steps [{seq, kind: model\|tool, tool, arguments, result, ok, error, latencyMs}]` and `actions [{…, verdict, why, textEn, textUr, status}]` |
-| POST | `/admin/agents/simulate` | `{ parcelId, trigger, values?, reason? }` → 201 `{ runId, live }`. Queues a run marked `simulated` that starts at once; the reason is written from `values` when not given (`heavy_rain` `{rain_mm: 18}` → "rain 18 mm recorded yesterday…"). 409 `AGENT_OFF` |
+| GET | `/admin/agents/runs` | `?parcelId=&status=&limit=&offset=` → `{ runs, enabled, live }`. A run: `id, parcelId, parcelName, triggers [{type, reason, values, at}], mode, simulated, status` (`queued\|running\|done\|failed\|skipped`), `attempts, summary, error, rounds, model, promptVersion, promptTokens, completionTokens, latencyMs, createdAt, startedAt, finishedAt, actions {auto, approval, refused}` |
+| GET | `/admin/agents/runs/:id` | `{ run }`: the run plus `steps [{seq, kind: model\|tool, tool, arguments, result, ok, error, latencyMs}]` and `actions [{…, verdict, why, textEn, textUr, status}]` |
+| POST | `/admin/agents/simulate` | `{ parcelId, trigger, values?, reason? }` → **202** `{ runId, live }`. Queues a run marked `simulated` that starts at once; the reason is written from `values` when not given (`heavy_rain` `{rain_mm: 18}` → "rain 18 mm recorded yesterday…"). 409 `AGENT_OFF` |
 
 ### Announcements (admin) — `/admin/announcements` (FR10.14)
 

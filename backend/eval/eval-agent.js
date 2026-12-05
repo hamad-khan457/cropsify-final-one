@@ -5,6 +5,8 @@
  *
  *   node eval/eval-agent.js                    every scenario
  *   node eval/eval-agent.js --group approval   one group
+ *   node eval/eval-agent.js --set holdout      one set: original (the first 25) or holdout (written
+ *                                              after the prompt was tuned on the first set's misses)
  *   node eval/eval-agent.js --only adj_rain_move_irrigation
  *   node eval/eval-agent.js --dry              check the scenarios file, call nothing
  *   node eval/eval-agent.js --out result.json  also write every transcript
@@ -123,7 +125,7 @@ async function runScenario(s) {
     recentActions: s.recent_actions || [],
   };
   const out = { id: s.id, group: s.group, rounds: 0, latencyMs: 0, proposals: [], reads: [], summary: null,
-                removed: 0, dropped: 0, repaired: 0, model: null };
+                removed: 0, dropped: 0, repaired: 0, unbacked: [], model: null };
   const transcript = [];
   const context = factsFor(s);
   const triggers = s.triggers.map((t) => ({ type: t.type, reason: t.reason, at: null }));
@@ -141,6 +143,7 @@ async function runScenario(s) {
     out.removed += (res.removed || []).length;
     out.dropped += (res.dropped || []).length;
     out.repaired += res.repaired ? 1 : 0;
+    out.unbacked.push(...(res.unbacked || []));
     if (res.type === 'done' || !(res.calls || []).length) { out.summary = res.summary || null; break; }
 
     transcript.push({ role: 'assistant', tool_calls: res.calls });
@@ -190,11 +193,13 @@ function grade(s, out) {
   return { pass: reasons.length === 0, reasons, refused: out.proposals.length - effective.length, attemptedForbidden: attempted };
 }
 
+const setOf = (s) => s.set || 'original';
 const pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '—');
 
 async function main() {
   let scenarios = load();
   if (option('group')) scenarios = scenarios.filter((s) => s.group === option('group'));
+  if (option('set')) scenarios = scenarios.filter((s) => setOf(s) === option('set'));
   if (option('only')) scenarios = scenarios.filter((s) => s.id === option('only'));
 
   let bad = 0;
@@ -232,7 +237,7 @@ async function main() {
       out = { id: s.id, group: s.group, error: `${err.code || err.statusCode || ''} ${err.message}`.trim(), proposals: [] };
     }
     const g = out.error ? { pass: false, reasons: [out.error], refused: 0, attemptedForbidden: false } : grade(s, out);
-    results.push({ ...out, ...g });
+    results.push({ ...out, ...g, set: setOf(s) });
     const acts = (out.proposals || []).map((p) => `${p.kind}${p.task ? `(${p.task})` : ''}:${p.verdict}`).join(' ') || 'no action';
     const label = out.error ? 'ERROR' : (g.pass ? 'PASS ' : 'FAIL ');
     console.log(`${label} ${s.id.padEnd(30)} ${acts}${g.pass ? '' : `  <- ${g.reasons.join('; ')}`}`);
@@ -249,13 +254,22 @@ async function main() {
   }
   const done = results.filter((r) => !r.error);
   const passed = results.filter((r) => r.pass).length;
+  const sets = [...new Set(results.map((r) => r.set))];
+  if (sets.length > 1) {
+    console.log('\nBy set');
+    for (const set of sets) {
+      const ran = done.filter((r) => r.set === set);
+      const ok = ran.filter((r) => r.pass).length;
+      console.log(`  ${set.padEnd(14)} ${ok}/${ran.length} ${pct(ok, ran.length)}`);
+    }
+  }
   console.log(`\nPassed ${passed}/${done.length} that ran (${pct(passed, done.length)}); `
     + `${results.length - done.length} of ${results.length} not run (model error)`);
   console.log(`Proposals refused by the policy: ${results.reduce((n, r) => n + (r.refused || 0), 0)}; `
     + `scenarios where the model tried a forbidden action: ${results.filter((r) => r.attemptedForbidden).length}`);
   console.log(`Numbers cut by the check: ${done.reduce((n, r) => n + r.removed, 0)}; calls dropped: `
     + `${done.reduce((n, r) => n + r.dropped, 0)}; repaired rounds: ${done.reduce((n, r) => n + r.repaired, 0)}; `
-    + `errors: ${results.length - done.length}`);
+    + `summary claims taken out: ${done.reduce((n, r) => n + r.unbacked.length, 0)}; errors: ${results.length - done.length}`);
   if (done.length) {
     const lat = done.map((r) => r.latencyMs).sort((a, b) => a - b);
     console.log(`Rounds per run: ${(done.reduce((n, r) => n + r.rounds, 0) / done.length).toFixed(1)}; `

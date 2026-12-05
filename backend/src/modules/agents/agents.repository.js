@@ -328,7 +328,7 @@ async function langOf(userId) {
 // ---------------------------------------------------------------------------
 
 const RUN_COLUMNS = `id, parcel_id, triggers, mode, simulated, requested_by, status, summary, error, rounds,
-       model, prompt_version, prompt_tokens, completion_tokens, latency_ms, not_before,
+       model, prompt_version, prompt_tokens, completion_tokens, latency_ms, not_before, attempts,
        created_at, started_at, finished_at`;
 const ACTION_COLUMNS = `id, run_id, parcel_id, kind, category, task_id, payload, reason, text_en, text_ur,
        verdict, why, status, error, task_updated_at, decided_by, decided_at, decision_note,
@@ -391,7 +391,7 @@ async function claimNextRun({ parcelIds = null } = {}) {
      WHERE status = 'running' AND started_at < NOW() - INTERVAL '15 minutes'`,
   );
   const { rows } = await query(
-    `UPDATE agent_runs SET status = 'running', started_at = NOW()
+    `UPDATE agent_runs SET status = 'running', started_at = NOW(), attempts = attempts + 1
      WHERE id = (SELECT id FROM agent_runs
                  WHERE status = 'queued' AND not_before <= NOW()
                    AND ($1::uuid[] IS NULL OR parcel_id = ANY($1::uuid[]))
@@ -401,6 +401,22 @@ async function claimNextRun({ parcelIds = null } = {}) {
     [parcelIds],
   );
   return rows[0] || null;
+}
+
+/** Back to the queue after the model could not answer; it starts again from the top. */
+async function requeueRun(id, delayMinutes, error) {
+  await query(
+    `UPDATE agent_runs SET status = 'queued', not_before = NOW() + make_interval(mins => $2), error = $3,
+                           started_at = NULL
+     WHERE id = $1 AND status = 'running'`,
+    [id, delayMinutes, error],
+  );
+}
+
+/** The last step number of a run (0 when none), so a retried run's steps follow the first attempt's. */
+async function lastStepSeq(runId) {
+  const { rows } = await query('SELECT COALESCE(MAX(seq), 0)::int AS seq FROM agent_steps WHERE run_id = $1', [runId]);
+  return rows[0].seq;
 }
 
 async function finishRun(id, f) {
@@ -535,6 +551,6 @@ module.exports = {
   insertVerification,
   agentParcel, agentTasks, agentTask, agentWeatherDays, agentOpenAlerts, agentSatellite, agentPlan,
   recentAgentActions, agentNotificationsToday, langOf,
-  enqueueRun, claimNextRun, finishRun, insertStep, insertAction, findAction, decideAction, expireApprovals,
+  enqueueRun, claimNextRun, requeueRun, lastStepSeq, finishRun, insertStep, insertAction, findAction, decideAction, expireApprovals,
   actionsForParcels, listRuns, findRun,
 };
