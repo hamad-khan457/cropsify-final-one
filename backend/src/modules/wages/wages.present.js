@@ -23,6 +23,8 @@ const LINE_ISSUE_LABELS = {
  * cash_paid · cancelled
  */
 function lineStatus(l) {
+  // Who pays: the landowner approves and pays, or the manager pays directly.
+  const payer = l.paid_by === 'manager' ? 'manager' : 'landowner';
   const openIssue = l.issue && !l.issue_resolved_at;
   if (l.payout_status === 'cancelled' || ['rejected', 'withdrawn'].includes(l.request_status)) {
     return ['cancelled', 'Not paid — the request was closed'];
@@ -35,13 +37,13 @@ function lineStatus(l) {
   if (l.pay_method === 'cash') {
     if (l.payout_status === 'cash_due') return ['cash_due', 'Approved — the manager pays it in cash'];
     if (l.payout_status === 'cash_paid') return delivered(['cash_paid', 'Paid in cash — waiting for the worker to confirm']);
-    return ['awaiting_approval', 'Waiting for the landowner’s approval'];
+    return ['awaiting_approval', `Waiting for the ${payer}`];
   }
   switch (l.payout_status) {
     case 'waiting':
       return l.collect_status === 'pending'
-        ? ['awaiting_payment', 'Waiting for the landowner’s payment']
-        : ['awaiting_approval', 'Waiting for the landowner’s approval'];
+        ? ['awaiting_payment', `Waiting for the ${payer}’s payment`]
+        : ['awaiting_approval', `Waiting for the ${payer}`];
     case 'queued':
     case 'processing':
       return ['sending', 'Paid — being sent to the worker'];
@@ -56,7 +58,7 @@ function lineStatus(l) {
     case 'manual':
       return delivered(['sent', 'Sent by Cropsify support']);
     default:
-      return ['awaiting_approval', 'Waiting for the landowner’s approval'];
+      return ['awaiting_approval', `Waiting for the ${payer}`];
   }
 }
 
@@ -134,23 +136,26 @@ function requestStatus(r, lines = null) {
   if (r.status === 'rejected') return ['rejected', 'Rejected by the landowner'];
   if (r.status === 'withdrawn') return ['withdrawn', 'Withdrawn by the manager'];
   if (r.status === 'submitted') {
-    if (r.collect_status === 'pending') return ['awaiting_payment', 'Approved — waiting for Safepay to confirm the payment'];
+    if (r.collect_status === 'pending') return ['awaiting_payment', 'Waiting for Safepay to confirm the payment'];
     if (r.collect_status === 'failed') return ['payment_failed', 'The payment did not go through — pay again'];
-    return ['awaiting_approval', 'Waiting for the landowner'];
+    return ['awaiting_approval', r.paid_by === 'manager' ? 'Waiting for the manager to pay' : 'Waiting for the landowner'];
   }
   const done = lines && lines.length && lines.every((l) => ['sent', 'manual', 'cash_paid'].includes(l.payout_status));
-  return done ? ['completed', 'Every worker has been paid'] : ['approved', 'Approved — workers are being paid'];
+  if (done) return ['completed', 'Every worker has been paid'];
+  return ['approved', r.paid_by === 'manager' ? 'Paid — being sent to the worker' : 'Approved — workers are being paid'];
 }
 
 /**
- * A request for one reader. `role` decides what they may do with it:
- * the landowner approves, pays or rejects; the manager withdraws.
+ * A request for one reader. `role` decides what they may do with it: the
+ * payer (`paid_by`) pays; the landowner rejects one they were asked to pay;
+ * the manager withdraws.
  */
 function presentRequest(r, { lines = null, role = null, inAppPayments = true } = {}) {
   if (!r) return null;
   const [status, statusLabel] = requestStatus(r, lines);
   const open = r.status === 'submitted';
   const paying = r.collect_status === 'pending';
+  const paidBy = r.paid_by === 'manager' ? 'manager' : 'landowner';
   return {
     id: r.id,
     ref: r.ref,
@@ -181,10 +186,12 @@ function presentRequest(r, { lines = null, role = null, inAppPayments = true } =
       : null,
     lines: lines ? lines.map(presentLine) : undefined,
     createdAt: r.created_at,
+    paidBy,
+    settlesWorker: Boolean(r.settles_worker),
     // What this reader may do now.
-    canApprove: role === 'landowner' && open && !paying && (num(r.cropsify_pkr) === 0 || inAppPayments),
+    canApprove: role === paidBy && open && !paying && (num(r.cropsify_pkr) === 0 || inAppPayments),
     canCheckPayment: ['landowner', 'manager'].includes(role) && paying,
-    canReject: role === 'landowner' && open,
+    canReject: role === 'landowner' && paidBy === 'landowner' && open,
     canWithdraw: role === 'manager' && open,
   };
 }

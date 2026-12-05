@@ -7,6 +7,7 @@ import '../../widgets/manager_ui.dart';
 import '../add_worker_screen.dart';
 import '../hire_workers_screen.dart';
 import '../worker_detail_screen.dart';
+import '../worker_wages_screen.dart';
 
 /// Avatar tints, cycled so neighbouring rows are easy to tell apart.
 const _avatarTones = [MTone.leaf, MTone.slate, MTone.brass];
@@ -93,6 +94,13 @@ class ManagerWorkersTab extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(child: MSecondaryButton(label: 'Register worker', icon: Icons.add, onTap: register)),
             ],
+          ),
+          const SizedBox(height: 10),
+          // Ask the landowner to pay the crew for the days they worked.
+          MSecondaryButton(
+            label: 'Workers’ wages',
+            icon: Icons.payments_outlined,
+            onTap: () => open(const WageRequestsScreen()),
           ),
           mGap,
           const MSectionLabel('Today'),

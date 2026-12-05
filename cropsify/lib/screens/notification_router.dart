@@ -12,6 +12,7 @@ import 'support/support_ticket_screen.dart';
 import 'support/support_tickets_screen.dart';
 import 'thread_screen.dart';
 import 'weather_screen.dart';
+import 'worker_wages_screen.dart';
 
 /// Where tapping a notification goes: a tab of the role's shell, or a screen.
 sealed class NotificationTarget {
@@ -23,7 +24,7 @@ class TabTarget extends NotificationTarget {
   const TabTarget(this.index);
 }
 
-enum ScreenKind { messages, weather, healthMap, managers, support, moderation, agentInbox }
+enum ScreenKind { messages, weather, healthMap, managers, support, moderation, agentInbox, wages }
 
 class ScreenTarget extends NotificationTarget {
   final ScreenKind screen;
@@ -74,6 +75,9 @@ NotificationTarget targetFor(String? type, String role) {
     'payout_collected' || 'payout_incoming' || 'payout_sent' || 'payout_issue' || 'payout_resolved' ||
     'payout_payment_failed' || 'payout_account_changed' =>
       worker ? const NoTarget() : const TabTarget(3),
+    // Workers' wages: the worker's Wallet tab; the landowner and manager's requests.
+    'wage_request' || 'wage_incoming' || 'wage_sent' || 'wage_issue' || 'wage_resolved' =>
+      worker ? const TabTarget(3) : const ScreenTarget(ScreenKind.wages),
     'calendar_activity_due' || 'calendar_rescheduled' || 'plan_started' => TabTarget(manager ? 4 : 0),
     // A season waiting for its manager: the landowner's next step is to pick one.
     'plan_awaiting_manager' => const ScreenTarget(ScreenKind.managers),
@@ -134,6 +138,12 @@ void openNotification(
     return;
   }
 
+  // A wage request to approve opens that request.
+  if (type == 'wage_request' && app.role == 'landowner' && entityId != null && entityId.isNotEmpty) {
+    navigator.push(MaterialPageRoute(builder: (_) => WageRequestScreen(requestId: entityId)));
+    return;
+  }
+
   final target = targetFor(type, app.role);
   switch (target) {
     case TabTarget(:final index):
@@ -156,6 +166,7 @@ void openNotification(
           ScreenKind.support => const SupportTicketsScreen(),
           ScreenKind.moderation => const ModerationNoticesScreen(),
           ScreenKind.agentInbox => const AgentInboxScreen(),
+          ScreenKind.wages => const WageRequestsScreen(),
         },
       ));
     case NoTarget():

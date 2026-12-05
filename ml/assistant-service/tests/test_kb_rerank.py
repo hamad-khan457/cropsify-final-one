@@ -55,7 +55,22 @@ def test_status_never_loads_the_model(monkeypatch):
     monkeypatch.setattr(kb_rerank, "_load_model", lambda name: pytest.fail("loaded"))
     assert kb_rerank.status()["state"] == "not loaded"
     kb_rerank.use_reranker(kb_rerank.Reranker(name="fake", score=lambda q, ps: [0.5] * len(ps)))
-    assert kb_rerank.status() == {"model": "fake", "state": "loaded"}
+    assert kb_rerank.status() == {"model": "fake", "state": "loaded", "device": "cpu"}
+
+
+def test_the_device_is_cpu_unless_a_gpu_is_asked_for_and_present():
+    assert kb_rerank.pick_device("cpu", cuda_available=True) == "cpu"       # the default never moves
+    assert kb_rerank.pick_device("auto", cuda_available=True) == "cuda"
+    assert kb_rerank.pick_device("cuda", cuda_available=True) == "cuda"
+    assert kb_rerank.pick_device("auto", cuda_available=False) == "cpu"
+    assert kb_rerank.pick_device("cuda", cuda_available=False) == "cpu"     # slow, but still reranked
+    assert kb_rerank.pick_device("tpu", cuda_available=True) == "cpu"
+
+
+def test_half_precision_only_where_the_card_is_fast_at_it():
+    assert kb_rerank.use_fp16("auto", (7, 5))            # GTX 1650 / RTX
+    assert not kb_rerank.use_fp16("auto", (6, 1))        # GTX 1050 Ti: fp16 is slower there
+    assert kb_rerank.use_fp16("1", (6, 1)) and not kb_rerank.use_fp16("0", (8, 6))
 
 
 def test_the_reranker_reads_the_english_side_with_the_title():

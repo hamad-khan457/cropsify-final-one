@@ -82,6 +82,20 @@ async function notifyWorker(userId, type, { ur, en, entityId }) {
   return notifications.notify(userId, type, { ...text, entityType: 'wage_line', entityId });
 }
 
+/** Who pays this request: its landowner, or — paying a worker directly — its manager. */
+const payerOf = (r) => (r.paid_by === 'manager' ? r.manager_id : r.owner_id);
+const payerRole = (r) => (r.paid_by === 'manager' ? 'manager' : 'landowner');
+
+/**
+ * After a "Pay & remove" is paid: take its worker off the parcel. Required
+ * here, not at the top: the workers module requires the wages service.
+ */
+async function settleWorkers(r, lines) {
+  if (!r.settles_worker) return;
+  const workers = require('../workers/worker.service');
+  for (const l of lines) await workers.endAfterSettlement(l.worker_id);
+}
+
 async function view(requestId, role) {
   const r = await repo.findRequestView(requestId);
   if (!r) return null;
@@ -109,6 +123,7 @@ async function approveLines(client, r, { actor, actorId = null }) {
 async function afterApproved(requestId) {
   const r = await repo.findRequestView(requestId);
   const lines = await repo.listLines(requestId);
+  if (r.paid_by === 'manager') return afterPaidDirectly(r, lines);
   await notifications.notify(r.manager_id, 'wage_request', {
     title: `${r.owner_name} approved ${pkr(r.total_pkr)} of wages`,
     body: `${periodWords(r)} on ${r.parcel_name}. `
@@ -141,18 +156,44 @@ async function afterApproved(requestId) {
   for (const l of lines.filter((x) => x.pay_method === 'cropsify')) await advanceLineSafely(l.id);
 }
 
+/** A manager paid a worker directly: tell the worker and the landowner, start the payout, settle. */
+async function afterPaidDirectly(r, lines) {
+  const names = lines.map((l) => l.worker_name).join(', ');
+  await notifications.notify(r.owner_id, 'wage_request', {
+    title: `${r.manager_name} paid ${names} ${pkr(r.total_pkr)}`,
+    body: `Wages for ${periodWords(r)} on ${r.parcel_name}`
+      + (r.settles_worker ? ', and removed them from the parcel.' : '.') + ' Nothing for you to do.',
+    entityType: 'wage_request', entityId: r.id,
+  });
+  for (const l of lines) {
+    const amount = pkr(l.amount_pkr);
+    await notifyWorker(l.worker_user_id, 'wage_incoming', l.pay_method === 'cash'
+      ? { entityId: l.id,
+        ur: { title: `مینیجر نے بتایا کہ آپ کو ${amount} نقد دیے گئے`, body: 'پیسے ملے ہیں تو "مل گیا" دبائیں، ورنہ "نہیں ملا"۔' },
+        en: { title: `Your manager says you were paid ${amount} in cash`, body: 'Tap “Received” if you got it, or “Not received” if not.' } }
+      : { entityId: l.id,
+        ur: { title: `آپ کی اجرت ${amount} آ رہی ہے`, body: 'مینیجر نے ادائیگی کر دی۔ کراپسیفائی یہ رقم آپ کے اکاؤنٹ میں بھیج رہا ہے۔' },
+        en: { title: `Your wages of ${amount} are on the way`, body: 'Your manager has paid. Cropsify is sending it to your account.' } });
+  }
+  await settleWorkers(r, lines);
+  for (const l of lines.filter((x) => x.pay_method === 'cropsify')) await advanceLineSafely(l.id);
+  await tellIfCompleted(r.id);
+}
+
 /**
- * The landowner's "Approve & pay". The Cropsify part opens a Safepay checkout
+ * The payer's "Pay" — the landowner's "Approve & pay", or a manager paying a
+ * worker directly. The Cropsify part opens a Safepay checkout
  * (a new one per try; a still-open one is asked about first); a request with
  * nothing to pay through Cropsify is approved on the spot.
  */
-async function approveAndPay(ownerId, requestId) {
+async function approveAndPay(payerId, requestId) {
   let r = await repo.findRequest(requestId);
-  if (!r || r.owner_id !== ownerId) throw notFound();
+  if (!r || payerOf(r) !== payerId) throw notFound();
+  const actor = payerRole(r);
   if (r.status !== 'submitted') throw httpError(409, 'This wage request is no longer open');
   if (r.collect_status === 'pending') {
     const result = await settlePending(r);
-    if (result.status === 'paid') return { request: await view(r.id, 'landowner'), checkoutUrl: null };
+    if (result.status === 'paid') return { request: await view(r.id, actor), checkoutUrl: null };
     if (result.status !== 'failed') {
       await onCollectFailed(r, { status: 'failed', code: 'SUPERSEDED', message: 'Replaced by a newer checkout' });
     }
@@ -164,12 +205,12 @@ async function approveAndPay(ownerId, requestId) {
       const row = await repo.findRequest(requestId, client, { lock: true });
       if (row.status !== 'submitted') return false;
       await repo.updateRequest(client, row.id, { status: 'approved', decidedAt: { now: true } });
-      await approveLines(client, row, { actor: 'landowner', actorId: ownerId });
+      await approveLines(client, row, { actor, actorId: payerId });
       return true;
     });
     if (!approved) throw httpError(409, 'This wage request is no longer open');
     await afterApproved(requestId);
-    return { request: await view(requestId, 'landowner'), checkoutUrl: null };
+    return { request: await view(requestId, actor), checkoutUrl: null };
   }
 
   if (!inAppEnabled()) {
@@ -187,8 +228,8 @@ async function approveAndPay(ownerId, requestId) {
       checkoutOpenedAt: { now: true },
     }, { pushTracker: row.collect_ref || null });
     await repo.addEvent(client, row.id, null, {
-      actor: 'landowner', actorId: ownerId, event: 'checkout_opened',
-      message: `Approved and started paying ${pkr(row.cropsify_pkr)} through Safepay`
+      actor, actorId: payerId, event: 'checkout_opened',
+      message: `Started paying ${pkr(row.cropsify_pkr)} through Safepay`
         + (Number(row.cash_pkr) > 0 ? ` (${pkr(row.cash_pkr)} more is paid in cash by the manager)` : ''),
       detail: { checkoutRef: ref },
     });
@@ -214,7 +255,7 @@ async function approveAndPay(ownerId, requestId) {
       actor: 'safepay', event: 'checkout_ready', message: 'Safepay checkout opened', detail: { tracker: checkout.tracker },
     });
   });
-  return { request: await view(requestId, 'landowner'), checkoutUrl: checkout.checkoutUrl };
+  return { request: await view(requestId, actor), checkoutUrl: checkout.checkoutUrl };
 }
 
 /** Ask Safepay how the open checkout went, and settle it. */
@@ -239,13 +280,13 @@ async function onCollectFailed(r, result, { notifyFailure = false } = {}) {
     const row = await repo.settleCollection(client, r.id, r.checkout_ref, result);
     if (!row) return null;
     await repo.addEvent(client, r.id, null, {
-      actor: ['SUPERSEDED', 'CANCELLED'].includes(result.code) ? 'landowner' : 'safepay',
+      actor: ['SUPERSEDED', 'CANCELLED'].includes(result.code) ? payerRole(r) : 'safepay',
       event: 'payment_failed', message: result.message || 'The payment did not go through', detail: { code: result.code || null },
     });
     return row;
   });
   if (changed && notifyFailure) {
-    await notifications.notify(changed.owner_id, 'wage_request', {
+    await notifications.notify(payerOf(changed), 'wage_request', {
       title: `Your payment of ${pkr(changed.cropsify_pkr)} for wages did not go through`,
       body: `${result.message ? `${result.message}. ` : ''}Nothing was charged — you can pay again from the wage request.`,
       entityType: 'wage_request', entityId: changed.id,
@@ -261,7 +302,7 @@ async function onCollected(r, result) {
     if (!row) return null;
     await repo.addEvent(client, row.id, null, {
       actor: 'safepay', event: 'payment_received',
-      message: `Safepay confirmed the landowner paid ${pkr(row.cropsify_pkr)}`, detail: { code: result.code },
+      message: `Safepay confirmed the ${payerRole(row)} paid ${pkr(row.cropsify_pkr)}`, detail: { code: result.code },
     });
     await approveLines(client, row, { actor: 'system' });
     return row;
@@ -435,15 +476,15 @@ async function refresh(userId, requestId) {
   return view(requestId, r.owner_id === userId ? 'landowner' : 'manager');
 }
 
-async function cancelCheckout(ownerId, requestId) {
+async function cancelCheckout(payerId, requestId) {
   const r = await repo.findRequest(requestId);
-  if (!r || r.owner_id !== ownerId) throw notFound();
+  if (!r || payerOf(r) !== payerId) throw notFound();
   if (r.collect_status !== 'pending') throw httpError(409, 'There is no payment open on this request');
   const result = await settlePending(r);
   if (result.status !== 'paid' && result.status !== 'failed') {
     await onCollectFailed(r, { status: 'failed', code: 'CANCELLED', message: 'You cancelled the payment' });
   }
-  return view(requestId, 'landowner');
+  return view(requestId, payerRole(r));
 }
 
 // ---------------------------------------------------------------------------
@@ -517,7 +558,7 @@ async function runWagePayouts({ ownerIds = null } = {}) {
 }
 
 module.exports = {
-  newRef, inAppEnabled, view, notifyWorker, periodWords,
+  newRef, inAppEnabled, view, notifyWorker, periodWords, payerOf, afterApproved,
   approveAndPay, settlePending, closeOpenCheckout, refresh, cancelCheckout,
   advanceLine, advanceLineSafely, tellIfCompleted, onAccountSaved,
   checkoutReturn, handleTrackerWebhook, runWagePayouts,

@@ -156,6 +156,8 @@ class ApiConfig {
   static String wageRefresh(String id)                 => '$base/wages/requests/$id/refresh';
   static String wageCancelCheckout(String id)          => '$base/wages/requests/$id/cancel-checkout';
   static String wageCashPaid(String lineId)            => '$base/wages/lines/$lineId/cash-paid';
+  static String workerOwed(String workerId)            => '$base/wages/workers/$workerId/owed';
+  static String workerPay(String workerId)             => '$base/wages/workers/$workerId/pay';
   static String get wagesMine                          => '$base/wages/mine';
   static String wageReceived(String lineId)            => '$base/wages/lines/$lineId/received';
   static String wageNotReceived(String lineId)         => '$base/wages/lines/$lineId/not-received';

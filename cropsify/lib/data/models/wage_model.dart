@@ -312,6 +312,12 @@ class WageRequest {
   final bool canReject;
   final bool canWithdraw;
 
+  /// landowner · manager — who pays it. A manager pays a worker directly.
+  final String paidBy;
+
+  /// "Pay & remove": the worker leaves the parcel once it is paid.
+  final bool settlesWorker;
+
   const WageRequest({
     required this.id,
     required this.ref,
@@ -336,7 +342,11 @@ class WageRequest {
     this.canCheckPayment = false,
     this.canReject = false,
     this.canWithdraw = false,
+    this.paidBy = 'landowner',
+    this.settlesWorker = false,
   });
+
+  bool get paidByManager => paidBy == 'manager';
 
   bool get isOpen => status == 'awaiting_approval' || status == 'awaiting_payment' || status == 'payment_failed';
   bool get isAwaitingPayment => status == 'awaiting_payment';
@@ -367,6 +377,8 @@ class WageRequest {
       canCheckPayment: j['canCheckPayment'] == true,
       canReject: j['canReject'] == true,
       canWithdraw: j['canWithdraw'] == true,
+      paidBy: '${j['paidBy'] ?? 'landowner'}',
+      settlesWorker: j['settlesWorker'] == true,
     );
   }
 }
@@ -429,5 +441,97 @@ class MyWagePayments {
         lines: _list(j['lines']).map(WageLine.fromJson).toList(),
         account: PayoutAccount.maybe(j['account']),
         pending: PendingPayoutCode.maybe(j['pending']),
+      );
+}
+
+/// What one worker is owed now, for the manager's Pay card
+/// (`GET /wages/workers/:id/owed`): days worked since they were last paid, at
+/// their daily wage — a late day less the late deduction. The server's figure.
+class WorkerOwed {
+  final String workerId;
+  final String name;
+  final String parcelId;
+  final bool linked;
+  final String? periodStart;
+  final String? periodEnd;
+  final String? lastPaidThrough;
+  final WageDays days;
+  final double dailyWagePkr;
+  final double lateDeductionPct;
+  final double owedPkr;
+  final PayoutAccount? account;
+  final List<AccountFlag> flags;
+  final bool canCropsify;
+  final bool inAppPayments;
+
+  /// A payment already under way for this worker.
+  final String? openRequestId;
+  final String? openRequestRef;
+  final bool openRequestIsMine;
+  final bool openAwaitingPayment;
+
+  const WorkerOwed({
+    required this.workerId,
+    required this.name,
+    required this.parcelId,
+    required this.linked,
+    this.periodStart,
+    this.periodEnd,
+    this.lastPaidThrough,
+    required this.days,
+    required this.dailyWagePkr,
+    required this.lateDeductionPct,
+    required this.owedPkr,
+    this.account,
+    this.flags = const [],
+    required this.canCropsify,
+    required this.inAppPayments,
+    this.openRequestId,
+    this.openRequestRef,
+    this.openRequestIsMine = false,
+    this.openAwaitingPayment = false,
+  });
+
+  bool get owesAnything => owedPkr > 0;
+
+  factory WorkerOwed.fromJson(Map<String, dynamic> j) {
+    final open = _map(j['openRequest']);
+    return WorkerOwed(
+      workerId: '${j['workerId']}',
+      name: '${j['name'] ?? ''}',
+      parcelId: '${j['parcelId'] ?? ''}',
+      linked: j['linked'] == true,
+      periodStart: _s(j['periodStart']),
+      periodEnd: _s(j['periodEnd']),
+      lastPaidThrough: _s(j['lastPaidThrough']),
+      days: WageDays.fromJson(_map(j['days'])),
+      dailyWagePkr: _d(j['dailyWagePkr']),
+      lateDeductionPct: _d(j['lateDeductionPct']),
+      owedPkr: _d(j['owedPkr']),
+      account: PayoutAccount.maybe(j['account']),
+      flags: AccountFlag.listOf(j['flags']),
+      canCropsify: j['canCropsify'] == true,
+      inAppPayments: j['inAppPayments'] == true,
+      openRequestId: open.isEmpty ? null : '${open['id']}',
+      openRequestRef: _s(open['ref']),
+      openRequestIsMine: open['paidBy'] == 'manager',
+      openAwaitingPayment: open['awaitingPayment'] == true,
+    );
+  }
+}
+
+/// The answer to Pay / Pay & remove: a Safepay link to open, or done already
+/// (cash, or nothing owed), and whether the worker was removed.
+class WorkerPayResult {
+  final WageRequest? request;
+  final String? checkoutUrl;
+  final bool removed;
+
+  const WorkerPayResult({this.request, this.checkoutUrl, this.removed = false});
+
+  factory WorkerPayResult.fromJson(Map<String, dynamic> j) => WorkerPayResult(
+        request: j['request'] is Map ? WageRequest.fromJson(_map(j['request'])) : null,
+        checkoutUrl: _s(j['checkoutUrl']),
+        removed: j['removed'] == true,
       );
 }

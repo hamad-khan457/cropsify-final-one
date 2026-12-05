@@ -11,7 +11,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
     && rm -rf /var/lib/apt/lists/*
 
 # CPU-only torch for the embedding model; the default wheel bundles CUDA (gigabytes).
-RUN pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch
+# A machine with an NVIDIA GPU builds with TORCH_INDEX=https://download.pytorch.org/whl/cu126
+# (docker-compose.gpu.yml) so the reranker can run there (KB_RERANK_DEVICE).
+ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
+RUN pip install --no-cache-dir --default-timeout=300 --retries 10 --index-url ${TORCH_INDEX} torch
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir --default-timeout=120 --retries 10 -r requirements.txt

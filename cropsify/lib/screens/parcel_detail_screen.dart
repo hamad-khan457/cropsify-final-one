@@ -15,6 +15,7 @@ import '../data/sample_data.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../manager_theme.dart';
+import '../widgets/agent_panel.dart';
 import '../widgets/common.dart' show showToast;
 import '../widgets/manager_ui.dart';
 import '../widgets/satellite_field_map.dart';
@@ -334,6 +335,9 @@ class _ParcelDetailScreenState extends State<ParcelDetailScreen> {
               .push(MaterialPageRoute(builder: (_) => WeatherScreen(parcelId: widget.parcel.id))),
         ),
       ]),
+      // The AI farm agent works for the landowner and the manager, never a worker.
+      if (context.read<AppState>().isAuthenticated && context.read<AppState>().role != 'worker')
+        AgentPanel(parcelId: widget.parcel.id, parcelName: p.name),
       // Signed in, "active" means an accepted plan on the server — not that the
       // crop's name happens to match one of the sample schedules.
       if (_plans != null

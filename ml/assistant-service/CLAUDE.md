@@ -18,6 +18,7 @@ python scripts/train_intent.py             # after editing data/nlp/intents.csv
 python scripts/eval_retrieval.py           # recall@5 / MRR, text vs vector vs hybrid
 python scripts/eval_retrieval.py --gold data/eval/gold.json --as-served   # + gold_cov / noise of what the model reads
 python scripts/eval_retrieval.py --rerank-sweep --gold data/eval/gold.json # choose RERANK_MIN_SCORE
+python scripts/time_rerank.py --device auto  # reranker seconds per search here (GPU: docs/GPU-SETUP.md)
 python scripts/eval_answers.py --label NAME # real answers to fixed questions (paid calls; by hand only)
 python scripts/eval_answers.py --compare A B
 python scripts/llm_bridge.py next --dir DIR   # LLM_PROVIDER=bridge: answer the service's model requests by hand

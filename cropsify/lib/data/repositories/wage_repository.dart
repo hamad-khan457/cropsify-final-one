@@ -84,4 +84,14 @@ class WageRepository {
 
   Future<WageLine> reportNotReceived(String lineId, {String? note}) async => _line(await _api.authPost(
       ApiConfig.wageNotReceived(lineId), {if (note != null && note.trim().isNotEmpty) 'note': note.trim()}));
+
+  /// What [workerId] (a workers.id) is owed now — the manager's Pay card.
+  Future<WorkerOwed> owed(String workerId) async => WorkerOwed.fromJson(
+      (_data(await _api.authGet(ApiConfig.workerOwed(workerId)))['owed'] as Map).cast<String, dynamic>());
+
+  /// Pay [workerId] what is owed now: `cropsify` (a Safepay link to open) or
+  /// `cash` (already handed over). [settle] is Pay & remove.
+  Future<WorkerPayResult> payWorker(String workerId, {String method = 'cropsify', bool settle = false}) async =>
+      WorkerPayResult.fromJson(
+          _data(await _api.authPost(ApiConfig.workerPay(workerId), {'method': method, 'settle': settle})));
 }

@@ -15,7 +15,7 @@ const REQUEST_COLUMNS = `id, ref, parcel_id, owner_id, manager_id, period_start,
        checkout_ref, collect_status, collect_ref, collect_code, collect_message,
        checkout_opened_at, collected_at, old_trackers,
        issue, issue_opened_at, issue_resolved_at, resolved_by, resolution_note,
-       created_at, updated_at`;
+       paid_by, settles_worker, created_at, updated_at`;
 
 const LINE_COLUMNS = `id, wage_request_id, seq, worker_id, worker_user_id, worker_name,
        days_present, days_late, days_absent, days_leave, daily_wage_pkr, late_deduction_pct,
@@ -67,17 +67,56 @@ async function overlappingLines(workerIds, from, to, client = pool) {
   return rows;
 }
 
+/**
+ * A worker's worked days (present or late) not yet paid: since [since], and
+ * after the last day a live request of theirs covers — one approved, or one sent
+ * to the landowner to pay. A manager's own payment counts only once it is paid:
+ * an unfinished checkout must not let them remove the worker unpaid.
+ * Pay runs forward from the last payment, as a manager's salary does, so this
+ * is one unbroken span a single request can pay.
+ */
+async function unpaidDays(workerId, since, client = pool) {
+  const { rows } = await client.query(
+    `WITH covered AS (
+       SELECT MAX(r.period_end) AS last_paid
+         FROM wage_request_lines l JOIN wage_requests r ON r.id = l.wage_request_id
+        WHERE l.worker_id = $1
+          AND (r.status = 'approved' OR (r.status = 'submitted' AND r.paid_by = 'landowner')))
+     SELECT COUNT(a.*)::int AS days, MIN(a.work_date)::text AS first_day, MAX(a.work_date)::text AS last_day,
+            (SELECT last_paid::text FROM covered) AS last_paid
+       FROM attendance a
+      WHERE a.worker_id = $1 AND a.status IN ('present','late') AND a.work_date >= $2::date
+        AND a.work_date > COALESCE((SELECT last_paid FROM covered), '-infinity'::date)`,
+    [workerId, since],
+  );
+  return rows[0];
+}
+
+/** The still-open (submitted) request that has this worker in it, newest first. */
+async function openRequestFor(workerId, client = pool) {
+  const { rows } = await client.query(
+    `SELECT ${prefixed(REQUEST_COLUMNS, 'r')}
+       FROM wage_requests r JOIN wage_request_lines l ON l.wage_request_id = r.id
+      WHERE l.worker_id = $1 AND r.status = 'submitted'
+      ORDER BY r.created_at DESC LIMIT 1`,
+    [workerId],
+  );
+  return rows[0] || null;
+}
+
 // ---------------------------------------------------------------------------
 // Requests
 // ---------------------------------------------------------------------------
 
-async function insertRequest(client, { ref, parcelId, ownerId, managerId, from, to, note, cropsifyPkr, cashPkr }) {
+async function insertRequest(client, { ref, parcelId, ownerId, managerId, from, to, note, cropsifyPkr, cashPkr,
+                                        paidBy = 'landowner', settlesWorker = false }) {
   const { rows } = await client.query(
     `INSERT INTO wage_requests
-       (ref, parcel_id, owner_id, manager_id, period_start, period_end, note, cropsify_pkr, cash_pkr, total_pkr)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, $8::numeric + $9::numeric)
+       (ref, parcel_id, owner_id, manager_id, period_start, period_end, note, cropsify_pkr, cash_pkr, total_pkr,
+        paid_by, settles_worker)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, $8::numeric + $9::numeric, $10, $11)
      RETURNING ${REQUEST_COLUMNS}`,
-    [ref, parcelId, ownerId, managerId, from, to, note ?? null, cropsifyPkr, cashPkr],
+    [ref, parcelId, ownerId, managerId, from, to, note ?? null, cropsifyPkr, cashPkr, paidBy, settlesWorker],
   );
   return rows[0];
 }
@@ -272,7 +311,7 @@ async function listRequests({ ownerId = null, managerId = null, parcelId = null,
 
 const LINE_VIEW = `${prefixed(LINE_COLUMNS, 'l')},
        r.ref, r.parcel_id, r.owner_id, r.manager_id, r.period_start, r.period_end,
-       r.status AS request_status, r.collect_status,
+       r.status AS request_status, r.collect_status, r.paid_by,
        p.name AS parcel_name, o.full_name AS owner_name, m.full_name AS manager_name,
        a.method AS account_method, a.account_title, a.account_last4, a.bank_name`;
 
@@ -471,7 +510,7 @@ async function listEvents(requestId, lineId = null) {
 }
 
 module.exports = {
-  parcelInfo, lockParcel, personOf, overlappingLines,
+  parcelInfo, lockParcel, personOf, overlappingLines, unpaidDays, openRequestFor,
   insertRequest, insertLine, findRequest, findRequestByCheckoutRef, findRequestByTracker,
   updateRequest, settleCollection, noteCollection, stalePendingCollections, findRequestView, listRequests,
   listLines, findLine, findLineView, updateLine, releaseLines, cancelLines, dueLines,

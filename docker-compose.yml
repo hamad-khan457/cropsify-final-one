@@ -276,10 +276,14 @@ services:
       ASSISTANT_ROMAN_FROM_URDU: ${ASSISTANT_ROMAN_FROM_URDU:-0}
       ASSISTANT_USE_EXPAND:      ${ASSISTANT_USE_EXPAND:-0}
       ASSISTANT_USE_RERANK:      ${ASSISTANT_USE_RERANK:-0}
-      RERANK_POOL:               ${RERANK_POOL:-20}
-      RERANK_MIN_SCORE:          ${RERANK_MIN_SCORE:-}
+      RERANK_POOL:               ${RERANK_POOL:-10}
+      RERANK_MIN_SCORE:          ${RERANK_MIN_SCORE:-0.8}
       RERANK_MIN_KEEP:           ${RERANK_MIN_KEEP:-3}
-      OLLAMA_URL:               http://ollama:11434
+      # cpu | cuda | auto. A GPU also needs the CUDA build of torch and GPU access:
+      # docker compose -f docker-compose.yml -f docker-compose.gpu.yml up (docs/GPU-SETUP.md).
+      KB_RERANK_DEVICE:          ${KB_RERANK_DEVICE:-cpu}
+      KB_RERANK_FP16:            ${KB_RERANK_FP16:-auto}
+      OLLAMA_URL:              http://ollama:11434
       OLLAMA_MODEL:             ${OLLAMA_MODEL:-qwen2.5:7b}
     depends_on:
       postgres:

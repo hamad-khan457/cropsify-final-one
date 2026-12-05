@@ -59,6 +59,9 @@ import '../data/repositories/satellite_repository.dart';
 import '../data/repositories/scan_repository.dart';
 import '../data/repositories/support_repository.dart';
 import '../data/repositories/task_repository.dart';
+import '../data/repositories/wage_repository.dart';
+// Its WageLine is the request's line; worker_model's is the month statement's.
+import '../data/models/wage_model.dart' hide WageLine;
 import '../data/repositories/worker_repository.dart';
 import '../data/sample_data.dart';
 import '../models.dart';
@@ -103,8 +106,10 @@ class AppState extends ChangeNotifier {
     PlatformRepository? platform,
     AssistantRepository? assistant,
     AgentRepository? agents,
+    WageRepository? wages,
     SpeechService? speech,
   })  : _speech = speech ?? SpeechService(),
+        _wages = wages ?? WageRepository(),
         _agents = agents ?? AgentRepository(),
         _assistant = assistant ?? AssistantRepository(),
         _auth = auth ?? AuthRepository(),
@@ -148,6 +153,7 @@ class AppState extends ChangeNotifier {
   final SupportRepository _supportRepo;
   final PlatformRepository _platformRepo;
   final AssistantRepository _assistant;
+  final WageRepository _wages;
 
   /// The bundled TFLite model. Not a repository -- it reaches no network at
   /// all -- but it is held here for the same reason the repositories are: so a
@@ -2200,6 +2206,80 @@ class AppState extends ChangeNotifier {
     // parcel they run, and a filtered reload would drop the others from it.
     await loadWorkers();
   }
+
+  /// The server's record of the worker the roster calls [workerId].
+  WorkerModel? workerRecord(String workerId) =>
+      (myWorkers ?? const <WorkerModel>[]).where((w) => w.id == workerId).firstOrNull;
+
+  /// Take a worker off their parcel. Worked days no wage request covers ->
+  /// [AppException] with code `UNPAID_WAGES`: request their wages first.
+  Future<void> removeWorker(String workerId) async {
+    await _workerRepo.remove(workerId);
+    await loadWorkers();
+  }
+
+  // ---- Workers' wages (server-computed; see WageRequest) ----
+  //
+  // The manager asks for a period's wages, worked out by the server from
+  // attendance; the landowner approves and pays once on Safepay's page, and
+  // Cropsify pays each worker. Like paying a manager, the app opens the link and
+  // asks the server again when it comes back — it never decides a payment went
+  // through.
+
+  Future<WagePreview> wagePreview({required String parcelId, required DateTime from, required DateTime to}) =>
+      _wages.preview(parcelId: parcelId, from: from, to: to);
+
+  Future<WageRequest> requestWages({
+    required String parcelId,
+    required DateTime from,
+    required DateTime to,
+    required List<WageLineChoice> lines,
+    String? note,
+  }) =>
+      _wages.create(parcelId: parcelId, from: from, to: to, lines: lines, note: note);
+
+  Future<List<WageRequest>> wageRequests({String? parcelId}) => _wages.list(parcelId: parcelId);
+
+  Future<WageRequest> wageRequest(String id) => _wages.get(id);
+
+  /// "Approve & pay": a Safepay link for the Cropsify part, none for cash only.
+  Future<WageCheckout> approveWageRequest(String id) => _wages.approve(id);
+
+  Future<WageRequest> rejectWageRequest(String id, String reason) => _wages.reject(id, reason);
+
+  Future<WageRequest> withdrawWageRequest(String id) => _wages.withdraw(id);
+
+  Future<WageRequest> refreshWageRequest(String id) async {
+    final r = await _wages.refresh(id);
+    // A Pay & remove that went through took the worker off the parcel.
+    if (r.settlesWorker && !r.isOpen && role == 'manager') {
+      try {
+        await loadWorkers();
+      } on AppException {
+        // The payment is settled either way; the roster catches up on refresh.
+      }
+    }
+    return r;
+  }
+
+  Future<WageRequest> cancelWageCheckout(String id) => _wages.cancelCheckout(id);
+
+  // ---- The manager paying one worker directly (as a landowner pays a manager) ----
+
+  /// What [workerId] is owed now: days worked since last paid × daily wage.
+  Future<WorkerOwed> workerOwed(String workerId) => _wages.owed(workerId);
+
+  /// Pay [workerId] what is owed. `cropsify` returns a Safepay link to open;
+  /// `cash` is recorded as handed over. [settle]: Pay & remove — the worker
+  /// leaves once the payment is confirmed (at once when nothing is owed).
+  Future<WorkerPayResult> payWorker(String workerId, {String method = 'cropsify', bool settle = false}) async {
+    final r = await _wages.payWorker(workerId, method: method, settle: settle);
+    if (r.removed) await loadWorkers();
+    return r;
+  }
+
+  /// The manager paid this worker's line in cash, by hand.
+  Future<void> markWageCashPaid(String lineId) => _wages.markCashPaid(lineId);
 
   // ---- Workers a manager can hire ----
 
