@@ -76,6 +76,14 @@ void main() {
     }
   });
 
+  test('workers\' wages open the requests; a worker\'s own pay opens their Wallet', () {
+    for (final type in ['wage_request', 'wage_incoming', 'wage_sent', 'wage_issue', 'wage_resolved']) {
+      expect(screen(targetFor(type, 'landowner')), ScreenKind.wages);
+      expect(screen(targetFor(type, 'manager')), ScreenKind.wages);
+      expect(tab(targetFor(type, 'worker')), 3);
+    }
+  });
+
   test('a reply from support opens the requests, for every role', () {
     for (final role in ['landowner', 'manager', 'worker']) {
       expect(screen(targetFor('support_reply', role)), ScreenKind.support);

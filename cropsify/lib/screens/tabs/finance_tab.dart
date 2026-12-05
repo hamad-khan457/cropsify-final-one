@@ -12,6 +12,7 @@ import '../expense_screen.dart';
 import '../parcel_budget_screen.dart';
 import '../profit_loss_screen.dart';
 import '../vendors_screen.dart';
+import '../worker_wages_screen.dart';
 
 /// The ledger (FR7.1-FR7.5).
 ///
@@ -87,6 +88,8 @@ class FinanceTab extends StatelessWidget {
           _ReportTile(icon: Icons.query_stats_rounded, label: 'Profit & loss', onTap: () => open(const ProfitLossScreen())),
           const SizedBox(width: 10),
           _ReportTile(icon: Icons.storefront_rounded, label: 'Vendors', onTap: () => open(const VendorsScreen())),
+          const SizedBox(width: 10),
+          _ReportTile(icon: Icons.groups_rounded, label: 'Workers’ wages', onTap: () => open(const WageRequestsScreen())),
           const SizedBox(width: 10),
           _ReportTile(
             icon: Icons.forward_to_inbox_rounded,

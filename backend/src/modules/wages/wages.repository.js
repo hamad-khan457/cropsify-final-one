@@ -67,6 +67,24 @@ async function overlappingLines(workerIds, from, to, client = pool) {
   return rows;
 }
 
+/**
+ * A worker's worked days (present or late) since [since] that no live request
+ * (submitted or approved) covers: what removing them would leave unpaid.
+ */
+async function unrequestedDays(workerId, since, client = pool) {
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS days, MIN(a.work_date)::text AS first_day, MAX(a.work_date)::text AS last_day
+       FROM attendance a
+      WHERE a.worker_id = $1 AND a.status IN ('present','late') AND a.work_date >= $2::date
+        AND NOT EXISTS (
+          SELECT 1 FROM wage_request_lines l JOIN wage_requests r ON r.id = l.wage_request_id
+           WHERE l.worker_id = a.worker_id AND r.status IN ('submitted','approved')
+             AND a.work_date BETWEEN r.period_start AND r.period_end)`,
+    [workerId, since],
+  );
+  return rows[0];
+}
+
 // ---------------------------------------------------------------------------
 // Requests
 // ---------------------------------------------------------------------------
@@ -471,7 +489,7 @@ async function listEvents(requestId, lineId = null) {
 }
 
 module.exports = {
-  parcelInfo, lockParcel, personOf, overlappingLines,
+  parcelInfo, lockParcel, personOf, overlappingLines, unrequestedDays,
   insertRequest, insertLine, findRequest, findRequestByCheckoutRef, findRequestByTracker,
   updateRequest, settleCollection, noteCollection, stalePendingCollections, findRequestView, listRequests,
   listLines, findLine, findLineView, updateLine, releaseLines, cancelLines, dueLines,

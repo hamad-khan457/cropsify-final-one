@@ -221,8 +221,11 @@ async function updateWorker(userId, workerId, body) {
   return updated;
 }
 
+/** Remove a worker — refused with 409 UNPAID_WAGES while they have days unpaid. */
 async function removeWorker(userId, workerId) {
-  await loadWorker(userId, workerId, 'write');
+  const worker = await loadWorker(userId, workerId, 'write');
+  // Required here, not at the top: wages.service requires this module.
+  await require('../wages/wages.service').assertNoUnpaidWages(worker);
   if (!await repo.deactivateWorker(workerId)) throw notFound();
 }
 

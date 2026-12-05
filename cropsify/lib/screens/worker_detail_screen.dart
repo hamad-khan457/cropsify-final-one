@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../manager_theme.dart';
 import '../widgets/common.dart' show showToast;
 import '../widgets/manager_ui.dart';
+import 'worker_wages_screen.dart';
 
 /// A worker, as the manager sees them (M1 FE-6, FE-7): pay, the month-by-month
 /// trend of ratings, attendance and jobs, and the form to rate them, with the
@@ -92,6 +93,78 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  bool _removing = false;
+
+  /// Take them off the parcel. The server refuses while they have worked days
+  /// no wage request covers — they would drop out of the crew a request is
+  /// built from — so that refusal leads to Request wages, as a manager owed
+  /// salary leads to Pay & remove.
+  Future<void> _remove() async {
+    final w = widget.worker;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Remove ${w.name}?'),
+        content: const Text('They are taken off this parcel and can no longer check in or get jobs. '
+            'Their attendance, pay and ratings stay on record.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: MColors.clay),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final app = context.read<AppState>();
+    setState(() => _removing = true);
+    try {
+      await app.removeWorker(w.id);
+      if (!mounted) return;
+      showToast(context, '${w.name} has been removed');
+      Navigator.of(context).pop(true);
+    } on AppException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'UNPAID_WAGES') {
+        await _offerWages(e);
+      } else {
+        showToast(context, e.isNetwork ? 'No connection — try again when you are online' : e.message);
+      }
+    } finally {
+      if (mounted) setState(() => _removing = false);
+    }
+  }
+
+  Future<void> _offerWages(AppException e) async {
+    final w = widget.worker;
+    final record = context.read<AppState>().workerRecord(w.id);
+    final first = DateTime.tryParse('${e.details['firstDay'] ?? ''}');
+    final last = DateTime.tryParse('${e.details['lastDay'] ?? ''}');
+    final ask = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Pay ${w.name} first'),
+        content: Text('${e.message}\n\nOnce the wage request is sent you can remove them; '
+            'the landowner\'s payment still reaches them.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Request wages')),
+        ],
+      ),
+    );
+    if (ask != true || !mounted) return;
+    // A request covers at most 31 days: start there, the rest in a second one.
+    final to = last;
+    final from = first == null || to == null
+        ? first
+        : (to.difference(first).inDays > 30 ? DateTime(to.year, to.month, to.day - 30) : first);
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => RequestWagesScreen(parcelId: record?.parcelId, from: from, to: to),
+    ));
   }
 
   @override
@@ -285,6 +358,15 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                 for (final r in _ratings) ...[const SizedBox(height: 10), _ratingRow(r)],
               ],
             ),
+          ),
+
+        // Only a worker from the server has a record to remove; sample rows do not.
+        if (context.watch<AppState>().workerRecord(w.id) != null)
+          MSecondaryButton(
+            label: _removing ? 'Removing…' : 'Remove from parcel',
+            icon: Icons.person_remove_outlined,
+            color: MColors.clay,
+            onTap: _removing ? null : _remove,
           ),
       ],
     );

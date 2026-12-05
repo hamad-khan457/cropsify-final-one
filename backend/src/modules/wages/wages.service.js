@@ -211,6 +211,25 @@ async function create(managerId, body) {
   return payouts.view(v.id, 'manager');
 }
 
+/**
+ * Throws 409 UNPAID_WAGES while [worker] has worked days no wage request covers.
+ * A removed worker drops out of the crew a request is built from, so removing
+ * them first would leave those days unpayable. Days older than a request can
+ * reach back to are past asking for here, and a worker on no wage is owed nothing.
+ */
+async function assertNoUnpaidWages(worker) {
+  if (!(Number(worker.daily_wage_pkr) > 0)) return;
+  const since = new Date(Date.parse(`${todayPkt()}T00:00:00Z`) - MAX_AGE_DAYS * 86400000)
+    .toISOString().slice(0, 10);
+  const u = await repo.unrequestedDays(worker.id, since);
+  if (!u || !u.days) return;
+  const days = `${u.days} worked day${u.days === 1 ? '' : 's'}`;
+  throw httpError(409,
+    `${worker.full_name} has ${days} not yet paid (${u.first_day} to ${u.last_day}). `
+      + 'Request their wages first, then remove them.',
+    { details: { code: 'UNPAID_WAGES', days: u.days, firstDay: u.first_day, lastDay: u.last_day } });
+}
+
 // ---------------------------------------------------------------------------
 // Reading
 // ---------------------------------------------------------------------------
@@ -380,5 +399,5 @@ async function reportNotReceived(userId, lineId, { note } = {}) {
 
 module.exports = {
   cleanPeriod, preview, create, list, getOne, reject, withdraw, markCashPaid,
-  mine, confirmReceived, reportNotReceived,
+  mine, confirmReceived, reportNotReceived, assertNoUnpaidWages,
 };

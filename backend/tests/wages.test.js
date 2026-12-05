@@ -362,3 +362,38 @@ describe('issues and the admin', () => {
     expect(await lineRow(line.id)).toMatchObject({ payout_status: 'sent' });
   });
 });
+
+describe('removing a worker', () => {
+  it('is refused while they have worked days no wage request covers, and allowed once one does', async () => {
+    const dawood = await makeUser('worker', { phone: randomPhone() });
+    try {
+      const reg = await as(manager).post('/api/v1/workers', { parcelId, userId: dawood.id, dailyWagePkr: 1000 });
+      expect(reg.status).toBe(201);
+      records[dawood.id] = reg.body.data.worker.id;
+      const remove = () => request(app).delete(`/api/v1/workers/${records[dawood.id]}`)
+        .set('Authorization', `Bearer ${manager.token}`);
+
+      await attendance(dawood.id, ['present', 'late', 'absent', 'present', 'leave', 'present']);
+      const refused = await remove();
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({ code: 'UNPAID_WAGES', days: 4, firstDay: FROM, lastDay: TO });
+
+      // A request that is only sent already covers the days: the payout goes to their login.
+      const sent = await sendRequest([{ workerId: records[dawood.id], payMethod: 'cash' }]);
+      expect(sent.status).toBe(201);
+      expect((await remove()).status).toBe(200);
+      expect((await as(manager).get(`/api/v1/workers?parcelId=${parcelId}`)).body.data.workers
+        .some((w) => w.id === records[dawood.id])).toBe(false);
+    } finally {
+      await pool.query('DELETE FROM users WHERE id = $1', [dawood.id]).catch(() => {});
+    }
+  });
+
+  it('is allowed straight away for a worker with no unpaid days', async () => {
+    const res = await as(manager).post('/api/v1/workers', { parcelId, fullName: 'Short Stay', phone: randomPhone(), dailyWagePkr: 800 });
+    expect(res.status).toBe(201);
+    const del = await request(app).delete(`/api/v1/workers/${res.body.data.worker.id}`)
+      .set('Authorization', `Bearer ${manager.token}`);
+    expect(del.status).toBe(200);
+  });
+});
