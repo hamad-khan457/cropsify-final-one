@@ -130,28 +130,6 @@ class _AdvisorTabState extends State<AdvisorTab> {
                 },
               ),
             ),
-            SizedBox(
-              height: 34,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: l.prompts
-                    .map((q) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: OutlinedButton(
-                            onPressed: () => _send(q),
-                            style: OutlinedButton.styleFrom(
-                              side: const BorderSide(color: AppColors.line2),
-                              shape: context.corners.border,
-                              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(q, style: rtl ? AppText.urdu(size: 13, color: AppColors.moss, height: 1) : AppText.sans(size: 11, color: AppColors.moss, weight: FontWeight.w500)),
-                          ),
-                        ))
-                    .toList(),
-              ),
-            ),
             const SizedBox(height: 14),
             if (_photo != null)
               ChatPhotoPreview(photo: _photo!, onRemove: () => setState(() => _photo = null)),

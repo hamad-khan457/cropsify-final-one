@@ -7,7 +7,9 @@
  *   1. classify    the service's trained classifier: intent and language
  *                  (ur / roman_ur / en). Below 0.5 confidence the turn is treated as
  *                  a knowledge-base question - the route that can do least harm.
- *   2. route       greeting / out_of_scope          canned reply, no model call
+ *   2. route       no_land                          a named land that is not the user's:
+ *                                                   "no land with that name", no model call
+ *                  greeting / out_of_scope          canned reply, no model call
  *                  farm_status, finance, market_price the farm's own figures (FE-3, FE-7),
  *                                                   read here, phrased by the service,
  *                                                   every number checked there
@@ -25,7 +27,8 @@ const repo = require('./assistant.repository');
 const prompt = require('./assistant.prompt');
 const context = require('./assistant.context');
 const assistant = require('../../utils/assistant.client');
-const { assertParcelAccess } = require('../parcels/parcel.access');
+const { assertParcelAccess, accessibleParcelNames } = require('../parcels/parcel.access');
+const landRefs = require('./assistant.parcels');
 const settings = require('../settings/settings.service');
 const diagnosis = require('./assistant.diagnosis');
 
@@ -236,8 +239,19 @@ async function sendMessage(user, sessionId, { text, scanId } = {}, { onMeta, onT
     intentConfidence: cls.confidence, scanId: scan?.id,
   });
 
+  // A land the question names must be one of the user's own parcels; otherwise say so
+  // rather than answer about a field that is not in their profile. A worker has no
+  // parcels of their own (they reach the landowner's through tasks), so is not checked.
+  let unknownLand = null;
+  let landParcels = [];
+  if (!diagState && FIGURE_ROLES.has(user.role) && landRefs.landReferences(text).length) {
+    landParcels = await accessibleParcelNames(user.sub);
+    unknownLand = landRefs.unknownLands(text, landParcels)[0] || null;
+  }
+
   let route;
-  if (intent === 'greeting' || intent === 'out_of_scope') route = intent;
+  if (unknownLand) route = 'no_land';
+  else if (intent === 'greeting' || intent === 'out_of_scope') route = intent;
   else if (['farm_status', 'finance', 'market_price'].includes(intent)) route = 'figures';
   else route = intent === 'diagnosis' ? 'diagnosis' : 'knowledge';
   if (onMeta) onMeta({ intent, classified_as: cls.intent, confidence: cls.confidence, lang, route });
@@ -245,7 +259,11 @@ async function sendMessage(user, sessionId, { text, scanId } = {}, { onMeta, onT
 
   let result;
   try {
-    if (route === 'greeting' || route === 'out_of_scope') {
+    if (route === 'no_land') {
+      const content = landRefs.noLandReply(unknownLand, landParcels, lang);
+      if (onToken) onToken(content);
+      result = { content, citations: [], warnings: [], model: null, usage: {} };
+    } else if (route === 'greeting' || route === 'out_of_scope') {
       const content = prompt.canned(route, lang);
       if (onToken) onToken(content);
       result = { content, citations: [], warnings: [], model: null, usage: {} };

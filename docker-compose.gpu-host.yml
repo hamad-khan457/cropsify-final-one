@@ -1,0 +1,27 @@
+# The assistant on the host's NVIDIA GPU, outside Docker. Layered over docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.gpu-host.yml up -d
+#
+# For a machine where the GPU image of docker-compose.gpu.yml cannot be built (slow or unstable
+# internet, little free space on the Docker drive). The assistant then runs from the service's venv
+# with the CUDA build of torch, started by ml/assistant-service/scripts/serve_gpu_host.py (at logon,
+# by a Windows scheduled task): docs/GPU-SETUP.md, section 2c. This file only points the backend at
+# it and keeps the CPU assistant container from starting.
+services:
+  backend:
+    environment:
+      ASSISTANT_SERVICE_URL: http://host.docker.internal:8002
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # The base file waits for the assistant container, which is not started here.
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+      agro-service:
+        condition: service_healthy
+      satellite-service:
+        condition: service_healthy
+
+  assistant-service:
+    # Off unless asked for by name or with --profile cpu-assistant: the host venv serves port 8002.
+    profiles: ["cpu-assistant"]

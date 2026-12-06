@@ -98,6 +98,52 @@
   },
   "walletRecentPayments": "Recent payments",
   "walletNoPaymentsYet": "No payments yet.",
+  "payoutCardTitle": "Receive your wages",
+  "payoutCardNone": "Add the JazzCash, Easypaisa or bank account your wages should go to.",
+  "payoutCardAdd": "Add account",
+  "payoutCardChange": "Change",
+  "payoutCardPending": "Waiting for the code sent to your phone",
+  "payoutCardEnterCode": "Enter code",
+  "payoutCardOnHold": "New account starts receiving money on {date}",
+  "@payoutCardOnHold": {
+    "placeholders": {
+      "date": {}
+    }
+  },
+  "payoutScreenTitle": "Wage account",
+  "payoutChooseMethod": "Where should your wages go?",
+  "payoutMethodBank": "Bank account",
+  "payoutAccountTitle": "Name on the account",
+  "payoutAccountTitleHint": "As registered with JazzCash, Easypaisa or the bank",
+  "payoutNumberWallet": "Mobile number of the account",
+  "payoutNumberBank": "IBAN",
+  "payoutNeedTitle": "Enter the name on the account",
+  "payoutNeedNumber": "Enter the full account number",
+  "payoutWhyCode": "To keep your wages safe, a code is sent to your own phone. Nobody else, not even your manager, can change where your wages go.",
+  "payoutSendCode": "Send code to my phone",
+  "payoutCodeSentTo": "Enter the 6-digit code sent to your phone {phone}",
+  "@payoutCodeSentTo": {
+    "placeholders": {
+      "phone": {}
+    }
+  },
+  "payoutCodeLabel": "6-digit code",
+  "payoutNeedCode": "Enter the 6 digits from the SMS",
+  "payoutConfirm": "Confirm",
+  "payoutResend": "Change details or send a new code",
+  "payoutTestCode": "Test code (no SMS service yet): {code}",
+  "@payoutTestCode": {
+    "placeholders": {
+      "code": {}
+    }
+  },
+  "payoutSaved": "Saved. Your wages will go to {account}.",
+  "@payoutSaved": {
+    "placeholders": {
+      "account": {}
+    }
+  },
+  "payoutCurrent": "Current account",
   "jobInstructions": "Instructions",
   "jobGetDirections": "Get directions",
   "jobAddPhoto": "Add photo",

@@ -70,14 +70,16 @@ def pick_device(requested: str, cuda_available: bool) -> str:
     return "cpu"
 
 
-def use_fp16(setting: str, capability: tuple[int, int]) -> bool:
-    """KB_RERANK_FP16 on a GPU of the given compute capability. auto: only from 7.0 (tensor
-    cores); consumer Pascal cards (6.x, GTX 10xx) run fp16 far slower than fp32."""
+def use_fp16(setting: str, capability: tuple[int, int], name: str = "") -> bool:
+    """KB_RERANK_FP16 on a GPU of the given compute capability and name. auto: only on cards
+    with tensor cores, i.e. 7.0+ and not a GTX. GTX 16xx shares 7.5 with RTX 20xx but has no
+    tensor cores: a GTX 1650 measured 9.5 s per search in fp16 against 2.3 s in fp32. Consumer
+    Pascal cards (6.x, GTX 10xx) are slow in fp16 too."""
     if setting in ("1", "true", "yes", "on"):
         return True
     if setting in ("0", "false", "no", "off"):
         return False
-    return capability >= (7, 0)
+    return capability >= (7, 0) and "GTX" not in name.upper()
 
 
 def _load_model(name: str) -> Reranker:
@@ -89,7 +91,7 @@ def _load_model(name: str) -> Reranker:
     label = device
     if device == "cuda":
         capability = torch.cuda.get_device_capability(0)
-        if use_fp16(config.KB_RERANK_FP16, capability):
+        if use_fp16(config.KB_RERANK_FP16, capability, torch.cuda.get_device_name(0)):
             model.model.half()                 # same weights, half the memory, ~2x faster
             label = "cuda fp16"
         log.info("reranking on %s (compute capability %d.%d, %s)", torch.cuda.get_device_name(0),

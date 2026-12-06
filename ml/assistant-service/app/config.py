@@ -36,8 +36,8 @@ KB_RERANK_MODEL = os.getenv("KB_RERANK_MODEL", "BAAI/bge-reranker-v2-m3")
 # falling back to cpu with a warning when torch sees none) or auto (cuda when present).
 # A GPU needs the CUDA build of torch: docker-compose.gpu.yml, or docs/GPU-SETUP.md for a venv.
 KB_RERANK_DEVICE = os.getenv("KB_RERANK_DEVICE", "cpu").strip().lower()
-# Half precision on the GPU: auto = only on cards with fast fp16 (compute capability 7.0+,
-# GTX 16xx / RTX and newer; a GTX 10xx runs fp16 slower than fp32), 1 = always, 0 = never.
+# Half precision on the GPU: auto = only on cards with tensor cores (compute capability 7.0+ and
+# not a GTX: a GTX 1650 took 9.5 s a search in fp16, 2.3 s in fp32), 1 = always, 0 = never.
 # Ignored on cpu. bge-reranker-v2-m3 needs about 1.2 GB of GPU memory in fp16, 2.3 GB in fp32.
 KB_RERANK_FP16 = os.getenv("KB_RERANK_FP16", "auto").strip().lower()
 

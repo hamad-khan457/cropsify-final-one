@@ -6,6 +6,7 @@ import '../l10n/app_localizations.dart';
 import '../models.dart';
 import '../manager_theme.dart';
 import '../theme.dart' show AppText;
+import 'answer_text.dart';
 
 /// One chat bubble, the user's or the assistant's.
 ///
@@ -71,13 +72,26 @@ class AssistantBubble extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  Text(
-                    text,
-                    textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
-                    style: urdu
-                        ? AppText.urdu(size: 15, color: fg)
-                        : MText.body(color: fg, weight: FontWeight.w400).copyWith(fontSize: 13.5),
-                  ),
+                  if (m.me || m.failed)
+                    Text(
+                      text,
+                      textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
+                      style: urdu
+                          ? AppText.urdu(size: 15, color: fg)
+                          : MText.body(color: fg, weight: FontWeight.w400).copyWith(fontSize: 13.5),
+                    )
+                  else
+                    // The answer's "### " sections as headings, not raw markdown.
+                    AnswerText(
+                      text: text,
+                      textDirection: urdu ? TextDirection.rtl : TextDirection.ltr,
+                      style: urdu
+                          ? AppText.urdu(size: 15, color: fg)
+                          : MText.body(color: fg, weight: FontWeight.w400).copyWith(fontSize: 13.5),
+                      headingStyle: urdu
+                          ? AppText.urdu(size: 16, color: MColors.forest, weight: FontWeight.w700)
+                          : MText.body(color: MColors.forest, weight: FontWeight.w700).copyWith(fontSize: 15),
+                    ),
                 ],
               ),
             ),

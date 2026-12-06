@@ -212,19 +212,27 @@ def cited_numbers(answer: str, count: int) -> list[int]:
 # The shapes are placeholders in angle brackets and hold no number, so the model has nothing
 # to copy into an answer that the number check would then have to take out.
 ANSWER_SHAPE = {
-    "en": ("<the direct answer in one or two sentences: what to do and when, with the key figure> [n]\n"
-           "- **<first step or factor>:** <the quantity, timing or method exactly as the passage gives it> [n]\n"
-           "- **<next step or factor>:** <...> [n]\n"
-           "**Conditions:** <what changes the advice: irrigated or rainfed land, soil, previous crop, "
-           "late sowing, weather> [n]"),
-    "ur": ("<سیدھا جواب، ایک دو جملوں میں: کیا کرنا ہے اور کب، اہم مقدار کے ساتھ> [n]\n"
-           "- **<پہلا قدم>:** <مقدار، وقت یا طریقہ بالکل ویسا جیسا ماخذ میں ہے> [n]\n"
-           "- **<اگلا قدم>:** <...> [n]\n"
-           "**شرائط:** <کس صورت میں مشورہ بدلتا ہے: آبپاش یا بارانی زمین، زمین کی قسم، پچھلی فصل، پچھیتی کاشت، موسم> [n]"),
-    "roman_ur": ("<seedha jawab, ek do jumlon mein: kya karna hai aur kab, aham miqdar ke sath> [n]\n"
-                 "- **<pehla qadam>:** <miqdar, waqt ya tareeqa bilkul waisa jaisa passage mein hai> [n]\n"
-                 "- **<agla qadam>:** <...> [n]\n"
-                 "**Sharait:** <kis soorat mein mashwara badalta hai: aabpash ya barani zameen, zameen ki qism, "
+    "en": ("<the direct answer in one or two sentences: what to do and when, with the key figure> [n]\n\n"
+           "### <first step or factor, as a short heading>\n"
+           "<the quantity, timing or method exactly as the passage gives it, in one or two sentences> [n]\n\n"
+           "### <next step or factor>\n"
+           "<...> [n]\n\n"
+           "### Conditions\n"
+           "<what changes the advice: irrigated or rainfed land, soil, previous crop, late sowing, weather> [n]"),
+    "ur": ("<سیدھا جواب، ایک دو جملوں میں: کیا کرنا ہے اور کب، اہم مقدار کے ساتھ> [n]\n\n"
+           "### <پہلا قدم، مختصر سرخی>\n"
+           "<مقدار، وقت یا طریقہ بالکل ویسا جیسا ماخذ میں ہے، ایک دو جملوں میں> [n]\n\n"
+           "### <اگلا قدم>\n"
+           "<...> [n]\n\n"
+           "### شرائط\n"
+           "<کس صورت میں مشورہ بدلتا ہے: آبپاش یا بارانی زمین، زمین کی قسم، پچھلی فصل، پچھیتی کاشت، موسم> [n]"),
+    "roman_ur": ("<seedha jawab, ek do jumlon mein: kya karna hai aur kab, aham miqdar ke sath> [n]\n\n"
+                 "### <pehla qadam, chhoti heading>\n"
+                 "<miqdar, waqt ya tareeqa bilkul waisa jaisa passage mein hai, ek do jumlon mein> [n]\n\n"
+                 "### <agla qadam>\n"
+                 "<...> [n]\n\n"
+                 "### Sharait\n"
+                 "<kis soorat mein mashwara badalta hai: aabpash ya barani zameen, zameen ki qism, "
                  "pichli fasal, pichheti kasht, mausam> [n]"),
 }
 FARMER_WORDS = {
@@ -279,8 +287,10 @@ def knowledge_prompt(*, lang: str, hits: list[dict], warnings: list[str], diagno
     if v2:
         rules += [
             "How to write:",
-            "- Start with the direct answer. Then the steps or quantities as a short list, in the order the "
-            "farmer will do them. Then the conditions that change the advice, and any warning.",
+            "- Start with the direct answer, with no heading or label in front of it. Then one short section "
+            "per step or topic, in the order the farmer will do them, each under its own markdown heading "
+            "line starting with ### . Then a ### section for the conditions that change the advice, and any "
+            "warning. Write the sections as short sentences: no '-' or '*' bullet lists, no **bold** labels.",
             "- Combine the passages into one answer organised by what the farmer should do. Never go passage "
             "by passage, and never talk about the passages, sources or search themselves: cite them as [n].",
             "- Use only the passages that fit the question; leave the others out without remarking on them.",

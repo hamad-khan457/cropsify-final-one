@@ -9,7 +9,7 @@ import 'package:cropsify/screens/agent_inbox_screen.dart';
 import 'package:cropsify/state/app_state.dart';
 import 'package:cropsify/theme.dart';
 
-// The app's buttons print their labels in capitals.
+// Labels are written as they read ("Approve", "Heavy rain"), not in capitals.
 
 /// One action as GET /agents/inbox returns it.
 Map<String, dynamic> actionJson({
@@ -94,14 +94,14 @@ void main() {
 
     expect(agents.inboxCalls.first, 'p1');
     expect(find.text('Spray fungicide on Thu 10 Dec'), findsOneWidget);
-    expect(find.text('HEAVY RAIN'), findsOneWidget);
+    expect(find.text('Heavy rain'), findsOneWidget);
 
-    await tester.tap(find.text('APPROVE'));
+    await tester.tap(find.text('Approve'));
     await tester.pumpAndSettle();
     expect(agents.approved, ['ac1']);
-    expect(find.text('APPROVE'), findsNothing);
+    expect(find.text('Approve'), findsNothing);
     expect(find.text('Nothing waits for your decision.'), findsOneWidget);
-    expect(find.text('APPROVED'), findsOneWidget);
+    expect(find.text('Approved'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4)); // let the toast go
   });
 
@@ -110,14 +110,14 @@ void main() {
       actionJson(expiresAt: DateTime.now().subtract(const Duration(hours: 1)).toUtc().toIso8601String()),
     ]);
     await _pump(tester, agents);
-    expect(find.text('APPROVE'), findsNothing);
+    expect(find.text('Approve'), findsNothing);
     expect(find.textContaining('This proposal expired'), findsOneWidget);
   });
 
   testWidgets('a manager sees the proposal but cannot decide it', (tester) async {
     final agents = _FakeAgents(pending: [actionJson(canDecide: false)]);
     await _pump(tester, agents);
-    expect(find.text('APPROVE'), findsNothing);
+    expect(find.text('Approve'), findsNothing);
     expect(find.textContaining('Waiting for the landowner'), findsOneWidget);
   });
 
@@ -129,7 +129,7 @@ void main() {
       ]),
     );
     await _pump(tester, agents);
-    await tester.tap(find.text('APPROVE'));
+    await tester.tap(find.text('Approve'));
     await tester.pump();
     expect(find.text('The task changed since the agent proposed this.'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 4));
@@ -139,13 +139,13 @@ void main() {
     final agents = _FakeAgents(pending: [actionJson()]);
     await _pump(tester, agents);
 
-    await tester.tap(find.text('REJECT'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Reject'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Keep it'));
     await tester.pumpAndSettle();
     expect(agents.rejected, isEmpty);
 
-    await tester.tap(find.text('REJECT'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Reject'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Sprayed last week');
     await tester.tap(find.widgetWithText(TextButton, 'Reject'));
@@ -157,7 +157,7 @@ void main() {
   testWidgets('a shadow entry says nothing was changed', (tester) async {
     final agents = _FakeAgents(recent: [actionJson(status: 'shadow', verdict: 'auto', summary: 'Check the field')]);
     await _pump(tester, agents);
-    expect(find.text('WOULD HAVE DONE'), findsOneWidget);
+    expect(find.text('Would have done'), findsOneWidget);
     expect(find.textContaining('Shadow mode'), findsOneWidget);
   });
 }

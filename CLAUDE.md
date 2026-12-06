@@ -80,5 +80,11 @@ run `$R build`. Blind spots: callbacks that navigate indirectly, role-dependent 
 - Backend tests are integration tests against a **real PostGIS database** and default to `127.0.0.1:5433`;
   override with `TEST_DB_HOST` / `TEST_DB_PORT` / `TEST_DB_NAME` / `TEST_DB_USER` / `TEST_DB_PASSWORD`.
 - The backend container runs `migrate → seed-admin → server` on start, so `docker compose up` applies migrations.
+- **On this laptop the assistant container runs on the GTX 1650** (docs/GPU-SETUP.md 2d). Start the stack with
+  `docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.gpu-local.yml up -d`;
+  a plain `docker compose up` recreates the assistant as the CPU image without the reranker. Its models are
+  mounted from `B:\finalapp\` and the build installs from `B:\finalapp\linux-wheels` (served on 8765 while
+  building). The no-Docker route (2c, scheduled task "Cropsify GPU assistant") is disabled; never run both:
+  two model copies overflow the 4 GB card. Keep the laptop plugged in: on battery the GPU sits at 300 MHz.
 - Commits: no Claude attribution, and stage only the files for the change at hand — the working tree
   carries unrelated pre-existing edits.

@@ -6,6 +6,7 @@ import '../../models.dart';
 import '../../state/app_state.dart';
 import '../../widgets/manager_ui.dart';
 import '../../widgets/worker_ui.dart';
+import '../worker_payout_account_screen.dart';
 
 class WorkerWalletTab extends StatelessWidget {
   const WorkerWalletTab({super.key});
@@ -64,6 +65,12 @@ class WorkerWalletTab extends StatelessWidget {
             _stat(Icons.event_available_rounded, l.walletDaysWorked, '${app.workerDaysWorked}'),
           ],
         ),
+        // Where wages paid through Cropsify go. Only a signed-in worker has an
+        // account to show; the sample wallet before sign-in has none.
+        if (app.isAuthenticated) ...[
+          const SizedBox(height: 12),
+          const WorkerPayoutCard(),
+        ],
         // How the total was reached. A worker who can see the working does
         // not have to take the figure on trust (FR1.11), and a disputed month
         // has something concrete to point at.

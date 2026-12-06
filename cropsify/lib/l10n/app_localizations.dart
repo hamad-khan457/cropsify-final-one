@@ -62,7 +62,8 @@ import 'app_localizations_ur.dart';
 /// be consistent with the languages listed in the AppLocalizations.supportedLocales
 /// property.
 abstract class AppLocalizations {
-  AppLocalizations(String locale) : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+  AppLocalizations(String locale)
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -70,7 +71,8 @@ abstract class AppLocalizations {
     return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
   }
 
-  static const LocalizationsDelegate<AppLocalizations> delegate = _AppLocalizationsDelegate();
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
 
   /// A list of this localizations delegate along with the default localizations
   /// delegates.
@@ -82,7 +84,8 @@ abstract class AppLocalizations {
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
   /// of delegates is preferred or required.
-  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = <LocalizationsDelegate<dynamic>>[
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
     delegate,
     GlobalMaterialLocalizations.delegate,
     GlobalCupertinoLocalizations.delegate,
@@ -610,6 +613,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No payments yet.'**
   String get walletNoPaymentsYet;
+
+  /// No description provided for @payoutCardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive your wages'**
+  String get payoutCardTitle;
+
+  /// No description provided for @payoutCardNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the JazzCash, Easypaisa or bank account your wages should go to.'**
+  String get payoutCardNone;
+
+  /// No description provided for @payoutCardAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add account'**
+  String get payoutCardAdd;
+
+  /// No description provided for @payoutCardChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get payoutCardChange;
+
+  /// No description provided for @payoutCardPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the code sent to your phone'**
+  String get payoutCardPending;
+
+  /// No description provided for @payoutCardEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter code'**
+  String get payoutCardEnterCode;
+
+  /// No description provided for @payoutCardOnHold.
+  ///
+  /// In en, this message translates to:
+  /// **'New account starts receiving money on {date}'**
+  String payoutCardOnHold(Object date);
+
+  /// No description provided for @payoutScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wage account'**
+  String get payoutScreenTitle;
+
+  /// No description provided for @payoutChooseMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Where should your wages go?'**
+  String get payoutChooseMethod;
+
+  /// No description provided for @payoutMethodBank.
+  ///
+  /// In en, this message translates to:
+  /// **'Bank account'**
+  String get payoutMethodBank;
+
+  /// No description provided for @payoutAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name on the account'**
+  String get payoutAccountTitle;
+
+  /// No description provided for @payoutAccountTitleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'As registered with JazzCash, Easypaisa or the bank'**
+  String get payoutAccountTitleHint;
+
+  /// No description provided for @payoutNumberWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile number of the account'**
+  String get payoutNumberWallet;
+
+  /// No description provided for @payoutNumberBank.
+  ///
+  /// In en, this message translates to:
+  /// **'IBAN'**
+  String get payoutNumberBank;
+
+  /// No description provided for @payoutNeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the name on the account'**
+  String get payoutNeedTitle;
+
+  /// No description provided for @payoutNeedNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the full account number'**
+  String get payoutNeedNumber;
+
+  /// No description provided for @payoutWhyCode.
+  ///
+  /// In en, this message translates to:
+  /// **'To keep your wages safe, a code is sent to your own phone. Nobody else, not even your manager, can change where your wages go.'**
+  String get payoutWhyCode;
+
+  /// No description provided for @payoutSendCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Send code to my phone'**
+  String get payoutSendCode;
+
+  /// No description provided for @payoutCodeSentTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6-digit code sent to your phone {phone}'**
+  String payoutCodeSentTo(Object phone);
+
+  /// No description provided for @payoutCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'6-digit code'**
+  String get payoutCodeLabel;
+
+  /// No description provided for @payoutNeedCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the 6 digits from the SMS'**
+  String get payoutNeedCode;
+
+  /// No description provided for @payoutConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get payoutConfirm;
+
+  /// No description provided for @payoutResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Change details or send a new code'**
+  String get payoutResend;
+
+  /// No description provided for @payoutTestCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Test code (no SMS service yet): {code}'**
+  String payoutTestCode(Object code);
+
+  /// No description provided for @payoutSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved. Your wages will go to {account}.'**
+  String payoutSaved(Object account);
+
+  /// No description provided for @payoutCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current account'**
+  String get payoutCurrent;
 
   /// No description provided for @jobInstructions.
   ///
@@ -2388,7 +2547,8 @@ abstract class AppLocalizations {
   String get walletDeducted;
 }
 
-class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
   const _AppLocalizationsDelegate();
 
   @override
@@ -2397,25 +2557,25 @@ class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> 
   }
 
   @override
-  bool isSupported(Locale locale) => <String>['en', 'ur'].contains(locale.languageCode);
+  bool isSupported(Locale locale) =>
+      <String>['en', 'ur'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
 }
 
 AppLocalizations lookupAppLocalizations(Locale locale) {
-
-
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
-    case 'en': return AppLocalizationsEn();
-    case 'ur': return AppLocalizationsUr();
+    case 'en':
+      return AppLocalizationsEn();
+    case 'ur':
+      return AppLocalizationsUr();
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.'
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

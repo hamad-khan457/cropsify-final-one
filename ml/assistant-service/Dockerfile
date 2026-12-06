@@ -14,10 +14,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
 # A machine with an NVIDIA GPU builds with TORCH_INDEX=https://download.pytorch.org/whl/cu126
 # (docker-compose.gpu.yml) so the reranker can run there (KB_RERANK_DEVICE).
 ARG TORCH_INDEX=https://download.pytorch.org/whl/cpu
-RUN pip install --no-cache-dir --default-timeout=300 --retries 10 --index-url ${TORCH_INDEX} torch
+# WHEELS: a folder URL holding every wheel (torch, its CUDA libraries, requirements.txt), used
+# instead of the internet. pip cannot resume a broken download, so an unstable connection fails
+# the GPU build on torch's large CUDA files; a download manager can fetch them instead
+# (docker-compose.gpu-local.yml, docs/GPU-SETUP.md section 2d). Plain http is allowed for its
+# host (a folder served from the build machine). Empty: download as usual.
+ARG WHEELS=""
+RUN if [ -n "${WHEELS}" ]; then \
+      pip install --no-cache-dir --no-index --find-links "${WHEELS}" --trusted-host "$(echo "${WHEELS}" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')" torch; \
+    else \
+      pip install --no-cache-dir --default-timeout=300 --retries 10 --index-url ${TORCH_INDEX} torch; \
+    fi
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir --default-timeout=120 --retries 10 -r requirements.txt
+RUN if [ -n "${WHEELS}" ]; then \
+      pip install --no-cache-dir --no-index --find-links "${WHEELS}" --trusted-host "$(echo "${WHEELS}" | sed -E 's#^[a-z]+://([^/:]+).*#\1#')" -r requirements.txt; \
+    else \
+      pip install --no-cache-dir --default-timeout=120 --retries 10 -r requirements.txt; \
+    fi
 
 # Bake the embedding model into the image, then run offline: a container start never
 # waits on, or fails for, a download. Changing KB_EMBED_MODEL means rebuilding.
@@ -26,7 +40,12 @@ ENV HF_HOME=/srv/models
 ARG HF_HUB_DOWNLOAD_TIMEOUT=300
 ARG HF_HUB_ETAG_TIMEOUT=60
 ARG KB_EMBED_MODEL=intfloat/multilingual-e5-small
-RUN python -c "from sentence_transformers import SentenceTransformer as S; S('${KB_EMBED_MODEL}', device='cpu')"
+# KB_EMBED_BAKE=0: the model is not downloaded here; a volume provides /srv/models instead
+# (docker-compose.gpu-local.yml).
+ARG KB_EMBED_BAKE=1
+RUN if [ "${KB_EMBED_BAKE}" = "1" ]; then \
+      python -c "from sentence_transformers import SentenceTransformer as S; S('${KB_EMBED_MODEL}', device='cpu')"; \
+    fi
 # The reranking model (ASSISTANT_USE_RERANK) only when asked for: BAAI/bge-reranker-v2-m3 adds
 # about 2 GB to the image. Without it, reranking is unavailable and search keeps the fused order.
 ARG KB_RERANK_MODEL=""

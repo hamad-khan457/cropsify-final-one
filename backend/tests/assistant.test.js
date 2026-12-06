@@ -317,6 +317,48 @@ describe('routes that need no knowledge base', () => {
   });
 });
 
+describe('a land named in the question', () => {
+  const SQUARE = [
+    { lat: 33.5990, lng: 72.9990 }, { lat: 33.5990, lng: 73.0010 },
+    { lat: 33.6010, lng: 73.0010 }, { lat: 33.6010, lng: 72.9990 },
+  ];
+  beforeAll(async () => {
+    const res = await as(owner).post('/api/v1/parcels', { name: 'Chak 12 North', coordinates: SQUARE });
+    expect(res.status).toBe(201);
+  });
+
+  it('that is not the user\'s gets "no land with that name", with no model call', async () => {
+    const id = await newSession(owner);
+    const { data } = (await ask(owner, id, 'When should I irrigate Chak 45?')).body;
+    expect(data.route).toBe('no_land');
+    expect(data.message.content).toMatch(/^Sorry, there is no land named "Chak 45" in your profile\./);
+    expect(data.message.content).toContain('Chak 12 North');
+    expect(knowledgeCalls()).toEqual([]);
+  });
+
+  it('that is the user\'s is answered as usual', async () => {
+    const id = await newSession(owner);
+    const { data } = (await ask(owner, id, 'When should I irrigate Chak 12?')).body;
+    expect(data.route).toBe('knowledge');
+    expect(knowledgeCalls()).toHaveLength(1);
+  });
+
+  it('is not looked for in a question that names no land', async () => {
+    const id = await newSession(stranger);
+    const { data } = (await ask(stranger, id, 'How do I prepare my field for wheat?')).body;
+    expect(data.route).toBe('knowledge');
+  });
+
+  it('answers a user with no parcels that none is registered, in their language', async () => {
+    classifyReply = classify('kb_question', { lang: 'roman_ur' });
+    const id = await newSession(stranger);
+    const { data } = (await ask(stranger, id, 'Chak 12 ko pani kab dena hai?')).body;
+    expect(data.route).toBe('no_land');
+    expect(data.message.content).toMatch(/^Maazrat, aap ki profile mein "Chak 12"/);
+    expect(data.message.content).toContain('Pehle khet shamil karen');
+  });
+});
+
 describe('the farm\'s own figures (FE-7)', () => {
   const finance = require('../src/modules/finance/finance.service');
   const SUMMARY = { approvedPkr: 125000, pendingPkr: 8000, pendingCount: 2, allocatedPkr: 200000,

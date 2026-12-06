@@ -1,6 +1,7 @@
 /**
  * The assistant's replies that need no language model: a greeting, an out-of-scope
- * refusal, a role or no-farm notice - in English, Urdu and Roman Urdu - and the
+ * refusal, a role or no-farm notice - in English, Urdu and Roman Urdu (the "no land
+ * with that name" reply, which names the user's parcels, is in assistant.parcels) - and the
  * agriculture helpline the diagnosis referral names.
  *
  * Everything said to the model, and the rules enforced on what it answers (doses only

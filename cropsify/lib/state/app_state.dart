@@ -2107,6 +2107,24 @@ class AppState extends ChangeNotifier {
           method: method, accountTitle: accountTitle, accountNumber: accountNumber,
           bankName: bankName, password: password);
 
+  /// The signed-in worker's wage payments, their payout account and any code
+  /// request still waiting (`GET /wages/mine`).
+  Future<MyWagePayments> myWagePayments() => _wages.mine();
+
+  /// A worker's payout account is only saved once they type the code texted to
+  /// their own phone: this asks for the code. On a server with no SMS gateway
+  /// the reply carries a test code ([PendingPayoutCode.sandboxCode]).
+  Future<PendingPayoutCode> startWorkerPayoutAccount({
+    required String method,
+    required String accountTitle,
+    required String accountNumber,
+  }) =>
+      _payouts.startWorkerAccount(method: method, accountTitle: accountTitle, accountNumber: accountNumber);
+
+  /// The code typed in: the account becomes the worker's.
+  Future<PayoutAccount?> verifyWorkerPayoutAccount({required String requestId, required String code}) =>
+      _payouts.verifyAccount(requestId: requestId, code: code);
+
   Future<ManagerTransfer> confirmTransferReceived(String transferId) => _payouts.confirmReceived(transferId);
 
   Future<ManagerTransfer> reportTransferNotReceived(String transferId, {String? note}) =>

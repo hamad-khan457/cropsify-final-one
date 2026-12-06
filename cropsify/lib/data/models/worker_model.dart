@@ -119,6 +119,7 @@ class WorkerModel {
             : todayWithinGeofence!
                 ? 'Verified'
                 : 'Location mismatch',
+        parcel: parcelName ?? '',
       );
 }
 

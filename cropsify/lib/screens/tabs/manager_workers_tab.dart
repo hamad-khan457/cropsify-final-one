@@ -142,7 +142,7 @@ class _WorkerRow extends StatelessWidget {
               children: [
                 Text(w.name,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.body(weight: FontWeight.w600)),
-                Text('${w.role} — ${w.gps}',
+                Text(w.summary,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.secondary()),
               ],
             ),

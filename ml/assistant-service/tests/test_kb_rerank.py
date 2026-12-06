@@ -68,9 +68,13 @@ def test_the_device_is_cpu_unless_a_gpu_is_asked_for_and_present():
 
 
 def test_half_precision_only_where_the_card_is_fast_at_it():
-    assert kb_rerank.use_fp16("auto", (7, 5))            # GTX 1650 / RTX
-    assert not kb_rerank.use_fp16("auto", (6, 1))        # GTX 1050 Ti: fp16 is slower there
-    assert kb_rerank.use_fp16("1", (6, 1)) and not kb_rerank.use_fp16("0", (8, 6))
+    assert kb_rerank.use_fp16("auto", (7, 5), "NVIDIA GeForce RTX 2060")         # tensor cores
+    assert kb_rerank.use_fp16("auto", (8, 6), "NVIDIA GeForce RTX 3060")
+    # Same compute capability as RTX 20xx but no tensor cores: measured 9.5 s in fp16, 2.3 s in fp32.
+    assert not kb_rerank.use_fp16("auto", (7, 5), "NVIDIA GeForce GTX 1650")
+    assert not kb_rerank.use_fp16("auto", (6, 1), "NVIDIA GeForce GTX 1050 Ti")  # Pascal: slower too
+    assert kb_rerank.use_fp16("1", (7, 5), "NVIDIA GeForce GTX 1650")            # forced on
+    assert not kb_rerank.use_fp16("0", (8, 6), "NVIDIA GeForce RTX 3060")        # forced off
 
 
 def test_the_reranker_reads_the_english_side_with_the_title():

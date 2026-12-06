@@ -1,0 +1,23 @@
+# The GPU assistant built without the internet. Layered over docker-compose.yml and docker-compose.gpu.yml:
+#
+#   python -m http.server 8765 --bind 127.0.0.1 --directory B:\finalapp\linux-wheels   # while building
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.gpu-local.yml up -d --build
+#
+# For a machine whose connection breaks pip's downloads: torch's Linux wheels and the models are fetched
+# beforehand with a download manager that resumes (docs/GPU-SETUP.md, section 2d). The build installs
+# every package from the wheel folder served above, and the two models are mounted from the host
+# instead of baked in. Set the three folders in the environment or .env if they live elsewhere.
+services:
+  assistant-service:
+    build:
+      args:
+        WHEELS: ${GPU_WHEELS_URL:-http://host.docker.internal:8765/}
+        KB_EMBED_BAKE: "0"
+        KB_RERANK_MODEL: ""
+    environment:
+      KB_RERANK_MODEL: /models/bge-reranker-v2-m3
+    volumes:
+      # The embedding model's Hugging Face cache (copied out of the CPU image: docker cp
+      # cropsify_assistant_service:/srv/models/. <folder>) and the reranker's folder.
+      - ${GPU_HF_CACHE_DIR:-B:/finalapp/hf-cache}:/srv/models:ro
+      - ${GPU_RERANK_MODEL_DIR:-B:/finalapp/bge-reranker-v2-m3}:/models/bge-reranker-v2-m3:ro

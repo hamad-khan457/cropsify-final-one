@@ -457,6 +457,9 @@ class Worker {
   bool present;
   String checkIn;
   String gps;
+
+  /// The parcel this worker is registered on; empty for sample rows.
+  final String parcel;
   Worker({
     required this.id,
     required this.name,
@@ -468,7 +471,16 @@ class Worker {
     required this.present,
     required this.checkIn,
     required this.gps,
+    this.parcel = '',
   });
+
+  /// "Field hand · Chak Shehzad Plot · Verified": the role, where they work, and
+  /// today's GPS check only once there is one ("—" means not checked in).
+  String get summary => [
+        role,
+        if (parcel.isNotEmpty) parcel,
+        if (gps.isNotEmpty && gps != '—') gps,
+      ].join(' · ');
 }
 
 class WorkerTaskModel {

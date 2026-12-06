@@ -140,37 +140,6 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   },
                 ),
               ),
-              // Quick questions, as outlined pills.
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: MShape.gutter),
-                  children: [
-                    for (final q in l.prompts)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 8),
-                        child: Material(
-                          color: MColors.card,
-                          shape: const StadiumBorder(side: BorderSide(color: Color(0xFFCFE0D2))),
-                          child: InkWell(
-                            customBorder: const StadiumBorder(),
-                            onTap: () => _send(q),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
-                              child: Center(
-                                child: Text(q,
-                                    style: rtl
-                                        ? AppText.urdu(size: 13, color: MColors.forest, height: 1)
-                                        : MText.body(color: MColors.forest, weight: FontWeight.w500).copyWith(fontSize: 14)),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
               if (_photo != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(MShape.gutter, 8, MShape.gutter, 0),

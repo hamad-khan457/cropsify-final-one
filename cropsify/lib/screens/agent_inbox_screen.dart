@@ -3,9 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../data/api/app_exception.dart';
 import '../data/models/agent_model.dart';
+import '../manager_theme.dart';
 import '../state/app_state.dart';
-import '../theme.dart';
-import '../widgets/common.dart';
+import '../widgets/common.dart' show showToast;
+import '../widgets/manager_ui.dart';
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -87,15 +88,25 @@ class _AgentInboxScreenState extends State<AgentInboxScreen> {
     return showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Reject this proposal?'),
+        backgroundColor: MColors.card,
+        shape: RoundedRectangleBorder(borderRadius: MShape.r(MShape.card)),
+        title: Text('Reject this proposal?', style: MText.cardTitle()),
         content: TextField(
           controller: controller,
           maxLength: 500,
+          style: MText.body(),
+          cursorColor: MColors.forest,
           decoration: const InputDecoration(hintText: 'Why (optional)'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Keep it')),
-          TextButton(onPressed: () => Navigator.pop(c, controller.text), child: const Text('Reject')),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: Text('Keep it', style: MText.button(color: MColors.forest, size: 14)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, controller.text),
+            child: Text('Reject', style: MText.button(color: MColors.clay, size: 14)),
+          ),
         ],
       ),
     );
@@ -104,63 +115,107 @@ class _AgentInboxScreenState extends State<AgentInboxScreen> {
   @override
   Widget build(BuildContext context) {
     final inbox = _inbox;
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            SubScreenHeader(title: 'Agent inbox', subtitle: widget.parcelName ?? 'All parcels'),
-            Expanded(
-              child: RefreshIndicator(
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(22, 4, 22, 32),
-                  children: [
-                    if (_error != null && inbox == null) ...[
-                      _note(_error!),
-                      const SizedBox(height: 12),
-                      OutlineActionButton(label: 'Try again', icon: Icons.refresh, height: 44, onTap: _load),
-                    ] else if (inbox == null)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 60),
-                        child: Center(child: CircularProgressIndicator()),
-                      )
-                    else ...[
-                      const Kicker('WAITING FOR YOU'),
-                      const SizedBox(height: 10),
-                      if (inbox.pending.isEmpty)
-                        _note('Nothing waits for your decision.')
-                      else
-                        for (final a in inbox.pending) _PendingCard(
-                          action: a,
-                          busy: _busy.contains(a.id),
-                          onApprove: () => _decide(a, approve: true),
-                          onReject: () => _decide(a, approve: false),
-                        ),
-                      const SizedBox(height: 22),
-                      const Kicker('WHAT THE AGENT DID'),
-                      const SizedBox(height: 10),
-                      if (inbox.recent.isEmpty)
-                        _note('The agent has not acted on this yet. It checks every morning, and when rain, '
-                            'an alert, the satellite, an overdue task or the budget gives it a reason.')
-                      else ...[
-                        for (final a in inbox.recent) _TimelineEntry(action: a),
-                        const SizedBox(height: 8),
-                        _note('A task the agent made is on the Tasks tab, marked AI agent; you can cancel it there.'),
-                      ],
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
+    final List<Widget> children;
+    if (_error != null && inbox == null) {
+      children = [
+        MEmptyState(
+          icon: Icons.cloud_off_rounded,
+          tone: MTone.clay,
+          message: _error!,
+          actions: [MPrimaryButton(label: 'Try again', icon: Icons.refresh, compact: true, onTap: _load)],
         ),
+      ];
+    } else if (inbox == null) {
+      children = const [
+        Padding(
+          padding: EdgeInsets.only(top: 60),
+          child: Center(child: CircularProgressIndicator(color: MColors.forest)),
+        ),
+      ];
+    } else {
+      children = [
+        _Intro(parcelName: widget.parcelName, pending: inbox.pending.length, recent: inbox.recent.length),
+        MSectionLabel('Waiting for you',
+            strong: true,
+            trailing: inbox.pending.isEmpty ? null : MPill('${inbox.pending.length}', tone: MTone.amber)),
+        if (inbox.pending.isEmpty)
+          const MEmptyState(
+            compact: true,
+            icon: Icons.check_rounded,
+            message: 'Nothing waits for your decision.',
+          )
+        else
+          for (final a in inbox.pending)
+            _PendingCard(
+              action: a,
+              busy: _busy.contains(a.id),
+              onApprove: () => _decide(a, approve: true),
+              onReject: () => _decide(a, approve: false),
+            ),
+        const SizedBox(height: 4),
+        const MSectionLabel('What the agent did', strong: true),
+        if (inbox.recent.isEmpty)
+          const MEmptyState(
+            icon: Icons.auto_awesome,
+            tone: MTone.brass,
+            message: 'The agent has not acted on this yet. It checks every morning, and when rain, '
+                'an alert, the satellite, an overdue task or the budget gives it a reason.',
+          )
+        else ...[
+          MCard(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: Column(
+              children: [
+                for (var i = 0; i < inbox.recent.length; i++)
+                  _TimelineEntry(action: inbox.recent[i], last: i == inbox.recent.length - 1),
+              ],
+            ),
+          ),
+          const MBanner('A task the agent made is on the Tasks tab, marked AI agent; you can cancel it there.'),
+        ],
+      ];
+    }
+    return MPage(title: 'Agent inbox', onRefresh: _load, children: children);
+  }
+}
+
+/// The page's opening card: which parcels this covers and what is in it.
+class _Intro extends StatelessWidget {
+  final String? parcelName;
+  final int pending;
+  final int recent;
+  const _Intro({required this.parcelName, required this.pending, required this.recent});
+
+  @override
+  Widget build(BuildContext context) {
+    return MCard(
+      child: Row(
+        children: [
+          const MIconBadge(Icons.auto_awesome, tone: MTone.brass, size: 48),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(parcelName ?? 'All parcels',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: MText.cardTitle()),
+                const SizedBox(height: 2),
+                Text('The AI farm agent watches this land and asks before it acts.',
+                    style: MText.secondary()),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  MPill(pending == 0 ? 'Nothing to decide' : '$pending to decide',
+                      tone: pending == 0 ? MTone.leaf : MTone.amber,
+                      icon: pending == 0 ? Icons.check_rounded : Icons.pending_actions_rounded),
+                  MPill('$recent recent', tone: MTone.neutral, icon: Icons.history_rounded),
+                ]),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
-
-  Widget _note(String text) => Text(text,
-      style: AppText.sans(size: 12.5, color: AppColors.muted, weight: FontWeight.w400, height: 1.5));
 }
 
 class _Triggers extends StatelessWidget {
@@ -174,8 +229,9 @@ class _Triggers extends StatelessWidget {
       if (action.simulated) 'Simulated',
     ];
     if (words.isEmpty) return const SizedBox.shrink();
-    return Text(words.join(' · ').toUpperCase(),
-        style: AppText.sans(size: 9.5, color: AppColors.brassDeep, weight: FontWeight.w600, letterSpacing: 1.2));
+    return Wrap(spacing: 6, runSpacing: 6, children: [
+      for (final w in words) MPill(w, tone: w == 'Simulated' ? MTone.slate : MTone.brass),
+    ]);
   }
 }
 
@@ -190,54 +246,52 @@ class _PendingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = action;
     final expired = a.isExpiredAt(DateTime.now());
-    final muted = AppText.sans(size: 12.5, color: AppColors.body, weight: FontWeight.w400, height: 1.5);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: const Border(left: BorderSide(color: AppColors.brass, width: 3)),
-        borderRadius: context.corners.br,
-      ),
+    return MCard(
+      highlight: expired ? null : MColors.brass,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _Triggers(action: a),
+          const SizedBox(height: 10),
+          Text(a.summary, style: MText.cardTitle()),
           const SizedBox(height: 6),
-          Text(a.summary, style: AppText.serif(size: 18, height: 1.25)),
-          const SizedBox(height: 6),
-          Text(a.reason, style: muted),
+          Text(a.reason, style: MText.secondary(color: MColors.body)),
           if (a.message != null && a.message!.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text('To the manager: ${a.message}', style: muted),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: MColors.quiet, borderRadius: MShape.r(MShape.field)),
+              child: Text('To the manager: ${a.message}', style: MText.secondary(color: MColors.body)),
+            ),
           ],
-          const SizedBox(height: 8),
-          Wrap(spacing: 14, runSpacing: 4, children: [
-            if (a.parcelName != null) _fact(Icons.landscape_outlined, a.parcelName!),
-            if (a.taskTitle != null) _fact(Icons.assignment_outlined, a.taskTitle!),
-            if (a.dueDate != null) _fact(Icons.event_outlined, agentDay(a.dueDate)),
-            if (a.expiresAt != null)
-              _fact(Icons.timer_outlined, expired ? 'Expired' : 'Answer by ${agentWhen(a.expiresAt)}'),
-          ]),
           const SizedBox(height: 12),
+          Wrap(spacing: 14, runSpacing: 6, children: [
+            if (a.parcelName != null) MMeta(Icons.landscape_outlined, a.parcelName!),
+            if (a.taskTitle != null) MMeta(Icons.assignment_outlined, a.taskTitle!),
+            if (a.dueDate != null) MMeta(Icons.event_outlined, agentDay(a.dueDate)),
+            if (a.expiresAt != null)
+              MMeta(Icons.timer_outlined, expired ? 'Expired' : 'Answer by ${agentWhen(a.expiresAt)}',
+                  color: expired ? MColors.clay : MColors.muted),
+          ]),
+          const SizedBox(height: 14),
           if (!a.canDecide)
-            Text('Waiting for the landowner\'s decision.',
-                style: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w500))
+            const MBanner('Waiting for the landowner\'s decision.')
           else if (expired)
-            Text('This proposal expired. The agent will look again at its next check.',
-                style: AppText.sans(size: 11.5, color: AppColors.faint, weight: FontWeight.w500))
+            const MBanner('This proposal expired. The agent will look again at its next check.',
+                kind: MBannerKind.warning)
           else
             Row(children: [
               Expanded(
-                child: PrimaryButton(
-                  label: busy ? 'Working...' : 'Approve', height: 44, fontSize: 10,
-                  onTap: busy ? null : onApprove,
+                child: MPrimaryButton(
+                  label: 'Approve', icon: Icons.check_rounded, compact: true, loading: busy,
+                  onTap: onApprove,
                 ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: OutlineActionButton(
-                  label: 'Reject', height: 44, fontSize: 10, color: AppColors.clay,
+                child: MSecondaryButton(
+                  label: 'Reject', icon: Icons.close_rounded, compact: true, color: MColors.clay,
                   onTap: busy ? null : onReject,
                 ),
               ),
@@ -246,55 +300,77 @@ class _PendingCard extends StatelessWidget {
       ),
     );
   }
-
-  Widget _fact(IconData icon, String text) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 14, color: AppColors.faint),
-        const SizedBox(width: 4),
-        Text(text, style: AppText.sans(size: 11.5, color: AppColors.muted, weight: FontWeight.w500)),
-      ]);
 }
 
+/// One thing the agent did, as a step on a timeline: a coloured dot and line,
+/// the status pill and time, then what and why.
 class _TimelineEntry extends StatelessWidget {
   final AgentAction action;
-  const _TimelineEntry({required this.action});
+  final bool last;
+  const _TimelineEntry({required this.action, required this.last});
 
-  Color get _tone => switch (action.status) {
-        'done' || 'approved' => AppColors.forest,
-        'shadow' => AppColors.slate,
-        'rejected' || 'failed' => AppColors.clay,
-        _ => AppColors.faint,
+  MTone get _tone => switch (action.status) {
+        'done' || 'approved' => MTone.leaf,
+        'shadow' => MTone.slate,
+        'rejected' || 'failed' => MTone.clay,
+        _ => MTone.neutral,
       };
 
   @override
   Widget build(BuildContext context) {
     final a = action;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+    final tone = _tone;
+    return IntrinsicHeight(
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(width: 3, height: 54, color: _tone, margin: const EdgeInsets.only(right: 12, top: 2)),
+          SizedBox(
+            width: 20,
+            child: Column(children: [
+              const SizedBox(height: 16),
+              Container(width: 12, height: 12, decoration: BoxDecoration(color: tone.fg, shape: BoxShape.circle)),
+              if (!last) Expanded(child: Container(width: 2, color: MColors.line)),
+            ]),
+          ),
+          const SizedBox(width: 10),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Text(a.statusLabel.toUpperCase(),
-                      style: AppText.sans(size: 9.5, color: _tone, weight: FontWeight.w700, letterSpacing: 1.2)),
-                  const Spacer(),
-                  Text(agentWhen(a.createdAt), style: AppText.sans(size: 10.5, color: AppColors.faint)),
-                ]),
-                const SizedBox(height: 3),
-                Text(a.summary, style: AppText.serif(size: 15.5, height: 1.25)),
-                const SizedBox(height: 3),
-                Text(a.reason,
-                    style: AppText.sans(size: 12, color: AppColors.body, weight: FontWeight.w400, height: 1.45)),
-                if (a.isShadow) ...[
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(0, 12, 0, last ? 12 : 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Wraps the time under the status on a narrow phone or with large text.
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    alignment: WrapAlignment.spaceBetween,
+                    children: [
+                      MPill(a.statusLabel, tone: tone),
+                      Text(agentWhen(a.createdAt),
+                          style: MText.pill(color: MColors.muted, weight: FontWeight.w400)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(a.summary, style: MText.body(weight: FontWeight.w600)),
                   const SizedBox(height: 3),
-                  Text('Shadow mode: recorded only, nothing was changed.',
-                      style: AppText.sans(size: 11, color: AppColors.slate, weight: FontWeight.w500)),
+                  Text(a.reason, style: MText.secondary()),
+                  if (a.isShadow) ...[
+                    const SizedBox(height: 6),
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.visibility_outlined, size: 15, color: MColors.slate),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text('Shadow mode: recorded only, nothing was changed.',
+                            style: MText.secondary(color: MColors.slate)),
+                      ),
+                    ]),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],

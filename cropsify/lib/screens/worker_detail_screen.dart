@@ -353,7 +353,7 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(w.name, style: MText.cardTitle().copyWith(fontSize: 19)),
-                    Text('${w.role} — ${w.gps}', style: MText.secondary()),
+                    Text(w.summary, style: MText.secondary()),
                     if (w.rating > 0) ...[
                       const SizedBox(height: 6),
                       MPill('★ ${w.rating.toStringAsFixed(1)} rating', tone: MTone.brass),

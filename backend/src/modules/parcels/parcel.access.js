@@ -126,6 +126,22 @@ async function accessibleParcelIds(userId) {
   return rows.map((r) => r.id);
 }
 
+/** Name and location of every parcel a user can read — the assistant checks a named land against them. */
+async function accessibleParcelNames(userId) {
+  const { rows } = await query(
+    `SELECT p.id, p.name, p.location
+     FROM parcels p
+     WHERE p.is_active AND (
+       p.owner_id = $1
+       OR EXISTS (SELECT 1 FROM parcel_managers pm
+                  WHERE pm.parcel_id = p.id AND pm.manager_id = $1 AND pm.is_active)
+     )
+     ORDER BY p.name`,
+    [userId],
+  );
+  return rows;
+}
+
 /** Parcel ids a user owns — for reports only the landowner may take away. */
 async function ownedParcelIds(userId) {
   const { rows } = await query(
@@ -148,6 +164,7 @@ module.exports = {
   resolveAccess,
   assertParcelAccess,
   accessibleParcelIds,
+  accessibleParcelNames,
   ownedParcelIds,
   managersOfParcel,
   CAPABILITIES,
