@@ -18,10 +18,12 @@ import 'parcel_manager_screen.dart' show ManagerParcel;
 /// Managers (FR4.1–FR4.4).
 ///
 /// One directory of every manager on Cropsify, searchable by name, speciality,
-/// region or exact email. Managers already on this landowner's parcels are not
-/// a separate list: they appear in the same one, marked "Hired" with the
-/// parcels they cover. Tapping a manager opens their profile, where the Assign
-/// button hands over a parcel with its budget.
+/// region or exact email. Managers already on this landowner's parcels are
+/// listed first under "Your managers", marked "Hired" with the parcels they
+/// cover, and open their payments and rating; everyone else follows under
+/// "Managers on Cropsify". Tapping one of those opens their profile, where the
+/// Assign button hands over a parcel with its budget. Search results stay one
+/// list, with hired managers marked.
 ///
 /// The per-manager figures are deliberately sparse: done, overdue and accuracy
 /// come from the performance endpoint, which is per-manager and not worth a
@@ -270,10 +272,33 @@ class _ManagersScreenState extends State<ManagersScreen> {
     ];
   }
 
-  /// Every manager registered on Cropsify — hired ones included, marked as
-  /// such — whenever nothing is typed in the search box.
-  List<Widget> _allManagers(AppState app) {
-    final all = app.allManagers;
+  /// With nothing typed in the search box: the caller's own managers first,
+  /// under "Your managers", then everyone else registered on Cropsify.
+  List<Widget> _allManagers(AppState app) => [..._yourManagers(app), ..._otherManagers(app)];
+
+  /// The managers on the caller's parcels. Each opens their payments and
+  /// rating. Drawn from the directory row when it is loaded, which carries the
+  /// photo and rating the assignment row may lack.
+  List<Widget> _yourManagers(AppState app) {
+    final mine = app.myManagers ?? const <MyManager>[];
+    if (mine.isEmpty) return const [];
+    final directory = {for (final m in app.allManagers ?? const <ManagerModel>[]) m.id: m};
+    return [
+      mGap,
+      MSectionLabel('Your managers · ${mine.length}', strong: true),
+      const SizedBox(height: 8),
+      for (final e in mine) ...[
+        _ManagerCard(manager: directory[e.manager.id] ?? e.manager, hire: e),
+        const SizedBox(height: 12),
+      ],
+    ];
+  }
+
+  /// Every other manager registered on Cropsify. The caller's own are listed
+  /// above, so they are left out here rather than shown twice.
+  List<Widget> _otherManagers(AppState app) {
+    final hired = _hired(app);
+    final all = app.allManagers?.where((m) => !hired.containsKey(m.id)).toList();
     final count = all == null ? '' : ' · ${all.length}${app.allManagersHasMore ? '+' : ''}';
     final header = [
       mGap,
@@ -289,15 +314,18 @@ class _ManagersScreenState extends State<ManagersScreen> {
     if (all.isEmpty) {
       return [
         ...header,
-        _note('No managers have registered on Cropsify yet. Invite someone by email.', Icons.groups_outlined),
+        _note(
+            hired.isEmpty
+                ? 'No managers have registered on Cropsify yet. Invite someone by email.'
+                : 'No other managers on Cropsify yet. Invite someone by email.',
+            Icons.groups_outlined),
       ];
     }
 
-    final hired = _hired(app);
     return [
       ...header,
       for (final m in all) ...[
-        _ManagerCard(manager: m, hire: hired[m.id]),
+        _ManagerCard(manager: m),
         const SizedBox(height: 12),
       ],
       if (app.allManagersHasMore)

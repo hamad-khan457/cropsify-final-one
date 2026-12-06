@@ -36,7 +36,7 @@ const owed = wrap(async (req, res) => success(res, { owed: await wages.owed(req.
 /** Pay one worker directly; with `settle`, also remove them once paid. */
 const payWorker = wrap(async (req, res) => {
   const data = await wages.payWorker(req.user.sub, req.params.workerId,
-    { method: req.body.method, settle: req.body.settle === true || req.body.settle === 'true' });
+    { settle: req.body.settle === true || req.body.settle === 'true' });
   const message = data.checkoutUrl ? 'Pay on the Safepay page'
     : data.removed ? 'Paid and removed' : 'Paid';
   return success(res, data, message, 201);

@@ -4,7 +4,8 @@
  * The manager never types an amount. The server works out what each worker
  * earned in the period from attendance (workers.periodWage, the same rules as
  * the month view), and the manager only chooses, per worker:
- *   - Cropsify (paid to the worker's own confirmed account) or cash, and
+ *   - which workers to pay — always through Cropsify, to each worker's own
+ *     confirmed account (no cash, so every rupee is on record), and
  *   - a bonus or deduction, which needs a reason the landowner reads before
  *     approving. A bonus can at most double what attendance earned.
  *
@@ -69,6 +70,11 @@ async function crewPreview(crew, from, to, overlaps) {
 // The manager
 // ---------------------------------------------------------------------------
 
+/** Why a worker cannot be paid yet: wages go only to their own confirmed account. */
+const noAccountMessage = (w) => (w.user_id
+  ? `${w.full_name} has not added payout details yet — ask them to add their JazzCash, Easypaisa or bank account in the Wallet tab of their app`
+  : `${w.full_name} has no Cropsify login yet — invite them to the app so they can add the account their wages go to`);
+
 /** Everything the "Request wages" screen shows before the manager sends it. */
 async function preview(managerId, { parcelId, from, to }) {
   const period = cleanPeriod(from, to);
@@ -91,7 +97,7 @@ async function preview(managerId, { parcelId, from, to }) {
       account: accounts.present(account),
       flags: accounts.presentFlags(flags),
       canCropsify,
-      suggestedMethod: canCropsify ? 'cropsify' : 'cash',
+      suggestedMethod: 'cropsify',
       alreadyRequested: taken ? { ref: taken.ref, periodStart: taken.period_start, periodEnd: taken.period_end } : null,
     };
   });
@@ -142,13 +148,11 @@ async function create(managerId, body) {
       throw invalid(`lines[${i}].adjustmentPkr`, `Nothing is owed to ${w.full_name} for these days — leave them out`);
     }
 
-    const method = input.payMethod === 'cash' ? 'cash' : 'cropsify';
-    const account = method === 'cropsify' && w.user_id ? await accounts.accountOf(w.user_id) : null;
-    if (method === 'cropsify' && !account) {
-      throw invalid(`lines[${i}].payMethod`, w.user_id
-        ? `${w.full_name} has not added payout details yet — choose cash, or ask them to add them in their app`
-        : `${w.full_name} has no Cropsify login, so can only be paid in cash`);
-    }
+    // Through Cropsify only: every wage goes to the worker's own confirmed
+    // account, so the manager and the landowner can both trace it.
+    const method = 'cropsify';
+    const account = w.user_id ? await accounts.accountOf(w.user_id) : null;
+    if (!account) throw invalid(`lines[${i}].payMethod`, noAccountMessage(w));
     const flags = account ? await accounts.accountFlags(account) : [];
     planned.push({ w, wage, adjustment, reason: adjustment ? reason : null, amount, method, flags });
   }
@@ -292,19 +296,19 @@ async function owed(managerId, workerId) {
 }
 
 /**
- * The manager pays one worker what is owed now: through Cropsify (a Safepay
- * checkout the manager pays; Cropsify sends it to the worker's own account) or
- * in cash, already handed over. [settle] is "Pay & remove": the worker leaves
+ * The manager pays one worker what is owed now, through Cropsify only: a
+ * Safepay checkout the manager pays, and Cropsify sends it to the worker's own
+ * account, so the landowner sees every payment. [settle] is "Pay & remove": the worker leaves
  * the parcel once the payment is confirmed — at once when nothing is owed.
  * Only the choice is taken from the client; the amount is worked out here.
  */
-async function payWorker(managerId, workerId, { method, settle = false }) {
+async function payWorker(managerId, workerId, { settle = false }) {
   const worker = await workers.workerToPay(managerId, workerId);
   const o = await owedNow(worker);
 
   if (o.open) {
     // Their own direct payment, waiting for Safepay or failed: pay that one again.
-    if (o.open.paid_by === 'manager' && o.open.manager_id === managerId && method !== 'cash') {
+    if (o.open.paid_by === 'manager' && o.open.manager_id === managerId) {
       return payouts.approveAndPay(managerId, o.open.id);
     }
     throw httpError(409, `${worker.full_name} is in wage request ${o.open.ref}, still open — `
@@ -317,14 +321,10 @@ async function payWorker(managerId, workerId, { method, settle = false }) {
     return { removed: true, request: null, checkoutUrl: null };
   }
 
-  const payMethod = method === 'cash' ? 'cash' : 'cropsify';
-  const account = payMethod === 'cropsify' ? o.account : null;
-  if (payMethod === 'cropsify' && !account) {
-    throw invalid('method', worker.user_id
-      ? `${worker.full_name} has not added payout details yet — pay cash, or ask them to add them in their app`
-      : `${worker.full_name} has no Cropsify login, so can only be paid in cash`);
-  }
-  if (payMethod === 'cropsify' && !payouts.inAppEnabled()) {
+  // Through Cropsify only (see create): no cash, so nothing goes unrecorded.
+  const payMethod = 'cropsify';
+  if (!o.account) throw invalid('method', noAccountMessage(worker));
+  if (!payouts.inAppEnabled()) {
     throw Object.assign(httpError(503, 'Paying through Cropsify is not set up on this server yet'), { expose: true });
   }
   const parcel = await repo.parcelInfo(worker.parcel_id);
@@ -338,10 +338,10 @@ async function payWorker(managerId, workerId, { method, settle = false }) {
     const r = await repo.insertRequest(client, {
       ref: payouts.newRef(), parcelId: parcel.id, ownerId: parcel.owner_id, managerId,
       from: o.from, to: o.to, note: settle ? 'Final pay — the worker leaves the parcel' : null,
-      cropsifyPkr: payMethod === 'cropsify' ? amount : 0, cashPkr: payMethod === 'cash' ? amount : 0,
+      cropsifyPkr: amount, cashPkr: 0,
       paidBy: 'manager', settlesWorker: Boolean(settle),
     });
-    const line = await repo.insertLine(client, {
+    await repo.insertLine(client, {
       requestId: r.id, seq: 1, workerId: worker.id, workerUserId: worker.user_id, workerName: worker.full_name,
       present: o.wage.present, late: o.wage.late, absent: o.wage.absent, leave: o.wage.leave,
       dailyWagePkr: o.wage.dailyWagePkr, lateDeductionPct: o.wage.lateDeductionPct,
@@ -350,24 +350,12 @@ async function payWorker(managerId, workerId, { method, settle = false }) {
     });
     await repo.addEvent(client, r.id, null, {
       actor: 'manager', actorId: managerId, event: 'requested',
-      message: `The manager is paying ${worker.full_name} ${pkr(amount)}${payMethod === 'cash' ? ' in cash' : ''}`
+      message: `The manager is paying ${worker.full_name} ${pkr(amount)}`
         + (settle ? ' and removing them' : ''),
     });
-    if (payMethod === 'cash') {
-      // Handed over already: approved and paid in one step, as "I paid in cash".
-      await repo.updateRequest(client, r.id, { status: 'approved', decidedAt: { now: true } });
-      await repo.releaseLines(client, r.id);
-      await repo.updateLine(client, line.id, { payoutStatus: 'cash_paid', cashPaidAt: { now: true } });
-      await repo.addEvent(client, r.id, line.id, { actor: 'manager', actorId: managerId, event: 'cash_paid',
-        message: `The manager paid ${worker.full_name} ${pkr(amount)} in cash` });
-    }
     return r;
   });
 
-  if (payMethod === 'cash') {
-    await payouts.afterApproved(request.id);
-    return { removed: Boolean(settle), request: await payouts.view(request.id, 'manager'), checkoutUrl: null };
-  }
   const paid = await payouts.approveAndPay(managerId, request.id);
   return { removed: false, ...paid };
 }

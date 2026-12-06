@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../data/api/app_exception.dart';
-import '../data/models/wage_model.dart' show WorkerOwed;
+import '../data/models/wage_model.dart' show WageLineChoice, WorkerOwed;
 import '../data/models/worker_performance_model.dart';
 import '../models.dart';
 import '../state/app_state.dart';
@@ -98,14 +97,15 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     }
   }
 
-  // ── Pay, and Pay & remove — as the landowner pays a manager ─────────────────
+  // ── Pay, and Pay & remove — a wage request to the landowner ────────────────
   //
   // What is owed is the server's: days worked since the worker was last paid ×
-  // their daily wage, a late day less the late deduction. Through Cropsify the
-  // manager pays on Safepay's page and Cropsify sends it to the worker's own
-  // account; in cash it is recorded as handed over. "Pay & remove" takes the
-  // worker off the parcel once the payment is confirmed, and is a plain
-  // "Remove" when nothing is owed.
+  // their daily wage, a late day less the late deduction. The manager does not
+  // pay it: "Pay" sends it to the landowner as a wage request (like an
+  // expense), the landowner approves and pays on Safepay, and Cropsify sends it
+  // to the worker's own account. "Pay & remove" sends the request and then
+  // takes the worker off the parcel, and is a plain "Remove" when nothing is
+  // owed.
 
   WorkerOwed? _owed;
   String? _owedError;
@@ -134,7 +134,11 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     return '${d.day} ${m[d.month - 1]}';
   }
 
-  /// Choose how, then pay. [settle]: Pay & remove.
+  /// Pay: send what is owed to the landowner as a wage request, the same way
+  /// an expense goes for approval. The landowner approves and pays it, and
+  /// Cropsify sends it to the worker's own account — the manager never pays.
+  /// [settle]: Pay & remove — the request covers their days, so they can then
+  /// be taken off the parcel; their pay still reaches them once approved.
   Future<void> _pay({required bool settle}) async {
     final o = _owed;
     if (o == null) return;
@@ -146,11 +150,11 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       final ok = await _confirm('Remove ${w.name}?',
           'Nothing is owed to them. They are taken off this parcel and can no longer check in or get jobs. '
           'Their attendance, pay and ratings stay on record.', 'Remove');
-      if (ok) await _send(method: 'cash', settle: true);
+      if (ok) await _remove();
       return;
     }
 
-    final method = await showModalBottomSheet<String>(
+    final send = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
       builder: (c) => SafeArea(
@@ -161,41 +165,38 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
                 style: MText.cardTitle().copyWith(fontSize: 20)),
             const SizedBox(height: 4),
             Text(
-              settle
-                  ? '${w.name} is removed as soon as the payment is confirmed.'
-                  : '${o.days.worked} days worked since they were last paid.',
+              '${o.days.worked} day${o.days.worked == 1 ? '' : 's'} worked · ${_short(o.periodStart)} – ${_short(o.periodEnd)}',
               style: MText.secondary(),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+            MBanner(
+              'This goes to the landowner as a wage request. Once they approve and pay it, '
+              'Cropsify sends it to ${o.account == null ? "${w.name}'s account" : '${o.account!.methodLabel} ${o.account!.masked}'}.'
+              '${settle ? ' ${w.name} is taken off this parcel now; their pay still reaches them.' : ''}',
+              icon: Icons.info_outline,
+            ),
+            const SizedBox(height: 14),
             MPrimaryButton(
-              label: o.canCropsify && o.inAppPayments
-                  ? 'Pay to ${o.account?.methodLabel ?? 'their account'} via Safepay'
-                  : 'Pay through Cropsify',
-              icon: Icons.lock_outline,
-              onTap: o.canCropsify && o.inAppPayments ? () => Navigator.pop(c, 'cropsify') : null,
+              label: 'Send request to the landowner',
+              icon: Icons.send_outlined,
+              onTap: o.canCropsify ? () => Navigator.pop(c, true) : null,
             ),
             if (!o.canCropsify)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   o.linked
-                      ? '${w.name} has not added payout details yet — ask them to add them in their app, or pay cash.'
-                      : '${w.name} has no Cropsify login, so can only be paid in cash.',
+                      ? '${w.name} has not added payout details yet — ask them to add their account in the Wallet tab of their app.'
+                      : '${w.name} has no Cropsify login yet — invite them to the app so they can add their account.',
                   style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
                 ),
               ),
-            const SizedBox(height: 10),
-            MSecondaryButton(
-              label: 'I paid ${money(o.owedPkr.round())} in cash',
-              icon: Icons.payments_outlined,
-              onTap: () => Navigator.pop(c, 'cash'),
-            ),
           ]),
         ),
       ),
     );
-    if (method == null || !mounted) return;
-    await _send(method: method, settle: settle);
+    if (send != true || !mounted) return;
+    await _request(o, settle: settle);
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
@@ -217,53 +218,54 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
     return ok == true;
   }
 
-  Future<void> _send({required String method, required bool settle}) async {
+  /// Send [o]'s owed days to the landowner as a wage request; with [settle],
+  /// then take the worker off the parcel.
+  Future<void> _request(WorkerOwed o, {required bool settle}) async {
     final w = widget.worker;
+    final from = DateTime.tryParse(o.periodStart ?? '');
+    final to = DateTime.tryParse(o.periodEnd ?? '');
+    if (from == null || to == null) return;
     final app = context.read<AppState>();
     setState(() => _paying = true);
     try {
-      final r = await app.payWorker(w.id, method: method, settle: settle);
+      final r = await app.requestWages(
+        parcelId: o.parcelId,
+        from: from,
+        to: to,
+        lines: [WageLineChoice(workerId: o.workerId, payMethod: 'cropsify')],
+        note: settle ? 'Final pay — ${w.name} is leaving the parcel' : null,
+      );
       if (!mounted) return;
-      final url = r.checkoutUrl;
-      if (url != null && r.request != null) {
-        bool opened;
-        try {
-          opened = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-        } catch (_) {
-          opened = false;
-        }
+      if (settle) {
+        await app.removeWorker(w.id);
         if (!mounted) return;
-        if (!opened) showToast(context, 'Could not open the Safepay page — no browser found');
-        // The payment's own screen asks the server again on coming back.
-        await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => WageRequestScreen(requestId: r.request!.id, checkoutOpened: opened),
-        ));
-        if (!mounted) return;
-        if (app.workerRecord(w.id) == null) {
-          Navigator.of(context).pop(true); // Pay & remove went through.
-          return;
-        }
-        await _loadOwed();
-        return;
-      }
-      if (r.removed) {
-        showToast(context, r.request == null ? '${w.name} has been removed' : 'Paid in cash — ${w.name} has been removed');
+        showToast(context, 'Sent ${money(r.totalPkr.round())} to the landowner — ${w.name} has been removed');
         Navigator.of(context).pop(true);
         return;
       }
-      showToast(context, 'Paid ${w.name} in cash');
+      showToast(context, 'Sent ${money(r.totalPkr.round())} to the landowner for approval');
       await _loadOwed();
     } on AppException catch (e) {
       if (!mounted) return;
-      if (e.code == 'WAGE_REQUEST_OPEN' && e.details['requestId'] != null) {
-        showToast(context, e.message);
-        await Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => WageRequestScreen(requestId: '${e.details['requestId']}'),
-        ));
-        if (mounted) await _loadOwed();
-      } else {
-        showToast(context, e.errorFor('method') ?? (e.isNetwork ? 'No connection — try again when you are online' : e.message));
-      }
+      showToast(context, e.errorFor('lines') ?? e.errorFor('to') ?? e.errorFor('lines[0].payMethod')
+          ?? (e.isNetwork ? 'No connection — try again when you are online' : e.message));
+      await _loadOwed();
+    } finally {
+      if (mounted) setState(() => _paying = false);
+    }
+  }
+
+  /// Remove a worker who is owed nothing.
+  Future<void> _remove() async {
+    final w = widget.worker;
+    setState(() => _paying = true);
+    try {
+      await context.read<AppState>().removeWorker(w.id);
+      if (!mounted) return;
+      showToast(context, '${w.name} has been removed');
+      Navigator.of(context).pop(true);
+    } on AppException catch (e) {
+      if (mounted) showToast(context, e.isNetwork ? 'No connection — try again when you are online' : e.message);
     } finally {
       if (mounted) setState(() => _paying = false);
     }
@@ -278,8 +280,9 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text('Pay', style: _head)),
+          // Days in a request still waiting for the landowner are not paid yet.
           if (o.lastPaidThrough != null)
-            Text('Paid up to ${_short(o.lastPaidThrough)}', style: MText.secondary()),
+            Text('${open != null ? 'Requested' : 'Paid'} up to ${_short(o.lastPaidThrough)}', style: MText.secondary()),
         ]),
         const SizedBox(height: 8),
         Text(money(o.owedPkr.round()), style: MText.figure(size: 26)),
@@ -288,7 +291,9 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
               ? '${o.days.present} full day${o.days.present == 1 ? '' : 's'}'
                   '${o.days.late > 0 ? ' + ${o.days.late} late (−${o.lateDeductionPct.round()}%)' : ''}'
                   ' × ${money(o.dailyWagePkr.round())} · ${_short(o.periodStart)} – ${_short(o.periodEnd)}'
-              : 'Nothing owed — every day worked has been paid.',
+              : open != null
+                  ? 'Every day worked is in the request below — ${widget.worker.name} is paid once the landowner approves it.'
+                  : 'Nothing owed — every day worked has been paid.',
           style: MText.secondary(),
         ),
         for (final f in o.flags)
@@ -300,8 +305,10 @@ class _WorkerDetailScreenState extends State<WorkerDetailScreen> {
           const SizedBox(height: 10),
           MBanner(
             o.openAwaitingPayment
-                ? 'A payment (${o.openRequestRef}) is waiting for Safepay.'
-                : 'Wage request ${o.openRequestRef} for ${widget.worker.name} is still open.',
+                ? o.openRequestIsMine
+                    ? 'A payment (${o.openRequestRef}) is waiting for Safepay.'
+                    : 'The landowner is paying request ${o.openRequestRef} on Safepay.'
+                : 'Wage request ${o.openRequestRef} for ${widget.worker.name} is waiting for the landowner.',
             kind: MBannerKind.warning,
             actionLabel: 'Open',
             onAction: () async {

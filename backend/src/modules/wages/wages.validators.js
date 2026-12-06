@@ -19,7 +19,9 @@ const createValidator = [
   body('note').optional({ nullable: true }).isString().isLength({ max: 500 }),
   body('lines').isArray({ min: 1, max: 200 }).withMessage('Choose at least one worker to pay'),
   body('lines.*.workerId').isUUID().withMessage('A valid worker id is required'),
-  body('lines.*.payMethod').optional().isIn(['cropsify', 'cash']).withMessage('Pay through Cropsify or in cash'),
+  // Wages are paid through Cropsify only, so every rupee is on record for the
+  // manager and the landowner. Cash lines from before still close (cash-paid).
+  body('lines.*.payMethod').optional().isIn(['cropsify']).withMessage('Wages are paid through Cropsify only'),
   body('lines.*.adjustmentPkr').optional({ nullable: true }).isFloat({ min: -10000000, max: 10000000 })
     .withMessage('A bonus or deduction must be a number'),
   body('lines.*.adjustmentReason').optional({ nullable: true }).isString().isLength({ max: 300 }),
@@ -30,7 +32,7 @@ const workerIdValidator = [idParam('workerId', 'worker')];
 // "Pay" / "Pay & remove" one worker: only the choice, never an amount.
 const payWorkerValidator = [
   idParam('workerId', 'worker'),
-  body('method').optional().isIn(['cropsify', 'cash']).withMessage('Pay through Cropsify or in cash'),
+  body('method').optional().isIn(['cropsify']).withMessage('Wages are paid through Cropsify only'),
   body('settle').optional().isBoolean().withMessage('settle is true or false'),
 ];
 

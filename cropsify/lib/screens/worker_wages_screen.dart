@@ -66,7 +66,8 @@ class _RequestWagesScreenState extends State<RequestWagesScreen> {
   bool _sending = false;
   final _note = TextEditingController();
 
-  /// workerId -> cropsify | cash; a worker missing here is left out.
+  /// workerId -> cropsify; a worker missing here is left out. Wages are paid
+  /// through Cropsify only — there is no cash choice on this screen.
   final Map<String, String> _chosen = {};
 
   @override
@@ -113,7 +114,10 @@ class _RequestWagesScreenState extends State<RequestWagesScreen> {
         _preview = p;
         _chosen
           ..clear()
-          ..addAll({for (final w in p.workers.where((w) => w.available)) w.workerId: w.suggestedMethod});
+          ..addAll({
+            for (final w in p.workers.where((w) => w.available && w.canCropsify && p.inAppPayments))
+              w.workerId: 'cropsify',
+          });
       });
     } on AppException catch (e) {
       if (mounted) setState(() { _preview = null; _error = e.errorFor('to') ?? e.errorFor('from') ?? _errorText(e); });
@@ -179,7 +183,7 @@ class _RequestWagesScreenState extends State<RequestWagesScreen> {
       children: [
         const MBanner(
           'The amounts come from attendance. The landowner approves and pays once; '
-          'Cropsify then pays each worker to their own account, or you pay cash.',
+          'Cropsify then pays each worker to their own account.',
         ),
         if (parcels.length > 1) ...[
           const MFieldLabel('Parcel'),
@@ -213,7 +217,7 @@ class _RequestWagesScreenState extends State<RequestWagesScreen> {
         if (_error != null) MBanner(_error!, kind: MBannerKind.error, actionLabel: 'Retry', onAction: _load),
         if (p != null) ...[
           if (!p.inAppPayments)
-            const MBanner('Paying through Cropsify is off right now — choose cash.', kind: MBannerKind.warning),
+            const MBanner('Paying through Cropsify is off right now — try again later.', kind: MBannerKind.warning),
           for (final w in p.workers) _workerCard(w, p),
           const MFieldLabel('Note for the landowner (optional)'),
           TextField(
@@ -229,7 +233,6 @@ class _RequestWagesScreenState extends State<RequestWagesScreen> {
 
   Widget _workerCard(WagePreviewWorker w, WagePreview p) {
     final on = _chosen.containsKey(w.workerId);
-    final method = _chosen[w.workerId] ?? w.suggestedMethod;
     final why = w.alreadyRequestedRef != null
         ? 'Already in request ${w.alreadyRequestedRef}'
         : w.earnedPkr <= 0
@@ -243,9 +246,9 @@ class _RequestWagesScreenState extends State<RequestWagesScreen> {
             Checkbox(
               value: on,
               activeColor: MColors.forest,
-              onChanged: why != null
+              onChanged: why != null || !w.canCropsify || !p.inAppPayments
                   ? null
-                  : (v) => setState(() => v == true ? _chosen[w.workerId] = method : _chosen.remove(w.workerId)),
+                  : (v) => setState(() => v == true ? _chosen[w.workerId] = 'cropsify' : _chosen.remove(w.workerId)),
             ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -265,33 +268,24 @@ class _RequestWagesScreenState extends State<RequestWagesScreen> {
               child: MPill('${w.locationMismatches} check-in${w.locationMismatches == 1 ? '' : 's'} away from the parcel',
                   tone: MTone.amber),
             ),
+          // Paid to the worker's own account only: one who has not added it
+          // yet cannot be included until they do.
+          if (why == null && !w.canCropsify)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                w.linked
+                    ? 'No payout details yet — ask them to add their account in the Wallet tab of their app.'
+                    : 'No Cropsify login yet — invite them to the app so they can add their account.',
+                style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
+              ),
+            ),
           if (on) ...[
-            const SizedBox(height: 10),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              MChoiceChip(
-                label: 'Through Cropsify',
-                icon: Icons.account_balance_wallet_outlined,
-                selected: method == 'cropsify',
-                enabled: w.canCropsify && p.inAppPayments,
-                onTap: () => setState(() => _chosen[w.workerId] = 'cropsify'),
-              ),
-              MChoiceChip(
-                label: 'Cash',
-                icon: Icons.payments_outlined,
-                selected: method == 'cash',
-                onTap: () => setState(() => _chosen[w.workerId] = 'cash'),
-              ),
-            ]),
-            if (!w.canCropsify)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  w.linked
-                      ? 'No payout details yet — ask them to add them in their app, or pay cash.'
-                      : 'No Cropsify login, so cash only.',
-                  style: MText.pill(color: MColors.muted, weight: FontWeight.w400),
-                ),
-              ),
+            if (w.account != null) ...[
+              const SizedBox(height: 10),
+              MPill('Paid to ${w.account!.methodLabel} ${w.account!.masked}',
+                  tone: MTone.leaf, icon: Icons.account_balance_wallet_outlined),
+            ],
             for (final f in w.flags)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -507,8 +501,14 @@ class _WageRequestScreenState extends State<WageRequestScreen> with WidgetsBindi
         if (!mounted) return;
         setState(() => _r = r);
         if (quiet && r.isAwaitingPayment) return;
+        // The one paying is told to finish; the other side is told who is paying.
+        final paying = r.paidByManager == (context.read<AppState>().role == 'manager');
         showToast(context, switch (r.status) {
-          'awaiting_payment' => 'Not paid yet — finish the payment on the Safepay page',
+          'awaiting_payment' => paying
+              ? 'Not paid yet — finish the payment on the Safepay page'
+              : r.paidByManager
+                  ? 'The manager has not finished paying yet'
+                  : 'The landowner has not finished paying yet',
           'payment_failed' => 'The payment did not go through. Nothing was charged.',
           _ => r.statusLabel,
         });
@@ -592,7 +592,13 @@ class _WageRequestScreenState extends State<WageRequestScreen> with WidgetsBindi
           if (r.note != null) MBanner('${r.managerName}: ${r.note}', icon: Icons.chat_bubble_outline),
           if (r.rejectReason != null) MBanner('Rejected: ${r.rejectReason}', kind: MBannerKind.error),
           if (r.isAwaitingPayment)
-            const MBanner('Waiting for Safepay. Finished paying? Tap “Check payment”.', kind: MBannerKind.warning),
+            MBanner(
+              r.paidByManager == manager
+                  ? 'Waiting for Safepay. Finished paying? Tap “Check payment”.'
+                  : '${r.paidByManager ? 'The manager' : 'The landowner'} is paying on Safepay. '
+                      'Tap “Check payment” to see if it has gone through.',
+              kind: MBannerKind.warning,
+            ),
           const MSectionLabel('Workers'),
           for (final l in r.lines) _line(l, manager),
         ],

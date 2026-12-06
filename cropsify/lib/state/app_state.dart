@@ -1533,6 +1533,11 @@ class AppState extends ChangeNotifier {
   List<ParcelModel>? myParcels;
   bool parcelsLoading = false;
 
+  /// Completes when the parcel load in flight ends, whether it worked or not,
+  /// so a caller that needs the parcels can wait for it instead of finding
+  /// [myParcels] still null. Null when no load is running.
+  Completer<void>? _parcelsLoad;
+
   /// Server parcels once loaded, sample parcels before sign-in / first load.
   List<Parcel> get parcels => myParcels?.map((p) => p.toParcel()).toList() ?? SampleData.parcels;
 
@@ -1561,11 +1566,14 @@ class AppState extends ChangeNotifier {
   Future<void> loadParcels() async {
     if (!isAuthenticated || parcelsLoading) return;
     parcelsLoading = true;
+    final done = _parcelsLoad = Completer<void>();
     notifyListeners();
     try {
       myParcels = await _parcels.getMyParcels();
     } finally {
       parcelsLoading = false;
+      _parcelsLoad = null;
+      done.complete();
       notifyListeners();
     }
   }
@@ -1894,13 +1902,21 @@ class AppState extends ChangeNotifier {
   Future<void> loadMyManagers() async {
     if (!isAuthenticated || myManagersLoading) return;
     // Opened before the parcels arrived: fetch them rather than leave the
-    // screen waiting for a pull-to-refresh.
+    // screen waiting for a pull-to-refresh. The landowner shell builds every
+    // tab at sign-in, while the parcels are still loading, so wait for that
+    // load: without the parcels nobody is matched as hired.
     if (myParcels == null) {
       try {
-        await loadParcels();
+        final inFlight = _parcelsLoad;
+        if (inFlight != null) {
+          await inFlight.future;
+        } else {
+          await loadParcels();
+        }
       } on AppException {
         return; // offline: the screen keeps its "pull down to load" note
       }
+      if (myParcels == null) return; // that load failed: same as offline
     }
     final choices = parcelChoices;
     if (choices.isEmpty) {
