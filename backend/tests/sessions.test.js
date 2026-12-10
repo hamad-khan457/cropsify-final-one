@@ -281,6 +281,27 @@ describe('logging devices out', () => {
     expect(rows[0].c).toBe(0);
   });
 
+  it('signing out with the refresh token makes that refresh token useless', async () => {
+    const browser = await signIn(user, 'Web panel');
+    expect((await as(browser).post('/api/v1/auth/logout', { refreshToken: browser.refresh })).status).toBe(200);
+    const again = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: browser.refresh });
+    expect(again.status).toBe(401);
+  });
+
+  it('signing out with a refresh token already swapped by a refresh still ends the session', async () => {
+    // The web panel reads its refresh token, then its interceptor refreshes an expired access
+    // token before the logout request goes out: the server is sent the replaced token.
+    const browser = await signIn(user, 'Web panel');
+    const refreshed = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: browser.refresh });
+    expect(refreshed.status).toBe(200);
+    const current = { access: refreshed.body.data.accessToken, refresh: refreshed.body.data.refreshToken };
+
+    expect((await as(current).post('/api/v1/auth/logout', { refreshToken: browser.refresh })).status).toBe(200);
+    const withNew = await request(app).post('/api/v1/auth/refresh').send({ refreshToken: current.refresh });
+    expect(withNew.status).toBe(401);
+    expect((await as(current).get('/api/v1/notifications')).status).toBe(401);
+  });
+
   it('a token from before sessions existed still works until it expires', async () => {
     const legacy = { access: signAccessToken({ sub: user.id, role: 'landowner', email: user.email }) };
     expect((await as(legacy).get('/api/v1/notifications')).status).toBe(200);

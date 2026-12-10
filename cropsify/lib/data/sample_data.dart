@@ -388,16 +388,14 @@ class Lang {
   final String title;
   final String online;
   final String placeholder;
-  final List<String> prompts;
   final String greeting;
-  const Lang({required this.title, required this.online, required this.placeholder, required this.prompts, required this.greeting});
+  const Lang({required this.title, required this.online, required this.placeholder, required this.greeting});
 }
 
 const langEn = Lang(
   title: 'Advisor',
   online: 'Online now',
   placeholder: 'Ask about your estate…',
-  prompts: ['When should I irrigate Chak 12?', 'Best crop for Green Acres?', 'Explain the vegetation drop'],
   greeting: 'Assalam-o-alaikum, Ahmed. I am your Cropsify advisor. Ask me about crop plans, weather, irrigation, or any of your parcels.',
 );
 
@@ -405,7 +403,6 @@ const langUr = Lang(
   title: 'مشیر',
   online: 'ابھی آن لائن',
   placeholder: 'اپنی زمین کے بارے میں پوچھیں…',
-  prompts: ['چک 12 کو کب پانی دوں؟', 'گرین ایکڑز کے لیے بہترین فصل؟', 'سبزے کی کمی کی وضاحت کریں'],
   greeting: 'السلام علیکم احمد، میں آپ کا کراپسیفائی مشیر ہوں۔ فصل کی منصوبہ بندی، موسم، آبپاشی یا اپنی زمینوں کے بارے میں پوچھیں۔',
 );
 
@@ -443,7 +440,6 @@ const wkrAiEn = Lang(
   title: 'Work Helper',
   online: 'Online now',
   placeholder: 'Ask about your tasks…',
-  prompts: ['How do I apply urea evenly?', 'When is my next payment?', 'What time should I check in?'],
   greeting: 'Assalam-o-alaikum, Imran. I am your Work Helper. Ask me about your tasks, wages, or how to complete an assignment.',
 );
 
@@ -451,7 +447,6 @@ const wkrAiUr = Lang(
   title: 'ورک ہیلپر',
   online: 'ابھی آن لائن',
   placeholder: 'اپنے کاموں کے بارے میں پوچھیں…',
-  prompts: ['یوریا یکساں طور پر کیسے ڈالوں؟', 'میری اگلی ادائیگی کب ہے؟', 'مجھے کس وقت حاضری لگانی چاہیے؟'],
   greeting: 'السلام علیکم عمران، میں آپ کا ورک ہیلپر ہوں۔ اپنے کاموں، اجرت یا کسی ٹاسک کو مکمل کرنے کے طریقے کے بارے میں پوچھیں۔',
 );
 

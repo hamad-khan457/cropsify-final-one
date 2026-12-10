@@ -10,7 +10,9 @@ export const authApi = {
   },
 
   logout: async () => {
-    try { await api.post('/auth/logout', {}); } finally { tokenStorage.clear(); }
+    // The server ends the session only for the refresh token it is given.
+    const refreshToken = tokenStorage.getRefresh();
+    try { await api.post('/auth/logout', refreshToken ? { refreshToken } : {}); } finally { tokenStorage.clear(); }
   },
 
   me: async () => {

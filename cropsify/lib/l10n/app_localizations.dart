@@ -2498,6 +2498,12 @@ abstract class AppLocalizations {
   /// **'New'**
   String get notifNew;
 
+  /// No description provided for @notifAllCaughtUp.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all caught up. New task, expense, weather and crop alerts will appear here — and on your phone as they happen.'**
+  String get notifAllCaughtUp;
+
   /// No description provided for @notifEarlier.
   ///
   /// In en, this message translates to:

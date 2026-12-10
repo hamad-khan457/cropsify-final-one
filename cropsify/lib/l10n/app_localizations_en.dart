@@ -1443,6 +1443,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notifNew => 'New';
 
   @override
+  String get notifAllCaughtUp =>
+      'You\'re all caught up. New task, expense, weather and crop alerts will appear here — and on your phone as they happen.';
+
+  @override
   String get notifEarlier => 'Earlier';
 
   @override

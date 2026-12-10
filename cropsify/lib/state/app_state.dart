@@ -1150,14 +1150,16 @@ class AppState extends ChangeNotifier {
           ? 0
           : _sampleNotifs.where((n) => n.unread).length;
 
-  /// Tapping one notification. Shown as read at once; the server is told after.
+  /// Tapping one notification. A read notification leaves the feed, which
+  /// holds only unread ones: it goes at once and the server is told after.
   Future<void> markNotifRead(String id) async {
     final list = myNotifications;
     if (list == null) return;
     final i = list.indexWhere((n) => n.id == id);
     if (i < 0 || list[i].isRead) return;
     myNotifications = [
-      for (final n in list) n.id == id ? n.copyWith(isRead: true) : n,
+      for (final n in list)
+        if (n.id != id) n,
     ];
     if (_serverUnread > 0) _serverUnread--;
     notifyListeners();
@@ -1240,7 +1242,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> loadNotifications() async {
     if (!isAuthenticated) return;
-    final result = await _farm.notifications();
+    // Unread only: once read (tapped, or "Read all") a notification is cleared
+    // from the feed. The server keeps the row for the daily email summary.
+    final result = await _farm.notifications(unreadOnly: true);
     myNotifications = result.items;
     _serverUnread = result.unreadCount;
     notifyListeners();
@@ -1303,6 +1307,8 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // Everything in the feed is unread, so reading all of it clears it.
+    myNotifications = const [];
     _serverUnread = 0;
     notifyListeners();
     await _farm.markAllNotificationsRead();

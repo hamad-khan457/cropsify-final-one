@@ -246,3 +246,53 @@ Cropsify is under active development.
 - The disease detection model and its Flutter integration are in [ml/](ml/) but not yet wired into the app's scan screen.
 - Yield observations and market prices are placeholder figures, to be replaced with verified data through the admin panel.
 - Planned next: live market prices from AMIS Punjab and other sources, harvest-time price estimates and risk-aware ranking.
+
+
+
+
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml -f docker-compose.gpu-local.yml up -d --build backend
+
+
+
+
+1. Backend (Node / Jest)
+
+cd backend
+npm install
+npm test
+To run a single file: npx jest tests/sessions.test.js --runInBand --forceExit
+
+2. Flutter app (cropsify)
+
+cd cropsify
+flutter pub get
+flutter test
+To run a single file: flutter test test/offline_test.dart
+
+3. Agro service (Python / pytest)
+
+cd cropsify-agro-service
+pip install -r requirements-dev.txt
+$env:DATABASE_URL = "postgresql+psycopg://agro_kb:<password>@127.0.0.1:5433/cropsify_agro"
+pytest -q
+4. Assistant service (Python / pytest)
+
+cd ml\assistant-service
+pip install --index-url https://download.pytorch.org/whl/cpu torch
+pip install -r requirements-dev.txt
+$env:DATABASE_URL = "postgresql+psycopg://assistant_kb:<password>@127.0.0.1:5433/cropsify_assistant"
+pytest -q
+To run a single file: pytest -q tests/test_prompts.py
+
+5. Satellite service (Python / pytest)
+
+cd ml\satellite-service
+pip install -r requirements-dev.txt
+pytest -q
+6. Web admin (React / Vite)
+This one has no tests: web/package.json has no test script. The closest check is to make sure it builds:
+
+
+cd web
+npm install
+npm run build

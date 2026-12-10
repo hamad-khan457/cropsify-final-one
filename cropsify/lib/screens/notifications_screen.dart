@@ -12,6 +12,9 @@ import 'notification_router.dart';
 /// The notification feed. Re-read every time it opens and on pull-down, so it
 /// shows what arrived while the app was in the background; tapping a row marks
 /// it read and opens what it is about (notification_router.dart).
+///
+/// Only unread notifications are listed: once read, by a tap or "Read all", a
+/// notification is cleared from here.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -38,9 +41,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final l = AppLocalizations.of(context);
-    final notifs = app.notifs;
-    final unread = notifs.where((n) => n.unread).toList();
-    final read = notifs.where((n) => !n.unread).toList();
+    final unread = app.notifs.where((n) => n.unread).toList();
 
     return MPage(
       title: l.notifTitle,
@@ -60,20 +61,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ],
       children: [
-        if (notifs.isEmpty)
+        if (unread.isEmpty)
           MEmptyState(
             icon: Icons.notifications_none,
-            message: app.myNotifications == null
+            message: app.myNotifications == null && app.isAuthenticated
                 ? l.msgLoading
-                : l.notifEmpty,
+                : l.notifAllCaughtUp,
           ),
         if (unread.isNotEmpty) ...[
           MSectionLabel(l.notifNew),
           for (final n in unread) _row(n),
-        ],
-        if (read.isNotEmpty) ...[
-          MSectionLabel(l.notifEarlier),
-          for (final n in read) _row(n),
         ],
       ],
     );

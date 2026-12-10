@@ -1415,6 +1415,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get notifNew => 'نئی';
 
   @override
+  String get notifAllCaughtUp =>
+      'سب اطلاعات پڑھ لی گئیں۔ نئے کام، خرچ، موسم اور فصل کی اطلاعات یہاں — اور فون پر — آئیں گی۔';
+
+  @override
   String get notifEarlier => 'پہلے کی';
 
   @override

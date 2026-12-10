@@ -400,6 +400,7 @@
   "notifReadAll": "سب پڑھ لیے",
   "notifEmpty": "ابھی کچھ نہیں۔ کام، خرچ، موسم اور فصل کی اطلاعات یہاں — اور فون پر — آئیں گی۔",
   "notifNew": "نئی",
+  "notifAllCaughtUp": "سب اطلاعات پڑھ لی گئیں۔ نئے کام، خرچ، موسم اور فصل کی اطلاعات یہاں — اور فون پر — آئیں گی۔",
   "notifEarlier": "پہلے کی",
   "notifMarkedRead": "{count, plural, =1{1 اطلاع پڑھ لی گئی} other{{count} اطلاعات پڑھ لی گئیں}}",
   "attendanceDayPresent": "حاضر",

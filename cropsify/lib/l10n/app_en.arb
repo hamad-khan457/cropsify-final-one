@@ -676,6 +676,7 @@
   "notifReadAll": "Read all",
   "notifEmpty": "Nothing yet. Tasks, expenses, weather and crop alerts will appear here — and on your phone as they happen.",
   "notifNew": "New",
+  "notifAllCaughtUp": "You're all caught up. New task, expense, weather and crop alerts will appear here — and on your phone as they happen.",
   "notifEarlier": "Earlier",
   "notifMarkedRead": "{count, plural, =1{Marked 1 notification as read} other{Marked {count} notifications as read}}",
   "@notifMarkedRead": {

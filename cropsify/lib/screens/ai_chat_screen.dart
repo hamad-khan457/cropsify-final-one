@@ -6,7 +6,6 @@ import '../manager_theme.dart';
 import '../theme.dart' show AppText;
 import '../l10n/app_localizations.dart';
 import '../widgets/assistant_bubble.dart';
-import '../widgets/chat_photo.dart';
 import '../widgets/manager_ui.dart';
 
 class AiChatScreen extends StatefulWidget {
@@ -26,30 +25,15 @@ class _AiChatScreenState extends State<AiChatScreen> {
     super.dispose();
   }
 
-  /// A plant photo diagnosed on this phone, sent with the next question (M9 FE-1).
-  ChatPhoto? _photo;
-
   void _send([String? text]) {
     final app = context.read<AppState>();
     if (app.aiTyping) return;
-    final l10n = AppLocalizations.of(context);
-    final photo = _photo;
-    var t = text ?? input.text;
-    if (t.trim().isEmpty) {
-      // A photo alone is a question: what is this, and what do I do?
-      if (photo == null) return;
-      t = l10n.chatPhotoDefaultQuestion;
-    }
-    app.sendChat(t, scanId: photo?.scan.id, imagePath: photo?.path, scanLabel: photo?.label(l10n));
+    final t = text ?? input.text;
+    if (t.trim().isEmpty) return;
+    app.sendChat(t);
     input.clear();
-    if (photo != null) setState(() => _photo = null);
     Future.delayed(const Duration(milliseconds: 60), _scrollDown);
     Future.delayed(const Duration(milliseconds: 1250), _scrollDown);
-  }
-
-  Future<void> _attachPhoto() async {
-    final photo = await pickChatPhoto(context);
-    if (photo != null && mounted) setState(() => _photo = photo);
   }
 
   void _scrollDown() {
@@ -140,11 +124,6 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   },
                 ),
               ),
-              if (_photo != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(MShape.gutter, 8, MShape.gutter, 0),
-                  child: ChatPhotoPreview(photo: _photo!, onRemove: () => setState(() => _photo = null)),
-                ),
               // The composer: a floating white pill.
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
@@ -173,9 +152,6 @@ class _AiChatScreenState extends State<AiChatScreen> {
                           ),
                         ),
                       ),
-                      // The photo is read by the on-device model, so only a
-                      // signed-in user (whose scan can be recorded) is offered it.
-                      if (app.isAuthenticated && app.canScan) ChatPhotoButton(onTap: app.aiTyping ? null : _attachPhoto),
                       const SizedBox(width: 4),
                       MIconButton(
                         icon: rtl ? Icons.arrow_back_rounded : Icons.send_rounded,

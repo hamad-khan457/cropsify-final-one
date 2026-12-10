@@ -51,8 +51,9 @@ async function sendOtpEmail(to, otp, name) {
 
 async function sendPasswordResetEmail(to, resetLink) {
   // Read the real window rather than hardcoding it -- the two drifted apart and
-  // the email was promising 15 minutes for a 30-minute token.
-  const validMinutes = parseInt(process.env.PASSWORD_RESET_EXPIRES_MINUTES || '30', 10);
+  // the email was promising 15 minutes for a 30-minute token. The fallback must
+  // match RESET_EXPIRES_MINUTES in auth.service.js.
+  const validMinutes = parseInt(process.env.PASSWORD_RESET_EXPIRES_MINUTES || '15', 10);
   await transporter.sendMail({
     from: FROM,
     to,
@@ -69,6 +70,9 @@ async function sendPasswordResetEmail(to, resetLink) {
 }
 
 async function sendPasswordResetOtpEmail(to, otp) {
+  // A reset code lives for the password-reset window (auth.service.js), not the
+  // 3-minute sign-up OTP window.
+  const validMinutes = parseInt(process.env.PASSWORD_RESET_EXPIRES_MINUTES || '15', 10);
   await transporter.sendMail({
     from: FROM,
     to,
@@ -77,7 +81,7 @@ async function sendPasswordResetOtpEmail(to, otp) {
       <h2>Cropsify Password Reset</h2>
       <p>Your password reset code is:</p>
       <h1 style="letter-spacing:8px;color:#2E7D32;">${otp}</h1>
-      <p>This code expires in <strong>3 minutes</strong>. Do not share it with anyone.</p>
+      <p>This code expires in <strong>${validMinutes} minutes</strong>. Do not share it with anyone.</p>
       <p>If you did not request a password reset, ignore this email.</p>
     `,
   });
