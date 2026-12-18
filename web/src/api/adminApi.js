@@ -82,6 +82,36 @@ export const adminApi = {
     const { data } = await api.post(`/admin/payouts/${id}/email`, { to, message });
     return data.data;
   },
+  // Worker wage payouts: landowner (or manager) -> Cropsify (Safepay) -> each worker.
+  // One row per worker line. view: attention | in_progress | completed | cash | awaiting | all
+  listWagePayouts: async (params = {}) => {
+    const { data } = await api.get('/admin/wage-payouts', { params });
+    return data.data; // { items, total, page, limit, counts, requestIssues }
+  },
+  getWagePayout: async (lineId) => {
+    const { data } = await api.get(`/admin/wage-payouts/${lineId}`);
+    return data.data; // { line, request, events, accountUsed, currentAccount, currentFlags, owner, manager, worker, actions }
+  },
+  // On a line held for a flagged account this is "release": support checked the account.
+  retryWagePayout: async (lineId, note) => {
+    const { data } = await api.post(`/admin/wage-payouts/${lineId}/retry`, { note: note || undefined });
+    return data.data;
+  },
+  payWagePayoutManually: async (lineId, { reference, note, slipAttachmentId }) => {
+    const { data } = await api.post(`/admin/wage-payouts/${lineId}/manual`,
+      { reference, note: note || undefined, slipAttachmentId: slipAttachmentId || undefined });
+    return data.data;
+  },
+  resolveWagePayout: async (lineId, note) => {
+    const { data } = await api.post(`/admin/wage-payouts/${lineId}/resolve`, { note });
+    return data.data;
+  },
+  // A request-level issue: money that arrived for a checkout already replaced.
+  resolveWageRequest: async (requestId, note) => {
+    const { data } = await api.post(`/admin/wage-payouts/requests/${requestId}/resolve`, { note });
+    return data.data.request;
+  },
+
   // A photo or PDF of the transfer the admin made by hand; returns its id.
   uploadPayoutSlip: async (file) => {
     const form = new FormData();

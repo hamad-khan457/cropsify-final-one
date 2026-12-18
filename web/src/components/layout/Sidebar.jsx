@@ -12,7 +12,7 @@ export const NAV = [
   { to: '/task-insights',       icon: ChartIcon,    label: 'Task insights' },
   { to: '/financial-oversight', icon: MoneyIcon,    label: 'Financial oversight' },
   { to: '/manager-salary-scale', icon: ScaleIcon,   label: 'Manager salary scale' },
-  { to: '/payouts',             icon: WalletIcon,   label: 'Manager payouts' },
+  { to: '/payouts',             icon: WalletIcon,   label: 'Payouts' },
   { to: '/agent-runs',          icon: SparkIcon,    label: 'AI farm agent' },
   { to: '/support',             icon: HelpIcon,     label: 'Help & support' },
   { to: '/moderation',          icon: FlagIcon,     label: 'Moderation' },

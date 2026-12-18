@@ -1,5 +1,13 @@
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
+/**
+ * Rendered into <body> through a portal, not where it is used. A `fixed` element
+ * inside an ancestor with a transform or filter (a card's hover lift, the hero's
+ * actions) is positioned and clipped by that ancestor, and hovering the backdrop
+ * would hover the card too: the dialog then flickers between the card and the
+ * screen. React context and events still flow as if it were rendered in place.
+ */
 export default function Modal({ open, onClose, title, children, size = 'md' }) {
   useEffect(() => {
     if (!open) return;
@@ -12,7 +20,7 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
 
   const widths = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} />
       <div
@@ -37,7 +45,8 @@ export default function Modal({ open, onClose, title, children, size = 'md' }) {
         )}
         <div className="overflow-y-auto flex-1 px-7 py-6">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

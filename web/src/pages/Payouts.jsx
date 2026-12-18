@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import { adminApi } from '../api/adminApi';
@@ -10,6 +11,7 @@ import Pagination from '../components/ui/Pagination';
 import StatStrip from '../components/ui/StatStrip';
 import Tabs from '../components/ui/Tabs';
 import { PageLoader } from '../components/ui/Spinner';
+import WorkerPayouts from './WorkerPayouts';
 
 const LIMIT = 25;
 const pkr = (v) => `PKR ${Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
@@ -36,13 +38,68 @@ function StatusBadge({ status }) {
 }
 
 /**
+ * Payouts: everything Cropsify collects and sends on. Two kinds, one page —
+ * managers (salary and expenses, from the landowner) and workers (wages, from
+ * the landowner or the manager). Each tab carries its own "Needs attention"
+ * count, so an issue on the other side is never out of sight.
+ */
+export default function Payouts() {
+  const [params, setParams] = useSearchParams();
+  const who = params.get('who') === 'workers' ? 'workers' : 'managers';
+  const [attention, setAttention] = useState({});
+
+  const loadAttention = useCallback(async () => {
+    const [m, w] = await Promise.allSettled([
+      adminApi.listPayouts({ view: 'attention', limit: 1 }),
+      adminApi.listWagePayouts({ view: 'attention', limit: 1 }),
+    ]);
+    setAttention({
+      managers: m.status === 'fulfilled' ? m.value.counts.attention : undefined,
+      workers: w.status === 'fulfilled' ? w.value.counts.attention : undefined,
+    });
+  }, []);
+
+  useEffect(() => { loadAttention(); }, [loadAttention]);
+
+  return (
+    <div className="flex flex-col gap-10">
+      <PageHeader
+        title="Payouts"
+        description={(
+          <>
+            The payer settles with Cropsify through <b className="text-ink font-semibold">Safepay</b>, and Cropsify sends the
+            money on to the manager&apos;s or worker&apos;s Easypaisa, JazzCash, Raast ID or bank account. Failed payouts,
+            people with no payout details, flagged accounts and payments someone says never arrived come
+            to <b className="text-ink font-semibold">Needs attention</b>. Sandbox money: nothing real moves.
+          </>
+        )}
+      />
+
+      <Tabs
+        tabs={[
+          { key: 'managers', label: 'Manager salaries', count: attention.managers || undefined },
+          { key: 'workers', label: 'Worker wages', count: attention.workers || undefined },
+        ]}
+        value={who}
+        onChange={(k) => setParams(k === 'workers' ? { who: 'workers' } : {}, { replace: true })}
+        label="Who is paid"
+      />
+
+      {who === 'workers'
+        ? <WorkerPayouts onChanged={loadAttention} />
+        : <ManagerPayouts onChanged={loadAttention} />}
+    </div>
+  );
+}
+
+/**
  * Manager payouts. A landowner pays Cropsify through Safepay; Cropsify pays
  * the manager out to their wallet or bank. Everything that could not finish by
  * itself lands in "Needs attention", and the admin acts on it here: retry
  * through the payout network, or email the manager (or the landowner) to get
  * it moving — "add your payout details", "check your number".
  */
-export default function Payouts() {
+function ManagerPayouts({ onChanged }) {
   const [view, setView] = useState('attention');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -73,20 +130,10 @@ export default function Payouts() {
     { key: 'all', label: 'All', count: c?.all },
   ];
 
-  return (
-    <div className="flex flex-col gap-10">
-      <PageHeader
-        title="Manager payouts"
-        description={(
-          <>
-            A landowner pays Cropsify through <b className="text-ink font-semibold">Safepay</b>, and Cropsify sends the
-            money to the manager&apos;s Easypaisa, JazzCash, Raast ID or bank account. Failed payouts, managers with no
-            payout details and payments a manager says never arrived come to <b className="text-ink font-semibold">Needs
-            attention</b> — retry the payout, or email the manager or landowner about it. Sandbox money: nothing real moves.
-          </>
-        )}
-      />
+  const changed = () => { load(); onChanged?.(); };
 
+  return (
+    <>
       {c && (
         <StatStrip
           items={[
@@ -101,7 +148,7 @@ export default function Payouts() {
 
       <Panel
         flush
-        title="Payments"
+        title="Manager salaries"
         actions={(
           <form onSubmit={(e) => { e.preventDefault(); setPage(1); load(); }} className="flex gap-2">
             <input
@@ -170,8 +217,8 @@ export default function Payouts() {
         </div>
       </Panel>
 
-      <PayoutDetail id={openId} onClose={() => setOpenId(null)} onChanged={load} />
-    </div>
+      <PayoutDetail id={openId} onClose={() => setOpenId(null)} onChanged={changed} />
+    </>
   );
 }
 

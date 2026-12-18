@@ -41,8 +41,10 @@ Routes are declared in `App.jsx`; everything except `/login` and `/reset-passwor
   outlined cards with 24px corners, forest `#1E6B3F` as the action colour, pill-shaped status labels
   with tinted outlines, sentence-case labels (no tracked capitals). Buttons are raised: a darker lip
   under the face (`.btn-primary`/`.btn-secondary`). Every page opens with the dark green
-  `ui/PageHeader` hero; actions passed to it are restyled by `.hero-actions` (direct children only),
-  so never give that card a transform/filter — a dialog an action opens renders inside it.
+  `ui/PageHeader` hero; actions passed to it are restyled by `.hero-actions` (direct children only).
+  `ui/Modal` renders into `<body>` through a portal, so a card's transform/filter (a hover lift)
+  cannot trap or clip a dialog opened from inside it. A hand-made `fixed` overlay would be
+  trapped: use `ui/Modal`.
   Section headings are raised pills: `.heading-pill` (+ `-icon`, `-text`; `ui/Panel` draws one) and
   the smaller `.section-label` for sub-sections inside a card. Sidebar and header are floating
   rounded containers. Small Tailwind sizes are one step up (`fontSize` in `tailwind.config.js`).

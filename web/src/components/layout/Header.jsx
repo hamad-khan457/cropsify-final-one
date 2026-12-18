@@ -12,7 +12,7 @@ const TITLES = {
   '/task-insights':        'Task Insights',
   '/financial-oversight':  'Financial Oversight',
   '/manager-salary-scale': 'Manager Salary Scale',
-  '/payouts': 'Manager Payouts',
+  '/payouts': 'Payouts',
   '/agent-runs': 'AI Farm Agent',
   '/support':    'Help & Support',
   '/moderation': 'Moderation',
