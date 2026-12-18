@@ -8,12 +8,12 @@ services:
     environment:
       POSTGRES_DB:       ${DB_NAME:-cropsify}
       POSTGRES_USER:     ${DB_USER:-cropsify_user}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-cropsify_pass}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env (see .env.example)}
       # Read by postgres/init/10-service-databases.sh, which gives each service its own
       # database and role the first time the volume is created. On an existing volume,
       # run it by hand (idempotent; see the script).
-      AGRO_DB_PASSWORD:      ${AGRO_DB_PASSWORD:-agro_kb_dev_pass}
-      ASSISTANT_DB_PASSWORD: ${ASSISTANT_DB_PASSWORD:-assistant_kb_dev_pass}
+      AGRO_DB_PASSWORD:      ${AGRO_DB_PASSWORD:?AGRO_DB_PASSWORD must be set in .env (see .env.example)}
+      ASSISTANT_DB_PASSWORD: ${ASSISTANT_DB_PASSWORD:?ASSISTANT_DB_PASSWORD must be set in .env (see .env.example)}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -47,11 +47,12 @@ services:
       DB_PORT:     5432
       DB_NAME:     ${DB_NAME:-cropsify}
       DB_USER:     ${DB_USER:-cropsify_user}
-      DB_PASSWORD: ${DB_PASSWORD:-cropsify_pass}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env (see .env.example)}
 
-      # JWT — override both in any non-local environment
-      JWT_ACCESS_SECRET:  ${JWT_ACCESS_SECRET:-dev_access_secret_change_in_prod}
-      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_in_prod}
+      # JWT. Every secret below is required: compose refuses to start without it in
+      # .env, so no shared default from the public repository can ever be used.
+      JWT_ACCESS_SECRET:  ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET must be set in .env (see .env.example)}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?JWT_REFRESH_SECRET must be set in .env (see .env.example)}
       JWT_ACCESS_EXPIRES_IN:  ${JWT_ACCESS_EXPIRES_IN:-15m}
       JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
 
@@ -138,23 +139,47 @@ services:
       SMTP_PASS:  ${SMTP_PASS}
       EMAIL_FROM: ${EMAIL_FROM:-Cropsify <no-reply@cropsify.app>}
 
-      # Crop recommendation microservice — the two tokens must match agro-service below
+      # Crop recommendation microservice. agro-service below gets the same two tokens.
       AGRO_SERVICE_URL:     http://agro-service:8000
-      AGRO_RECOMMEND_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
-      AGRO_ADMIN_TOKEN:     ${AGRO_ADMIN_TOKEN:-dev_agro_admin_token_change_in_prod}
+      AGRO_RECOMMEND_TOKEN: ${AGRO_RECOMMEND_TOKEN:?AGRO_RECOMMEND_TOKEN must be set in .env (see .env.example)}
+      AGRO_ADMIN_TOKEN:     ${AGRO_ADMIN_TOKEN:?AGRO_ADMIN_TOKEN must be set in .env (see .env.example)}
 
       # AI assistant microservice (ml/assistant-service): classifier, knowledge base and
       # the language model. The token must match assistant-service below. The backend
       # keeps the conversations, the daily limit and the farm's figures.
       ASSISTANT_SERVICE_URL:   http://assistant-service:8002
-      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:-dev_assistant_token_change_in_prod}
+      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:?ASSISTANT_SERVICE_TOKEN must be set in .env (see .env.example)}
       ASSISTANT_DAILY_LIMIT:   ${ASSISTANT_DAILY_LIMIT:-100}
 
       # Satellite ML microservice (ml/satellite-service). The token must match
       # SATELLITE_SERVICE_TOKEN on satellite-service below.
       SATELLITE_SERVICE_URL:   http://satellite-service:8001
-      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:-dev_satellite_token_change_in_prod}
+      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:?SATELLITE_SERVICE_TOKEN must be set in .env (see .env.example)}
 
+      # Tuning read by src/. Each default repeats the one in the code, so leaving a
+      # line out of .env changes nothing; setting it in .env now reaches the API.
+      # Time limits on calls to the other services and on outgoing email (ms).
+      AGRO_SERVICE_TIMEOUT_MS:      ${AGRO_SERVICE_TIMEOUT_MS:-20000}
+      ASSISTANT_SERVICE_TIMEOUT_MS: ${ASSISTANT_SERVICE_TIMEOUT_MS:-30000}
+      ASSISTANT_STREAM_TIMEOUT_MS:  ${ASSISTANT_STREAM_TIMEOUT_MS:-90000}
+      SATELLITE_SERVICE_TIMEOUT_MS: ${SATELLITE_SERVICE_TIMEOUT_MS:-60000}
+      SATELLITE_FETCH_TIMEOUT_MS:   ${SATELLITE_FETCH_TIMEOUT_MS:-900000}
+      AGENT_STEP_TIMEOUT_MS:        ${AGENT_STEP_TIMEOUT_MS:-60000}
+      INVITE_EMAIL_TIMEOUT_MS:      ${INVITE_EMAIL_TIMEOUT_MS:-20000}
+      EXPORT_EMAIL_TIMEOUT_MS:      ${EXPORT_EMAIL_TIMEOUT_MS:-20000}
+      # Assistant questions a user may send per minute (the daily cap is ASSISTANT_DAILY_LIMIT).
+      ASSISTANT_RATE_PER_MINUTE:    ${ASSISTANT_RATE_PER_MINUTE:-12}
+      # Metres trimmed inside a parcel's edge before satellite sampling.
+      SATELLITE_EDGE_TRIM_M:        ${SATELLITE_EDGE_TRIM_M:-5}
+      # Public services the API calls; override only to point at a mirror.
+      WEATHER_ARCHIVE_BASE:         ${WEATHER_ARCHIVE_BASE:-https://archive-api.open-meteo.com/v1/archive}
+      PLACES_API_BASE:              ${PLACES_API_BASE:-https://photon.komoot.io}
+      IP_LOCATION_URL:              ${IP_LOCATION_URL:-http://ip-api.com/json}
+      # "Download the app" link on the manager invitation page. Empty: no button.
+      APP_DOWNLOAD_URL:             ${APP_DOWNLOAD_URL:-}
+      # Firebase key as a file, used only when FIREBASE_SERVICE_ACCOUNT is empty. The path
+      # is as seen inside this container, so the file must be mounted there.
+      FIREBASE_SERVICE_ACCOUNT_FILE: ${FIREBASE_SERVICE_ACCOUNT_FILE:-}
 
     volumes:
       # A folder in the project, not a hidden Docker volume, so uploaded files
@@ -185,11 +210,18 @@ services:
       - "8000"
     environment:
       # Its own database (cropsify_agro), reached only with its own role.
-      DATABASE_URL:            postgresql+psycopg://agro_kb:${AGRO_DB_PASSWORD:-agro_kb_dev_pass}@postgres:5432/cropsify_agro
+      DATABASE_URL:            postgresql+psycopg://agro_kb:${AGRO_DB_PASSWORD:?AGRO_DB_PASSWORD must be set in .env (see .env.example)}@postgres:5432/cropsify_agro
       DATABASE_SCHEMA:         agro_kb
       CACHE_TTL_SECONDS:       ${AGRO_CACHE_TTL_SECONDS:-600}
-      RECOMMEND_SERVICE_TOKEN: ${AGRO_RECOMMEND_TOKEN:-dev_agro_recommend_token_change_in_prod}
-      ADMIN_SERVICE_TOKEN:     ${AGRO_ADMIN_TOKEN:-dev_agro_admin_token_change_in_prod}
+      RECOMMEND_SERVICE_TOKEN: ${AGRO_RECOMMEND_TOKEN:?AGRO_RECOMMEND_TOKEN must be set in .env (see .env.example)}
+      ADMIN_SERVICE_TOKEN:     ${AGRO_ADMIN_TOKEN:?AGRO_ADMIN_TOKEN must be set in .env (see .env.example)}
+      # Share of irrigation water assumed to come from tubewells (0-1), for costs.
+      TUBEWELL_WATER_SHARE:    ${TUBEWELL_WATER_SHARE:-0.5}
+      # AMIS market prices source and its time limit (seconds).
+      AMIS_BASE_URL:           ${AMIS_BASE_URL:-http://www.amis.pk}
+      AMIS_TIMEOUT_SECONDS:    ${AMIS_TIMEOUT_SECONDS:-45}
+      # Comma-separated browser origins allowed to call it directly. Empty: none.
+      CROPSIFY_CORS_ORIGINS:   ${CROPSIFY_CORS_ORIGINS:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -211,7 +243,7 @@ services:
     ports:
       - "127.0.0.1:8001:8001"
     environment:
-      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:-dev_satellite_token_change_in_prod}
+      SATELLITE_SERVICE_TOKEN: ${SATELLITE_SERVICE_TOKEN:?SATELLITE_SERVICE_TOKEN must be set in .env (see .env.example)}
 
       # Imagery: gee | earth-search | off. earth-search (Element 84's public
       # Sentinel-2 catalogue) needs no account. For Earth Engine set, in .env,
@@ -223,6 +255,13 @@ services:
       SATELLITE_PROVIDER:           ${SATELLITE_PROVIDER:-earth-search}
       GEE_PROJECT:                  ${GEE_PROJECT:-}
       GEE_SERVICE_ACCOUNT_KEY_FILE: ${GEE_SERVICE_ACCOUNT_KEY_FILE:-}
+      # The same service-account JSON inline on one line, instead of the file.
+      GEE_SERVICE_ACCOUNT_KEY:      ${GEE_SERVICE_ACCOUNT_KEY:-}
+      GEE_TIMEOUT_S:                ${GEE_TIMEOUT_S:-120}
+      EARTH_SEARCH_URL:             ${EARTH_SEARCH_URL:-https://earth-search.aws.element84.com/v1/search}
+      EARTH_SEARCH_RETRY_DELAY_MS:  ${EARTH_SEARCH_RETRY_DELAY_MS:-5000}
+      # Most sample points one request may ask for.
+      SATELLITE_MAX_POINTS:         ${SATELLITE_MAX_POINTS:-20000}
     volumes:
       # Earth Engine service-account key, read-only. backend/secrets/ is
       # gitignored; empty is fine — the service then uses Earth Search.
@@ -239,14 +278,18 @@ services:
       args:
         # Empty: no reranking model in the image (ASSISTANT_USE_RERANK then keeps the fused order).
         KB_RERANK_MODEL: ${KB_RERANK_MODEL:-}
+        # The embedding model baked into the image, which then runs offline. Build
+        # arguments, not environment: the Dockerfile copies both into the image's
+        # environment, so a change in .env takes `docker compose build assistant-service`.
+        KB_EMBED_MODEL: ${KB_EMBED_MODEL:-intfloat/multilingual-e5-small}
     container_name: cropsify_assistant_service
     restart: unless-stopped
     expose:
       - "8002"
     environment:
-      DATABASE_URL:            postgresql+psycopg://assistant_kb:${ASSISTANT_DB_PASSWORD:-assistant_kb_dev_pass}@postgres:5432/cropsify_assistant
+      DATABASE_URL:            postgresql+psycopg://assistant_kb:${ASSISTANT_DB_PASSWORD:?ASSISTANT_DB_PASSWORD must be set in .env (see .env.example)}@postgres:5432/cropsify_assistant
       DATABASE_SCHEMA:         assistant_kb
-      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:-dev_assistant_token_change_in_prod}
+      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:?ASSISTANT_SERVICE_TOKEN must be set in .env (see .env.example)}
 
       # The language model: openrouter (default) | ollama | fake. Without an
       # OpenRouter key the assistant answers 503 ASSISTANT_NOT_CONFIGURED; fake gives
@@ -285,6 +328,20 @@ services:
       KB_RERANK_FP16:            ${KB_RERANK_FP16:-auto}
       OLLAMA_URL:              http://ollama:11434
       OLLAMA_MODEL:             ${OLLAMA_MODEL:-qwen2.5:7b}
+      # Seconds one language-model call may take, and each provider's endpoint.
+      LLM_TIMEOUT_S:            ${LLM_TIMEOUT_S:-30}
+      OPENROUTER_BASE_URL:      ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      GEMINI_BASE_URL:          ${GEMINI_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      GROQ_BASE_URL:            ${GROQ_BASE_URL:-https://api.groq.com/openai/v1}
+      # Knowledge-base search: load the embedding model (KB_EMBED_MODEL, a build argument
+      # above) at startup (1) or on the first question (0), and the least similarity that
+      # counts as a match (empty: the model's own calibrated value).
+      KB_EMBED_WARMUP:          ${KB_EMBED_WARMUP:-1}
+      KB_VECTOR_MIN_SIMILARITY: ${KB_VECTOR_MIN_SIMILARITY:-}
+      # LLM_PROVIDER=bridge only (testing without API keys, scripts/llm_bridge.py).
+      LLM_BRIDGE_DIR:           ${LLM_BRIDGE_DIR:-/tmp/llm-bridge}
+      LLM_BRIDGE_MODEL:         ${LLM_BRIDGE_MODEL:-subagent}
+      LLM_BRIDGE_TIMEOUT_S:     ${LLM_BRIDGE_TIMEOUT_S:-900}
     depends_on:
       postgres:
         condition: service_healthy

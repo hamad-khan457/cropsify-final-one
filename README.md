@@ -143,21 +143,33 @@ cd cropsify-final-one
 
 ### 2. Create the environment file
 
-Create a `.env` file in the repository root (it is gitignored). The defaults in `docker-compose.yml` work for local development; at minimum set the email settings so OTP emails can be sent:
+Copy `.env.example` to `.env` in the repository root (it is gitignored). Every setting the
+containers use is listed there; a line left out falls back to the same value in `docker-compose.yml`.
+The secrets have no fallback: `docker compose up` stops and names any that is missing, so a
+value published in this repository is never used. Make each with
+`python -c "import secrets; print(secrets.token_urlsafe(32))"`:
 
 ```env
-# Email (Gmail needs an App Password, not the account password)
-SMTP_USER=you@gmail.com
-SMTP_PASS=your-app-password
-
-# Change these outside local development
-JWT_ACCESS_SECRET=
-JWT_REFRESH_SECRET=
+# Required secrets
 DB_PASSWORD=
 AGRO_DB_PASSWORD=
+ASSISTANT_DB_PASSWORD=
+JWT_ACCESS_SECRET=
+JWT_REFRESH_SECRET=
 AGRO_RECOMMEND_TOKEN=
 AGRO_ADMIN_TOKEN=
+ASSISTANT_SERVICE_TOKEN=
+SATELLITE_SERVICE_TOKEN=
+# CNIC encryption key (the API refuses to start without it)
+PII_ENCRYPTION_KEY=
+
+# Email, so OTP emails can be sent (Gmail needs an App Password, not the account password)
+SMTP_USER=you@gmail.com
+SMTP_PASS=your-app-password
 ```
+
+The database passwords are given to Postgres when its volume is first created. To change one
+later, run `ALTER ROLE` for it in Postgres too (`postgres/init/10-service-databases.sh`).
 
 ### 3. Start the stack
 
