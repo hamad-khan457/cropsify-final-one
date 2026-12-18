@@ -77,7 +77,11 @@ describe('the role gate', () => {
 });
 
 describe('task insights (FR10.6)', () => {
+  // The insights span every account, and the dev database holds real farms'
+  // tasks too, so the recurring-title list (top 10) is read for this run's window.
+  let since;
   beforeAll(async () => {
+    since = new Date(Date.now() - 5000).toISOString();
     await as(owner).post('/api/v1/tasks',
       { parcelId, title: 'Apply urea', assignedTo: manager.id,
         dueAt: '2020-01-01T00:00:00.000Z' });
@@ -99,7 +103,8 @@ describe('task insights (FR10.6)', () => {
   });
 
   it('shows which titles recur, with the count behind each', async () => {
-    const res = await as(admin).get('/api/v1/admin/insights/tasks');
+    const res = await as(admin).get(`/api/v1/admin/insights/tasks?from=${encodeURIComponent(since)}`);
+    expect(res.status).toBe(200);
     const urea = res.body.data.mostDelayed.find((d) => d.title === 'apply urea');
 
     // Grouped by title because tasks have no type column. The count is what
@@ -206,11 +211,34 @@ describe('platform activity and job health', () => {
     expect(escalation).toBeDefined();
     expect(escalation.everyMinutes).toBe(30);
 
-    // The scheduler is off under NODE_ENV=test, so nothing has run — and the
-    // panel says "never run" and stale rather than implying it is healthy.
+    // Exactly the last recorded run. The dev database is shared with a running
+    // API whose scheduler records real runs, so read what it holds.
+    const { rows: [last] } = await pool.query(
+      `SELECT status, started_at FROM job_runs WHERE job_name = 'escalate_overdue_tasks'
+       ORDER BY started_at DESC LIMIT 1`);
+    if (last) {
+      expect(escalation.status).toBe(last.status);
+      expect(new Date(escalation.lastRunAt).getTime()).toBe(new Date(last.started_at).getTime());
+      const age = (Date.now() - new Date(last.started_at)) / 60000;
+      if (age > 61) expect(escalation.stale).toBe(true);
+      if (age < 59) expect(escalation.stale).toBe(false);
+    } else {
+      expect(escalation.status).toBe('never run');
+    }
+  });
+
+  it('says "never run" and stale for a job with no recorded run, rather than implying it is healthy', async () => {
     // A dashboard that claims a pipeline is fine without reading anything is
-    // decoration.
-    expect(escalation.status).toBe('never run');
-    expect(escalation.stale).toBe(true);
+    // decoration. No runs recorded, as on a fresh install.
+    const insightsRepo = require('../src/modules/admin/admin.insights.repository');
+    const spy = jest.spyOn(insightsRepo, 'jobHealth').mockResolvedValue([]);
+    try {
+      const res = await as(admin).get('/api/v1/admin/insights/jobs');
+      expect(res.status).toBe(200);
+      const escalation = res.body.data.jobs.find((j) => j.name === 'escalate_overdue_tasks');
+      expect(escalation).toMatchObject({ status: 'never run', lastRunAt: null, stale: true });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

@@ -244,7 +244,7 @@ describe('accepting with no manager', () => {
        VALUES ($1,'heavy_rain','severe',$2,'Heavy rain expected')
        ON CONFLICT (parcel_id, event_type, forecast_date) DO NOTHING`, [parcelId, stormDay]);
 
-    await planJobs.rescheduleForWeather();
+    await planJobs.rescheduleForWeather({ parcelIds: [parcelId] });
     const { rows: [activity] } = await pool.query(
       'SELECT scheduled_date FROM plan_activities WHERE id = $1', [withTask.id]);
     expect(activity.scheduled_date).toBe(dayFromNow(3));

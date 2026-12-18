@@ -115,15 +115,19 @@ const addDays = (isoDate, days) => {
  * Idempotent through `reschedule_reason`: an activity already moved for weather
  * is left alone, so a half-hourly poll does not walk it down the calendar one day
  * at a time.
+ *
+ * [parcelIds] limits a run to those parcels (tests, so a run on the dev database
+ * never moves other farms' activities); the scheduler leaves it out and covers all.
  */
-async function rescheduleForWeather({ now = new Date() } = {}) {
+async function rescheduleForWeather({ now = new Date(), parcelIds = null } = {}) {
   const today = now.toISOString().slice(0, 10);
   const { rows: alerts } = await query(
     `SELECT id, parcel_id, event_type, severity, forecast_date, headline
      FROM weather_alerts
      WHERE forecast_date >= $1::date
+       AND ($2::uuid[] IS NULL OR parcel_id = ANY($2::uuid[]))
      ORDER BY forecast_date`,
-    [today],
+    [today, parcelIds],
   );
 
   const moved = [];

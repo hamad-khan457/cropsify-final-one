@@ -2,7 +2,9 @@
  * Paying workers through Cropsify: the manager asks for a period's wages
  * (worked out from attendance by the server), the landowner approves and pays
  * once through Safepay, Cropsify pays each worker to their own SMS-confirmed
- * account, and the worker confirms. Cash lines are paid by the manager.
+ * account, and the worker confirms. Wages go through Cropsify only: a new cash
+ * line is refused, and a cash line left from before that rule is closed by the
+ * manager (cash-paid).
  *
  * Safepay is stood in for, as in payouts.test.js. The payout rail is the real
  * sandbox (…0000 rejected, …1111 times out) with PAYOUT_SANDBOX_SECONDS=0.
@@ -23,7 +25,7 @@ const SQUARE = [
   { lat: 33.6410, lng: 73.0010 }, { lat: 33.6410, lng: 72.9990 },
 ];
 let owner; let manager; let admin; let stranger;
-let ali; let bilal; let chand; // workers: Cropsify, cash, and one with a flagged wallet
+let ali; let bilal; let chand; // workers: Cropsify, one with no account at first, one with a flagged wallet
 let parcelId;
 const records = {}; // worker user id -> workers.id
 let trackerSeq = 0;
@@ -196,23 +198,30 @@ describe('a wage request', () => {
     const pBilal = preview.body.data.workers.find((w) => w.workerId === records[bilal.id]);
     expect(pAli).toMatchObject({ earnedPkr: 4800, canCropsify: true, suggestedMethod: 'cropsify' });
     expect(pAli.days).toEqual({ present: 4, late: 1, absent: 1, leave: 0 });
-    expect(pBilal).toMatchObject({ earnedPkr: 5000, canCropsify: false, suggestedMethod: 'cash' });
+    // Through Cropsify only: no cash suggested, even for a worker with no account yet.
+    expect(pBilal).toMatchObject({ earnedPkr: 5000, canCropsify: false, suggestedMethod: 'cropsify' });
 
     // A changed amount needs a reason; a client-sent amount is ignored.
     const noReason = await sendRequest([{ workerId: records[ali.id], payMethod: 'cropsify', adjustmentPkr: 500 }]);
     expect(noReason.status).toBe(422);
     expect(noReason.body.errors[0].field).toBe('lines[0].adjustmentReason');
+    // No account: refused, telling the manager where the worker adds one.
     const noAccount = await sendRequest([{ workerId: records[bilal.id], payMethod: 'cropsify' }]);
     expect(noAccount.status).toBe(422);
-    expect(noAccount.body.errors[0].field).toBe('lines[0].payMethod');
+    expect(noAccount.body.errors[0]).toMatchObject({ field: 'lines[0].payMethod', message: expect.stringContaining('Wallet tab') });
+    // Cash is no longer a way to pay, for a worker with or without an account.
+    const cash = await sendRequest([{ workerId: records[bilal.id], payMethod: 'cash' }]);
+    expect(cash.status).toBe(422);
+    expect(cash.body.errors[0].field).toBe('lines[0].payMethod');
 
+    await confirmedWallet(bilal);
     const sent = await sendRequest([
       { workerId: records[ali.id], payMethod: 'cropsify', adjustmentPkr: 500, adjustmentReason: 'Stayed late for the wheat harvest', amountPkr: 999999 },
-      { workerId: records[bilal.id], payMethod: 'cash' },
+      { workerId: records[bilal.id] }, // no method given: Cropsify
     ]);
     expect(sent.status).toBe(201);
     const req = sent.body.data.request;
-    expect(req).toMatchObject({ cropsifyPkr: 5300, cashPkr: 5000, totalPkr: 10300, status: 'awaiting_approval', canWithdraw: true });
+    expect(req).toMatchObject({ cropsifyPkr: 10300, cashPkr: 0, totalPkr: 10300, status: 'awaiting_approval', canWithdraw: true });
     expect(lineOf(req, ali)).toMatchObject({ earnedPkr: 4800, adjustmentPkr: 500, amountPkr: 5300, status: 'awaiting_approval' });
 
     // The same days cannot be asked for twice.
@@ -225,52 +234,72 @@ describe('a wage request', () => {
     const ownerView = await as(owner).get(`/api/v1/wages/requests/${req.id}`);
     expect(ownerView.body.data.request).toMatchObject({ canApprove: true, canReject: true });
 
-    // Safepay is asked for the Cropsify part only.
+    // Safepay is asked once for the whole request: every line goes through Cropsify.
     const paid = await approveAndPay(req.id);
-    expect(safepay.createCheckout).toHaveBeenCalledWith(expect.objectContaining({ amountPkr: 5300 }));
-    expect(paid.status).toBe('approved');
-    expect(lineOf(paid, bilal).status).toBe('cash_due');
+    expect(safepay.createCheckout).toHaveBeenCalledWith(expect.objectContaining({ amountPkr: 10300 }));
+    // Only Cropsify lines and a zero-second sandbox: the refresh carries it all the way.
+    expect(paid.status).toBe('completed');
 
-    // Sent straight away to the processing state, delivered at the next look.
     await runJob();
     const delivered = (await as(owner).get(`/api/v1/wages/requests/${req.id}`)).body.data.request;
     expect(lineOf(delivered, ali)).toMatchObject({ status: 'sent', canConfirm: true });
+    expect(lineOf(delivered, bilal)).toMatchObject({ status: 'sent', canConfirm: true });
 
-    // The worker sees and confirms it.
+    // Each worker sees and confirms their own; then the request is complete.
     const mine = await as(ali).get('/api/v1/wages/mine');
     const myLine = mine.body.data.lines.find((l) => l.requestId === req.id);
     expect(myLine).toMatchObject({ amountPkr: 5300, status: 'sent' });
     expect((await as(ali).post(`/api/v1/wages/lines/${myLine.id}/received`)).status).toBe(200);
-
-    // Cash: the manager marks it paid, the worker confirms; then the request is complete.
+    // Not a cash line, so the manager has nothing to mark paid by hand.
     const bilalLine = lineOf(delivered, bilal);
-    expect((await as(bilal).post(`/api/v1/wages/lines/${bilalLine.id}/received`)).status).toBe(409);
-    expect((await as(manager).post(`/api/v1/wages/lines/${bilalLine.id}/cash-paid`)).status).toBe(200);
+    expect((await as(manager).post(`/api/v1/wages/lines/${bilalLine.id}/cash-paid`)).status).toBe(409);
     expect((await as(bilal).post(`/api/v1/wages/lines/${bilalLine.id}/received`)).status).toBe(200);
 
     const done = (await as(owner).get(`/api/v1/wages/requests/${req.id}`)).body.data;
     expect(done.request.status).toBe('completed');
     expect(done.events.map((e) => e.event)).toEqual(expect.arrayContaining(
-      ['requested', 'checkout_opened', 'payment_received', 'approved', 'payout_submitted', 'payout_sent', 'cash_paid', 'received', 'completed']));
+      ['requested', 'checkout_opened', 'payment_received', 'approved', 'payout_submitted', 'payout_sent', 'received', 'completed']));
+    expect(done.events.map((e) => e.event)).not.toContain('cash_paid');
   });
 
-  it('a rejected request frees the days to ask for again; a cash-only one is approved without Safepay', async () => {
+  it('a rejected request frees the days to ask for again', async () => {
+    await confirmedWallet(bilal);
     await attendance(bilal.id, ['present', 'present', 'present', 'present', 'present', 'present']);
-    const first = (await sendRequest([{ workerId: records[bilal.id], payMethod: 'cash' }])).body.data.request;
+    const first = (await sendRequest([{ workerId: records[bilal.id], payMethod: 'cropsify' }])).body.data.request;
     const noReason = await as(owner).post(`/api/v1/wages/requests/${first.id}/reject`, {});
     expect(noReason.status).toBe(422);
     const rejected = await as(owner).post(`/api/v1/wages/requests/${first.id}/reject`, { reason: 'Two of these days were rain days' });
     expect(rejected.status).toBe(200);
     expect(rejected.body.data.request.status).toBe('rejected');
 
-    const second = await sendRequest([{ workerId: records[bilal.id], payMethod: 'cash' }]);
+    const second = await sendRequest([{ workerId: records[bilal.id], payMethod: 'cropsify' }]);
     expect(second.status).toBe(201);
-    const approved = await as(owner).post(`/api/v1/wages/requests/${second.body.data.request.id}/approve`);
+    expect(second.body.data.request).toMatchObject({ cropsifyPkr: 6000, totalPkr: 6000 });
+  });
+
+  it('a cash line left from before the Cropsify-only rule is approved without Safepay and closed by the manager', async () => {
+    await confirmedWallet(bilal);
+    await attendance(bilal.id, ['present', 'present', 'present', 'present', 'present', 'present']);
+    const sent = (await sendRequest([{ workerId: records[bilal.id] }])).body.data.request;
+    // Made the way the app made cash lines before the rule: no API does it now.
+    await pool.query("UPDATE wage_request_lines SET pay_method = 'cash' WHERE wage_request_id = $1", [sent.id]);
+    await pool.query('UPDATE wage_requests SET cash_pkr = total_pkr, cropsify_pkr = 0 WHERE id = $1', [sent.id]);
+
+    const approved = await as(owner).post(`/api/v1/wages/requests/${sent.id}/approve`);
     expect(approved.status).toBe(200);
     expect(approved.body.data.checkoutUrl).toBeNull();
     expect(safepay.createCheckout).not.toHaveBeenCalled();
     expect(approved.body.data.request.status).toBe('approved');
-    expect(approved.body.data.request.lines[0].status).toBe('cash_due');
+    const line = approved.body.data.request.lines[0];
+    expect(line.status).toBe('cash_due');
+
+    // The worker cannot confirm it before the manager marks it paid.
+    expect((await as(bilal).post(`/api/v1/wages/lines/${line.id}/received`)).status).toBe(409);
+    expect((await as(manager).post(`/api/v1/wages/lines/${line.id}/cash-paid`)).status).toBe(200);
+    expect((await as(bilal).post(`/api/v1/wages/lines/${line.id}/received`)).status).toBe(200);
+    const done = (await as(owner).get(`/api/v1/wages/requests/${sent.id}`)).body.data;
+    expect(done.request.status).toBe('completed');
+    expect(done.events.map((e) => e.event)).toContain('cash_paid');
   });
 
   it('a cancelled checkout charges nothing and the landowner can pay again', async () => {
@@ -379,7 +408,8 @@ describe('removing a worker', () => {
       expect(refused.body).toMatchObject({ code: 'UNPAID_WAGES', days: 4, firstDay: FROM, lastDay: TO });
 
       // A request that is only sent already covers the days: the payout goes to their login.
-      const sent = await sendRequest([{ workerId: records[dawood.id], payMethod: 'cash' }]);
+      await confirmedWallet(dawood);
+      const sent = await sendRequest([{ workerId: records[dawood.id], payMethod: 'cropsify' }]);
       expect(sent.status).toBe(201);
       expect((await remove()).status).toBe(200);
       expect((await as(manager).get(`/api/v1/workers?parcelId=${parcelId}`)).body.data.workers
@@ -453,16 +483,24 @@ describe('the manager paying a worker directly', () => {
     expect(await lineRow(done.lines[0].id)).toMatchObject({ payout_status: 'sent' });
   });
 
-  it('Pay in cash settles the days; Pay & remove with nothing owed just removes', async () => {
+  it('Pay settles the days once Safepay confirms; Pay & remove with nothing owed just removes', async () => {
     const w = await hire(); hired.push(w);
+    await confirmedWallet(w);
     await attendance(w.id, ['present', 'present', 'absent', 'absent', 'absent', 'absent']);
 
-    const paid = await pay(w, { method: 'cash' });
-    expect(paid.status).toBe(201);
-    expect(paid.body.data).toMatchObject({ removed: false, checkoutUrl: null });
-    expect(paid.body.data.request.lines[0]).toMatchObject({ status: 'cash_paid', amountPkr: 2000 });
+    // Cash is not a way to pay any more.
+    const cash = await pay(w, { method: 'cash' });
+    expect(cash.status).toBe(422);
+    expect(cash.body.errors[0].field).toBe('method');
+
+    const start = await pay(w, {});
+    expect(start.status).toBe(201);
+    expect(start.body.data.checkoutUrl).toContain('sandbox.api.getsafepay.com');
+    expect(start.body.data.request).toMatchObject({ paidBy: 'manager', settlesWorker: false, totalPkr: 2000 });
+    safepaySays('paid');
+    await as(manager).post(`/api/v1/wages/requests/${start.body.data.request.id}/refresh`);
     expect((await owedOf(w)).owedPkr).toBe(0);
-    expect((await pay(w, { method: 'cash' })).body.code).toBe('NOTHING_OWED');
+    expect((await pay(w, {})).body.code).toBe('NOTHING_OWED');
 
     const out = await pay(w, { settle: true });
     expect(out.status).toBe(201);
@@ -470,12 +508,12 @@ describe('the manager paying a worker directly', () => {
     expect(await stillHired(w)).toBe(false);
   });
 
-  it('a worker with no payout details can only be paid in cash', async () => {
+  it('a worker with no payout details cannot be paid until they add an account', async () => {
     const w = await hire(); hired.push(w);
     await attendance(w.id, ['present', 'absent', 'absent', 'absent', 'absent', 'absent']);
     const res = await pay(w, { method: 'cropsify', settle: true });
     expect(res.status).toBe(422);
-    expect(res.body.errors[0].field).toBe('method');
+    expect(res.body.errors[0]).toMatchObject({ field: 'method', message: expect.stringContaining('Wallet tab') });
     expect(await stillHired(w)).toBe(true);
   });
 });

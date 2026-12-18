@@ -12,6 +12,12 @@ const { pool } = require('../src/config/database');
 const { signAccessToken } = require('../src/utils/jwt.utils');
 const payRepo = require('../src/modules/managers/manager.pay.repository');
 const pay = require('../src/modules/managers/manager.pay.service');
+const mailer = require('../src/utils/email.utils');
+
+// An invitation is only "sent" once the mail server takes it. Stood in for, as in
+// managers.test.js: otherwise every run mails example.test through the real SMTP
+// account in .env and waits on it, up to this test's own time limit.
+const sendInvite = jest.spyOn(mailer, 'sendManagerInviteEmail').mockResolvedValue();
 
 // ~10 acres near Islamabad.
 const SQUARE = [
@@ -387,6 +393,7 @@ describe('invitations carry the offered salary', () => {
     const invite = await as(owner).post('/api/v1/managers/invitations',
       { parcelId, email: `pay-invite-${Date.now()}@example.test`, monthlySalaryPkr: 27000 });
     expect(invite.status).toBe(201);
+    expect(sendInvite).toHaveBeenCalledWith(expect.stringMatching(/^pay-invite-.*@example\.test$/), expect.any(Object));
     const accepted = await as(otherManager).post('/api/v1/managers/invitations/accept',
       { token: invite.body.data.token });
     expect(accepted.status).toBe(200);

@@ -575,12 +575,18 @@ describe('weather rescheduling (FR8.5 / ER30)', () => {
     const target = activities.find((a) => a.activity_type === 'fertilisation');
 
     const stormDay = dayFromNow(1);
+    // The generated calendar can put another rain-sensitive job (irrigation) on
+    // that day too, depending on today's date. Clear the day so only the target is there.
+    await pool.query(
+      'UPDATE plan_activities SET scheduled_date = $3 WHERE plan_id = $1 AND scheduled_date = $2 AND id <> $4',
+      [plan.id, stormDay, dayFromNow(40), target.id]);
     await pool.query('UPDATE plan_activities SET scheduled_date = $2 WHERE id = $1',
                      [target.id, stormDay]);
     await raiseAlert(stormDay);
 
-    const run = await planJobs.rescheduleForWeather();
+    const run = await planJobs.rescheduleForWeather({ parcelIds: [parcelId] });
     expect(run.moved).toBe(1);
+    expect(run.changes[0].activityId).toBe(target.id);
     expect(run.changes[0].from).toBe(stormDay);
     expect(run.changes[0].to).toBe(dayFromNow(2));
 
@@ -606,8 +612,8 @@ describe('weather rescheduling (FR8.5 / ER30)', () => {
                      [target.id, stormDay]);
     await raiseAlert(stormDay);
 
-    await planJobs.rescheduleForWeather();
-    const after = await planJobs.rescheduleForWeather();
+    await planJobs.rescheduleForWeather({ parcelIds: [parcelId] });
+    const after = await planJobs.rescheduleForWeather({ parcelIds: [parcelId] });
     expect(after.moved).toBe(0);
   });
 
@@ -622,7 +628,7 @@ describe('weather rescheduling (FR8.5 / ER30)', () => {
     // forecast stops being trusted.
     await raiseAlert(windyDay, 'high_wind');
 
-    expect((await planJobs.rescheduleForWeather()).moved).toBe(0);
+    expect((await planJobs.rescheduleForWeather({ parcelIds: [parcelId] })).moved).toBe(0);
   });
 
   it('leaves it put when every nearby day is just as bad', async () => {
@@ -634,6 +640,6 @@ describe('weather rescheduling (FR8.5 / ER30)', () => {
     for (let i = 1; i <= 6; i += 1) await raiseAlert(dayFromNow(i));
 
     // Moving it somewhere equally bad would be movement, not a decision.
-    expect((await planJobs.rescheduleForWeather()).moved).toBe(0);
+    expect((await planJobs.rescheduleForWeather({ parcelIds: [parcelId] })).moved).toBe(0);
   });
 });
